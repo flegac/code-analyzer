@@ -1,0 +1,22 @@
+import { Injectable, signal } from '@angular/core';
+
+export type SidePanel = 'settings' | 'filter' | 'config';
+
+@Injectable({ providedIn: 'root' })
+export class LayoutService {
+  readonly sidePanel = signal<SidePanel | null>('settings');
+  readonly tableVisible = signal(false);
+  readonly debugVisible = signal(false);
+
+  toggleSidePanel(panel: SidePanel): void {
+    this.sidePanel.update((current) => (current === panel ? null : panel));
+  }
+
+  toggleTable(): void {
+    this.tableVisible.update((visible) => !visible);
+  }
+
+  toggleDebug(): void {
+    this.debugVisible.update((visible) => !visible);
+  }
+}

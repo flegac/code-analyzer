@@ -1,0 +1,68 @@
+import { Injectable, inject, signal } from '@angular/core';
+import chroma from 'chroma-js';
+
+import type { GraphNode } from '../core/graph/graph-node';
+import { type GraphLink, endpointId } from '../core/graph/graph.model';
+import { DEFAULT_VISUAL_CONFIG, type VisualConfig } from '../core/visual-config';
+import { type DeepPartial, deepMerge } from '../core/util/deep-merge';
+import { GraphService } from './graph.service';
+
+const MAX_NODE_SIZE = 100;
+
+@Injectable({ providedIn: 'root' })
+export class VisualService {
+  private readonly graphs = inject(GraphService);
+
+  readonly config = signal<VisualConfig>(DEFAULT_VISUAL_CONFIG);
+
+  patch(patch: DeepPartial<VisualConfig> | null | undefined): void {
+    this.config.update((config) => deepMerge(config, patch));
+  }
+
+  expectedRadius(value = 1): number {
+    const radius = Math.max(1, Math.cbrt(1 + value));
+    return radius * this.config().mesh.scaling * MAX_NODE_SIZE;
+  }
+
+  textSize(node: GraphNode): number {
+    const isModule = node.read('category') === 'Module';
+    return isModule ? 10 / Math.pow(2, node.id.split('.').length) : 1;
+  }
+
+  visibleText(node: GraphNode): boolean {
+    const { isVisible, showModule, showClass } = this.config().text;
+    if (!isVisible) return false;
+    return node.read('category') === 'Module' ? showModule : showClass;
+  }
+
+  visibleMesh(node: GraphNode): boolean {
+    const degree = node.readList('relation.out').length + node.readList('relation.in').length;
+    return degree > 0 && this.config().mesh.isVisible;
+  }
+
+  textFormatter(parts: string[]): string {
+    const last = parts[parts.length - 1] ?? '';
+    if (parts.length <= 1) return last;
+    return last.includes('::') ? `::${last.split('::').pop()}` : last;
+  }
+
+  nodeTooltip(node: GraphNode): string {
+    const info = node.readAll();
+    for (const key of ['relation.in', 'relation.out', 'hierarchy.in', 'hierarchy.out']) {
+      info[key] = node.readList(key).length;
+    }
+    const visible = Object.entries(info).filter(([key, value]) => value !== null && !key.startsWith('_'));
+    return `${node.id}<br>\n${JSON.stringify(Object.fromEntries(visible), null, 2)}`;
+  }
+
+  linkColor(link: GraphLink): string {
+    const { links } = this.config();
+    if (link.label === 'hierarchy') return links.hierarchy.color;
+
+    const source = this.graphs.findNode(endpointId(link.source));
+    const target = this.graphs.findNode(endpointId(link.target));
+    const metric = (node: GraphNode | undefined) => node?.read<number>(links.metrics) ?? 0;
+    const ratio = Math.min(1, Math.max(0, (metric(source) + metric(target)) / 2));
+    return chroma.mix(links.colorLow, links.colorHigh, ratio, 'rgb').css();
+  }
+}

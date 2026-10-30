@@ -1,74 +1,50 @@
-# Code Graph vizualisation
+# Code Analyzer
+
+Parses a code base into a dependency graph and explores it in 3D.
+
+| Path | Role |
+| --- | --- |
+| `apps/parser` | Python parser (tree-sitter / libcst) producing `relation.json`, `classes.json` and node data |
+| `apps/viz` | Angular 3D viewer of the generated graphs |
+| `apps/editor` | Electron + WebGL code editor (experimental) |
+| `data/projects` | Parsed projects, shared by the parser (output) and the viewer (input) |
+
+## Requirements
+
+[just](https://just.systems), [uv](https://docs.astral.sh/uv/) and [bun](https://bun.sh) (override with `just pm=npm ...`).
 
 ## Usage
 
-1) Create a new project in `resources/projects/<my-project>/`
-
-- `<my-project>/relation.json`: the relation to explore (i.e. some dependency graph)
-- `<my-project>/config.json`: filtering configuration (nodes to include/exclude)
-- `<my-project>/nodes/stats.json`: attach metadata to nodes
-- `<my-project>/nodes/<metadata>.json`: (wip) attach multiple metadata to nodes
-- `<my-project>/links/<metadata>.json`: (unavailable) attach metadata to links too (?)
-
-
-2) Open the viewer (requires a simple server to allow fetching files on disk)
-
-- [viewer](./resources/code-viz.html)
-
-
-## Relation/Graph definition
-
-A relation (graph) is defined by a file (json) containing an adjacency list for each node:
-
-```json
-{
-  "a": [
-    "b",
-    "a.x"
-  ],
-  "b": []
-}
+```bash
+just setup              # install every app
+just parse              # parse this repository into data/projects/code-analyzer
+just viz                # serve the viewer on http://localhost:4200/?project=code-analyzer
+just demo               # parse, then serve
+just build              # build every app
+just check              # run the tests
+just parse my-app path/to/src   # parse another project
 ```
 
-## Configuration / Graph Filtering
+## Project format
 
-A configuration file (json) allows to filter nodes in a a graph *before* it gets displayed or even analysed.
+A project lives in `data/projects/<name>/`:
+
+- `relation.json`: adjacency list of the graph to explore, `{ "a": ["b", "a.x"], "b": [] }`
+- `config.json`: `relation` (file to display), `preset`, `nodeValues` (data files to load) and `filter`
+- `nodes/<label>.<number|text>.json`: values attached to nodes (`number` drives node size, `text` the grouping)
+- `presets/<name>.preset.json`: physics and visual settings
+
+`filter` selects and excludes nodes before display:
 
 ```json
 {
-  "selected": [
-    "@xxx",
-    "my.core.package.*"
-  ],
-  "excluded": [
-    "@stdlib",
-    "my.utils.package.*"
-  ],
-  "groups": {
-    "stdlib": [
-      "typing",
-      "dataclasses"
-    ],
-    "xxx": [],
-    "yyy": []
+  "filter": {
+    "selected": ["@core", "my.pkg.*"],
+    "excluded": ["@stdlib"],
+    "groups": { "stdlib": ["typing", "dataclasses"], "core": [] }
   }
 }
 ```
 
-The following are mandatory:
-
-- `groups`: used to define sets of modules,
-- `selected`: a sets of modules to keep (everything is selected by default - if empty),
-- `excluded`: a sets of modules to remove (overrides `selected` modules).
-
-
-Each group defined in `groups` section or in `selected` / `excluded` must be one of :
-
-- 'a.b.c' : exact match
-- 'a.b.*' : prefix match
-- '*.b.c': suffix match
-- '@groupId': replaced by the group defined in the `groups` section.
-
-- **Advanced usage:**
-
-Using `@<ref>` notation allows to includes another set (if `<ref>` is defined in the `groups` section).
+Each entry is an exact id (`a.b.c`), a prefix (`a.b.*`), a suffix (`*.b.c`) or a reference to a group (`@name`).
+`selected` defaults to everything when empty and `excluded` wins over `selected`.

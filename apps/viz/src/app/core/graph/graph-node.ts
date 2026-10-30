@@ -1,0 +1,41 @@
+import type { NodeMeshModel } from '../render/node-mesh';
+
+export class GraphNode {
+  x = NaN;
+  y = NaN;
+  z = NaN;
+  fx?: number | undefined;
+  fy?: number | undefined;
+  fz?: number | undefined;
+  meshes: NodeMeshModel | null = null;
+
+  private readonly data = new Map<string, unknown>();
+
+  constructor(
+    readonly id: string,
+    previous?: Pick<GraphNode, 'x' | 'y' | 'z'>,
+  ) {
+    if (previous) {
+      this.x = previous.x;
+      this.y = previous.y;
+      this.z = previous.z;
+    }
+  }
+
+  read<T = unknown>(label: string | null): T | null {
+    if (label === null) return null;
+    return (this.data.get(label) as T | undefined) ?? null;
+  }
+
+  readList(label: string): string[] {
+    return this.read<string[]>(label) ?? [];
+  }
+
+  write(label: string, value: unknown): void {
+    this.data.set(label, value);
+  }
+
+  readAll(): Record<string, unknown> {
+    return Object.fromEntries(this.data);
+  }
+}

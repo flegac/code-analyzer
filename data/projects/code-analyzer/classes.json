@@ -1,0 +1,37 @@
+{
+  "python_parser.project::Module": [],
+  "python_parser.project::Project": [
+    "python_parser.project::Project/__post_init__",
+    "python_parser.project::Project/_parse_file",
+    "python_parser.project::Project/_python_files",
+    "python_parser.project::Project/iter_modules",
+    "python_parser.project::Project/parse"
+  ],
+  "python_parser.project::Project/__post_init__": [],
+  "python_parser.project::Project/_parse_file": [],
+  "python_parser.project::Project/_python_files": [],
+  "python_parser.project::Project/iter_modules": [],
+  "python_parser.project::Project/parse": [],
+  "python_parser.refs::ModuleRef": [
+    "python_parser.refs::ModuleRef/__str__"
+  ],
+  "python_parser.refs::ModuleRef/__str__": [],
+  "python_parser.relation::Relation": [
+    "python_parser.relation::Relation/__repr__",
+    "python_parser.relation::Relation/add_edge",
+    "python_parser.relation::Relation/add_node",
+    "python_parser.relation::Relation/dump",
+    "python_parser.relation::Relation/to_json"
+  ],
+  "python_parser.relation::Relation/__repr__": [],
+  "python_parser.relation::Relation/add_edge": [],
+  "python_parser.relation::Relation/add_node": [],
+  "python_parser.relation::Relation/dump": [],
+  "python_parser.relation::Relation/to_json": [],
+  "python_parser.syntax::PythonSyntax": [
+    "python_parser.syntax::PythonSyntax/__init__",
+    "python_parser.syntax::PythonSyntax/parse"
+  ],
+  "python_parser.syntax::PythonSyntax/__init__": [],
+  "python_parser.syntax::PythonSyntax/parse": []
+}

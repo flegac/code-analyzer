@@ -1,0 +1,105 @@
+import { Injectable, inject, signal } from '@angular/core';
+
+import { clusterForce } from '../core/forces/cluster-force';
+import { Fixers, sphericalConstraint } from '../core/forces/spherical-constraint-force';
+import type { GraphLink } from '../core/graph/graph.model';
+import { DEFAULT_PHYSICS_CONFIG, type PhysicsConfig } from '../core/visual-config';
+import { type DeepPartial, deepMerge } from '../core/util/deep-merge';
+import { ClusterService } from './cluster.service';
+import { GraphService } from './graph.service';
+import { VisualService } from './visual.service';
+
+const COOLDOWN_TICKS = 500;
+const ATTRACTION_CURVE_POWER = 4;
+const SIMULATED_FORCES = ['charge', 'link', 'spherical', 'cluster'] as const;
+
+/** The d3 force API accepts `null` to remove a force but its typings do not say so. */
+interface ForceApi {
+  d3Force(name: string): { strength(value: unknown): unknown } | undefined;
+  d3Force(name: string, force: unknown): unknown;
+}
+
+@Injectable({ providedIn: 'root' })
+export class PhysicsService {
+  private readonly graphs = inject(GraphService);
+  private readonly visual = inject(VisualService);
+  private readonly clusters = inject(ClusterService);
+
+  readonly config = signal<PhysicsConfig>(DEFAULT_PHYSICS_CONFIG);
+  private suspendedForces = new Map<string, unknown>();
+
+  patch(patch: DeepPartial<PhysicsConfig> | null | undefined): void {
+    this.config.update((config) => deepMerge(config, patch));
+  }
+
+  markStopped(): void {
+    this.patch({ isActive: false });
+  }
+
+  apply(): void {
+    const graph = this.graphs.graph;
+    const forces = graph as unknown as ForceApi;
+    const config = this.config();
+
+    graph.d3VelocityDecay(config.friction);
+
+    if (config.isActive) {
+      this.resumeForces(forces);
+      this.configureForces(forces, config);
+    } else {
+      this.suspendForces(forces);
+    }
+
+    for (const node of this.graphs.nodes()) node.fz = config.constraints.planar ? 0 : undefined;
+
+    graph.cooldownTicks(config.isActive ? COOLDOWN_TICKS : 0);
+    if (config.isActive) graph.d3ReheatSimulation();
+  }
+
+  private suspendForces(forces: ForceApi): void {
+    for (const name of SIMULATED_FORCES) {
+      const force = forces.d3Force(name);
+      if (force && (name === 'charge' || name === 'link')) this.suspendedForces.set(name, force);
+      forces.d3Force(name, null);
+    }
+  }
+
+  private resumeForces(forces: ForceApi): void {
+    for (const [name, force] of this.suspendedForces) forces.d3Force(name, force);
+    this.suspendedForces.clear();
+  }
+
+  private configureForces(forces: ForceApi, config: PhysicsConfig): void {
+    forces.d3Force('charge')?.strength(-Math.pow(10, 5 * config.repulsionFactor));
+
+    const attraction = Math.pow(config.attractionFactor, ATTRACTION_CURVE_POWER);
+    const { relationStrengthFactor } = config.link;
+    forces.d3Force('link')?.strength((link: GraphLink) => {
+      const share = link.label === 'relation' ? relationStrengthFactor : 1 - relationStrengthFactor;
+      return share * attraction;
+    });
+
+    forces.d3Force('cluster', clusterForce(() => this.clusters.collapseStrategy()));
+
+    if (config.constraints.spherical) {
+      const nodeCount = this.graphs.nodes().length;
+      const radius = Math.sqrt(nodeCount) * this.visual.expectedRadius();
+      forces.d3Force(
+        'spherical',
+        sphericalConstraint({
+          radii: regularIntervals(config.constraints.sphericalDepth, radius, 2 * radius),
+          power: config.repulsionFactor,
+          fixer: Fixers.hard,
+        }),
+      );
+    } else {
+      forces.d3Force('spherical', null);
+    }
+  }
+}
+
+function regularIntervals(count: number, from: number, to: number): number[] {
+  if (count <= 1) return [from];
+  const step = (to - from) / (count - 1);
+  return Array.from({ length: count }, (_, i) => from + i * step);
+}
