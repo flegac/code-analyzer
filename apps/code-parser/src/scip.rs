@@ -185,14 +185,15 @@ mod tests {
 
     #[test]
     fn finds_the_parsed_folder_inside_the_indexed_project() {
-        let prefix = project_prefix("file:///home/me/repo", Path::new("/home/me/repo/apps/tool"));
+        let project = std::env::current_dir().unwrap();
+        let slashed = project.to_string_lossy().replace('\\', "/");
+        let uri = if slashed.starts_with('/') { format!("file://{slashed}") } else { format!("file:///{slashed}") };
+
+        let prefix = project_prefix(&uri, &project.join("apps").join("tool"));
 
         assert_eq!(prefix, "apps/tool");
         assert_eq!(relative("apps/tool/src/lib.rs", &prefix), "src/lib.rs");
         assert_eq!(relative("other/lib.rs", &prefix), "other/lib.rs");
-        assert_eq!(
-            project_prefix("file:///home/me/repo", Path::new("/home/me/repo")),
-            ""
-        );
+        assert_eq!(project_prefix(&uri, &project), "");
     }
 }
