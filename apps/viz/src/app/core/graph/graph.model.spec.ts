@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { GraphFilter, reduceNodes } from './graph-filter';
-import { GraphModel } from './graph.model';
+import { GraphModel, linkKey } from './graph.model';
 
 describe('GraphModel', () => {
   it('collects nodes and links from an adjacency list', () => {
@@ -49,5 +49,19 @@ describe('reduceNodes', () => {
     const reduced = reduceNodes({ 'a.b.c': ['a.b.d', 'x.y'] }, (id) => id.split('.').slice(0, 2).join('.'));
 
     expect(reduced).toEqual({ 'a.b': ['x.y'], 'x.y': [] });
+  });
+});
+
+describe('GraphModel edge kinds', () => {
+  it('attaches the kind of each link', () => {
+    const model = new GraphModel('relation', { a: ['b'] }, new Map([[linkKey('a', 'b'), 'calls']]));
+
+    expect(model.links[0].kind).toBe('calls');
+  });
+
+  it('nests members of members in the hierarchy', () => {
+    const hierarchy = GraphModel.hierarchy(new GraphModel('relation', { 'm::outer/inner': [] }));
+
+    expect(hierarchy.adjacency['m::outer']).toEqual(['m::outer/inner']);
   });
 });

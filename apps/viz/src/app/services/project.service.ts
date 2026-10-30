@@ -3,10 +3,11 @@ import { DOCUMENT } from '@angular/common';
 import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
+import { fromLegacy, parseCodeGraph } from '../core/graph/code-graph';
 import type { AdjacencyGraph } from '../core/graph/graph.model';
 import { type FeatureMaps, type Preset, Project, type ProjectConfig } from '../core/graph/project';
 
-const PROJECTS_URL = 'projects';
+export const PROJECTS_URL = 'projects';
 
 export interface LoadedProject {
   project: Project;
@@ -23,13 +24,18 @@ export class ProjectService {
   private readonly http = inject(HttpClient);
   private readonly document = inject(DOCUMENT);
 
+  /** Project currently displayed. */
   readonly project = signal<Project | null>(null);
 
-  /** Loads the project named by the `?project=` query parameter, else the one declared in `projects/config.json`. */
-  async loadDefault(): Promise<LoadedProject> {
+  /** Name requested by the `?project=` query parameter, else the one declared in `projects/config.json`. */
+  async defaultName(): Promise<string> {
     const requested = new URLSearchParams(this.document.location.search).get('project');
     const name = requested ?? (await this.readJson<{ project: string }>(`${PROJECTS_URL}/config.json`))?.project;
     if (!name) throw new Error('No project requested and no default project configured');
+    return name;
+  }
+
+  loadNamed(name: string): Promise<LoadedProject> {
     return this.load(name, this.httpReader());
   }
 
@@ -43,12 +49,16 @@ export class ProjectService {
     const path = (file: string) => `${name}/${file}`;
 
     const config = (await reader.readJson<ProjectConfig>(path('config.json'))) ?? {};
-    const relation =
-      (await reader.readJson<AdjacencyGraph>(path(`${config.relation ?? 'relation'}.json`))) ?? {};
     const preset = await reader.readJson<Preset>(path(`presets/${config.preset ?? 'default'}.preset.json`));
-    const features = await reader.listFeatures(name, config.nodeValues);
 
-    return { project: new Project(name, relation, features, config), preset };
+    const document = await reader.readJson<unknown>(path(`${config.graph ?? 'graph'}.json`));
+    if (document !== null) return { project: new Project(name, parseCodeGraph(document), config), preset };
+
+    const relation = await reader.readJson<AdjacencyGraph>(path(`${config.relation ?? 'relation'}.json`));
+    if (relation === null) throw new Error(`Project "${name}" has neither graph.json nor ${config.relation ?? 'relation'}.json`);
+    const classes = await reader.readJson<AdjacencyGraph>(path('classes.json'));
+    const features = await reader.listFeatures(name, config.nodeValues);
+    return { project: new Project(name, fromLegacy({ name, relation, classes, features }), config), preset };
   }
 
   private readJson<T>(url: string): Promise<T | null> {

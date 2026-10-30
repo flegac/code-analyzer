@@ -1,10 +1,10 @@
 import { Injectable, signal } from '@angular/core';
 
-export type SidePanel = 'settings' | 'filter' | 'config';
+export type SidePanel = 'catalog' | 'settings' | 'filter' | 'config';
 
 @Injectable({ providedIn: 'root' })
 export class LayoutService {
-  readonly sidePanel = signal<SidePanel | null>('settings');
+  readonly sidePanel = signal<SidePanel | null>('catalog');
   readonly tableVisible = signal(false);
   readonly debugVisible = signal(false);
 

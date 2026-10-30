@@ -3,6 +3,7 @@ import chroma from 'chroma-js';
 
 import type { GraphNode } from '../core/graph/graph-node';
 import { type GraphLink, endpointId } from '../core/graph/graph.model';
+import { EDGE_COLORS } from '../core/render/edge-colors';
 import { DEFAULT_VISUAL_CONFIG, type VisualConfig } from '../core/visual-config';
 import { type DeepPartial, deepMerge } from '../core/util/deep-merge';
 import { GraphService } from './graph.service';
@@ -58,6 +59,7 @@ export class VisualService {
   linkColor(link: GraphLink): string {
     const { links } = this.config();
     if (link.label === 'hierarchy') return links.hierarchy.color;
+    if (link.kind && EDGE_COLORS[link.kind]) return EDGE_COLORS[link.kind];
 
     const source = this.graphs.findNode(endpointId(link.source));
     const target = this.graphs.findNode(endpointId(link.target));

@@ -38,6 +38,7 @@ export class KeyboardService {
     this.started = true;
 
     const onKeyDown = (event: KeyboardEvent) => {
+      if (isTyping(event.target)) return;
       const key = event.key.toLowerCase();
       if (!event.repeat) this.guarded(this.pressed.get(key));
       this.down.add(key);
@@ -69,4 +70,10 @@ export class KeyboardService {
       console.error('Key handler failed', error);
     }
   }
+}
+
+/** Keys typed in a form field are text, not shortcuts. */
+function isTyping(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
 }

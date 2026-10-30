@@ -1,10 +1,13 @@
+import { DOCUMENT } from '@angular/common';
 import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 
 import { GraphNode } from '../core/graph/graph-node';
 import { type GraphLink, type GraphModel, endpointId } from '../core/graph/graph.model';
 import { NodeMeshModel } from '../core/render/node-mesh';
+import { DEFAULT_PHYSICS_CONFIG, DEFAULT_VISUAL_CONFIG } from '../core/visual-config';
 import { startBillboardOrientation } from '../core/render/billboard';
 import { CameraService } from './camera.service';
+import { CatalogService } from './catalog.service';
 import { FilterService } from './filter.service';
 import { GraphService } from './graph.service';
 import { KeyboardService } from './keyboard.service';
@@ -12,6 +15,7 @@ import { LayoutService } from './layout.service';
 import { NodeAttributesService } from './node-attributes.service';
 import { PhysicsService } from './physics.service';
 import { type LoadedProject, ProjectService } from './project.service';
+import { type SavedTabState, TabsService } from './tabs.service';
 import { VisualService } from './visual.service';
 
 const asNode = (node: object) => node as GraphNode;
@@ -29,6 +33,14 @@ export class SceneService {
   private readonly camera = inject(CameraService);
   private readonly keyboard = inject(KeyboardService);
   private readonly layout = inject(LayoutService);
+  private readonly tabs = inject(TabsService);
+  private readonly catalog = inject(CatalogService);
+  private readonly document = inject(DOCUMENT);
+
+  /** Positions to restore on the next rebuild, after switching back to a tab. */
+  private pendingPositions: ReadonlyMap<string, { x: number; y: number; z: number }> | null = null;
+  /** False right after a project switch: nodes of the previous project must not lend their position. */
+  private keepPrevious = true;
 
   readonly error = signal<string | null>(null);
 
@@ -65,11 +77,46 @@ export class SceneService {
   }
 
   async openDefault(): Promise<void> {
-    await this.open(() => this.projects.loadDefault());
+    void this.catalog.refresh();
+    try {
+      await this.openProject(await this.projects.defaultName());
+    } catch (error) {
+      this.fail(error);
+    }
+  }
+
+  /** Shows a project of the catalogue, in its own tab (an already open tab is just activated). */
+  async openProject(id: string, title = this.catalog.find(id)?.name ?? id): Promise<void> {
+    this.tabs.ensure(id, title);
+    await this.show(id);
   }
 
   async openFolder(files: FileList): Promise<void> {
-    await this.open(() => this.projects.loadFolder(files));
+    try {
+      const loaded = await this.projects.loadFolder(files);
+      const id = `local:${loaded.project.name}`;
+      const tab = this.tabs.ensure(id, loaded.project.name);
+      tab.loaded = loaded;
+      tab.saved = undefined;
+      await this.show(id, true);
+    } catch (error) {
+      this.fail(error);
+    }
+  }
+
+  async activateTab(id: string): Promise<void> {
+    await this.show(id);
+  }
+
+  closeTab(id: string): void {
+    const next = this.tabs.close(id);
+    if (next) void this.show(next);
+    else if (this.tabs.activeId() === null) this.clear();
+  }
+
+  cycleTab(step: number): void {
+    const id = this.tabs.neighbour(step);
+    if (id) void this.show(id);
   }
 
   /** Re-applies filtering and layout on the current project. */
@@ -113,17 +160,76 @@ export class SceneService {
     this.applyVisuals();
   }
 
-  private async open(load: () => Promise<LoadedProject>): Promise<void> {
+  private async show(id: string, reload = false): Promise<void> {
+    const tab = this.tabs.find(id);
+    if (!tab) return;
+    if (this.tabs.activeId() === id) {
+      if (!reload) return;
+    } else {
+      this.leave();
+    }
+
+    let loaded: LoadedProject;
     try {
-      const { project, preset } = await load();
+      loaded = tab.loaded ?? (await this.projects.loadNamed(id));
+    } catch (error) {
+      this.tabs.close(id);
+      this.fail(error);
+      return;
+    }
+
+    tab.loaded = loaded;
+    this.tabs.activate(id);
+    this.apply(loaded, tab.saved);
+    this.syncUrl(id);
+  }
+
+  /** Remembers what the active tab looks like, to restore it when the user comes back. */
+  private leave(): void {
+    const tab = this.tabs.active();
+    if (!tab) return;
+    tab.saved = {
+      visual: this.visual.config(),
+      physics: this.physics.config(),
+      positions: new Map(this.graphs.nodes().map((node) => [node.id, { x: node.x, y: node.y, z: node.z }] as const)),
+    };
+  }
+
+  private apply({ project, preset }: LoadedProject, saved: SavedTabState | undefined): void {
+    if (saved) {
+      this.visual.config.set(saved.visual);
+      this.physics.config.set(saved.physics);
+    } else {
+      this.visual.config.set(DEFAULT_VISUAL_CONFIG);
+      this.physics.config.set(DEFAULT_PHYSICS_CONFIG);
       this.visual.patch(preset?.visuals);
       this.physics.patch(preset?.physics);
       this.visual.patch({ mesh: { size: null, color: null } });
-      this.error.set(null);
-      this.projects.project.set(project);
-    } catch (error) {
-      this.error.set(error instanceof Error ? error.message : String(error));
     }
+    this.pendingPositions = saved?.positions ?? null;
+    this.keepPrevious = false;
+    this.error.set(null);
+    this.projects.project.set(project);
+  }
+
+  private clear(): void {
+    this.projects.project.set(null);
+    if (this.graphs.ready()) this.graphs.setData([], []);
+  }
+
+  private fail(error: unknown): void {
+    this.error.set(error instanceof Error ? error.message : String(error));
+  }
+
+  private syncUrl(id: string): void {
+    if (id.startsWith('local:')) return;
+    const url = new URL(this.document.location.href);
+    url.searchParams.set('project', id);
+    this.document.defaultView?.history.replaceState(null, '', url);
+  }
+
+  private previousPosition(id: string): { x: number; y: number; z: number } | undefined {
+    return this.pendingPositions?.get(id) ?? (this.keepPrevious ? this.graphs.findNode(id) : undefined);
   }
 
   private rebuild(relation: GraphModel, hierarchy: GraphModel): void {
@@ -134,7 +240,7 @@ export class SceneService {
 
     const ids = new Set([...relation.nodes, ...hierarchy.nodes]);
     const nodes = [...ids].map((id) => {
-      const node = new GraphNode(id, this.graphs.findNode(id));
+      const node = new GraphNode(id, this.previousPosition(id));
       for (const label of project.labels) {
         const value = project.read(label, id);
         if (value !== null) node.write(label, value);
@@ -148,6 +254,8 @@ export class SceneService {
       target: endpointId(link.target),
     }));
     this.graphs.setData(nodes, links);
+    this.pendingPositions = null;
+    this.keepPrevious = true;
 
     this.attributes.updateMetrics(relation);
     this.attributes.updateNavigation();
@@ -183,6 +291,9 @@ export class SceneService {
         é: () => this.layout.toggleSidePanel('filter'),
         '"': () => this.layout.toggleSidePanel('settings'),
         "'": () => this.layout.toggleSidePanel('config'),
+        '(': () => this.layout.toggleSidePanel('catalog'),
+        pagedown: () => this.cycleTab(1),
+        pageup: () => this.cycleTab(-1),
       })
       .aroundFrame(
         () => undefined,

@@ -3,6 +3,9 @@
 @if (layout.sidePanel(); as panel) {
   <aside class="side-panel panel">
     @switch (panel) {
+      @case ('catalog') {
+        <cv-catalog-panel />
+      }
       @case ('settings') {
         <cv-settings-panel />
       }
@@ -17,16 +20,19 @@
 }
 
 <main class="view">
-  <cv-graph-canvas />
-  <cv-stats class="overlay stats panel" />
-  @if (layout.debugVisible()) {
-    <cv-renderer-debug class="overlay debug panel" />
-  }
-  <cv-navigation class="overlay navigation panel" />
-  @if (layout.tableVisible()) {
-    <cv-table-panel class="overlay table panel" />
-  }
-  @if (scene.error(); as error) {
-    <div class="overlay error panel">{{ error }}</div>
-  }
+  <cv-tab-bar class="tab-strip" />
+  <div class="stage">
+    <cv-graph-canvas />
+    <cv-stats class="overlay stats panel" />
+    @if (layout.debugVisible()) {
+      <cv-renderer-debug class="overlay debug panel" />
+    }
+    <cv-navigation class="overlay navigation panel" />
+    @if (layout.tableVisible()) {
+      <cv-table-panel class="overlay table panel" />
+    }
+    @if (scene.error(); as error) {
+      <div class="overlay error panel">{{ error }}</div>
+    }
+  </div>
 </main>

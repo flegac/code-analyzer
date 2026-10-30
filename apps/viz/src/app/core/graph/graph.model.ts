@@ -7,7 +7,11 @@ export interface GraphLink {
   source: string | GraphNode;
   target: string | GraphNode;
   label: LinkLabel;
+  /** Edge kind (`reads`, `calls`...) when the graph is typed. */
+  kind?: string;
 }
+
+export const linkKey = (source: string, target: string) => `${source}\u0000${target}`;
 
 export const endpointId = (end: string | { id: string }): string =>
   typeof end === 'string' ? end : end.id;
@@ -19,6 +23,7 @@ export class GraphModel {
   constructor(
     readonly label: LinkLabel,
     readonly adjacency: AdjacencyGraph,
+    kinds: ReadonlyMap<string, string> = new Map(),
   ) {
     const nodes = new Set<string>();
     const links: GraphLink[] = [];
@@ -26,7 +31,7 @@ export class GraphModel {
       nodes.add(source);
       for (const target of targets) {
         nodes.add(target);
-        links.push({ source, target, label });
+        links.push({ source, target, label, kind: kinds.get(linkKey(source, target)) });
       }
     }
     this.nodes = [...nodes];
@@ -53,11 +58,14 @@ export class GraphModel {
         link(parts.slice(0, i).join('.'), parts.slice(0, i + 1).join('.'));
       }
       if (suffix) {
-        const [className, method] = suffix.split('/');
         const base = parts.join('.');
-        const classId = `${base}::${className}`;
-        link(base, classId);
-        if (method) link(classId, `${classId}/${method}`);
+        let parent = base;
+        let path = `${base}::`;
+        suffix.split('/').forEach((segment, index) => {
+          path += index === 0 ? segment : `/${segment}`;
+          link(parent, path);
+          parent = path;
+        });
       }
     }
 
