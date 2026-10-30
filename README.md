@@ -23,9 +23,9 @@ and [uv](https://docs.astral.sh/uv/) for the legacy Python parser.
 just setup                  # install every app
 just parse                  # parse this repository into data/projects/code-analyzer
 just parse ../other-repo    # parse another folder (project named after the folder)
-just parse ../repo my-name --lang rust,python --exclude 'tests/**'
+just parse ../repo --name my-name --lang rust,python --exclude 'tests/**'
 just viz                    # serve the viewer on http://localhost:4200
-just open ../other-repo     # parse, then serve the viewer on it
+just open ../other-repo other   # parse under the name `other`, then serve the viewer on it
 just demo                   # parse this repository, then serve the viewer
 just graphs                 # list the graphs the viewer can show
 just check                  # lint and test every app
@@ -42,7 +42,7 @@ tick the edge and node kinds to display. Edges are coloured by kind; matches mad
 
 ```bash
 rust-analyzer scip .                      # or: scip-typescript index, scip-python index
-just parse . code-analyzer --scip index.scip
+just parse . --scip index.scip
 ```
 
 ## Project format
