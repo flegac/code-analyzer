@@ -327,6 +327,28 @@ mod tests {
     }
 
     #[test]
+    fn round_trips_through_json() {
+        let mut builder = GraphBuilder::default();
+        builder.add_node(node("a", NodeKind::Function));
+        builder.add_node(Node {
+            attrs: BTreeMap::from([
+                ("lines".to_owned(), AttrValue::Number(3)),
+                ("constant".to_owned(), AttrValue::Bool(true)),
+                ("from".to_owned(), AttrValue::Text("x".to_owned())),
+            ]),
+            origin: Origin::External,
+            ..node("b", NodeKind::Field)
+        });
+        builder.add_edge("a", "b", EdgeKind::Writes, Confidence::Heuristic);
+        let graph = builder.finish(meta());
+
+        let json = serde_json::to_string(&graph).unwrap();
+        let back: CodeGraph = serde_json::from_str(&json).unwrap();
+
+        assert_eq!(back, graph);
+    }
+
+    #[test]
     fn output_is_sorted_by_id() {
         let mut builder = GraphBuilder::default();
         builder.add_node(node("b", NodeKind::Module));
