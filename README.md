@@ -1,38 +1,60 @@
 # Code Analyzer
 
-Parses a code base into a dependency graph and explores it in 3D.
+Parses a code base into a graph of its **data** (fields, variables) and **transformations** (functions,
+methods) and explores it in 3D.
 
 | Path | Role |
 | --- | --- |
-| `apps/parser` | Python parser (tree-sitter / libcst) producing `relation.json`, `classes.json` and node data |
-| `apps/viz` | Angular 3D viewer of the generated graphs |
+| `apps/code-parser` | Rust executable: parses a folder (Python, TypeScript/JavaScript, Rust) into `graph.json` |
+| `apps/viz` | Angular 3D viewer: catalogue of graphs, one tab per open graph |
+| `apps/parser` | Legacy Python parser producing `relation.json` (still readable by the viewer) |
 | `apps/editor` | Electron + WebGL code editor (experimental) |
-| `data/projects` | Parsed projects, shared by the parser (output) and the viewer (input) |
+| `data/projects` | Parsed projects, shared by the parsers (output) and the viewer (input) |
+| `docs/graph-format.md` | The `code-graph/2` exchange format |
 
 ## Requirements
 
-[just](https://just.systems), [uv](https://docs.astral.sh/uv/) and [bun](https://bun.sh) (override with `just pm=npm ...`).
+[just](https://just.systems), [Rust](https://rustup.rs) (1.88+), [bun](https://bun.sh) (override with `just pm=npm ...`),
+and [uv](https://docs.astral.sh/uv/) for the legacy Python parser.
 
 ## Usage
 
 ```bash
-just setup              # install every app
-just parse              # parse this repository into data/projects/code-analyzer
-just viz                # serve the viewer on http://localhost:4200/?project=code-analyzer
-just demo               # parse, then serve
-just build              # build every app
-just check              # run the tests
-just parse my-app path/to/src   # parse another project
+just setup                  # install every app
+just parse                  # parse this repository into data/projects/code-analyzer
+just parse ../other-repo    # parse another folder (project named after the folder)
+just parse ../repo my-name --lang rust,python --exclude 'tests/**'
+just viz                    # serve the viewer on http://localhost:4200
+just open ../other-repo     # parse, then serve the viewer on it
+just demo                   # parse this repository, then serve the viewer
+just graphs                 # list the graphs the viewer can show
+just check                  # lint and test every app
+```
+
+The viewer starts on the **catalogue** (📚, key `(`): click a graph to open it in a tab. Tabs work like an
+editor's: click to switch, `×` or middle click to close, `PageUp`/`PageDown` to cycle. Each tab keeps its
+layout and settings. Reload the catalogue (🔄) after parsing another project while the viewer is running.
+
+In the **config panel** (🏷️, key `'`), pick a view (`dependencies`, `data-flow`, `calls`, `data-model`) or
+tick the edge and node kinds to display. Edges are coloured by kind; matches made by name only can be hidden.
+
+### More precise resolution with SCIP
+
+```bash
+rust-analyzer scip .                      # or: scip-typescript index, scip-python index
+just parse . code-analyzer --scip index.scip
 ```
 
 ## Project format
 
 A project lives in `data/projects/<name>/`:
 
-- `relation.json`: adjacency list of the graph to explore, `{ "a": ["b", "a.x"], "b": [] }`
-- `config.json`: `relation` (file to display), `preset`, `nodeValues` (data files to load) and `filter`
-- `nodes/<label>.<number|text>.json`: values attached to nodes (`number` drives node size, `text` the grouping)
-- `presets/<name>.preset.json`: physics and visual settings
+- `graph.json`: the graph, see [docs/graph-format.md](docs/graph-format.md) (generated, not committed)
+- `config.json`: optional, `preset`, `filter` (and `graph` to display another file than `graph.json`)
+- `presets/<name>.preset.json`: optional physics and visual settings
+
+Legacy projects (`relation.json`, `nodes/<label>.<number|text>.json`, `config.json` with `relation` and
+`nodeValues`) are converted in memory by the viewer. `just parse-py` still produces them.
 
 `filter` selects and excludes nodes before display:
 
