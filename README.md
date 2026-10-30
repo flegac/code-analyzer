@@ -6,6 +6,7 @@ methods) and explores it in 3D.
 | Path | Role |
 | --- | --- |
 | `apps/code-parser` | Rust executable: parses a folder (Python, TypeScript/JavaScript, Rust) into `graph.json` |
+| `apps/code-transform` | Rust executable: proposes a data-oriented regrouping of a parsed graph (`<name>-dop`) |
 | `apps/viz` | Angular 3D viewer: catalogue of graphs, one tab per open graph |
 | `apps/parser` | Legacy Python parser producing `relation.json` (still readable by the viewer) |
 | `apps/editor` | Electron + WebGL code editor (experimental) |
@@ -27,6 +28,7 @@ just parse ../repo --name my-name --lang rust,python --exclude 'tests/**'
 just viz                    # serve the viewer on http://localhost:4200
 just open ../other-repo other   # parse under the name `other`, then serve the viewer on it
 just demo                   # parse this repository, then serve the viewer
+just transform              # propose a data-oriented regrouping of code-analyzer as `code-analyzer-dop`
 just graphs                 # list the graphs the viewer can show
 just check                  # lint and test every app
 ```
@@ -37,6 +39,13 @@ layout and settings. Reload the catalogue (🔄) after parsing another project w
 
 In the **config panel** (🏷️, key `'`), pick a view (`dependencies`, `data-flow`, `calls`, `data-model`) or
 tick the edge and node kinds to display. Edges are coloured by kind; matches made by name only can be hidden.
+
+### Regrouping data (data-oriented design)
+
+`just transform <project>` reads `data/projects/<project>/graph.json` and writes a variant,
+`<project>-dop`, plus `transform.json` (metrics before/after, groups, data that moved). Data used by the
+same transformations ends up in the same proposed type, which also owns the transformations using it
+most. Open the variant in a tab next to the original to compare. See [apps/code-transform](apps/code-transform/README.md).
 
 ### More precise resolution with SCIP
 

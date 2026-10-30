@@ -4,31 +4,37 @@ pm := "bun"
 project := "code-analyzer"
 projects := "data/projects"
 parser_manifest := "apps/code-parser/Cargo.toml"
+transform_manifest := "apps/code-transform/Cargo.toml"
 
 [private]
 default:
     @just --list --unsorted
 
 # Install the dependencies of every app
-setup: code-parser-setup parser-setup viz-setup editor-setup
+setup: code-parser-setup code-transform-setup parser-setup viz-setup editor-setup
 
 # Build every app
-build: code-parser-build parser-build viz-build editor-build
+build: code-parser-build code-transform-build parser-build viz-build editor-build
 
 # Lint and test every app
-check: code-parser-lint code-parser-test parser-lint parser-test viz-check
+check: code-parser-lint code-parser-test code-transform-lint code-transform-test parser-lint parser-test viz-check
 
 # Format the Rust and Python sources
-fmt: code-parser-fmt
+fmt: code-parser-fmt code-transform-fmt
     uv run --project apps/parser ruff check --fix apps/parser
     uv run --project apps/parser black apps/parser
 
 # ---- the workflow: parse a code base, then explore it --------------------------------------------
 
-# Parse a code base into `data/projects/<name>` (name defaults to the folder name); extra flags go to the parser
+# Parse a code base into `data/projects/<name>`; the name is the folder name unless `--name <name>` is given
 [group('workflow')]
-parse root='.' name='' *flags:
-    cargo run --quiet --release --manifest-path {{ parser_manifest }} -- {{ root }} --name {{ if name == '' { file_name(absolute_path(root)) } else { name } }} --out {{ projects }} {{ flags }}
+parse root='.' *flags:
+    cargo run --quiet --release --manifest-path {{ parser_manifest }} -- {{ root }} --out {{ projects }} {{ flags }}
+
+# Propose a data-oriented regrouping of a parsed project, written as `<name>-dop` (flags: --resolution, --exact-only...)
+[group('workflow')]
+transform name=project *flags:
+    cargo run --quiet --release --manifest-path {{ transform_manifest }} -- {{ projects }}/{{ name }} --out {{ projects }} {{ flags }}
 
 # Serve the 3D viewer on http://localhost:4200 with `<name>` open (the catalogue lists every graph)
 [group('workflow')]
@@ -37,15 +43,17 @@ viz name=project:
     @echo Open http://localhost:4200/?project={{ name }}
     {{ pm }} run start
 
-# Parse a code base, then serve the viewer on it
+# Parse a code base under the given project name, then serve the viewer on it
 [group('workflow')]
-open root='.' name='':
-    {{ just_executable() }} parse {{ root }} {{ name }}
-    {{ just_executable() }} viz {{ if name == '' { file_name(absolute_path(root)) } else { name } }}
+open root name:
+    just parse {{ root }} --name {{ name }}
+    just viz {{ name }}
 
 # Parse this repository, then serve the viewer on it
 [group('workflow')]
-demo: (parse '.' project) (viz project)
+demo:
+    just parse . --name {{ project }}
+    just viz {{ project }}
 
 # List the graphs the viewer can show
 [group('workflow')]
@@ -74,6 +82,29 @@ code-parser-lint:
 [group('code-parser')]
 code-parser-fmt:
     cargo fmt --manifest-path {{ parser_manifest }}
+
+# ---- code-transform (Rust) ------------------------------------------------------------------------
+
+[group('code-transform')]
+code-transform-setup:
+    cargo fetch --manifest-path {{ transform_manifest }}
+
+[group('code-transform')]
+code-transform-build:
+    cargo build --release --manifest-path {{ transform_manifest }}
+
+[group('code-transform')]
+code-transform-test:
+    cargo test --manifest-path {{ transform_manifest }}
+
+[group('code-transform')]
+code-transform-lint:
+    cargo fmt --manifest-path {{ transform_manifest }} --check
+    cargo clippy --manifest-path {{ transform_manifest }} --all-targets -- -D warnings
+
+[group('code-transform')]
+code-transform-fmt:
+    cargo fmt --manifest-path {{ transform_manifest }}
 
 # ---- python-parser (legacy `relation.json` format) -------------------------------------------------
 
