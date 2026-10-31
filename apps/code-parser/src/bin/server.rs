@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use clap::Parser;
 
 use code_parser::server::{Settings, router};
@@ -28,9 +28,16 @@ async fn main() -> Result<()> {
         repo_root: std::env::current_dir().context("reading the working directory")?,
     };
 
-    let listener = tokio::net::TcpListener::bind((cli.host.as_str(), cli.port))
-        .await
-        .with_context(|| format!("listening on {}:{}", cli.host, cli.port))?;
+    let listener = match tokio::net::TcpListener::bind((cli.host.as_str(), cli.port)).await {
+        Ok(listener) => listener,
+        Err(error) if error.kind() == std::io::ErrorKind::AddrInUse => bail!(
+            "port {} is already in use, probably by another code-parser server (`just api` or `just viz` still running?): stop it or pass --port",
+            cli.port
+        ),
+        Err(error) => {
+            return Err(error).with_context(|| format!("listening on {}:{}", cli.host, cli.port));
+        }
+    };
     eprintln!(
         "code-parser server on http://{} (projects: {})",
         listener.local_addr()?,
