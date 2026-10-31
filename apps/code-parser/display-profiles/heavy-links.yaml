@@ -1,0 +1,6 @@
+name: Heavy links
+description: Brings the links forward - thicker with the number of uses, animated, over small nodes.
+visual:
+  mesh: { scaling: 0.3 }
+  text: { isVisible: false }
+  links: { widthByCount: true, width: 3, opacity: 0.6, particles: 2 }

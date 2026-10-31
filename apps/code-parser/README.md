@@ -43,7 +43,7 @@ The output is deterministic, so graphs diff well in git.
 machine and manages the catalogue of graphs in `data/projects`.
 
 ```bash
-just api                   # http://127.0.0.1:4201 (--port, --host, --data <folder>, --layouts <folder>)
+just api                   # http://127.0.0.1:4201 (--port, --host, --data <folder>, --layouts <folder>, --profiles <folder>)
 ```
 
 | Method | Path | Purpose |
@@ -56,6 +56,7 @@ just api                   # http://127.0.0.1:4201 (--port, --host, --data <fold
 | `GET` | `/api/layouts` | layouts of the viewer (`{id, name, description}`), by name |
 | `GET` `PUT` `DELETE` | `/api/layouts/{id}` | one layout as json; `PUT` stores a mapping with a `name` as yaml |
 | `GET` `PUT` | `/api/layouts/{id}/yaml` | the yaml text as written (comments kept); `PUT` takes the raw text and refuses invalid yaml |
+| same three | `/api/display-profiles`... | the display profiles of the viewer, kept the same way in `data/display-profiles` |
 | `GET` | `/api/live/{name}/files`, `/graph` | files of the live project, and its graph with the revision deltas are counted from |
 | `GET` | `/api/live/{name}/source/<path>` | text of a file as the server has it |
 | `GET` | `/api/live/{name}/cst/<path>?depth=` | the concrete syntax tree of a file, kept up to date (default depth 64, max 256) |

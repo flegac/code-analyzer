@@ -75,16 +75,23 @@ The viewer follows a workflow shown as a breadcrumb along the top of the page; e
    kept on, or leave it free to be shared among the spheres by connectivity. **By role** puts the data inside, the
    operations around it and the containers outside; the *Data oriented* layout does it with two spheres. The
    spheres themselves can be drawn (blue inside, orange outside) to see which one each node sits on.
-6. **Display** (`-`): how things look, whatever their position.
+6. **Display** (`-`): the catalogue of display profiles. A profile is a look of the graph (colours, shapes, sizes,
+   labels, links) kept as a yaml file by the server in `data/display-profiles` (option `--profiles`), like the
+   layouts. Click one to set the look to it. *Save the current look* stores it under a name. The folder starts with
+   *By type* (the default look), *By cluster*, *Data and operations* (data and operations drawn alike so their
+   clusters stand out), *Size by uses*, *Hubs* (size and colour by number of users), *Problems* (colour by loop,
+   too big, unused), *Centrality*, *Cycles*, *By file* and *Heavy links*. The ones built on the usage figures need
+   the *usage, hubs and problems* block of the relations. **✎ Edit** opens a popup with the precise settings
+   (**Settings** tab) and the yaml of the profile (**YAML** tab); **⚙ Customize** opens the settings alone.
    - *Types*: colour, shape (sphere, square, diamond, triangle, hexagon, ring) and size of each kind of object
      (package, module, class, interface, enum, field, variable, constant, function, method). Tick or untick
      "tell methods from functions", "fields from variables and constants", "classes, interfaces and enums apart"
      to draw them alike: with data and transformations merged, the view shows the clusters of **data** and the
      **transformations** around them. Nodes can also take the colour of their cluster instead of their type.
-   - *Nodes and labels*: size, texts, and where nodes crowd, only the labels that fit are drawn (containers and
-     well-connected nodes first, the selected node always) while each crowded area gets one label naming it: the
-     package its nodes share, or their main names, with the number of nodes it stands for. "Hide overlaps", "Area
-     labels" and the spacing can be changed; zooming in brings the hidden labels back.
+   - *Nodes and labels*: size by a metric or a number (uses, users...), colour by any attribute or metric (numbers
+     from green to red, texts one colour per value), texts, and where nodes crowd, only the labels that fit are drawn
+     (containers and well-connected nodes first, the selected node always) while each crowded area gets one label
+     naming it. "Hide overlaps", "Area labels" and the spacing can be changed; zooming in brings the hidden labels back.
    - *Links*: colour of the hierarchy and of the usage, width (optionally by number of uses), opacity, particles, metrics.
 7. **Editor** (`è`): click a node of the graph (a file, a class, a function...) to read its code in a text editor
    (CodeMirror: highlighting, line numbers of the file, undo). **Check** has the server's parser look for syntax

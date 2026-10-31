@@ -11,7 +11,7 @@ blocks:
   - type: usage-metrics
     params: { hubFanIn: 8, godMembers: 25, unused: false }
 visual:
-  mesh: { size: fanIn, color: group }
+  mesh: { size: fanIn }
   links: { widthByCount: true }
 physics:
   layout: radial

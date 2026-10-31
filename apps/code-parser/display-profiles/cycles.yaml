@@ -1,0 +1,5 @@
+name: Cycles
+description: Size and colour follow the number of cycles a node takes part in.
+visual:
+  mesh: { size: cycles, color: cycles, scaling: 0.6 }
+  links: { metrics: cycles }

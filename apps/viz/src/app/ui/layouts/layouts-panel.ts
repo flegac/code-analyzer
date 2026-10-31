@@ -1,13 +1,14 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
 import { LayoutCatalogService } from '../../services/layout-catalog.service';
-import { LayoutDialog } from './layout-dialog';
+import { Dialog } from '../dialog/dialog';
+import { YamlPane } from '../yaml/yaml-pane';
 
 /** Stage 2 of the workflow: the catalogue of layouts, each one a configuration of the view stored as yaml. */
 @Component({
   selector: 'cv-layouts-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [LayoutDialog],
+  imports: [Dialog, YamlPane],
   styles: `
     .layout-entry {
       display: flex;
@@ -79,7 +80,11 @@ import { LayoutDialog } from './layout-dialog';
       <p [class]="message.kind">{{ message.text }}</p>
     }
 
-    <cv-layout-dialog [(open)]="editing" />
+    @if (editing() && layouts.selected() !== null) {
+      <cv-dialog title="Layout" (closed)="editing.set(false)">
+        <cv-yaml-pane [source]="layouts" />
+      </cv-dialog>
+    }
   `,
 })
 export class LayoutsPanel {

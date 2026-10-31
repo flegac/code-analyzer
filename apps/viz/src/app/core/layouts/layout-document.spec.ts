@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createBlock } from '../pipeline/registry';
 import { DEFAULT_LIBRARIES } from '../pipeline/libraries';
 import { DEFAULT_PHYSICS_CONFIG, DEFAULT_VISUAL_CONFIG } from '../visual-config';
-import { applyLayout, captureLayout, layoutId } from './layout-document';
+import { applyLayout, captureLayout } from './layout-document';
 
 describe('applyLayout', () => {
   it('builds the blocks and resets the settings it does not mention', () => {
@@ -60,11 +60,5 @@ describe('captureLayout', () => {
   it('writes nothing for the settings left at their defaults', () => {
     const layout = captureLayout('Plain', '', { blocks: [], libraries: DEFAULT_LIBRARIES, visual: DEFAULT_VISUAL_CONFIG, physics: DEFAULT_PHYSICS_CONFIG });
     expect(layout).toEqual({ name: 'Plain', blocks: [] });
-  });
-});
-
-describe('layoutId', () => {
-  it('makes a file name of words', () => {
-    expect(layoutId('  Données & Fonctions! ')).toBe('donnees-fonctions');
   });
 });

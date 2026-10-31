@@ -10,7 +10,7 @@ blocks:
   - type: with-attribute
     params: { attribute: problem, value: "" }
 visual:
-  mesh: { size: fanIn, color: group }
+  mesh: { size: fanIn, color: problem }
 physics:
   layout: force
   constraints: { spherical: false }

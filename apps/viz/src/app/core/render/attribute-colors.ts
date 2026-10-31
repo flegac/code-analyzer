@@ -1,0 +1,29 @@
+import chroma from 'chroma-js';
+
+/** Green (low) to red (high): the values of a number, from fine to worrying. */
+const HEAT = ['#2ecc71', '#f1c40f', '#e74c3c'];
+
+/**
+ * One colour per value, `null` where a node has no value: numbers are spread from green to red between
+ * the smallest and the largest, anything else gets a colour per distinct value.
+ */
+export function colorsByValue(values: readonly unknown[]): (string | null)[] {
+  const present = values.filter((value) => value !== null && value !== undefined);
+  if (present.length > 0 && present.every((value) => typeof value === 'number')) return heat(values);
+  return categories(values, present);
+}
+
+function heat(values: readonly unknown[]): (string | null)[] {
+  const numbers = values.filter((value): value is number => typeof value === 'number');
+  const low = Math.min(...numbers);
+  const high = Math.max(...numbers);
+  const scale = chroma.scale(HEAT).mode('lab').domain([low, high > low ? high : low + 1]);
+  return values.map((value) => (typeof value === 'number' ? scale(value).hex() : null));
+}
+
+function categories(values: readonly unknown[], present: readonly unknown[]): (string | null)[] {
+  const distinct = [...new Set(present.map(String))].sort();
+  const palette = chroma.scale('Paired').mode('lch').colors(Math.max(distinct.length, 1));
+  const colorOf = new Map(distinct.map((value, index) => [value, palette[index]]));
+  return values.map((value) => (value === null || value === undefined ? null : (colorOf.get(String(value)) ?? null)));
+}

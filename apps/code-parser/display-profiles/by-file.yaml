@@ -1,0 +1,4 @@
+name: By file
+description: One colour per source file, to see how the code is spread over the files.
+visual:
+  mesh: { color: file }

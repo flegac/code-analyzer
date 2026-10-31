@@ -13,7 +13,7 @@ blocks:
   - type: usage-metrics
     params: { hubFanIn: 8, godMembers: 25, unused: true }
 visual:
-  mesh: { size: uses, color: group }
+  mesh: { size: uses }
   links: { widthByCount: true }
 physics:
   layout: force

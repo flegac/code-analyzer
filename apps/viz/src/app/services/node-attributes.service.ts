@@ -4,6 +4,7 @@ import chroma from 'chroma-js';
 import { endpointId } from '../core/graph/graph.model';
 import type { GraphModel } from '../core/graph/graph.model';
 import type { NodeKind } from '../core/graph/code-graph';
+import { colorsByValue } from '../core/render/attribute-colors';
 import { styleOf } from '../core/render/node-style';
 import { ClosenessCentrality } from '../core/metrics/closeness-centrality';
 import { CycleCounter } from '../core/metrics/cycle-counter';
@@ -42,14 +43,19 @@ export class NodeAttributesService {
     }
   }
 
-  /** Shape of every node, and its color unless the colors come from the clusters. */
+  /** Shape of every node, and its color: from an attribute when one is chosen, else from the type or the cluster. */
   updateColor(): void {
-    const { types } = this.visual.config();
+    const { types, mesh } = this.visual.config();
     const nodes = this.graphs.nodes();
     for (const node of nodes) {
       const style = styleOf(types, node.read<NodeKind>('kind') ?? 'symbol');
       node.write('shape', style.shape);
-      if (types.colorBy === 'type') node.write('color', style.color);
+      if (types.colorBy === 'type' || mesh.color !== null) node.write('color', style.color);
+    }
+    if (mesh.color !== null) {
+      const colors = colorsByValue(nodes.map((node) => node.read(mesh.color)));
+      nodes.forEach((node, index) => node.write('color', colors[index] ?? FALLBACK_COLOR));
+      return;
     }
     if (types.colorBy === 'type') return;
 

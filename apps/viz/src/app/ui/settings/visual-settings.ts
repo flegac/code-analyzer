@@ -23,6 +23,7 @@ const METRICS: readonly MetricName[] = ['centrality', 'cycles'];
       <cv-slider label="Scale" [min]="0.1" [max]="1" [value]="config().mesh.scaling" (valueChange)="update({ mesh: { scaling: $event } })" />
     </div>
     <cv-select label="Radius" emptyLabel="(constant)" [options]="radiusOptions()" [value]="config().mesh.size" (valueChange)="update({ mesh: { size: $event } })" />
+    <cv-select label="Color by" emptyLabel="(type or cluster)" [options]="colorOptions()" [value]="config().mesh.color" (valueChange)="update({ mesh: { color: $event } })" />
 
     <div class="row">
       <cv-check label="Texts" [checked]="config().text.isVisible" (checkedChange)="update({ text: { isVisible: $event } })" />
@@ -62,6 +63,7 @@ export class VisualSettings {
   protected readonly config = this.visual.config;
   protected readonly metrics = METRICS;
   protected readonly radiusOptions = computed(() => [...METRICS, ...(this.pipeline.output()?.numerics ?? [])]);
+  protected readonly colorOptions = computed(() => [...METRICS, ...(this.pipeline.output()?.labels ?? [])]);
 
   /** Only changes the configuration: the render service works out what to redraw. */
   protected update(patch: DeepPartial<VisualConfig>): void {

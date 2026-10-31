@@ -11,7 +11,7 @@ blocks:
   - type: communities
     params: { resolution: 1 }
 visual:
-  mesh: { size: null, color: group }
+  mesh: { size: null }
 physics:
   layout: force
   constraints: { spherical: false }

@@ -10,7 +10,7 @@ blocks:
   - type: min-edge-count
     params: { minCount: 1 }
 visual:
-  mesh: { size: uses, color: group }
+  mesh: { size: uses }
   links: { widthByCount: true }
 physics:
   layout: force

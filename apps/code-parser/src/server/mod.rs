@@ -4,9 +4,9 @@ mod api;
 pub mod browse;
 pub mod catalog;
 pub mod jobs;
-pub mod layouts;
 pub mod live;
 mod ws;
+pub mod yaml_store;
 
 use std::path::PathBuf;
 
@@ -18,6 +18,8 @@ pub struct Settings {
     pub data_dir: PathBuf,
     /// Folder holding one yaml file per layout (a saved configuration of the view).
     pub layouts_dir: PathBuf,
+    /// Folder holding one yaml file per display profile (a saved look of the nodes, links and labels).
+    pub profiles_dir: PathBuf,
     /// Base of the relative folders given to `/api/parse`.
     pub repo_root: PathBuf,
 }

@@ -30,12 +30,6 @@ export interface LayoutDocument {
   physics?: DeepPartial<PhysicsConfig>;
 }
 
-export interface LayoutSummary {
-  id: string;
-  name: string;
-  description?: string;
-}
-
 /** What a layout sets on the view. */
 export interface AppliedLayout {
   blocks: Block[];
@@ -82,13 +76,3 @@ export function captureLayout(name: string, description: string, state: LayoutSt
 }
 
 const withKey = <K extends string, V>(key: K, value: V | undefined) => (value === undefined ? {} : ({ [key]: value } as Record<K, V>));
-
-/** File name of a layout: lower-case words joined by dashes. */
-export function layoutId(name: string): string {
-  return name
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}

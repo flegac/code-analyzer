@@ -9,7 +9,7 @@ blocks:
       kinds: [extends, implements, type_of]
       exactOnly: false
 visual:
-  mesh: { size: null, color: group }
+  mesh: { size: null }
 physics:
   layout: tree-up
   constraints: { spherical: false }

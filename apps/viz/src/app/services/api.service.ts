@@ -4,7 +4,9 @@ import { type Observable, firstValueFrom } from 'rxjs';
 
 import type { CatalogEntry } from '../core/catalog/catalog';
 import type { ProjectConfig } from '../core/graph/project';
-import type { LayoutDocument, LayoutSummary } from '../core/layouts/layout-document';
+import type { DisplayProfile } from '../core/display/display-profile';
+import type { LayoutDocument } from '../core/layouts/layout-document';
+import type { CatalogSummary } from '../core/util/catalog-entry';
 
 export interface ParseRequest {
   root: string;
@@ -69,12 +71,52 @@ export interface NodeReplacement {
   node: NodeSource | null;
 }
 
+/** A catalogue of yaml files kept by the server (layouts, display profiles). */
+export class YamlApi<T> {
+  constructor(
+    private readonly http: HttpClient,
+    private readonly base: string,
+  ) {}
+
+  list(): Promise<CatalogSummary[]> {
+    return firstValueFrom(this.http.get<CatalogSummary[]>(this.base));
+  }
+
+  get(id: string): Promise<T> {
+    return firstValueFrom(this.http.get<T>(this.url(id)));
+  }
+
+  yaml(id: string): Promise<string> {
+    return firstValueFrom(this.http.get(`${this.url(id)}/yaml`, { responseType: 'text' }));
+  }
+
+  save(id: string, document: T): Promise<T> {
+    return firstValueFrom(this.http.put<T>(this.url(id), document));
+  }
+
+  /** Saves the yaml text as it is (comments kept); refused (400) when it is not a valid document. */
+  async saveYaml(id: string, text: string): Promise<void> {
+    await firstValueFrom(this.http.put(`${this.url(id)}/yaml`, text, { responseType: 'text' }));
+  }
+
+  async remove(id: string): Promise<void> {
+    await firstValueFrom(this.http.delete(this.url(id), { responseType: 'text' }));
+  }
+
+  private url(id: string): string {
+    return `${this.base}/${encodeURIComponent(id)}`;
+  }
+}
+
 const projectUrl = (name: string) => `api/projects/${encodeURIComponent(name)}`;
 
 /** The REST API of the code-parser server: the viewer reads and writes the catalogue only through it. */
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private readonly http = inject(HttpClient);
+
+  readonly layouts = new YamlApi<LayoutDocument>(this.http, 'api/layouts');
+  readonly displayProfiles = new YamlApi<DisplayProfile>(this.http, 'api/display-profiles');
 
   projects(): Promise<CatalogEntry[]> {
     return firstValueFrom(this.http.get<CatalogEntry[]>('api/projects'));
@@ -125,31 +167,6 @@ export class ApiService {
 
   job(id: string): Promise<ParseJob> {
     return firstValueFrom(this.http.get<ParseJob>(`api/jobs/${id}`));
-  }
-
-  layouts(): Promise<LayoutSummary[]> {
-    return firstValueFrom(this.http.get<LayoutSummary[]>('api/layouts'));
-  }
-
-  layout(id: string): Promise<LayoutDocument> {
-    return firstValueFrom(this.http.get<LayoutDocument>(`api/layouts/${encodeURIComponent(id)}`));
-  }
-
-  layoutYaml(id: string): Promise<string> {
-    return firstValueFrom(this.http.get(`api/layouts/${encodeURIComponent(id)}/yaml`, { responseType: 'text' }));
-  }
-
-  saveLayout(id: string, layout: LayoutDocument): Promise<LayoutDocument> {
-    return firstValueFrom(this.http.put<LayoutDocument>(`api/layouts/${encodeURIComponent(id)}`, layout));
-  }
-
-  /** Saves the yaml text as it is (comments kept); refused (400) when it is not a valid layout. */
-  async saveLayoutYaml(id: string, text: string): Promise<void> {
-    await firstValueFrom(this.http.put(`api/layouts/${encodeURIComponent(id)}/yaml`, text, { responseType: 'text' }));
-  }
-
-  deleteLayout(id: string): Promise<void> {
-    return firstValueFrom(this.http.delete<void>(`api/layouts/${encodeURIComponent(id)}`));
   }
 
   private orNull<T>(request: Observable<T>): Promise<T | null> {

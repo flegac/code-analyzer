@@ -50,7 +50,7 @@ export interface VisualConfig {
 
 export const DEFAULT_VISUAL_CONFIG: VisualConfig = {
   types: DEFAULT_TYPES,
-  mesh: { isVisible: true, scaling: 0.5, size: null, color: 'group' },
+  mesh: { isVisible: true, scaling: 0.5, size: null, color: null },
   text: {
     isVisible: true,
     scaling: 0.5,

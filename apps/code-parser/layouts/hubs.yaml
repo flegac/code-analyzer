@@ -10,7 +10,7 @@ blocks:
   - type: with-attribute
     params: { attribute: hub, value: hub }
 visual:
-  mesh: { size: fanIn, color: group }
+  mesh: { size: fanIn, color: fanIn }
   links: { widthByCount: true }
 physics:
   layout: force

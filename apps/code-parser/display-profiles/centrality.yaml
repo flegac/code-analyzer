@@ -1,0 +1,4 @@
+name: Centrality
+description: Size and colour follow how central a node is in the graph, from green (peripheral) to red (central).
+visual:
+  mesh: { size: centrality, color: centrality, scaling: 0.6 }

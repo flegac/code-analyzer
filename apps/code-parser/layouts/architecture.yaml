@@ -8,7 +8,7 @@ blocks:
   - type: contract
     params: { by: module }
 visual:
-  mesh: { size: null, color: group }
+  mesh: { size: null }
   links: { widthByCount: true }
 physics:
   layout: layers

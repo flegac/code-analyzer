@@ -10,7 +10,7 @@ blocks:
   - type: contract
     params: { by: cluster }
 visual:
-  mesh: { size: null, color: group }
+  mesh: { size: null }
   links: { widthByCount: true }
 physics:
   layout: force

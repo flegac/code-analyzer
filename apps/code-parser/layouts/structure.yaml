@@ -5,7 +5,7 @@ blocks:
     params:
       kinds: [package, module, class, interface, enum, function, method, field, constant, variable]
 visual:
-  mesh: { size: null, color: group }
+  mesh: { size: null }
 physics:
   layout: tree-down
   constraints: { spherical: false }

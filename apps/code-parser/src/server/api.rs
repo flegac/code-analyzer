@@ -15,16 +15,15 @@ use super::Settings;
 use super::browse::{self, Listing, Place};
 use super::catalog::{self, CatalogEntry, CatalogError};
 use super::jobs::{Job, Jobs, ParseRequest, StartError};
-use super::layouts::{LayoutError, LayoutStore, LayoutSummary};
 use super::live::{Live, LiveError, LiveProject};
 use super::ws;
+use super::yaml_store::{LAYOUT_SEEDS, PROFILE_SEEDS, YamlError, YamlStore, YamlSummary};
 use crate::incremental::{
     Change, CstNode, Diagnostic, FileInfo, NodeSource, TextEdit, WorkspaceError,
 };
 
 pub(super) struct Shared {
     pub(super) live: Live,
-    layouts: LayoutStore,
     data_dir: PathBuf,
     repo_root: PathBuf,
     jobs: Jobs,
@@ -70,8 +69,10 @@ impl From<StartError> for ApiError {
 type ApiResult<T> = Result<T, ApiError>;
 
 pub fn router(settings: Settings) -> Router {
-    let layouts =
-        LayoutStore::open(&settings.layouts_dir).expect("the layouts folder cannot be created");
+    let layouts = YamlStore::open(&settings.layouts_dir, LAYOUT_SEEDS)
+        .expect("the layouts folder cannot be created");
+    let profiles = YamlStore::open(&settings.profiles_dir, PROFILE_SEEDS)
+        .expect("the display profiles folder cannot be created");
     let live = Live::new(settings.data_dir.clone());
     let state = Arc::new(Shared {
         jobs: Jobs::new(
@@ -80,7 +81,6 @@ pub fn router(settings: Settings) -> Router {
             live.clone(),
         ),
         live,
-        layouts,
         data_dir: settings.data_dir,
         repo_root: settings.repo_root,
     });
@@ -111,23 +111,16 @@ pub fn router(settings: Settings) -> Router {
             "/api/live/{name}/files/{*path}",
             patch(live_edit).put(live_replace).post(live_create),
         )
-        .route("/api/layouts", get(list_layouts))
-        .route(
-            "/api/layouts/{id}",
-            get(get_layout).put(put_layout).delete(delete_layout),
-        )
-        .route(
-            "/api/layouts/{id}/yaml",
-            get(get_layout_yaml).put(put_layout_yaml),
-        )
         .route("/api/browse", get(browse_folder))
         .route("/api/places", get(places))
         .route("/api/parse", post(parse))
         .route("/api/jobs", get(list_jobs))
         .route("/api/jobs/{id}", get(get_job))
         .route("/api/projects/{name}/files/{*path}", get(project_file))
-        .layer(middleware::from_fn(local_hosts_only))
         .with_state(state)
+        .nest_service("/api/layouts", yaml_routes(layouts))
+        .nest_service("/api/display-profiles", yaml_routes(profiles))
+        .layer(middleware::from_fn(local_hosts_only))
 }
 
 /// Only local clients: a page served under another name (DNS rebinding) is refused.
@@ -201,9 +194,9 @@ async fn index() -> Json<Value> {
             "PATCH|PUT|POST /api/live/{name}/files/{path}",
             "GET|PUT /api/live/{name}/node?id=",
             "POST /api/live/{name}/check",
-            "GET /api/layouts",
-            "GET|PUT|DELETE /api/layouts/{id}",
-            "GET|PUT /api/layouts/{id}/yaml",
+            "GET /api/layouts, /api/display-profiles",
+            "GET|PUT|DELETE /api/layouts/{id}, /api/display-profiles/{id}",
+            "GET|PUT /api/layouts/{id}/yaml, /api/display-profiles/{id}/yaml",
             "GET /api/browse?path=",
             "GET /api/places",
             "POST /api/parse",
@@ -496,60 +489,64 @@ async fn live_create(
     Ok((StatusCode::CREATED, Json(change)))
 }
 
-impl From<LayoutError> for ApiError {
-    fn from(error: LayoutError) -> Self {
+impl From<YamlError> for ApiError {
+    fn from(error: YamlError) -> Self {
         let status = match error {
-            LayoutError::InvalidName(_) | LayoutError::Invalid(_) => StatusCode::BAD_REQUEST,
-            LayoutError::NotFound(_) => StatusCode::NOT_FOUND,
-            LayoutError::Io(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            YamlError::InvalidName(_) | YamlError::Invalid(_) => StatusCode::BAD_REQUEST,
+            YamlError::NotFound(_) => StatusCode::NOT_FOUND,
+            YamlError::Io(_) => StatusCode::INTERNAL_SERVER_ERROR,
         };
         Self::new(status, error.to_string())
     }
 }
 
-async fn list_layouts(State(state): State<AppState>) -> Json<Vec<LayoutSummary>> {
-    let layouts = state.layouts.clone();
-    Json(blocking(move || layouts.list()).await)
+/// The routes of one catalogue of yaml files, mounted under its own prefix.
+fn yaml_routes(store: YamlStore) -> Router {
+    Router::new()
+        .route("/", get(list_entries))
+        .route("/{id}", get(get_entry).put(put_entry).delete(delete_entry))
+        .route("/{id}/yaml", get(get_entry_yaml).put(put_entry_yaml))
+        .with_state(store)
 }
 
-/// A layout as a json document.
-async fn get_layout(
-    State(state): State<AppState>,
+async fn list_entries(State(store): State<YamlStore>) -> Json<Vec<YamlSummary>> {
+    Json(blocking(move || store.list()).await)
+}
+
+/// An entry as a json document.
+async fn get_entry(
+    State(store): State<YamlStore>,
     UrlPath(id): UrlPath<String>,
 ) -> ApiResult<Json<Value>> {
-    let layouts = state.layouts.clone();
-    Ok(Json(blocking(move || layouts.read(&id)).await?))
+    Ok(Json(blocking(move || store.read(&id)).await?))
 }
 
-/// Saves a layout given as a json document.
-async fn put_layout(
-    State(state): State<AppState>,
+/// Saves an entry given as a json document.
+async fn put_entry(
+    State(store): State<YamlStore>,
     UrlPath(id): UrlPath<String>,
     Json(document): Json<Value>,
 ) -> ApiResult<Json<Value>> {
-    let layouts = state.layouts.clone();
-    blocking(move || layouts.write(&id, &document).map(|()| document))
+    blocking(move || store.write(&id, &document).map(|()| document))
         .await
         .map(Json)
         .map_err(ApiError::from)
 }
 
-async fn delete_layout(
-    State(state): State<AppState>,
+async fn delete_entry(
+    State(store): State<YamlStore>,
     UrlPath(id): UrlPath<String>,
 ) -> ApiResult<StatusCode> {
-    let layouts = state.layouts.clone();
-    blocking(move || layouts.delete(&id)).await?;
+    blocking(move || store.delete(&id)).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// The yaml file of a layout, as written.
-async fn get_layout_yaml(
-    State(state): State<AppState>,
+/// The yaml file of an entry, as written.
+async fn get_entry_yaml(
+    State(store): State<YamlStore>,
     UrlPath(id): UrlPath<String>,
 ) -> ApiResult<Response> {
-    let layouts = state.layouts.clone();
-    let text = blocking(move || layouts.read_text(&id)).await?;
+    let text = blocking(move || store.read_text(&id)).await?;
     Ok((
         [
             (header::CONTENT_TYPE, "text/yaml; charset=utf-8"),
@@ -560,14 +557,13 @@ async fn get_layout_yaml(
         .into_response())
 }
 
-/// Saves the yaml text of a layout as it is.
-async fn put_layout_yaml(
-    State(state): State<AppState>,
+/// Saves the yaml text of an entry as it is.
+async fn put_entry_yaml(
+    State(store): State<YamlStore>,
     UrlPath(id): UrlPath<String>,
     text: String,
 ) -> ApiResult<StatusCode> {
-    let layouts = state.layouts.clone();
-    blocking(move || layouts.write_text(&id, &text)).await?;
+    blocking(move || store.write_text(&id, &text)).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -665,6 +661,7 @@ mod tests {
         let app = router(Settings {
             data_dir: root.join("projects"),
             layouts_dir: root.join("layouts"),
+            profiles_dir: root.join("display-profiles"),
             repo_root: root.clone(),
         });
         Workspace {
@@ -844,6 +841,30 @@ mod tests {
         assert_eq!(invalid.0, StatusCode::BAD_REQUEST);
         assert_eq!(deleted.0, StatusCode::NO_CONTENT);
         assert_eq!(gone.0, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn serves_the_shipped_display_profiles() {
+        let space = workspace();
+
+        let (status, listed) = call(&space.app, Method::GET, "/api/display-profiles", None).await;
+        let (_, profile) = call(
+            &space.app,
+            Method::GET,
+            "/api/display-profiles/by-cluster",
+            None,
+        )
+        .await;
+
+        assert_eq!(status, StatusCode::OK);
+        assert!(
+            listed
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|entry| entry["id"] == "by-cluster")
+        );
+        assert_eq!(profile["visual"]["types"]["colorBy"], "group");
     }
 
     #[tokio::test]
