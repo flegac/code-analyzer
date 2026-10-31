@@ -12,6 +12,8 @@ import { VisualService } from './visual.service';
 const TICK_MS = 120;
 /** A label under this height on screen cannot be read: the area labels speak for it. */
 const MIN_READABLE_PX = 7;
+/** Area labels are a little taller than the labels of the nodes they stand for. */
+const AREA_LABEL_FACTOR = 1.4;
 /** Offscreen margin kept, so labels do not pop in at the border. */
 const SCREEN_MARGIN = 1.05;
 
@@ -106,6 +108,7 @@ export class LabelService {
     const selected = this.graphs.selected();
     const projected = new THREE.Vector3();
     const candidates: LabelCandidate[] = [];
+    const sizes: number[] = [];
 
     for (const node of this.graphs.nodes()) {
       const size = node.meshes?.labelSize();
@@ -117,29 +120,39 @@ export class LabelService {
 
       const pixel = worldPerPixel(distance);
       const labelHeight = size.height / pixel;
+      sizes.push(size.height);
       candidates.push(candidateOf(node, {
         x: (projected.x * 0.5 + 0.5) * width,
         y: (-projected.y * 0.5 + 0.5) * height,
         width: size.width / pixel,
         height: labelHeight,
         legible: labelHeight >= MIN_READABLE_PX,
+        pxPerWorld: 1 / pixel,
         pinned: node === selected,
       }));
     }
 
+    const areaWorldHeight = AREA_LABEL_FACTOR * median(sizes);
     const { shown, areas } = layoutLabels(candidates, {
       ...DEFAULT_LAYOUT_OPTIONS,
       spacing: text.labelSpacing,
-      areaLabels: text.areaLabels,
+      areaLabels: text.areaLabels && areaWorldHeight > 0,
+      areaWorldHeight,
     });
     for (const node of this.graphs.nodes()) node.meshes?.setLabelVisible(shown.has(node.id));
-    layer.update(areas, camera, worldPerPixel);
+    layer.update(areas, camera, areaWorldHeight);
   }
+}
+
+function median(values: readonly number[]): number {
+  if (values.length === 0) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)];
 }
 
 function candidateOf(
   node: GraphNode,
-  screen: Pick<LabelCandidate, 'x' | 'y' | 'width' | 'height' | 'legible' | 'pinned'>,
+  screen: Pick<LabelCandidate, 'x' | 'y' | 'width' | 'height' | 'legible' | 'pinned' | 'pxPerWorld'>,
 ): LabelCandidate {
   const kind = node.read<NodeKind>('kind') ?? 'symbol';
   const degree = node.readList('relation.in').length + node.readList('relation.out').length;

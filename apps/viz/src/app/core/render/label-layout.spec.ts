@@ -14,6 +14,7 @@ const label = (id: string, x: number, y: number, extra: Partial<LabelCandidate> 
   world: { x, y, z: 0 },
   pinned: false,
   legible: true,
+  pxPerWorld: 1,
   ...extra,
 });
 
@@ -83,6 +84,18 @@ describe('layoutLabels', () => {
     const { areas } = layoutLabels([...crowd('a', 100), ...crowd('b', 900)]);
 
     expect(areas.map((area) => area.text).sort()).toEqual(['a.x.core › m2 · m3 · m4 (3)', 'b.x.core › m2 · m3 · m4 (3)']);
+  });
+
+  it('draws area labels smaller as they get farther, and not at all when too small', () => {
+    const crowd = (pxPerWorld: number) =>
+      ['a', 'b', 'c', 'd'].map((name, i) => label(`app.${name}`, 400 + i, 300, { priority: 9 - i, pxPerWorld }));
+
+    const near = layoutLabels(crowd(1)).areas[0];
+    const far = layoutLabels(crowd(0.5)).areas[0];
+
+    expect(near.height).toBe(22);
+    expect(far.height).toBe(11);
+    expect(layoutLabels(crowd(0.1)).areas).toEqual([]);
   });
 
   it('can do without area labels', () => {

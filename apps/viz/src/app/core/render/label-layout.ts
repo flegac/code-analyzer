@@ -31,6 +31,8 @@ export interface LabelCandidate {
   pinned: boolean;
   /** Too small to be read: left to the area labels. */
   legible: boolean;
+  /** Pixels one unit of the scene spans at the node: shrinks as the node gets farther. */
+  pxPerWorld: number;
 }
 
 export interface AreaLabel {
@@ -41,6 +43,8 @@ export interface AreaLabel {
   y: number;
   /** Where the label stands in the scene: the centre of the hidden nodes. */
   world: WorldPoint;
+  /** Height of the label on screen, in pixels. */
+  height: number;
   /** Pixels the label is moved down (negative: up) to stay clear of the other labels. */
   dy: number;
 }
@@ -53,18 +57,28 @@ export interface LabelLayoutOptions {
   areaCell: number;
   /** Hidden nodes a zone needs to get an area label. */
   minArea: number;
-  /** Size of an area label: pixels per character, and height. */
-  areaCharWidth: number;
-  areaHeight: number;
+  /** Height of an area label in the scene, so that it shrinks with the distance like the node labels. */
+  areaWorldHeight: number;
+  /** Area labels smaller than this on screen are not drawn. */
+  minAreaPx: number;
 }
+
+/** Font size and padding of the pill an area label is drawn on, in pixels of its texture. */
+export const AREA_FONT_PX = 14;
+export const AREA_PADDING_PX = 6;
+export const AREA_CHAR_EM = 0.55;
+
+/** Width of an area label of `height` pixels, from its text. */
+export const areaWidth = (text: string, height: number): number =>
+  (height * (text.length * AREA_CHAR_EM * AREA_FONT_PX + 2 * AREA_PADDING_PX)) / (AREA_FONT_PX + 2 * AREA_PADDING_PX);
 
 export const DEFAULT_LAYOUT_OPTIONS: LabelLayoutOptions = {
   spacing: 1,
   areaLabels: true,
   areaCell: 170,
   minArea: 3,
-  areaCharWidth: 7.5,
-  areaHeight: 22,
+  areaWorldHeight: 22,
+  minAreaPx: 6,
 };
 
 export interface LabelLayout {
@@ -166,14 +180,17 @@ function areaLabels(
     const x = mean(members.map((member) => member.x));
     const y = mean(members.map((member) => member.y));
     const text = `${names[position]} (${members.length})`;
+    const height = options.areaWorldHeight * mean(members.map((member) => member.pxPerWorld));
+    if (height < options.minAreaPx) continue;
     const margin = MARGIN * options.spacing;
-    const width = text.length * options.areaCharWidth;
-    const free = AREA_SHIFTS.map((shift) => shift * (options.areaHeight + 2 * margin)).find(
-      (dy) => !index.collides(around(x, y + dy, width, options.areaHeight, margin)),
+    const width = areaWidth(text, height);
+    const free = AREA_SHIFTS.map((shift) => shift * (height + 2 * margin)).find(
+      (dy) => !index.collides(around(x, y + dy, width, height, margin)),
     );
     if (free === undefined) continue;
-    index.add(around(x, y + free, width, options.areaHeight, margin));
+    index.add(around(x, y + free, width, height, margin));
     areas.push({
+      height,
       dy: free,
       text,
       members: members.length,

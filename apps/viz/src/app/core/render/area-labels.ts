@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 
-import type { AreaLabel } from './label-layout';
+import { AREA_FONT_PX, AREA_PADDING_PX, type AreaLabel } from './label-layout';
 
-const FONT_PX = 14;
-const PADDING_PX = 6;
+const FONT_PX = AREA_FONT_PX;
+const PADDING_PX = AREA_PADDING_PX;
 const RENDER_ORDER = 1000;
 
 interface CachedText {
@@ -11,15 +11,15 @@ interface CachedText {
   texture: THREE.CanvasTexture;
 }
 
-/** Sprites naming the crowded areas of the graph; they keep the same size on screen whatever the distance. */
+/** Sprites naming the crowded areas of the graph. */
 export class AreaLabelLayer {
   readonly group = new THREE.Group();
   private readonly textures = new Map<string, CachedText>();
   private readonly shown: THREE.Sprite[] = [];
   private readonly free: THREE.Sprite[] = [];
 
-  /** Places one sprite per label; `pixel(distance)` gives the world size of one screen pixel at that distance. */
-  update(areas: readonly AreaLabel[], camera: THREE.Camera, pixel: (distance: number) => number): void {
+  /** Places one sprite per label, `worldHeight` tall in the scene: farther labels look smaller, like the node labels. */
+  update(areas: readonly AreaLabel[], camera: THREE.Camera, worldHeight: number): void {
     for (const sprite of this.shown) {
       sprite.visible = false;
       this.free.push(sprite);
@@ -37,10 +37,9 @@ export class AreaLabelLayer {
       material.needsUpdate = true;
 
       const position = new THREE.Vector3(area.world.x, area.world.y, area.world.z);
-      const scale = pixel(camera.position.distanceTo(position));
-      sprite.position.copy(position).addScaledVector(up, -area.dy * scale);
-      const height = (FONT_PX + 2 * PADDING_PX) * scale;
-      sprite.scale.set(aspect * height, height, 1);
+      const worldPerPixel = worldHeight / area.height;
+      sprite.position.copy(position).addScaledVector(up, -area.dy * worldPerPixel);
+      sprite.scale.set(aspect * worldHeight, worldHeight, 1);
       sprite.visible = true;
       this.shown.push(sprite);
     }
@@ -48,7 +47,7 @@ export class AreaLabelLayer {
   }
 
   clear(): void {
-    this.update([], new THREE.PerspectiveCamera(), () => 1);
+    this.update([], new THREE.PerspectiveCamera(), 1);
   }
 
   dispose(): void {
