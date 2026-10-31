@@ -35,7 +35,10 @@ just check                  # lint and test every app
 
 The viewer follows a three-stage workflow, in the side panel (or keys `(`, `é`, `"`):
 
-1. **Catalogue** (📚): click a graph to open it in a tab. Tabs work like an editor's: click to switch, `×` or
+1. **Catalogue** (📚): click a graph to open it in a tab. **＋ Analyze a code base** adds an entry: give a
+   folder (absolute, or relative to the repository), a name, the languages and globs to skip. The parser runs
+   through a small helper started by `just viz` (127.0.0.1:4201, local only, it also serves `data/projects` live
+   so new analyses show up at once); analysing a name again replaces its graph. Tabs work like an editor's: click to switch, `×` or
    middle click to close, `PageUp`/`PageDown` to cycle. Each tab keeps its pipeline, layout and settings.
 2. **Pipeline** (🧪): the blocks applied, in order, to the graph of the tab. Each block can be switched off,
    moved, edited and shows the size of the graph it outputs. Start from one of the views the parser proposes
@@ -46,10 +49,12 @@ The viewer follows a three-stage workflow, in the side panel (or keys `(`, `é`,
      type, kind, file or cluster);
    - *transformations*: regroup data (the data-oriented regrouping of `code-transform`, run in the browser).
    Nodes can still be unticked by hand ("Pick nodes by hand").
-3. **Display** (🎨): the layout algorithm (force-directed, trees in 4 directions, radial, layers in depth), its
+3. **Display** (🎨): **↺ Reset render** puts the settings back as when the graph was opened (its preset, else the
+   defaults), lays the graph out again from scratch and fits the camera. Then the layout algorithm (force-directed, trees in 4 directions, radial, layers in depth), its
    parameters, and the existing physics, colours, sizes and clustering settings.
 
-Links are coloured by kind. A new graph starts with the filters of its first view and a depth collapse of 4.
+Changing a setting redraws only what it affects: link styles, colours, sizes, the node meshes (text, visibility)
+or the simulation, once per batch of changes. Links are coloured by kind. A new graph starts with the filters of its first view and a depth collapse of 4.
 
 ### Regrouping data (data-oriented design)
 
