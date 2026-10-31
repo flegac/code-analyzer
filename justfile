@@ -31,7 +31,7 @@ fmt: code-parser-fmt code-transform-fmt
 parse root='.' *flags:
     cargo run --quiet --release --manifest-path {{ parser_manifest }} -- {{ root }} --out {{ projects }} {{ flags }}
 
-# Propose a data-oriented regrouping of a parsed project, written as `<name>-dop` (flags: --resolution, --exact-only...)
+# Propose a data-oriented regrouping of a parsed project, written as `<name>-dop` (flags: --resolution, --min-similarity, --include-heuristic...)
 [group('workflow')]
 transform name=project *flags:
     cargo run --quiet --release --manifest-path {{ transform_manifest }} -- {{ projects }}/{{ name }} --out {{ projects }} {{ flags }}

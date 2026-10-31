@@ -33,19 +33,31 @@ just graphs                 # list the graphs the viewer can show
 just check                  # lint and test every app
 ```
 
-The viewer starts on the **catalogue** (📚, key `(`): click a graph to open it in a tab. Tabs work like an
-editor's: click to switch, `×` or middle click to close, `PageUp`/`PageDown` to cycle. Each tab keeps its
-layout and settings. Reload the catalogue (🔄) after parsing another project while the viewer is running.
+The viewer follows a three-stage workflow, in the side panel (or keys `(`, `é`, `"`):
 
-In the **config panel** (🏷️, key `'`), pick a view (`dependencies`, `data-flow`, `calls`, `data-model`) or
-tick the edge and node kinds to display. Edges are coloured by kind; matches made by name only can be hidden.
+1. **Catalogue** (📚): click a graph to open it in a tab. Tabs work like an editor's: click to switch, `×` or
+   middle click to close, `PageUp`/`PageDown` to cycle. Each tab keeps its pipeline, layout and settings.
+2. **Pipeline** (🧪): the blocks applied, in order, to the graph of the tab. Each block can be switched off,
+   moved, edited and shows the size of the graph it outputs. Start from one of the views the parser proposes
+   (`dependencies`, `data-flow`, `calls`, `data-model`) and add blocks:
+   - *filters*: node kinds, edge kinds (and exact links only), select by name (`a.b.*`, `*.c`, `@group`), hide
+     external code, minimum degree, minimum link weight, neighbourhood of a node, collapse by depth;
+   - *clustering*: detect communities (Louvain, stored in the `cluster` attribute), collapse groups (by module,
+     type, kind, file or cluster);
+   - *transformations*: regroup data (the data-oriented regrouping of `code-transform`, run in the browser).
+   Nodes can still be unticked by hand ("Pick nodes by hand").
+3. **Display** (🎨): the layout algorithm (force-directed, trees in 4 directions, radial, layers in depth), its
+   parameters, and the existing physics, colours, sizes and clustering settings.
+
+Links are coloured by kind. A new graph starts with the filters of its first view and a depth collapse of 4.
 
 ### Regrouping data (data-oriented design)
 
 `just transform <project>` reads `data/projects/<project>/graph.json` and writes a variant,
 `<project>-dop`, plus `transform.json` (metrics before/after, groups, data that moved). Data used by the
 same transformations ends up in the same proposed type, which also owns the transformations using it
-most. Open the variant in a tab next to the original to compare. See [apps/code-transform](apps/code-transform/README.md).
+most. Open the variant in a tab next to the original to compare. The viewer also runs the same algorithm as
+the *Regroup data* pipeline block, without leaving the browser. See [apps/code-transform](apps/code-transform/README.md).
 
 ### More precise resolution with SCIP
 
