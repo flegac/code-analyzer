@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { FilterService } from '../../services/filter.service';
-import { ProjectService } from '../../services/project.service';
+import { PipelineService } from '../../services/pipeline.service';
 
 type Row = Record<string, unknown>;
 
@@ -35,15 +35,15 @@ type Row = Record<string, unknown>;
   `,
 })
 export class TablePanel {
-  private readonly projects = inject(ProjectService);
+  private readonly pipeline = inject(PipelineService);
   private readonly filter = inject(FilterService);
 
   protected readonly sort = signal({ column: 'module', ascending: true });
 
-  protected readonly columns = computed(() => ['module', ...(this.projects.project()?.labels ?? [])]);
+  protected readonly columns = computed(() => ['module', ...(this.pipeline.output()?.labels ?? [])]);
 
   protected readonly rows = computed<Row[]>(() => {
-    const project = this.projects.project();
+    const project = this.pipeline.output();
     const ids = this.filter.relation()?.nodes ?? [];
     const rows: Row[] = ids.map((id) => ({
       module: id,

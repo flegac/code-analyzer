@@ -14,6 +14,7 @@ import { KeyboardService } from './keyboard.service';
 import { LayoutService } from './layout.service';
 import { NodeAttributesService } from './node-attributes.service';
 import { PhysicsService } from './physics.service';
+import { PipelineService } from './pipeline.service';
 import { type LoadedProject, ProjectService } from './project.service';
 import { type SavedTabState, TabsService } from './tabs.service';
 import { VisualService } from './visual.service';
@@ -34,6 +35,7 @@ export class SceneService {
   private readonly keyboard = inject(KeyboardService);
   private readonly layout = inject(LayoutService);
   private readonly tabs = inject(TabsService);
+  private readonly pipeline = inject(PipelineService);
   private readonly catalog = inject(CatalogService);
   private readonly document = inject(DOCUMENT);
 
@@ -189,6 +191,7 @@ export class SceneService {
     const tab = this.tabs.active();
     if (!tab) return;
     tab.saved = {
+      blocks: this.pipeline.blocks(),
       visual: this.visual.config(),
       physics: this.physics.config(),
       positions: new Map(this.graphs.nodes().map((node) => [node.id, { x: node.x, y: node.y, z: node.z }] as const)),
@@ -209,6 +212,8 @@ export class SceneService {
     this.pendingPositions = saved?.positions ?? null;
     this.keepPrevious = false;
     this.error.set(null);
+    if (saved) this.pipeline.blocks.set(saved.blocks);
+    else this.pipeline.reset(project);
     this.projects.project.set(project);
   }
 
@@ -233,7 +238,7 @@ export class SceneService {
   }
 
   private rebuild(relation: GraphModel, hierarchy: GraphModel): void {
-    const project = this.projects.project();
+    const project = this.pipeline.output();
     if (!project) return;
 
     this.graphs.select(null);
@@ -288,10 +293,9 @@ export class SceneService {
         c: () => this.camera.alignFrontToAxis('z'),
         ' ': () => this.camera.zoomToFit(),
         '&': () => this.layout.toggleTable(),
-        é: () => this.layout.toggleSidePanel('filter'),
-        '"': () => this.layout.toggleSidePanel('settings'),
-        "'": () => this.layout.toggleSidePanel('config'),
         '(': () => this.layout.toggleSidePanel('catalog'),
+        é: () => this.layout.toggleSidePanel('pipeline'),
+        '"': () => this.layout.toggleSidePanel('display'),
         pagedown: () => this.cycleTab(1),
         pageup: () => this.cycleTab(-1),
       })

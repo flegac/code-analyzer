@@ -1,21 +1,8 @@
 <cv-toolbox class="toolbox" />
 
-@if (layout.sidePanel(); as panel) {
+@if (layout.sidePanel()) {
   <aside class="side-panel panel">
-    @switch (panel) {
-      @case ('catalog') {
-        <cv-catalog-panel />
-      }
-      @case ('settings') {
-        <cv-settings-panel />
-      }
-      @case ('filter') {
-        <cv-filter-panel />
-      }
-      @case ('config') {
-        <cv-config-panel />
-      }
-    }
+    <cv-workflow-panel />
   </aside>
 }
 

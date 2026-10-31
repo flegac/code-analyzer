@@ -13,9 +13,8 @@ import { SceneService } from '../../services/scene.service';
     <button type="button" title="Refresh graph data" (click)="scene.refresh()">🔄</button>
     <button type="button" title="Node tabular data (&)" [class.active]="layout.tableVisible()" (click)="layout.toggleTable()">📊</button>
     <hr />
-    <button type="button" title="Filter panel (é)" [class.active]="layout.sidePanel() === 'filter'" (click)="layout.toggleSidePanel('filter')">🔍</button>
-    <button type="button" title="Settings panel (&quot;)" [class.active]="layout.sidePanel() === 'settings'" (click)="layout.toggleSidePanel('settings')">⚙️</button>
-    <button type="button" title="Config panel (')" [class.active]="layout.sidePanel() === 'config'" (click)="layout.toggleSidePanel('config')">🏷️</button>
+    <button type="button" title="Pipeline (é)" [class.active]="layout.sidePanel() === 'pipeline'" (click)="layout.toggleSidePanel('pipeline')">🧪</button>
+    <button type="button" title="Display (&quot;)" [class.active]="layout.sidePanel() === 'display'" (click)="layout.toggleSidePanel('display')">🎨</button>
     <hr />
     <button type="button" title="GL renderer panel" [class.active]="layout.debugVisible()" (click)="layout.toggleDebug()">🐞</button>
   `,

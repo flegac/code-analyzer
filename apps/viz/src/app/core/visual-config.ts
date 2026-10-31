@@ -62,8 +62,26 @@ export const DEFAULT_VISUAL_CONFIG: VisualConfig = {
   },
 };
 
+/** How the graph is laid out: free force simulation, or one of the hierarchical (DAG) layouts. */
+export type LayoutAlgorithm = 'force' | 'tree-down' | 'tree-up' | 'tree-right' | 'tree-left' | 'radial' | 'layers';
+
+export type DagMode = 'td' | 'bu' | 'lr' | 'rl' | 'radialout' | 'zout';
+
+export const LAYOUT_OPTIONS: readonly { value: LayoutAlgorithm; label: string; dagMode: DagMode | null }[] = [
+  { value: 'force', label: 'Force-directed', dagMode: null },
+  { value: 'tree-down', label: 'Tree, top-down', dagMode: 'td' },
+  { value: 'tree-up', label: 'Tree, bottom-up', dagMode: 'bu' },
+  { value: 'tree-right', label: 'Tree, left to right', dagMode: 'lr' },
+  { value: 'tree-left', label: 'Tree, right to left', dagMode: 'rl' },
+  { value: 'radial', label: 'Radial tree', dagMode: 'radialout' },
+  { value: 'layers', label: 'Layers in depth', dagMode: 'zout' },
+];
+
 export interface PhysicsConfig {
   isActive: boolean;
+  layout: LayoutAlgorithm;
+  /** Distance between the levels of a hierarchical layout. */
+  levelDistance: number;
   friction: number;
   constraints: {
     planar: boolean;
@@ -79,6 +97,8 @@ export interface PhysicsConfig {
 
 export const DEFAULT_PHYSICS_CONFIG: PhysicsConfig = {
   isActive: true,
+  layout: 'force',
+  levelDistance: 120,
   friction: 0.25,
   constraints: { planar: false, spherical: false, sphericalDepth: 1 },
   repulsionFactor: 0.5,

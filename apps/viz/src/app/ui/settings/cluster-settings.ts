@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
-import { ProjectService } from '../../services/project.service';
+import { PipelineService } from '../../services/pipeline.service';
 import { ClusterService } from '../../services/cluster.service';
 import { SceneService } from '../../services/scene.service';
 import { SelectField } from '../fields/select-field';
@@ -21,9 +21,9 @@ import { SliderField } from '../fields/slider-field';
 export class ClusterSettings {
   private readonly clusters = inject(ClusterService);
   private readonly scene = inject(SceneService);
-  private readonly projects = inject(ProjectService);
+  private readonly pipeline = inject(PipelineService);
 
-  protected readonly categories = computed(() => this.projects.project()?.categories ?? []);
+  protected readonly categories = computed(() => this.pipeline.output()?.categories ?? []);
   protected readonly attribute = signal<string | null>(null);
   protected readonly colorDepth = signal(3);
   protected readonly colorClusters = signal(5);

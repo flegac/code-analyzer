@@ -40,7 +40,7 @@ export class Project {
   constructor(
     readonly name: string,
     readonly graph: CodeGraph,
-    config: ProjectConfig = {},
+    private readonly config: ProjectConfig = {},
   ) {
     this.features = featuresOf(graph);
     const labelsOf = (type: string) =>
@@ -53,6 +53,11 @@ export class Project {
     this.categories = labelsOf('text');
     this.labels = [...this.categories, ...this.numerics];
     this.filters = config.filter ?? {};
+  }
+
+  /** The same project showing another graph, typically the output of a pipeline. */
+  derive(graph: CodeGraph): Project {
+    return new Project(this.name, graph, this.config);
   }
 
   /** What is displayed until the user picks other kinds. */

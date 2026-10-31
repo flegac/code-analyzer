@@ -3,7 +3,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { clusterForce } from '../core/forces/cluster-force';
 import { Fixers, sphericalConstraint } from '../core/forces/spherical-constraint-force';
 import type { GraphLink } from '../core/graph/graph.model';
-import { DEFAULT_PHYSICS_CONFIG, type PhysicsConfig } from '../core/visual-config';
+import { DEFAULT_PHYSICS_CONFIG, LAYOUT_OPTIONS, type PhysicsConfig } from '../core/visual-config';
 import { type DeepPartial, deepMerge } from '../core/util/deep-merge';
 import { ClusterService } from './cluster.service';
 import { GraphService } from './graph.service';
@@ -42,6 +42,14 @@ export class PhysicsService {
     const config = this.config();
 
     graph.d3VelocityDecay(config.friction);
+
+    const dagMode = LAYOUT_OPTIONS.find((option) => option.value === config.layout)?.dagMode ?? null;
+    graph
+      // null switches the hierarchical layout off, which the typings do not say
+      .dagMode(dagMode as never)
+      .dagLevelDistance(config.levelDistance)
+      // a hierarchical layout of a graph with cycles still draws, the back links just ignore the levels
+      .onDagError(() => undefined);
 
     if (config.isActive) {
       this.resumeForces(forces);

@@ -4,7 +4,7 @@ import type { MetricName } from '../../core/metrics/node-metrics';
 import { type DeepPartial } from '../../core/util/deep-merge';
 import { throttle } from '../../core/util/throttle';
 import type { VisualConfig } from '../../core/visual-config';
-import { ProjectService } from '../../services/project.service';
+import { PipelineService } from '../../services/pipeline.service';
 import { SceneService } from '../../services/scene.service';
 import { VisualService } from '../../services/visual.service';
 import { CheckField } from '../fields/check-field';
@@ -54,11 +54,11 @@ const REDRAW_THROTTLE_MS = 100;
 export class VisualSettings {
   private readonly visual = inject(VisualService);
   private readonly scene = inject(SceneService);
-  private readonly projects = inject(ProjectService);
+  private readonly pipeline = inject(PipelineService);
 
   protected readonly config = this.visual.config;
   protected readonly metrics = METRICS;
-  protected readonly radiusOptions = computed(() => [...METRICS, ...(this.projects.project()?.numerics ?? [])]);
+  protected readonly radiusOptions = computed(() => [...METRICS, ...(this.pipeline.output()?.numerics ?? [])]);
 
   private readonly redraw = throttle(() => this.scene.applyVisuals(), REDRAW_THROTTLE_MS);
   private readonly resize = throttle(() => this.scene.resizeNodes(), REDRAW_THROTTLE_MS);
