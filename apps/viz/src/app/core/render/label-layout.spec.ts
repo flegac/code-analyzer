@@ -45,7 +45,7 @@ describe('layoutLabels', () => {
     expect(shown.size).toBe(0);
     expect(areas).toHaveLength(1);
     expect(areas[0].members).toBe(3);
-    expect(areas[0].text).toBe('pkg.mod (3)');
+    expect(areas[0].text).toBe('mod (3)');
   });
 
   it('sums a crowded zone up by its common package, clear of the label that stays', () => {
@@ -55,7 +55,7 @@ describe('layoutLabels', () => {
 
     expect(shown.size).toBe(1);
     expect(areas).toHaveLength(1);
-    expect(areas[0].text).toBe('ui.catalog (4)');
+    expect(areas[0].text).toBe('catalog › b · c · d… (4)');
     expect(areas[0].dy).not.toBe(0);
   });
 
@@ -76,6 +76,15 @@ describe('layoutLabels', () => {
     expect(layoutLabels(few).areas).toEqual([]);
   });
 
+  it('tells apart two areas ending the same way by giving more of their package', () => {
+    const crowd = (root: string, x: number) =>
+      ['m1', 'm2', 'm3', 'm4'].map((name, i) => label(`${root}.x.core.${name}`, x + i, 300, { priority: 10 - i }));
+
+    const { areas } = layoutLabels([...crowd('a', 100), ...crowd('b', 900)]);
+
+    expect(areas.map((area) => area.text).sort()).toEqual(['a.x.core › m2 · m3 · m4 (3)', 'b.x.core › m2 · m3 · m4 (3)']);
+  });
+
   it('can do without area labels', () => {
     const crowd = ['a', 'b', 'c', 'd'].map((name, i) => label(`app.${name}`, 400 + i, 300));
 
@@ -86,8 +95,15 @@ describe('layoutLabels', () => {
 describe('describeArea', () => {
   const at = (path: string) => label(path, 0, 0, { path });
 
-  it('keeps the last two segments of the package the nodes share', () => {
-    expect(describeArea([at('apps.viz.ui.catalog.a'), at('apps.viz.ui.catalog.b')])).toBe('ui.catalog');
+  it('keeps the end of the package the nodes share, then the branches they spread over', () => {
+    expect(describeArea([at('apps.viz.ui.catalog.a'), at('apps.viz.ui.catalog.b')])).toBe('ui.catalog › a · b');
+  });
+
+  it('leaves out the package every visible label shares', () => {
+    const members = ['a', 'b'].map((name) => at(`apps.viz.src.app.ui.catalog.${name}`));
+
+    expect(describeArea(members, ['apps', 'viz', 'src', 'app'])).toBe('ui.catalog › a · b');
+    expect(describeArea(members, ['apps', 'viz', 'src', 'app', 'ui', 'catalog'])).toBe('catalog › a · b');
   });
 
   it('uses the module itself when the nodes are its members', () => {

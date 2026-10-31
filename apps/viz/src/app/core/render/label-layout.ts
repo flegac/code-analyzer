@@ -141,10 +141,16 @@ export function layoutLabels(candidates: readonly LabelCandidate[], options: Lab
     }
   }
 
-  return { shown, areas: options.areaLabels ? areaLabels(hidden, index, options) : [] };
+  const global = commonPrefix(candidates.map((candidate) => segmentsOf(candidate.path)));
+  return { shown, areas: options.areaLabels ? areaLabels(hidden, global, index, options) : [] };
 }
 
-function areaLabels(hidden: readonly LabelCandidate[], index: RectIndex, options: LabelLayoutOptions): AreaLabel[] {
+function areaLabels(
+  hidden: readonly LabelCandidate[],
+  global: readonly string[],
+  index: RectIndex,
+  options: LabelLayoutOptions,
+): AreaLabel[] {
   const zones = new Map<string, LabelCandidate[]>();
   for (const candidate of hidden) {
     const key = `${Math.floor(candidate.x / options.areaCell)}:${Math.floor(candidate.y / options.areaCell)}`;
@@ -155,10 +161,11 @@ function areaLabels(hidden: readonly LabelCandidate[], index: RectIndex, options
 
   const areas: AreaLabel[] = [];
   const crowded = [...zones.values()].filter((zone) => zone.length >= options.minArea).sort((a, b) => b.length - a.length);
-  for (const members of crowded) {
+  const names = nameAreas(crowded, global);
+  for (const [position, members] of crowded.entries()) {
     const x = mean(members.map((member) => member.x));
     const y = mean(members.map((member) => member.y));
-    const text = `${describeArea(members)} (${members.length})`;
+    const text = `${names[position]} (${members.length})`;
     const margin = MARGIN * options.spacing;
     const width = text.length * options.areaCharWidth;
     const free = AREA_SHIFTS.map((shift) => shift * (options.areaHeight + 2 * margin)).find(
@@ -182,16 +189,58 @@ function areaLabels(hidden: readonly LabelCandidate[], index: RectIndex, options
   return areas;
 }
 
-/** The package the nodes share, else their most important names. */
-export function describeArea(members: readonly LabelCandidate[]): string {
-  const prefix = commonPrefix(members.map((member) => member.path.split('.').filter(Boolean)));
-  if (prefix.length > 0) return prefix.slice(-MAX_PREFIX_SEGMENTS).join('.');
+const segmentsOf = (path: string): string[] => path.split('.').filter(Boolean);
 
-  const names = [...members]
-    .sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id))
-    .map((member) => member.name)
-    .filter((name, position, all) => all.indexOf(name) === position);
-  return names.slice(0, LISTED_NAMES).join(' · ');
+const MAX_HEAD_DEPTH = 8;
+const LISTED_BRANCHES = 3;
+
+/**
+ * Names every area. The package all the visible labels share says nothing, so it is left out; when
+ * two areas end up with the same name, the one with more of its package is kept for both.
+ */
+function nameAreas(areas: readonly (readonly LabelCandidate[])[], global: readonly string[]): string[] {
+  const depths = areas.map(() => 2);
+  let names = areas.map((members, position) => describeArea(members, global, depths[position]));
+  for (let round = MAX_HEAD_DEPTH; round > 0; round--) {
+    const clashing = names.flatMap((name, position) => (names.indexOf(name) !== names.lastIndexOf(name) ? [position] : []));
+    if (clashing.length === 0) break;
+    for (const position of clashing) depths[position] += 1;
+    names = areas.map((members, position) => describeArea(members, global, depths[position]));
+  }
+  return names;
+}
+
+/**
+ * What the nodes of an area have in common: the end of the package they share (`ui.catalog`, not
+ * `apps.viz.src.app.ui.catalog`), then the branches below it that they spread over. Without a common
+ * package, their main names.
+ */
+export function describeArea(members: readonly LabelCandidate[], global: readonly string[] = [], headDepth = 2): string {
+  const paths = members.map((member) => segmentsOf(member.path));
+  const prefix = commonPrefix(paths);
+  const own = prefix.slice(global.length);
+  const available = own.length > 0 ? own : prefix.slice(-1);
+  // without a package of their own, the end of the shared one is already named by the parent
+  const wanted = own.length > 0 ? headDepth : headDepth - 1;
+  const head = wanted <= available.length ? available.slice(-wanted) : prefix.slice(-wanted);
+
+  if (head.length === 0) {
+    const names = [...members]
+      .sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id))
+      .map((member) => member.name)
+      .filter((name, position, all) => all.indexOf(name) === position);
+    return names.slice(0, LISTED_NAMES).join(' · ');
+  }
+
+  const branches = new Map<string, number>();
+  for (const path of paths) {
+    const next = path[prefix.length];
+    if (next !== undefined) branches.set(next, (branches.get(next) ?? 0) + 1);
+  }
+  const ranked = [...branches].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name]) => name);
+  const listed = ranked.slice(0, LISTED_BRANCHES).join(' · ');
+  const more = ranked.length > LISTED_BRANCHES ? '…' : '';
+  return ranked.length > 0 ? `${head.join('.')} › ${listed}${more}` : head.join('.');
 }
 
 function commonPrefix(paths: readonly string[][]): string[] {
