@@ -25,6 +25,12 @@ export interface VisualConfig {
     fontFamily: string;
     textColor: string;
     textOffsetY: number;
+    /** Hide the labels that would overlap others, keeping the most important. */
+    declutter: boolean;
+    /** Name the crowded areas with one label (their package, or their main names). */
+    areaLabels: boolean;
+    /** Room left around labels. */
+    labelSpacing: number;
   };
   links: {
     opacity: number;
@@ -52,6 +58,9 @@ export const DEFAULT_VISUAL_CONFIG: VisualConfig = {
     fontFamily: 'Arial',
     textColor: 'white',
     textOffsetY: 20,
+    declutter: true,
+    areaLabels: true,
+    labelSpacing: 1,
   },
   links: {
     opacity: 0.35,
@@ -104,7 +113,7 @@ export const DEFAULT_PHYSICS_CONFIG: PhysicsConfig = {
   layout: 'force',
   levelDistance: 120,
   friction: 0.25,
-  constraints: { planar: false, spherical: false, sphericalDepth: 1 },
+  constraints: { planar: false, spherical: true, sphericalDepth: 1 },
   repulsionFactor: 0.5,
   attractionFactor: 0.5,
   link: { relationStrengthFactor: 0.1 },

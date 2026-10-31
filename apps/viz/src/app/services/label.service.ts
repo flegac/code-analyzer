@@ -1,0 +1,155 @@
+import { Injectable, inject } from '@angular/core';
+import * as THREE from 'three';
+
+import type { NodeKind } from '../core/graph/code-graph';
+import type { GraphNode } from '../core/graph/graph-node';
+import { AreaLabelLayer } from '../core/render/area-labels';
+import { DEFAULT_LAYOUT_OPTIONS, type LabelCandidate, layoutLabels } from '../core/render/label-layout';
+import { GraphService } from './graph.service';
+import { PhysicsService } from './physics.service';
+import { VisualService } from './visual.service';
+
+const TICK_MS = 120;
+/** A label under this height on screen cannot be read: the area labels speak for it. */
+const MIN_READABLE_PX = 7;
+/** Offscreen margin kept, so labels do not pop in at the border. */
+const SCREEN_MARGIN = 1.05;
+
+const KIND_RANK: Record<NodeKind, number> = {
+  package: 6,
+  module: 5,
+  class: 4,
+  interface: 4,
+  enum: 4,
+  function: 3,
+  method: 2.5,
+  constant: 1.5,
+  field: 1.5,
+  variable: 1.5,
+  symbol: 0.5,
+};
+
+/**
+ * Picks the labels worth drawing in the current view. Containers and well connected nodes keep
+ * theirs; where nodes crowd, the labels that do not fit are replaced by one label naming the area
+ * (the package they share, or their main names). Runs a few times a second, and only when the
+ * camera, the nodes or the settings changed.
+ */
+@Injectable({ providedIn: 'root' })
+export class LabelService {
+  private readonly graphs = inject(GraphService);
+  private readonly visual = inject(VisualService);
+  private readonly physics = inject(PhysicsService);
+
+  private layer: AreaLabelLayer | null = null;
+  private timer: ReturnType<typeof setInterval> | undefined;
+  private signature = '';
+  private generation = 0;
+
+  /** Starts watching the view; returns a function stopping it. */
+  start(): () => void {
+    const layer = new AreaLabelLayer();
+    this.layer = layer;
+    this.graphs.graph.scene().add(layer.group);
+    this.timer = setInterval(() => this.tick(), TICK_MS);
+
+    return () => {
+      clearInterval(this.timer);
+      this.graphs.graph.scene().remove(layer.group);
+      layer.dispose();
+      this.layer = null;
+      this.signature = '';
+    };
+  }
+
+  /** Forces a new placement at the next tick (new meshes, new data). */
+  invalidate(): void {
+    this.generation += 1;
+  }
+
+  private tick(): void {
+    const layer = this.layer;
+    if (!layer || !this.graphs.ready()) return;
+
+    const camera = this.graphs.graph.camera() as THREE.PerspectiveCamera;
+    const { text } = this.visual.config();
+    const signature = [
+      ...camera.matrixWorld.elements,
+      this.generation,
+      this.graphs.nodes().length,
+      this.graphs.selected()?.id,
+      this.physics.settled() ? 'still' : 'moving',
+      text.declutter,
+      text.areaLabels,
+      text.labelSpacing,
+      text.isVisible,
+    ].join('|');
+    if (signature === this.signature) return;
+    this.signature = signature;
+
+    if (!text.declutter || !text.isVisible) {
+      for (const node of this.graphs.nodes()) node.meshes?.setLabelVisible(true);
+      layer.clear();
+      return;
+    }
+    this.place(layer, camera);
+  }
+
+  private place(layer: AreaLabelLayer, camera: THREE.PerspectiveCamera): void {
+    const dom = this.graphs.graph.renderer().domElement;
+    const width = dom.clientWidth;
+    const height = dom.clientHeight;
+    if (width === 0 || height === 0) return;
+    const { text } = this.visual.config();
+
+    const worldPerPixel = (distance: number) => (2 * Math.max(distance, 1) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / height;
+    const selected = this.graphs.selected();
+    const projected = new THREE.Vector3();
+    const candidates: LabelCandidate[] = [];
+
+    for (const node of this.graphs.nodes()) {
+      const size = node.meshes?.labelSize();
+      if (!size) continue;
+      projected.set(node.x, node.y, node.z);
+      const distance = camera.position.distanceTo(projected);
+      projected.project(camera);
+      if (projected.z > 1 || Math.abs(projected.x) > SCREEN_MARGIN || Math.abs(projected.y) > SCREEN_MARGIN) continue;
+
+      const pixel = worldPerPixel(distance);
+      const labelHeight = size.height / pixel;
+      candidates.push(candidateOf(node, {
+        x: (projected.x * 0.5 + 0.5) * width,
+        y: (-projected.y * 0.5 + 0.5) * height,
+        width: size.width / pixel,
+        height: labelHeight,
+        legible: labelHeight >= MIN_READABLE_PX,
+        pinned: node === selected,
+      }));
+    }
+
+    const { shown, areas } = layoutLabels(candidates, {
+      ...DEFAULT_LAYOUT_OPTIONS,
+      spacing: text.labelSpacing,
+      areaLabels: text.areaLabels,
+    });
+    for (const node of this.graphs.nodes()) node.meshes?.setLabelVisible(shown.has(node.id));
+    layer.update(areas, camera, worldPerPixel);
+  }
+}
+
+function candidateOf(
+  node: GraphNode,
+  screen: Pick<LabelCandidate, 'x' | 'y' | 'width' | 'height' | 'legible' | 'pinned'>,
+): LabelCandidate {
+  const kind = node.read<NodeKind>('kind') ?? 'symbol';
+  const degree = node.readList('relation.in').length + node.readList('relation.out').length;
+  const depth = node.id.split(/[.:/]+/).length;
+  return {
+    ...screen,
+    id: node.id,
+    priority: (KIND_RANK[kind] ?? 0) * 1000 + Math.min(degree, 300) * 2 - depth,
+    path: node.id.split('::')[0],
+    name: node.id.split(/::|\//).pop() ?? node.id,
+    world: { x: node.x, y: node.y, z: node.z },
+  };
+}

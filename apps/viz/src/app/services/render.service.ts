@@ -9,6 +9,7 @@ import type { PhysicsConfig, VisualConfig } from '../core/visual-config';
 import { CameraService } from './camera.service';
 import { ClusterService } from './cluster.service';
 import { GraphService } from './graph.service';
+import { LabelService } from './label.service';
 import { NodeAttributesService } from './node-attributes.service';
 import { PhysicsService } from './physics.service';
 import { VisualService } from './visual.service';
@@ -40,6 +41,7 @@ export class RenderService {
   private readonly physics = inject(PhysicsService);
   private readonly clusters = inject(ClusterService);
   private readonly camera = inject(CameraService);
+  private readonly labels = inject(LabelService);
 
   private snapshot: Snapshot | null = null;
   private pending = new Set<RenderStep>();
@@ -131,11 +133,13 @@ export class RenderService {
       }
     }
 
+    if (steps.has('sizes')) this.labels.invalidate();
     if (steps.has('links') || steps.has('meshes')) this.styleGraph();
     if (steps.has('physics')) this.physics.apply();
   }
 
   private rebuildMeshes(): void {
+    this.labels.invalidate();
     this.graphs.graph.nodeThreeObject(
       (node) => new NodeMeshModel(asNode(node), this.visual, this.camera.position).group,
     );

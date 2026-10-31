@@ -12,6 +12,7 @@ import { FilterService } from './filter.service';
 import { GraphService } from './graph.service';
 import { KeyboardService } from './keyboard.service';
 import { LayoutService } from './layout.service';
+import { LabelService } from './label.service';
 import { LiveService } from './live.service';
 import { PhysicsService } from './physics.service';
 import { PipelineService } from './pipeline.service';
@@ -33,6 +34,7 @@ export class SceneService {
   private readonly visual = inject(VisualService);
   private readonly physics = inject(PhysicsService);
   private readonly live = inject(LiveService);
+  private readonly labels = inject(LabelService);
   private readonly camera = inject(CameraService);
   private readonly keyboard = inject(KeyboardService);
   private readonly layout = inject(LayoutService);
@@ -81,8 +83,10 @@ export class SceneService {
       () => this.camera.position,
     );
     this.bindKeys();
+    const stopLabels = this.labels.start();
 
     return () => {
+      stopLabels();
       stopOrientation();
       disposeGraph();
     };

@@ -61,6 +61,10 @@ The viewer follows a three-stage workflow, in the side panel (or keys `(`, `é`,
      "tell methods from functions", "fields from variables and constants", "classes, interfaces and enums apart"
      to draw them alike: with data and transformations merged, the view shows the clusters of **data** and the
      **transformations** around them. Nodes can also take the colour of their cluster instead of their type.
+   - *Labels*: where nodes crowd, only the labels that fit are drawn (containers and well-connected nodes first,
+     the selected node always) and each crowded area gets one label naming it: the package its nodes share, or
+     their main names, with the number of nodes it stands for. "Hide overlaps", "Area labels" and the spacing
+     can be changed in the settings; zooming in brings the hidden labels back.
    - *Layout*: the algorithm (force-directed, trees in 4 directions, radial, layers in depth) and the physics.
    - *Links*: the hierarchy (folders, files, members) and the usage (calls, reads, writes...) are two families of
      links, shown and coloured separately, with a slider for their relative strength.

@@ -29,6 +29,11 @@ const METRICS: readonly MetricName[] = ['centrality', 'cycles'];
       <cv-slider label="Scale" [min]="0.1" [max]="1" [value]="config().text.scaling" (valueChange)="update({ text: { scaling: $event } })" />
     </div>
     <div class="row">
+      <cv-check label="Hide overlaps" [checked]="config().text.declutter" (checkedChange)="update({ text: { declutter: $event } })" />
+      <cv-check label="Area labels" [checked]="config().text.areaLabels" (checkedChange)="update({ text: { areaLabels: $event } })" />
+    </div>
+    <cv-slider label="Label spacing" [min]="0.5" [max]="4" [step]="0.1" [value]="config().text.labelSpacing" (valueChange)="update({ text: { labelSpacing: $event } })" />
+    <div class="row">
       <cv-check label="modules" [checked]="config().text.showModule" (checkedChange)="update({ text: { showModule: $event } })" />
       <cv-check label="classes" [checked]="config().text.showClass" (checkedChange)="update({ text: { showClass: $event } })" />
     </div>

@@ -22,7 +22,14 @@ function typeSteps(previous: TypesConfig, next: TypesConfig): RenderStep[] {
   return [...steps];
 }
 
-const textStyle = (config: VisualConfig) => ({ ...config.text, scaling: undefined });
+/** Label placement is redone by the label service on its own: it never needs the meshes rebuilt. */
+const textStyle = (config: VisualConfig) => ({
+  ...config.text,
+  scaling: undefined,
+  declutter: undefined,
+  areaLabels: undefined,
+  labelSpacing: undefined,
+});
 const linkStyle = (config: VisualConfig) => ({ ...config.links, metrics: undefined });
 
 /** Steps made necessary by the difference between two visual configurations. */

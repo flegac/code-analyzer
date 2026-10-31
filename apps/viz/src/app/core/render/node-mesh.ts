@@ -18,6 +18,16 @@ export class NodeMeshModel {
     node.meshes = this;
   }
 
+  /** Shows or hides the label only; the node stays. */
+  setLabelVisible(visible: boolean): void {
+    if (this.text) this.text.mesh.visible = visible;
+  }
+
+  /** Size of the label in the scene, `null` when the node has none. */
+  labelSize(): { width: number; height: number } | null {
+    return this.text ? { width: this.text.mesh.scale.x, height: this.text.mesh.scale.y } : null;
+  }
+
   recolor(color: string): void {
     this.billboard?.colorize(color);
   }

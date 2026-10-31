@@ -49,6 +49,12 @@ describe('visualSteps', () => {
     expect(steps((c) => (c.types.colorBy = 'group'))).toEqual(['colors', 'meshes', 'sizes']);
   });
 
+  it('leaves the meshes alone when only the placement of labels changes', () => {
+    expect(steps((c) => (c.text.declutter = false))).toEqual([]);
+    expect(steps((c) => (c.text.areaLabels = false))).toEqual([]);
+    expect(steps((c) => (c.text.labelSpacing = 2))).toEqual([]);
+  });
+
   it('recomputes the metrics, which drive sizes and link colours', () => {
     expect(steps((c) => (c.links.metrics = 'cycles'))).toEqual(['links', 'metrics', 'sizes']);
   });

@@ -1,0 +1,209 @@
+/**
+ * Chooses which labels to draw when too many nodes crowd the screen, then names the crowded areas.
+ *
+ * Labels are placed greedily by priority: one that would overlap a label already placed is hidden.
+ * The hidden ones of a zone are summed up by a single area label: their common package when they
+ * share one, else their most important names.
+ */
+
+export interface WorldPoint {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface LabelCandidate {
+  id: string;
+  /** Screen position of the node, in pixels. */
+  x: number;
+  y: number;
+  /** Size the label would have on screen, in pixels. */
+  width: number;
+  height: number;
+  /** Higher wins a place. */
+  priority: number;
+  /** Dotted path of the package or module holding the node. */
+  path: string;
+  /** Short name, listed in an area label when there is no common package. */
+  name: string;
+  world: WorldPoint;
+  /** Always shown, even over others. */
+  pinned: boolean;
+  /** Too small to be read: left to the area labels. */
+  legible: boolean;
+}
+
+export interface AreaLabel {
+  text: string;
+  members: number;
+  /** Screen centre of the hidden nodes. */
+  x: number;
+  y: number;
+  /** Where the label stands in the scene: the centre of the hidden nodes. */
+  world: WorldPoint;
+  /** Pixels the label is moved down (negative: up) to stay clear of the other labels. */
+  dy: number;
+}
+
+export interface LabelLayoutOptions {
+  /** Margin around labels, 1 is the default. */
+  spacing: number;
+  areaLabels: boolean;
+  /** Size of the zones summed up by one area label, in pixels. */
+  areaCell: number;
+  /** Hidden nodes a zone needs to get an area label. */
+  minArea: number;
+  /** Size of an area label: pixels per character, and height. */
+  areaCharWidth: number;
+  areaHeight: number;
+}
+
+export const DEFAULT_LAYOUT_OPTIONS: LabelLayoutOptions = {
+  spacing: 1,
+  areaLabels: true,
+  areaCell: 170,
+  minArea: 3,
+  areaCharWidth: 7.5,
+  areaHeight: 22,
+};
+
+export interface LabelLayout {
+  shown: ReadonlySet<string>;
+  areas: readonly AreaLabel[];
+}
+
+interface Rect {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+const BUCKET = 64;
+const MARGIN = 4;
+const MAX_PREFIX_SEGMENTS = 2;
+const LISTED_NAMES = 3;
+/** Where an area label is tried, in label heights from the centre of its nodes. */
+const AREA_SHIFTS = [0, -1, 1, -2, 2, -3, 3];
+
+/** Rectangles bucketed by position, to find the ones near another quickly. */
+class RectIndex {
+  private readonly buckets = new Map<string, Rect[]>();
+
+  add(rect: Rect): void {
+    for (const key of this.keys(rect)) {
+      const bucket = this.buckets.get(key);
+      if (bucket) bucket.push(rect);
+      else this.buckets.set(key, [rect]);
+    }
+  }
+
+  collides(rect: Rect): boolean {
+    for (const key of this.keys(rect)) {
+      for (const other of this.buckets.get(key) ?? []) {
+        if (rect.left < other.right && other.left < rect.right && rect.top < other.bottom && other.top < rect.bottom) return true;
+      }
+    }
+    return false;
+  }
+
+  private keys(rect: Rect): string[] {
+    const keys: string[] = [];
+    for (let column = Math.floor(rect.left / BUCKET); column <= Math.floor(rect.right / BUCKET); column++) {
+      for (let row = Math.floor(rect.top / BUCKET); row <= Math.floor(rect.bottom / BUCKET); row++) keys.push(`${column}:${row}`);
+    }
+    return keys;
+  }
+}
+
+const around = (x: number, y: number, width: number, height: number, margin: number): Rect => ({
+  left: x - width / 2 - margin,
+  right: x + width / 2 + margin,
+  top: y - height / 2 - margin,
+  bottom: y + height / 2 + margin,
+});
+
+export function layoutLabels(candidates: readonly LabelCandidate[], options: LabelLayoutOptions = DEFAULT_LAYOUT_OPTIONS): LabelLayout {
+  const ordered = [...candidates].sort(
+    (a, b) => Number(b.pinned) - Number(a.pinned) || b.priority - a.priority || a.id.localeCompare(b.id),
+  );
+  const index = new RectIndex();
+  const shown = new Set<string>();
+  const hidden: LabelCandidate[] = [];
+
+  for (const candidate of ordered) {
+    const rect = around(candidate.x, candidate.y, candidate.width, candidate.height, MARGIN * options.spacing);
+    if (candidate.pinned || (candidate.legible && !index.collides(rect))) {
+      index.add(rect);
+      shown.add(candidate.id);
+    } else {
+      hidden.push(candidate);
+    }
+  }
+
+  return { shown, areas: options.areaLabels ? areaLabels(hidden, index, options) : [] };
+}
+
+function areaLabels(hidden: readonly LabelCandidate[], index: RectIndex, options: LabelLayoutOptions): AreaLabel[] {
+  const zones = new Map<string, LabelCandidate[]>();
+  for (const candidate of hidden) {
+    const key = `${Math.floor(candidate.x / options.areaCell)}:${Math.floor(candidate.y / options.areaCell)}`;
+    const zone = zones.get(key);
+    if (zone) zone.push(candidate);
+    else zones.set(key, [candidate]);
+  }
+
+  const areas: AreaLabel[] = [];
+  const crowded = [...zones.values()].filter((zone) => zone.length >= options.minArea).sort((a, b) => b.length - a.length);
+  for (const members of crowded) {
+    const x = mean(members.map((member) => member.x));
+    const y = mean(members.map((member) => member.y));
+    const text = `${describeArea(members)} (${members.length})`;
+    const margin = MARGIN * options.spacing;
+    const width = text.length * options.areaCharWidth;
+    const free = AREA_SHIFTS.map((shift) => shift * (options.areaHeight + 2 * margin)).find(
+      (dy) => !index.collides(around(x, y + dy, width, options.areaHeight, margin)),
+    );
+    if (free === undefined) continue;
+    index.add(around(x, y + free, width, options.areaHeight, margin));
+    areas.push({
+      dy: free,
+      text,
+      members: members.length,
+      x,
+      y,
+      world: {
+        x: mean(members.map((member) => member.world.x)),
+        y: mean(members.map((member) => member.world.y)),
+        z: mean(members.map((member) => member.world.z)),
+      },
+    });
+  }
+  return areas;
+}
+
+/** The package the nodes share, else their most important names. */
+export function describeArea(members: readonly LabelCandidate[]): string {
+  const prefix = commonPrefix(members.map((member) => member.path.split('.').filter(Boolean)));
+  if (prefix.length > 0) return prefix.slice(-MAX_PREFIX_SEGMENTS).join('.');
+
+  const names = [...members]
+    .sort((a, b) => b.priority - a.priority || a.id.localeCompare(b.id))
+    .map((member) => member.name)
+    .filter((name, position, all) => all.indexOf(name) === position);
+  return names.slice(0, LISTED_NAMES).join(' · ');
+}
+
+function commonPrefix(paths: readonly string[][]): string[] {
+  const [first, ...others] = paths;
+  if (!first) return [];
+  let length = first.length;
+  for (const path of others) {
+    let shared = 0;
+    while (shared < length && shared < path.length && path[shared] === first[shared]) shared++;
+    length = shared;
+  }
+  return first.slice(0, length);
+}
+
+const mean = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0) / values.length;
