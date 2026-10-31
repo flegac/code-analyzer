@@ -46,6 +46,7 @@ export class LayoutCatalogService {
     this.loaded.set(true);
   }
 
+  /** Reads the yaml of a layout into the editor. */
   async select(id: string): Promise<void> {
     await this.run(async () => {
       const text = await this.api.layoutYaml(id);
@@ -76,15 +77,9 @@ export class LayoutCatalogService {
     });
   }
 
-  /** Loads the selected layout into the view; unsaved edits are saved first. */
-  async apply(): Promise<void> {
-    const id = this.selected();
-    if (id === null) return;
+  /** Sets the view to a layout. */
+  async load(id: string): Promise<void> {
     await this.run(async () => {
-      if (this.dirty()) {
-        await this.api.saveLayoutYaml(id, this.text());
-        this.savedText.set(this.text());
-      }
       const applied = applyLayout(await this.api.layout(id), this.pipeline.blocks());
       this.pipeline.blocks.set(applied.blocks);
       this.pipeline.libraries.set(applied.libraries);
@@ -92,8 +87,15 @@ export class LayoutCatalogService {
       this.physics.patch(applied.physics);
       this.applied.set(id);
       this.message.set({ kind: 'ok', text: 'Layout loaded.' });
-      await this.refresh();
     });
+  }
+
+  /** Saves the edits of the open layout, then loads it. */
+  async saveAndLoad(): Promise<void> {
+    const id = this.selected();
+    if (id === null) return;
+    if (this.dirty()) await this.save();
+    if (!this.dirty()) await this.load(id);
   }
 
   /** Saves the view as it is under `name` (replacing the layout of that name), and opens it. */
