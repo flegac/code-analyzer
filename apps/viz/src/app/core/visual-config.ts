@@ -96,6 +96,8 @@ export const LAYOUT_OPTIONS: readonly { value: LayoutAlgorithm; label: string; d
 
 export interface PhysicsConfig {
   isActive: boolean;
+  /** Draw the clusters as spheres around their nodes, which can then be picked. */
+  showClusters: boolean;
   layout: LayoutAlgorithm;
   /** Distance between the levels of a hierarchical layout. */
   levelDistance: number;
@@ -123,6 +125,7 @@ export function freeLayers(): Record<string, number> {
 
 export const DEFAULT_PHYSICS_CONFIG: PhysicsConfig = {
   isActive: true,
+  showClusters: false,
   layout: 'force',
   levelDistance: 120,
   friction: 0.25,

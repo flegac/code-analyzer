@@ -47,7 +47,7 @@ The viewer follows a workflow shown as a breadcrumb along the top of the page; e
    placement) kept as a yaml file by the server in `data/layouts` (option `--layouts`), like the catalogue of
    projects. Click one to set the view to it. **Save the current view** stores the view as it is under a name; only
    the settings that differ from the defaults are written. The folder is filled on first start with *Data oriented*
-   (data on the inner sphere, operations on the outer one, sizes by number of uses), *Data clusters*, *Usage* (links
+   (data on the inner sphere, operations on the outer one, each community drawn as a sphere on its layer, sizes by number of uses), *Data clusters*, *Usage* (links
    thicker with the number of uses), *Hubs*, *Problems*, *Structure*, *Architecture*, *Call graph*, *Object model* and
    *Coupling*; a seed is never rewritten once the folder exists. Loading keeps the filters you set unless the layout
    brings its own.
@@ -75,6 +75,12 @@ The viewer follows a workflow shown as a breadcrumb along the top of the page; e
      kept on, or leave it free to be shared among the spheres by connectivity. **By role** puts the data inside, the
      operations around it and the containers outside; the *Data oriented* layout does it with two spheres. The
      spheres themselves can be drawn (blue inside, orange outside) to see which one each node sits on.
+     **Clusters as spheres**: tick "Draw the clusters as spheres" and each cluster (communities, packages... as chosen
+     in the grouping settings) is drawn as a translucent sphere around its nodes; with the spherical constraint a
+     cluster is drawn once per sphere it has nodes on, so a data cluster and the operations around it stand apart.
+     The clusters are things of the scene: click a sphere (the smallest one under the pointer) or pick it from the
+     list, and the camera moves to it and follows it, so that the rotation keys and the mouse turn around the
+     cluster, inside the sphere of the layout. Space shows the whole graph again, `Esc` just lets go.
 3. **Filter** (`"`): which nodes and links to keep among those of the active relations: select by name (`a.b.*`,
    `*.c`, `@group`), minimum degree, minimum link weight, neighbourhood of a node, collapse by
    depth. Nodes can still be unticked by hand ("Pick nodes by hand"). Loading a layout keeps the filters you set.

@@ -6,25 +6,10 @@ import {
   DepthClusterStrategy,
 } from '../core/cluster/cluster-strategy';
 import { WardClusterStrategy } from '../core/cluster/ward-cluster-strategy';
+import { type ClusterState, DEFAULT_CLUSTER_STATE } from '../core/cluster/cluster-state';
 import { GraphService } from './graph.service';
 
-/** What the cluster settings show; kept here so it survives panel changes and tab switches. */
-export interface ClusterState {
-  /** Which control decided the colour groups last. */
-  groupBy: 'depth' | 'attribute' | 'ward';
-  attribute: string | null;
-  colorDepth: number;
-  colorClusters: number;
-  collapseDepth: number;
-}
-
-export const DEFAULT_CLUSTER_STATE: ClusterState = {
-  groupBy: 'depth',
-  attribute: null,
-  colorDepth: 3,
-  colorClusters: 5,
-  collapseDepth: 5,
-};
+export type { ClusterState };
 
 @Injectable({ providedIn: 'root' })
 export class ClusterService {

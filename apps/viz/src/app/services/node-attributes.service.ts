@@ -1,9 +1,9 @@
 import { Injectable, inject } from '@angular/core';
-import chroma from 'chroma-js';
 
 import { endpointId } from '../core/graph/graph.model';
 import type { GraphModel } from '../core/graph/graph.model';
 import type { NodeKind } from '../core/graph/code-graph';
+import { groupColors } from '../core/cluster/group-colors';
 import { colorsByValue } from '../core/render/attribute-colors';
 import { styleOf } from '../core/render/node-style';
 import { ClosenessCentrality } from '../core/metrics/closeness-centrality';
@@ -59,11 +59,9 @@ export class NodeAttributesService {
     }
     if (types.colorBy === 'type') return;
 
-    const groups = [...new Set(nodes.map((node) => node.read('group')))];
-    if (groups.length === 0) return;
+    if (nodes.length === 0) return;
 
-    const palette = chroma.scale('Paired').mode('lch').colors(groups.length);
-    const colorByGroup = new Map(groups.map((group, index) => [group, palette[index]]));
+    const colorByGroup = groupColors(nodes.map((node) => node.read('group')));
     for (const node of nodes) node.write('color', colorByGroup.get(node.read('group')) ?? FALLBACK_COLOR);
   }
 

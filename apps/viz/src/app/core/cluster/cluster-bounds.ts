@@ -1,0 +1,85 @@
+import type { GraphNode } from '../graph/graph-node';
+
+export type ClusterKey = string | number;
+
+export interface Point {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** A cluster as a thing of the scene: the centre of its nodes and a sphere holding them all. */
+export interface ClusterBounds {
+  /** Identifies the cluster in the scene: its group, and its sphere when the spheres split it. */
+  key: string;
+  group: ClusterKey;
+  /** The sphere of the layout (1 = innermost) the nodes sit on, when the spheres split the clusters. */
+  layer: number | null;
+  size: number;
+  center: Point;
+  radius: number;
+}
+
+/** Room left around the nodes of a cluster. */
+const MARGIN = 1.15;
+
+export interface ClusterOptions {
+  /** Fewer nodes than this make no cluster. */
+  minSize?: number;
+  /** Radii of the concentric spheres the nodes sit on: a cluster is then one per sphere it has nodes on. */
+  radii?: readonly number[];
+}
+
+/** The clusters of at least `minSize` positioned nodes; nodes without a cluster belong to none. */
+export function clusterBounds(nodes: readonly GraphNode[], { minSize = 2, radii = [] }: ClusterOptions = {}): ClusterBounds[] {
+  const groups = new Map<string, { group: ClusterKey; layer: number | null; members: GraphNode[] }>();
+  for (const node of nodes) {
+    const group = node.read<ClusterKey>('group');
+    if (group === null || !Number.isFinite(node.x + node.y + node.z)) continue;
+    const layer = layerOf(node, radii);
+    const key = layer === null ? String(group) : `${group}\u0000${layer}`;
+    const entry = groups.get(key);
+    if (entry) entry.members.push(node);
+    else groups.set(key, { group, layer, members: [node] });
+  }
+
+  const bounds: ClusterBounds[] = [];
+  for (const [key, { group, layer, members }] of groups) {
+    if (members.length < minSize) continue;
+    const center = centroid(members);
+    const radius = Math.max(...members.map((node) => Math.hypot(node.x - center.x, node.y - center.y, node.z - center.z) + (node.read<number>('radius') ?? 0)));
+    bounds.push({ key, group, layer, size: members.length, center, radius: radius * MARGIN });
+  }
+  return bounds;
+}
+
+/** The sphere (1 = innermost) a node is closest to, null without spheres. */
+function layerOf(node: GraphNode, radii: readonly number[]): number | null {
+  if (radii.length === 0) return null;
+  const distance = Math.hypot(node.x, node.y, node.z);
+  let nearest = 0;
+  radii.forEach((radius, index) => {
+    if (Math.abs(radius - distance) < Math.abs(radii[nearest] - distance)) nearest = index;
+  });
+  return nearest + 1;
+}
+
+function centroid(nodes: readonly GraphNode[]): Point {
+  const sum = { x: 0, y: 0, z: 0 };
+  for (const node of nodes) {
+    sum.x += node.x;
+    sum.y += node.y;
+    sum.z += node.z;
+  }
+  return { x: sum.x / nodes.length, y: sum.y / nodes.length, z: sum.z / nodes.length };
+}
+
+/** Of the clusters a ray goes through, the smallest: it is the most specific thing under the pointer. */
+export function smallestHit(hits: readonly ClusterBounds[]): ClusterBounds | null {
+  return hits.reduce<ClusterBounds | null>((best, hit) => (best === null || hit.radius < best.radius ? hit : best), null);
+}
+
+const groupLabel = (group: ClusterKey): string => (typeof group === 'number' ? `cluster ${group}` : group);
+
+export const clusterLabel = ({ group, layer }: Pick<ClusterBounds, 'group' | 'layer'>): string =>
+  layer === null ? groupLabel(group) : `${groupLabel(group)} · sphere ${layer}`;

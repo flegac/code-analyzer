@@ -1,3 +1,4 @@
+import { type ClusterState, DEFAULT_CLUSTER_STATE } from '../cluster/cluster-state';
 import type { Block, Params } from '../pipeline/block';
 import { DEFAULT_LIBRARIES, type LibraryOptions } from '../pipeline/libraries';
 import { createBlock, stageOfBlock } from '../pipeline/registry';
@@ -26,6 +27,8 @@ export interface LayoutDocument {
   description?: string;
   blocks?: LayoutBlock[];
   libraries?: Partial<LibraryOptions>;
+  /** How the nodes are grouped (colours, cluster spheres). */
+  cluster?: Partial<ClusterState>;
   visual?: DeepPartial<VisualConfig>;
   physics?: DeepPartial<PhysicsConfig>;
 }
@@ -34,6 +37,7 @@ export interface LayoutDocument {
 export interface AppliedLayout {
   blocks: Block[];
   libraries: LibraryOptions;
+  cluster: ClusterState;
   visual: VisualConfig;
   physics: PhysicsConfig;
 }
@@ -50,6 +54,7 @@ export function applyLayout(layout: LayoutDocument, current: readonly Block[]): 
   return {
     blocks: [...own.filter((block) => !isFilter(block)), ...filters],
     libraries: { ...DEFAULT_LIBRARIES, ...layout.libraries },
+    cluster: { ...DEFAULT_CLUSTER_STATE, ...layout.cluster },
     visual: deepMerge(DEFAULT_VISUAL_CONFIG, layout.visual),
     physics: deepMerge(DEFAULT_PHYSICS_CONFIG, layout.physics),
   };
@@ -58,6 +63,7 @@ export function applyLayout(layout: LayoutDocument, current: readonly Block[]): 
 export interface LayoutState {
   blocks: readonly Block[];
   libraries: LibraryOptions;
+  cluster: ClusterState;
   visual: VisualConfig;
   physics: PhysicsConfig;
 }
@@ -70,6 +76,7 @@ export function captureLayout(name: string, description: string, state: LayoutSt
     ...(description ? { description } : {}),
     blocks: state.blocks.map(({ type, params, enabled }) => ({ type, params, ...(enabled ? {} : { enabled: false }) })),
     ...(librariesDiff ? { libraries: librariesDiff } : {}),
+    ...withKey('cluster', diffFrom(state.cluster, DEFAULT_CLUSTER_STATE)),
     ...withKey('visual', diffFrom(state.visual, DEFAULT_VISUAL_CONFIG)),
     ...withKey('physics', diffFrom(state.physics, DEFAULT_PHYSICS_CONFIG)),
   };

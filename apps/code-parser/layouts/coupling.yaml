@@ -1,5 +1,5 @@
 name: Coupling
-description: Groups the code by community and shows the links that cross the groups.
+description: Groups the code by community and shows the links that cross the groups, each community drawn as a sphere.
 blocks:
   - type: edge-kinds
     params:
@@ -7,11 +7,13 @@ blocks:
       exactOnly: false
   - type: communities
     params: { resolution: 1 }
-  - type: contract
-    params: { by: cluster }
+cluster:
+  groupBy: attribute
+  attribute: cluster
 visual:
-  mesh: { size: null }
+  types: { colorBy: group }
   links: { widthByCount: true }
 physics:
   layout: force
+  showClusters: true
   constraints: { spherical: false }

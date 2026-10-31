@@ -5,7 +5,10 @@ import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
 import { definitionOf } from '../pipeline/registry';
+import { DEFAULT_CLUSTER_STATE } from '../cluster/cluster-state';
 import { NODE_KINDS } from '../graph/code-graph';
+import { unknownPaths } from '../util/paths';
+import { DEFAULT_PHYSICS_CONFIG, DEFAULT_VISUAL_CONFIG } from '../visual-config';
 import { applyLayout, type LayoutDocument } from './layout-document';
 
 const dir = fileURLToPath(new URL('../../../../../code-parser/layouts', import.meta.url));
@@ -27,6 +30,9 @@ describe('shipped layouts', () => {
         }
       }
       for (const kind of Object.keys(layout.physics?.constraints?.layerOf ?? {})) expect(NODE_KINDS).toContain(kind);
+      expect(unknownPaths(layout.visual ?? {}, DEFAULT_VISUAL_CONFIG), `${file}: visual`).toEqual([]);
+      expect(unknownPaths(layout.physics ?? {}, DEFAULT_PHYSICS_CONFIG), `${file}: physics`).toEqual([]);
+      expect(unknownPaths(layout.cluster ?? {}, DEFAULT_CLUSTER_STATE), `${file}: cluster`).toEqual([]);
       expect(() => applyLayout(layout, [])).not.toThrow();
     });
   }

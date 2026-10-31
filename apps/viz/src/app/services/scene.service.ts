@@ -14,6 +14,7 @@ import { GraphService } from './graph.service';
 import { KeyboardService } from './keyboard.service';
 import { LayoutService, WORKFLOW_STEPS } from './layout.service';
 import { LabelService } from './label.service';
+import { ClusterShellService } from './cluster-shell.service';
 import { SphereGuideService } from './sphere-guide.service';
 import { LiveService } from './live.service';
 import { PhysicsService } from './physics.service';
@@ -38,6 +39,7 @@ export class SceneService {
   private readonly live = inject(LiveService);
   private readonly labels = inject(LabelService);
   private readonly sphereGuides = inject(SphereGuideService);
+  private readonly clusterShells = inject(ClusterShellService);
   private readonly camera = inject(CameraService);
   private readonly keyboard = inject(KeyboardService);
   private readonly layout = inject(LayoutService);
@@ -77,8 +79,14 @@ export class SceneService {
       }
     });
     graph.onNodeClick((node) => {
+      this.clusterShells.clear();
       this.camera.focusOn(asNode(node));
       this.graphs.select(asNode(node));
+    });
+    graph.onBackgroundClick((event) => {
+      const area = graph.renderer().domElement.getBoundingClientRect();
+      const pointer = { x: ((event.clientX - area.left) / area.width) * 2 - 1, y: -((event.clientY - area.top) / area.height) * 2 + 1 };
+      if (!this.clusterShells.pick(pointer)) this.clusterShells.clear();
     });
 
     const stopOrientation = startBillboardOrientation(
@@ -88,8 +96,10 @@ export class SceneService {
     this.bindKeys();
     const stopLabels = this.labels.start();
     const stopSphereGuides = this.sphereGuides.start();
+    const stopClusterShells = this.clusterShells.start();
 
     return () => {
+      stopClusterShells();
       stopSphereGuides();
       stopLabels();
       stopOrientation();
@@ -301,7 +311,8 @@ export class SceneService {
         w: () => this.camera.alignFrontToAxis('x'),
         x: () => this.camera.alignFrontToAxis('y'),
         c: () => this.camera.alignFrontToAxis('z'),
-        ' ': () => this.camera.zoomToFit(),
+        ' ': () => this.clusterShells.showAll(),
+        escape: () => this.clusterShells.clear(),
         '&': () => this.layout.toggleTable(),
         ...Object.fromEntries(WORKFLOW_STEPS.map((step) => [step.key, () => this.layout.toggleSidePanel(step.id)])),
         pagedown: () => this.cycleTab(1),

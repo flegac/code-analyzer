@@ -14,4 +14,4 @@ visual:
   links: { widthByCount: true }
 physics:
   layout: force
-  constraints: { spherical: false }
+  constraints: { spherical: true, sphericalDepth: 3, showSpheres: true }

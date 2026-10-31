@@ -1,5 +1,5 @@
 name: Data clusters
-description: Groups the data and functions that are used together, to spot the types the code asks for.
+description: Groups the data and functions that are used together, each group drawn as a sphere, to spot the types the code asks for.
 blocks:
   - type: node-kinds
     params:
@@ -10,8 +10,12 @@ blocks:
       exactOnly: true
   - type: communities
     params: { resolution: 1 }
+cluster:
+  groupBy: attribute
+  attribute: cluster
 visual:
-  mesh: { size: null }
+  types: { colorBy: group }
 physics:
   layout: force
+  showClusters: true
   constraints: { spherical: false }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createBlock } from '../pipeline/registry';
 import { DEFAULT_LIBRARIES } from '../pipeline/libraries';
+import { DEFAULT_CLUSTER_STATE } from '../cluster/cluster-state';
 import { DEFAULT_PHYSICS_CONFIG, DEFAULT_VISUAL_CONFIG } from '../visual-config';
 import { applyLayout, captureLayout } from './layout-document';
 
@@ -41,6 +42,7 @@ describe('captureLayout', () => {
     const state = {
       blocks: [createBlock('edge-kinds', { kinds: ['calls'] })],
       libraries: { include: true, standard: false },
+      cluster: { ...DEFAULT_CLUSTER_STATE, groupBy: 'attribute' as const, attribute: 'cluster' },
       visual: { ...DEFAULT_VISUAL_CONFIG, mesh: { ...DEFAULT_VISUAL_CONFIG.mesh, size: 'uses' } },
       physics: { ...DEFAULT_PHYSICS_CONFIG, layout: 'layers' as const },
     };
@@ -49,16 +51,18 @@ describe('captureLayout', () => {
     expect(layout.visual).toEqual({ mesh: { size: 'uses' } });
     expect(layout.physics).toEqual({ layout: 'layers' });
     expect(layout.libraries).toEqual({ include: true });
+    expect(layout.cluster).toEqual({ groupBy: 'attribute', attribute: 'cluster' });
 
     const applied = applyLayout(layout, []);
     expect(applied.visual).toEqual(state.visual);
     expect(applied.physics).toEqual(state.physics);
     expect(applied.libraries).toEqual(state.libraries);
+    expect(applied.cluster).toEqual(state.cluster);
     expect(applied.blocks[0].params['kinds']).toEqual(['calls']);
   });
 
   it('writes nothing for the settings left at their defaults', () => {
-    const layout = captureLayout('Plain', '', { blocks: [], libraries: DEFAULT_LIBRARIES, visual: DEFAULT_VISUAL_CONFIG, physics: DEFAULT_PHYSICS_CONFIG });
+    const layout = captureLayout('Plain', '', { blocks: [], libraries: DEFAULT_LIBRARIES, cluster: DEFAULT_CLUSTER_STATE, visual: DEFAULT_VISUAL_CONFIG, physics: DEFAULT_PHYSICS_CONFIG });
     expect(layout).toEqual({ name: 'Plain', blocks: [] });
   });
 });

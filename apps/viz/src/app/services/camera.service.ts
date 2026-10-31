@@ -55,6 +55,27 @@ export class CameraService {
     this.controls.update();
   }
 
+  /** Moves the target to `point` and the camera with it, keeping the view as it is: rotating then goes around `point`. */
+  follow({ x, y, z }: { x: number; y: number; z: number }): void {
+    const shift = new THREE.Vector3(x, y, z).sub(this.target);
+    if (shift.lengthSq() === 0) return;
+    this.target.add(shift);
+    this.camera.position.add(shift);
+    this.controls.target.copy(this.target);
+    this.controls.update();
+  }
+
+  /** Aims at `point` from where the camera is, at `distance` from it. */
+  approach({ x, y, z }: { x: number; y: number; z: number }, distance: number): void {
+    const direction = new THREE.Vector3().subVectors(this.camera.position, this.target);
+    if (direction.lengthSq() === 0) direction.set(0, 0, 1);
+    this.target.set(x, y, z);
+    this.camera.position.copy(this.target).add(direction.normalize().multiplyScalar(distance));
+    this.camera.lookAt(this.target);
+    this.controls.target.copy(this.target);
+    this.controls.update();
+  }
+
   rotateX(angle: number): void {
     const right = new THREE.Vector3().crossVectors(this.front(), this.camera.up.clone().normalize()).normalize();
     this.rotateAround(right, angle);
