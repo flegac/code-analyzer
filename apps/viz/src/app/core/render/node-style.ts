@@ -1,0 +1,103 @@
+import type { NodeKind } from '../graph/code-graph';
+
+export const NODE_SHAPES = ['sphere', 'square', 'diamond', 'triangle', 'hexagon', 'ring'] as const;
+export type NodeShape = (typeof NODE_SHAPES)[number];
+
+/** How the nodes of one type look; independent of the layout algorithm placing them. */
+export interface NodeStyle {
+  color: string;
+  shape: NodeShape;
+  /** Multiplies the radius of the node. */
+  size: number;
+}
+
+/** Kinds sharing the same data-oriented role can be drawn alike. */
+export interface TypeMerge {
+  /** Fields, variables and constants. */
+  data: boolean;
+  /** Functions and methods. */
+  transformations: boolean;
+  /** Classes, interfaces and enums. */
+  types: boolean;
+}
+
+export interface TypesConfig {
+  /** `type`: the style of the node's type; `group`: the palette of the cluster it belongs to. */
+  colorBy: 'type' | 'group';
+  merge: TypeMerge;
+  styles: Record<string, NodeStyle>;
+}
+
+const MERGED_KEY: Record<keyof TypeMerge, string> = { data: 'data', transformations: 'transformation', types: 'type' };
+
+const GROUP_OF: Record<NodeKind, keyof TypeMerge | null> = {
+  package: null,
+  module: null,
+  class: 'types',
+  interface: 'types',
+  enum: 'types',
+  field: 'data',
+  variable: 'data',
+  constant: 'data',
+  function: 'transformations',
+  method: 'transformations',
+  symbol: null,
+};
+
+/** Key of the style a kind is drawn with: its own, or the one of its merged group. */
+export function styleKey(kind: NodeKind, merge: TypeMerge): string {
+  const group = GROUP_OF[kind];
+  return group !== null && merge[group] ? MERGED_KEY[group] : kind;
+}
+
+/** Keys of the styles in use, in display order. */
+export function styleKeys(merge: TypeMerge): string[] {
+  const keys = new Set<string>();
+  for (const kind of Object.keys(GROUP_OF) as NodeKind[]) keys.add(styleKey(kind, merge));
+  return [...keys];
+}
+
+export const STYLE_LABELS: Record<string, string> = {
+  package: 'Package (folder)',
+  module: 'Module (file)',
+  class: 'Class',
+  interface: 'Interface',
+  enum: 'Enum',
+  type: 'Class, interface, enum',
+  field: 'Field',
+  variable: 'Variable',
+  constant: 'Constant',
+  data: 'Field, variable, constant',
+  function: 'Function',
+  method: 'Method',
+  transformation: 'Function, method',
+  symbol: 'External symbol',
+};
+
+const style = (color: string, shape: NodeShape, size = 1): NodeStyle => ({ color, shape, size });
+
+export const DEFAULT_TYPES: TypesConfig = {
+  colorBy: 'type',
+  merge: { data: false, transformations: false, types: false },
+  styles: {
+    package: style('#7f8c9a', 'square', 1.3),
+    module: style('#4f8cff', 'square', 1.1),
+    class: style('#f5a623', 'hexagon'),
+    interface: style('#f8d66d', 'ring'),
+    enum: style('#c678dd', 'diamond'),
+    type: style('#f5a623', 'hexagon'),
+    field: style('#2ecc71', 'sphere', 0.7),
+    variable: style('#1abc9c', 'sphere', 0.7),
+    constant: style('#16a085', 'diamond', 0.6),
+    data: style('#2ecc71', 'sphere', 0.8),
+    function: style('#e74c3c', 'triangle'),
+    method: style('#ff7675', 'triangle', 0.85),
+    transformation: style('#e74c3c', 'triangle'),
+    symbol: style('#95a5a6', 'ring', 0.7),
+  },
+};
+
+export function styleOf(types: TypesConfig, kind: NodeKind): NodeStyle {
+  const key = styleKey(kind, types.merge);
+  return types.styles[key] ?? DEFAULT_TYPES.styles[key] ?? DEFAULT_TYPES.styles['symbol'];
+}

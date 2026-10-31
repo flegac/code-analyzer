@@ -351,7 +351,7 @@ fn build_graph(
         );
         builder.add_node(synthetic(
             id.clone(),
-            NodeKind::Type,
+            NodeKind::Class,
             name,
             Some(MODULE.to_owned()),
             attrs,

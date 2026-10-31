@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use tree_sitter::Node;
 
-use super::common::{Cx, ScopeKind, children, constant, flavor, pos_of};
+use super::common::{Cx, ScopeKind, children, pos_of};
 use crate::facts::{AccessKind, Import, ImportedName, Inherit, Pos, TypeRef};
 use crate::graph::{EdgeKind, NodeKind};
 
@@ -28,8 +28,8 @@ fn visit(node: Node<'_>, cx: &mut Cx<'_>) {
     match node.kind() {
         "mod_item" => visit_field(node, "body", cx),
         "struct_item" | "union_item" => struct_item(node, cx),
-        "enum_item" => type_item(node, cx, "enum"),
-        "type_item" => type_item(node, cx, "alias"),
+        "enum_item" => type_item(node, cx, NodeKind::Enum),
+        "type_item" => type_item(node, cx, NodeKind::Class),
         "trait_item" => trait_item(node, cx),
         "impl_item" => impl_item(node, cx),
         "function_item" | "function_signature_item" => function(node, cx),
@@ -148,11 +148,11 @@ fn struct_item(node: Node<'_>, cx: &mut Cx<'_>) {
         return;
     };
     let path = cx.define(
-        NodeKind::Type,
+        NodeKind::Class,
         cx.text(name_node),
         node,
         name_node,
-        flavor("struct"),
+        BTreeMap::new(),
     );
 
     cx.enter(path, ScopeKind::Type);
@@ -179,15 +179,9 @@ fn struct_item(node: Node<'_>, cx: &mut Cx<'_>) {
     cx.leave();
 }
 
-fn type_item(node: Node<'_>, cx: &mut Cx<'_>, kind: &str) {
+fn type_item(node: Node<'_>, cx: &mut Cx<'_>, kind: NodeKind) {
     if let Some(name_node) = node.child_by_field_name("name") {
-        cx.define(
-            NodeKind::Type,
-            cx.text(name_node),
-            node,
-            name_node,
-            flavor(kind),
-        );
+        cx.define(kind, cx.text(name_node), node, name_node, BTreeMap::new());
     }
 }
 
@@ -196,11 +190,11 @@ fn trait_item(node: Node<'_>, cx: &mut Cx<'_>) {
         return;
     };
     let path = cx.define(
-        NodeKind::Type,
+        NodeKind::Interface,
         cx.text(name_node),
         node,
         name_node,
-        flavor("trait"),
+        BTreeMap::new(),
     );
 
     if let Some(bounds) = node.child_by_field_name("bounds") {
@@ -276,14 +270,12 @@ fn constant_item(node: Node<'_>, cx: &mut Cx<'_>) {
     let Some(name_node) = node.child_by_field_name("name") else {
         return;
     };
-    let (kind, attrs) = if cx.in_type() {
-        (NodeKind::Field, BTreeMap::new())
-    } else if node.kind() == "const_item" {
-        (NodeKind::Variable, constant())
+    let kind = if cx.in_type() || node.kind() == "const_item" {
+        NodeKind::Constant
     } else {
-        (NodeKind::Variable, BTreeMap::new())
+        NodeKind::Variable
     };
-    let path = cx.define(kind, cx.text(name_node), node, name_node, attrs);
+    let path = cx.define(kind, cx.text(name_node), node, name_node, BTreeMap::new());
     if let Some(annotation) = node.child_by_field_name("type") {
         type_refs(annotation, cx, &path);
     }
@@ -515,8 +507,8 @@ pub fn make() -> Counter {
             .map(|d| (d.path.as_str(), d.kind))
             .collect();
 
-        assert!(kinds.contains(&("LIMIT", NodeKind::Variable)));
-        assert!(kinds.contains(&("Counter", NodeKind::Type)));
+        assert!(kinds.contains(&("LIMIT", NodeKind::Constant)));
+        assert!(kinds.contains(&("Counter", NodeKind::Class)));
         assert!(kinds.contains(&("Counter/value", NodeKind::Field)));
         assert!(kinds.contains(&("Counter/bump", NodeKind::Method)));
         assert!(kinds.contains(&("Counter/run", NodeKind::Method)));

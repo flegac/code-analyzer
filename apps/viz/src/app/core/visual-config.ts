@@ -1,4 +1,5 @@
 import type { MetricName } from './metrics/node-metrics';
+import { DEFAULT_TYPES, type TypesConfig } from './render/node-style';
 
 export interface LinkStyle {
   isVisible: boolean;
@@ -6,6 +7,8 @@ export interface LinkStyle {
 }
 
 export interface VisualConfig {
+  /** Color, shape and size of the nodes by type of code object. */
+  types: TypesConfig;
   mesh: {
     isVisible: boolean;
     scaling: number;
@@ -37,6 +40,7 @@ export interface VisualConfig {
 }
 
 export const DEFAULT_VISUAL_CONFIG: VisualConfig = {
+  types: DEFAULT_TYPES,
   mesh: { isVisible: true, scaling: 0.5, size: null, color: 'group' },
   text: {
     isVisible: true,

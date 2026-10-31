@@ -17,7 +17,7 @@ const METRICS: readonly MetricName[] = ['centrality', 'cycles'];
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CheckField, ColorField, SelectField, SliderField],
   template: `
-    <h3>Visuals</h3>
+    <h3>Nodes and labels</h3>
     <div class="row">
       <cv-check label="Nodes" [checked]="config().mesh.isVisible" (checkedChange)="update({ mesh: { isVisible: $event } })" />
       <cv-slider label="Scale" [min]="0.1" [max]="1" [value]="config().mesh.scaling" (valueChange)="update({ mesh: { scaling: $event } })" />
@@ -33,13 +33,14 @@ const METRICS: readonly MetricName[] = ['centrality', 'cycles'];
       <cv-check label="classes" [checked]="config().text.showClass" (checkedChange)="update({ text: { showClass: $event } })" />
     </div>
 
+    <h3>Links</h3>
     <div class="row">
-      <cv-check label="Hierarchy" [checked]="config().links.hierarchy.isVisible" (checkedChange)="update({ links: { hierarchy: { isVisible: $event } } })" />
+      <cv-check label="Hierarchy (folders, files, members)" [checked]="config().links.hierarchy.isVisible" (checkedChange)="update({ links: { hierarchy: { isVisible: $event } } })" />
       <cv-color label="Hierarchy color" [value]="config().links.hierarchy.color" (valueChange)="update({ links: { hierarchy: { color: $event } } })" />
     </div>
     <div class="row">
-      <cv-check label="Relation" [checked]="config().links.relation.isVisible" (checkedChange)="update({ links: { relation: { isVisible: $event } } })" />
-      <cv-color label="Relation color" [value]="config().links.relation.color" (valueChange)="update({ links: { relation: { color: $event } } })" />
+      <cv-check label="Usage (calls, reads, writes...)" [checked]="config().links.relation.isVisible" (checkedChange)="update({ links: { relation: { isVisible: $event } } })" />
+      <cv-color label="Usage color" [value]="config().links.relation.color" (valueChange)="update({ links: { relation: { color: $event } } })" />
     </div>
 
     <cv-select label="Metrics" [options]="metrics" [value]="config().links.metrics" (valueChange)="update({ links: { metrics: $any($event ?? 'centrality') } })" />

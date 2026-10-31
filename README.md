@@ -10,7 +10,7 @@ methods) and explores it in 3D.
 | `apps/viz` | Angular 3D viewer: catalogue of graphs, one tab per open graph |
 | `apps/editor` | Electron + WebGL code editor (experimental) |
 | `data/projects` | Parsed projects, written by the parser and served to the viewer by the REST server |
-| `docs/graph-format.md` | The `code-graph/2` exchange format |
+| `docs/graph-format.md` | The `code-graph/3` exchange format |
 
 ## Requirements
 
@@ -41,7 +41,8 @@ The viewer follows a three-stage workflow, in the side panel (or keys `(`, `é`,
    middle click to close, `PageUp`/`PageDown` to cycle. Each tab keeps its pipeline, layout and settings.
 2. **Pipeline** (🧪): the blocks applied, in order, to the graph of the tab. Each block can be switched off,
    moved, edited and shows the size of the graph it outputs. Start from one of the views the parser proposes
-   (`dependencies`, `data-flow`, `calls`, `data-model`) and add blocks:
+   (`dependencies`, `hierarchy` for the folders/files/types tree alone, `usage` for every call, read, write and import,
+   `data-flow`, `calls`, `data-model`) and add blocks:
    - *filters*: node kinds, edge kinds (and exact links only), select by name (`a.b.*`, `*.c`, `@group`), hide
      external code, minimum degree, minimum link weight, neighbourhood of a node, collapse by depth;
    - *clustering*: detect communities (Louvain, stored in the `cluster` attribute), collapse groups (by module,
@@ -49,8 +50,15 @@ The viewer follows a three-stage workflow, in the side panel (or keys `(`, `é`,
    - *transformations*: regroup data (the data-oriented regrouping of `code-transform`, run in the browser).
    Nodes can still be unticked by hand ("Pick nodes by hand").
 3. **Display** (🎨): **↺ Reset render** puts the settings back as when the graph was opened (its preset, else the
-   defaults), lays the graph out again from scratch and fits the camera. Then the layout algorithm (force-directed, trees in 4 directions, radial, layers in depth), its
-   parameters, and the existing physics, colours, sizes and clustering settings.
+   defaults), lays the graph out again from scratch and fits the camera. Then, kept apart:
+   - *Types*: colour, shape (sphere, square, diamond, triangle, hexagon, ring) and size of each kind of object
+     (package, module, class, interface, enum, field, variable, constant, function, method). Tick or untick
+     "tell methods from functions", "fields from variables and constants", "classes, interfaces and enums apart"
+     to draw them alike: with data and transformations merged, the view shows the clusters of **data** and the
+     **transformations** around them. Nodes can also take the colour of their cluster instead of their type.
+   - *Layout*: the algorithm (force-directed, trees in 4 directions, radial, layers in depth) and the physics.
+   - *Links*: the hierarchy (folders, files, members) and the usage (calls, reads, writes...) are two families of
+     links, shown and coloured separately, with a slider for their relative strength.
 
 Changing a setting redraws only what it affects: link styles, colours, sizes, the node meshes (text, visibility)
 or the simulation, once per batch of changes. Links are coloured by kind. A new graph starts with the filters of its first view and a depth collapse of 4.

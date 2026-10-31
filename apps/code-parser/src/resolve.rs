@@ -158,7 +158,7 @@ impl<'a> Index<'a> {
                     (file.file.as_str(), def.name_pos.line, def.name_pos.col),
                     id.clone(),
                 );
-                if def.kind == NodeKind::Type && def.parent.is_none() {
+                if def.kind.is_type() && def.parent.is_none() {
                     types_by_name
                         .entry(def.name.clone())
                         .or_default()
@@ -535,7 +535,7 @@ impl<'a> Index<'a> {
             return self.module_member(&cur.id, name, 0);
         }
         match cur.kind {
-            NodeKind::Type => self.type_member(&cur.id, name, 0),
+            kind if kind.is_type() => self.type_member(&cur.id, name, 0),
             kind if kind.is_data() => {
                 let field_type = self.field_types.get(&cur.id)?;
                 self.type_member(field_type, name, 0)
@@ -550,7 +550,7 @@ impl<'a> Index<'a> {
         }
         let mut id = node_id(module, owner);
         for _ in 0..MAX_HOPS {
-            if self.kinds.get(&id) == Some(&NodeKind::Type) {
+            if self.kinds.get(&id).is_some_and(|kind| kind.is_type()) {
                 return Some(id);
             }
             id = self.parents.get(&id)?.clone();
@@ -605,7 +605,7 @@ impl<'a> Index<'a> {
         let mut path = Vec::new();
         let mut taken = 1;
         while taken < chain.len() {
-            if !cur.is_module && cur.kind != NodeKind::Type {
+            if !cur.is_module && !cur.kind.is_type() {
                 path.push(cur.clone());
             }
             match self.step(&cur, &chain[taken]) {
@@ -615,7 +615,7 @@ impl<'a> Index<'a> {
                 }
                 None => {
                     // `cur` stays the last place reached
-                    if !cur.is_module && cur.kind != NodeKind::Type {
+                    if !cur.is_module && !cur.kind.is_type() {
                         path.pop();
                     }
                     break;
@@ -680,7 +680,7 @@ impl<'a> Index<'a> {
         };
         let resolution = self.resolve_chain(position, &access)?;
         let last = resolution.path.last()?;
-        (resolution.rest == 0 && last.kind == NodeKind::Type).then(|| last.id.clone())
+        (resolution.rest == 0 && last.kind.is_type()).then(|| last.id.clone())
     }
 
     fn resolve_inheritance(&mut self) {
@@ -711,6 +711,17 @@ impl<'a> Index<'a> {
     // ---- graph output --------------------------------------------------------------------------
 
     fn add_nodes(&self, builder: &mut GraphBuilder) {
+        for id in self.packages() {
+            builder.add_node(Node {
+                id: id.to_owned(),
+                kind: NodeKind::Package,
+                name: id.rsplit('.').next().unwrap_or(id).to_owned(),
+                parent: self.module_parent(id),
+                origin: Origin::Internal,
+                loc: None,
+                attrs: Default::default(),
+            });
+        }
         for file in self.files {
             let parent = self.module_parent(&file.module);
             builder.add_node(Node {
@@ -759,6 +770,11 @@ impl<'a> Index<'a> {
 
         // containment edges, once every node exists
         let mut contained: Vec<(String, String)> = Vec::new();
+        for id in self.packages() {
+            if let Some(parent) = self.module_parent(id) {
+                contained.push((parent, id.to_owned()));
+            }
+        }
         for file in self.files {
             if let Some(parent) = self.module_parent(&file.module) {
                 contained.push((parent, file.module.clone()));
@@ -778,17 +794,22 @@ impl<'a> Index<'a> {
         }
     }
 
-    /// Nearest internal module that contains `module` by name (`pkg` for `pkg.mod`).
+    /// Nearest module or folder that contains `module` by name (`pkg` for `pkg.mod`).
     fn module_parent(&self, module: &str) -> Option<String> {
-        let mut segments: Vec<&str> = module.split('.').collect();
-        while segments.len() > 1 {
-            segments.pop();
-            let candidate = segments.join(".");
-            if self.module_files.contains_key(candidate.as_str()) {
-                return Some(candidate);
-            }
-        }
-        None
+        let (parent, _) = module.rsplit_once('.')?;
+        Some(parent.to_owned())
+    }
+
+    /// Folders of the source tree: the prefixes of module ids that are not files themselves.
+    fn packages(&self) -> Vec<&str> {
+        let mut packages: Vec<&str> = self
+            .prefixes
+            .iter()
+            .map(String::as_str)
+            .filter(|id| !self.module_files.contains_key(id))
+            .collect();
+        packages.sort_unstable();
+        packages
     }
 
     fn add_edges(&self, builder: &mut GraphBuilder, scip: Option<&ScipIndex>) {
@@ -940,11 +961,9 @@ fn final_edge(lang: Lang, access: &Access, target: NodeKind, rest: usize) -> Opt
         (AccessKind::Call | AccessKind::Read, NodeKind::Function | NodeKind::Method) => {
             Some(EdgeKind::Calls)
         }
-        (AccessKind::Call, NodeKind::Type) => Some(EdgeKind::Calls),
-        (AccessKind::Call | AccessKind::Read, NodeKind::Field | NodeKind::Variable) => {
-            Some(EdgeKind::Reads)
-        }
-        (AccessKind::Write, NodeKind::Field | NodeKind::Variable) => Some(EdgeKind::Writes),
+        (AccessKind::Call, kind) if kind.is_type() => Some(EdgeKind::Calls),
+        (AccessKind::Call | AccessKind::Read, kind) if kind.is_data() => Some(EdgeKind::Reads),
+        (AccessKind::Write, kind) if kind.is_data() => Some(EdgeKind::Writes),
         _ => None,
     }
 }
@@ -1062,7 +1081,7 @@ mod tests {
     fn project() -> Vec<FileFacts> {
         let mut model = python("pkg/model.py", "pkg.model");
         model.defs = vec![
-            def("Counter", NodeKind::Type, None, 1),
+            def("Counter", NodeKind::Class, None, 1),
             def("Counter/value", NodeKind::Field, Some("Counter"), 2),
             def("Counter/history", NodeKind::Field, Some("Counter"), 3),
             def("Counter/bump", NodeKind::Method, Some("Counter"), 4),
@@ -1090,7 +1109,7 @@ mod tests {
         }];
         app.defs = vec![
             def("main", NodeKind::Function, None, 1),
-            def("Sub", NodeKind::Type, None, 5),
+            def("Sub", NodeKind::Class, None, 5),
         ];
         app.inherits = vec![Inherit {
             owner: "Sub".into(),
@@ -1222,9 +1241,9 @@ mod tests {
     fn follows_declared_field_types() {
         let mut engine = python("engine.py", "engine");
         engine.defs = vec![
-            def("Engine", NodeKind::Type, None, 1),
+            def("Engine", NodeKind::Class, None, 1),
             def("Engine/start", NodeKind::Method, Some("Engine"), 2),
-            def("Car", NodeKind::Type, None, 5),
+            def("Car", NodeKind::Class, None, 5),
             def("Car/engine", NodeKind::Field, Some("Car"), 6),
             def("Car/drive", NodeKind::Method, Some("Car"), 7),
         ];
@@ -1331,7 +1350,7 @@ mod tests {
     fn resolves_rust_crate_paths() {
         let mut graph_file = FileFacts::new("src/graph.rs".into(), "graph".into(), Lang::Rust, 5);
         graph_file.defs = vec![
-            def("Node", NodeKind::Type, None, 1),
+            def("Node", NodeKind::Class, None, 1),
             def("Node/new", NodeKind::Method, Some("Node"), 2),
         ];
         let mut main = FileFacts::new("src/main.rs".into(), "crate".into(), Lang::Rust, 5);
@@ -1356,7 +1375,7 @@ mod tests {
     fn attaches_impl_blocks_of_types_declared_in_other_files() {
         let mut types = FileFacts::new("src/types.rs".into(), "types".into(), Lang::Rust, 5);
         types.defs = vec![
-            def("Foo", NodeKind::Type, None, 1),
+            def("Foo", NodeKind::Class, None, 1),
             def("Foo/value", NodeKind::Field, Some("Foo"), 2),
         ];
         let mut behaviour =

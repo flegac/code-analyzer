@@ -8,7 +8,7 @@ import { WeightedGraph, communityCount, renumber } from '../louvain';
  */
 
 const MODULE = 'proposed';
-const DATA: ReadonlySet<NodeKind> = new Set(['field', 'variable']);
+const DATA: ReadonlySet<NodeKind> = new Set(['field', 'variable', 'constant']);
 const TRANSFORMATION: ReadonlySet<NodeKind> = new Set(['function', 'method']);
 
 interface Usage {
@@ -264,7 +264,7 @@ function build(
       proposed: true,
       cohesion: Math.round(groupCohesion(usage, partition, group) * 100),
     };
-    nodes.push({ id, kind: 'type', name, parent: MODULE, attrs });
+    nodes.push({ id, kind: 'class', name, parent: MODULE, attrs });
     contain(MODULE, id);
     usedIds.add(id);
   }

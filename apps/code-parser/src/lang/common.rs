@@ -204,13 +204,3 @@ impl<'a> Cx<'a> {
         );
     }
 }
-
-/// `flavor` attribute of a type definition (`class`, `struct`, `trait`...).
-pub fn flavor(name: &str) -> BTreeMap<String, AttrValue> {
-    BTreeMap::from([("flavor".to_owned(), AttrValue::Text(name.to_owned()))])
-}
-
-/// `constant: true` for constants.
-pub fn constant() -> BTreeMap<String, AttrValue> {
-    BTreeMap::from([("constant".to_owned(), AttrValue::Bool(true))])
-}

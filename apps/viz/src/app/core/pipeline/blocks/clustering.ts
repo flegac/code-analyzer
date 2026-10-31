@@ -1,4 +1,4 @@
-import type { CodeGraph, CodeNode } from '../../graph/code-graph';
+import { type CodeGraph, type CodeNode, TYPE_KINDS } from '../../graph/code-graph';
 import { type BlockDefinition, type BlockOutput, numberParam, textParam } from '../block';
 import { ancestorWhere, mergeNodes } from '../graph-ops';
 import { WeightedGraph, communityCount } from '../louvain';
@@ -53,7 +53,7 @@ const communitiesBlock: BlockDefinition = {
 const GROUPING = [
   { value: 'cluster', label: 'cluster (after "Detect communities")' },
   { value: 'module', label: 'module (lift members to their module)' },
-  { value: 'type', label: 'type (lift members to their type)' },
+  { value: 'type', label: 'type (lift members to their class, interface or enum)' },
   { value: 'kind', label: 'kind of node' },
   { value: 'file', label: 'source file' },
 ] as const;
@@ -70,7 +70,7 @@ function groupOf(by: string, node: CodeNode, byId: ReadonlyMap<string, CodeNode>
     case 'module':
       return ancestorWhere(node, byId, (candidate) => candidate.kind === 'module')?.id ?? null;
     case 'type':
-      return ancestorWhere(node, byId, (candidate) => candidate.kind === 'type')?.id ?? null;
+      return ancestorWhere(node, byId, (candidate) => TYPE_KINDS.has(candidate.kind))?.id ?? null;
     default:
       return null;
   }

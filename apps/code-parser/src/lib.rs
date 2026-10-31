@@ -1,4 +1,4 @@
-//! `code-parser`: parses a code base into a `code-graph/2` document.
+//! `code-parser`: parses a code base into a `code-graph/3` document.
 //!
 //! Pipeline: [`walk`] finds the source files, [`lang`] extracts per-file [`facts`] with tree-sitter
 //! (in parallel), [`resolve`] links the facts of all files into a [`graph`], optionally refined

@@ -1,8 +1,20 @@
 import { type AdjacencyGraph, linkKey } from './graph.model';
 
-export const SCHEMA = 'code-graph/2';
+export const SCHEMA = 'code-graph/3';
 
-export const NODE_KINDS = ['module', 'type', 'field', 'variable', 'function', 'method', 'symbol'] as const;
+export const NODE_KINDS = [
+  'package',
+  'module',
+  'class',
+  'interface',
+  'enum',
+  'field',
+  'variable',
+  'constant',
+  'function',
+  'method',
+  'symbol',
+] as const;
 export const EDGE_KINDS = ['contains', 'imports', 'calls', 'reads', 'writes', 'extends', 'implements', 'type_of'] as const;
 
 export type NodeKind = (typeof NODE_KINDS)[number];
@@ -52,21 +64,32 @@ export interface CodeGraph {
 }
 
 export const ROLE_OF: Record<NodeKind, Role> = {
+  package: 'container',
   module: 'container',
-  type: 'container',
+  class: 'container',
+  interface: 'container',
+  enum: 'container',
   field: 'data',
   variable: 'data',
+  constant: 'data',
   function: 'transformation',
   method: 'transformation',
   symbol: 'unknown',
 };
 
-/** Display category, shared with the legacy `category.text` values the viewer already understands. */
+/** Classes, interfaces and enums: what fields are typed with and what is inherited. */
+export const TYPE_KINDS: ReadonlySet<NodeKind> = new Set(['class', 'interface', 'enum']);
+
+/** Display category, the `category.text` label shown in the table and usable to group nodes. */
 const CATEGORY_OF: Record<NodeKind, string> = {
+  package: 'Package',
   module: 'Module',
-  type: 'Class',
+  class: 'Class',
+  interface: 'Interface',
+  enum: 'Enum',
   field: 'Field',
   variable: 'Variable',
+  constant: 'Constant',
   function: 'Function',
   method: 'Method',
   symbol: 'Other',
@@ -145,7 +168,8 @@ export function defaultSelection(graph: CodeGraph, view: CodeView | undefined = 
 
 /**
  * The relation to display: edges of the enabled kinds between nodes of the enabled kinds.
- * `contains` is never part of it, the hierarchy is drawn from the ids.
+ * `contains` is never part of it, the hierarchy is drawn from the ids. When no edge kind is left,
+ * the nodes are kept alone: that is the hierarchy view.
  */
 export function selectEdges(graph: CodeGraph, selection: Selection): SelectedEdges {
   const kindOf = new Map(graph.nodes.map((node) => [node.id, node.kind] as const));
@@ -160,6 +184,7 @@ export function selectEdges(graph: CodeGraph, selection: Selection): SelectedEdg
     if (!targets) sets.set(id, (targets = new Set()));
     return targets;
   };
+  if (selection.edgeKinds.size === 0) for (const node of graph.nodes) if (visible(node.id)) touch(node.id);
 
   const kinds = new Map<string, EdgeKind>();
   for (const edge of graph.edges) {
@@ -199,7 +224,7 @@ export function featuresOf(graph: CodeGraph): Record<string, Record<string, unkn
   };
 
   for (const node of graph.nodes) {
-    put('category.text', node.id, node.attrs?.['constant'] === true ? 'Constant' : CATEGORY_OF[node.kind]);
+    put('category.text', node.id, CATEGORY_OF[node.kind]);
     put('kind.text', node.id, node.kind);
     put('role.text', node.id, ROLE_OF[node.kind]);
     if (node.origin) put('origin.text', node.id, node.origin);

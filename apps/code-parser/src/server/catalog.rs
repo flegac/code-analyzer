@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-pub const GRAPH_SCHEMA: &str = "code-graph/2";
+pub const GRAPH_SCHEMA: &str = crate::graph::SCHEMA;
 const MAX_NAME_LEN: usize = 64;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

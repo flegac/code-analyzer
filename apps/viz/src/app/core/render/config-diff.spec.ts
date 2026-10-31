@@ -38,6 +38,17 @@ describe('visualSteps', () => {
     expect(steps((c) => (c.text.fontSize = 32))).toEqual(['meshes']);
   });
 
+  it('repaints, resizes or rebuilds according to what changed in a type style', () => {
+    expect(steps((c) => (c.types.styles['method'].color = '#00ff00'))).toEqual(['colors']);
+    expect(steps((c) => (c.types.styles['method'].size = 2))).toEqual(['sizes']);
+    expect(steps((c) => (c.types.styles['method'].shape = 'square'))).toEqual(['meshes']);
+  });
+
+  it('redoes colours, sizes and meshes when kinds are merged or the colouring changes', () => {
+    expect(steps((c) => (c.types.merge.data = true))).toEqual(['colors', 'meshes', 'sizes']);
+    expect(steps((c) => (c.types.colorBy = 'group'))).toEqual(['colors', 'meshes', 'sizes']);
+  });
+
   it('recomputes the metrics, which drive sizes and link colours', () => {
     expect(steps((c) => (c.links.metrics = 'cycles'))).toEqual(['links', 'metrics', 'sizes']);
   });

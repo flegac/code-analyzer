@@ -3,17 +3,15 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, viewC
 import { PhysicsService } from '../../services/physics.service';
 import { VisualService } from '../../services/visual.service';
 import { ClusterSettings } from './cluster-settings';
-import { PhysicsSettings } from './physics-settings';
 import { VisualSettings } from './visual-settings';
 
 @Component({
   selector: 'cv-settings-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ClusterSettings, PhysicsSettings, VisualSettings],
+  imports: [ClusterSettings, VisualSettings],
   template: `
     <button type="button" class="primary" (click)="dialogRef().nativeElement.showModal()">📦 Export config</button>
     <section class="card"><cv-cluster-settings /></section>
-    <section class="card"><cv-physics-settings /></section>
     <section class="card"><cv-visual-settings /></section>
 
     <dialog #dialog class="export-dialog">

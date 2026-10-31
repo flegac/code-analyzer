@@ -56,6 +56,6 @@ export function viewBlocks(view: { nodeKinds?: string[]; edgeKinds?: string[] } 
   if (!view) return [];
   const blocks: Block[] = [];
   if (view.nodeKinds?.length) blocks.push(createBlock('node-kinds', { kinds: view.nodeKinds }));
-  if (view.edgeKinds?.length) blocks.push(createBlock('edge-kinds', { kinds: view.edgeKinds }));
+  if (view.edgeKinds) blocks.push(createBlock('edge-kinds', { kinds: view.edgeKinds }));
   return blocks;
 }

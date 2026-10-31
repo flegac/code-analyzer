@@ -1,15 +1,19 @@
 import * as THREE from 'three';
 
 import type { GraphNode } from '../graph/graph-node';
+import { NODE_SHAPES, type NodeShape } from './node-style';
 
 const VERTEX_SHADER = /* glsl */ `
 attribute vec3 color;
+attribute float shape;
 varying vec3 vColor;
 varying vec2 vUv;
+varying float vShape;
 
 void main() {
   vUv = uv;
   vColor = color;
+  vShape = shape;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }
 `;
@@ -17,14 +21,37 @@ void main() {
 const FRAGMENT_SHADER = /* glsl */ `
 varying vec2 vUv;
 varying vec3 vColor;
+varying float vShape;
 
+// shape ids follow NODE_SHAPES: 0 sphere, 1 square, 2 diamond, 3 triangle, 4 hexagon, 5 ring
 void main() {
-  vec2 coord = vUv * 2.0 - 1.0;
-  float r = length(coord);
-  if (r > 1.0) discard;
+  vec2 p = vUv * 2.0 - 1.0;
+  float r = length(p);
+  float edge = 1.0;
 
-  // sqrt(1 - r²) fakes the curvature of a sphere
-  gl_FragColor = vec4(vColor * sqrt(1.0 - r * r), 1.0);
+  if (vShape < 0.5) {
+    if (r > 1.0) discard;
+    // sqrt(1 - r²) fakes the curvature of a sphere
+    gl_FragColor = vec4(vColor * sqrt(1.0 - r * r), 1.0);
+    return;
+  } else if (vShape < 1.5) {
+    edge = max(abs(p.x), abs(p.y)) / 0.85;
+  } else if (vShape < 2.5) {
+    edge = (abs(p.x) + abs(p.y)) / 1.0;
+  } else if (vShape < 3.5) {
+    if (p.y < -0.8 || p.y > 0.9) discard;
+    edge = max(abs(p.x) / (0.95 * (0.9 - p.y) / 1.7), (-p.y) / 0.8);
+  } else if (vShape < 4.5) {
+    vec2 q = abs(p);
+    edge = max(q.x * 0.8660254 + q.y * 0.5, q.y) / 0.9;
+  } else {
+    if (r > 1.0 || r < 0.62) discard;
+    gl_FragColor = vec4(vColor * (0.75 + 0.25 * (1.0 - abs(r - 0.81) / 0.19)), 1.0);
+    return;
+  }
+
+  if (edge > 1.0) discard;
+  gl_FragColor = vec4(vColor * (0.65 + 0.35 * (1.0 - edge)), 1.0);
 }
 `;
 
@@ -40,7 +67,7 @@ const material = () =>
     depthWrite: true,
   }));
 
-/** Camera-facing disc shaded like a sphere. */
+/** Camera-facing sprite: a sphere-like disc, or one of the flat shapes of {@link NODE_SHAPES}. */
 export class Billboard {
   readonly mesh: THREE.Mesh;
 
@@ -50,6 +77,12 @@ export class Billboard {
     this.mesh.lookAt(cameraPosition);
     this.resize(node.read<number>('radius') ?? 1);
     this.colorize(node.read<string>('color') ?? '#ffffff');
+    this.setShape(node.read<NodeShape>('shape') ?? 'sphere');
+  }
+
+  setShape(shape: NodeShape): void {
+    const ids = new Float32Array(VERTICES_PER_QUAD).fill(Math.max(0, NODE_SHAPES.indexOf(shape)));
+    this.mesh.geometry.setAttribute('shape', new THREE.BufferAttribute(ids, 1));
   }
 
   resize(size: number): void {

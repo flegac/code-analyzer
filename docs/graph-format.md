@@ -1,4 +1,4 @@
-# Graph exchange format: `code-graph/2`
+# Graph exchange format: `code-graph/3`
 
 One JSON document describes one code base as a typed property multigraph that models
 **data** (fields, variables) **and transformations** (functions, methods) and how they relate
@@ -16,7 +16,7 @@ A project lives in `data/projects/<name>/`:
 
 ```jsonc
 {
-  "schema": "code-graph/2",
+  "schema": "code-graph/3",
   "meta": {
     "name": "code-analyzer",
     "languages": ["python", "rust", "typescript"],
@@ -61,10 +61,14 @@ Node kinds and their role in the data-oriented reading:
 
 | `kind` | Role | Examples |
 | --- | --- | --- |
-| `module` | container | a file/module, a package directory |
-| `type` | container | class, struct, enum, trait, interface (see `attrs.flavor`) |
+| `package` | container | a folder of the source tree |
+| `module` | container | a source file |
+| `class` | container | class, struct |
+| `interface` | container | interface, trait, type alias of an object shape |
+| `enum` | container | enumeration |
 | `field` | **data** | class attribute, struct field, `self.x` assigned in a constructor |
-| `variable` | **data** | module-level variable, constant (`attrs.constant: true`), `static` |
+| `variable` | **data** | module-level variable, `static` |
+| `constant` | **data** | `const`, `UPPER_CASE` module variable, associated constant |
 | `function` | **transformation** | free function |
 | `method` | **transformation** | function owned by a type |
 | `symbol` | unknown | imported name whose definition was not found (usually external) |
@@ -79,7 +83,7 @@ Consumers must derive roles from `kind` (above), not from the id.
 
 | `kind` | From → to | Meaning |
 | --- | --- | --- |
-| `contains` | container → member | mirrors `parent`; present so graph tools need not special-case it |
+| `contains` | container → member | mirrors `parent`: the **hierarchy** (folders, files, types, members); present so graph tools need not special-case it |
 | `imports` | module → module / symbol | explicit import |
 | `calls` | transformation → transformation / type | invocation (a call to a type is an instantiation) |
 | `reads` | transformation → data | the data is read |
@@ -95,13 +99,23 @@ the target was picked by name only (e.g. `obj.x` where the type of `obj` is unkn
 Data flows are paths alternating `writes` and `reads` through a data node: `f --writes--> x <--reads-- g`
 means information flows from `f` to `g` through `x`.
 
+### Two structures in one graph
+
+- **Hierarchy**: `parent` / `contains` edges, i.e. the tree package → module → class → members, which follows the
+  folders and files of the code base.
+- **Usage**: every other edge (`imports`, `calls`, `reads`, `writes`, `extends`, `implements`, `type_of`): one object of the
+  code uses, calls or modifies another.
+
+The viewer draws them as two families of links that can be shown, colored and weighted independently.
+
 ### View
 
-A named projection the viewer proposes in its kind panel.
-
 ```json
-{ "name": "data-flow", "nodeKinds": ["field", "variable", "function", "method"], "edgeKinds": ["reads", "writes", "calls"] }
+{ "name": "data-flow", "nodeKinds": ["field", "variable", "constant", "function", "method"], "edgeKinds": ["reads", "writes", "calls"] }
 ```
+
+The parser proposes `dependencies` (default), `hierarchy` (every kind, no usage edge), `usage` (every kind, every usage
+edge), `data-flow`, `calls` and `data-model`. An empty `edgeKinds` means "no usage edge": the nodes are shown alone.
 
 ## Identifiers
 
@@ -112,6 +126,7 @@ viewer's depth pruning, filter tree and labels split on it:
 <module path>[::<symbol path>]
 module path  = path segments of the file relative to the root, extension removed,
                joined with "."          pkg.sub.mod        src.app.service
+package id   = the same for a folder   pkg.sub             src.app
 symbol path  = nested definitions joined with "/"   Class   Class/method   outer/inner
 ```
 
@@ -124,6 +139,6 @@ The REST server (`GET /api/projects`) scans `data/projects/*` and lists one entr
 viewer's catalogue panel shows:
 
 ```json
-[ { "id": "code-analyzer", "format": "code-graph/2", "name": "code-analyzer",
+[ { "id": "code-analyzer", "name": "code-analyzer",
   "languages": ["python"], "nodes": 120, "edges": 340, "generatedAt": "...", "revision": "a1cbe17" } ]
 ```

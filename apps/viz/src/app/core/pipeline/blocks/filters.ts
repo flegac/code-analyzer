@@ -16,7 +16,7 @@ const nodeKinds: BlockDefinition = {
   type: 'node-kinds',
   label: 'Node kinds',
   group: 'filter',
-  description: 'Keeps the nodes of the chosen kinds (data: field, variable; transformations: function, method).',
+  description: 'Keeps the nodes of the chosen kinds (data: field, variable, constant; transformations: function, method).',
   defaults: { kinds: [...NODE_KINDS] },
   fields: [{ key: 'kinds', label: 'Kinds', kind: 'multi', options: options(NODE_KINDS) }],
   apply: (graph, params) => {

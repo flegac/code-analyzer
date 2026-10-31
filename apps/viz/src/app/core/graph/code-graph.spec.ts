@@ -18,7 +18,7 @@ const graph: CodeGraph = {
   views: [{ name: 'data-flow', nodeKinds: ['field', 'method'], edgeKinds: ['reads', 'writes'] }],
   nodes: [
     { id: 'm', kind: 'module', loc: { file: 'm.py', line: 1 }, attrs: { lines: 40 } },
-    { id: 'm::C', kind: 'type', parent: 'm' },
+    { id: 'm::C', kind: 'class', parent: 'm' },
     { id: 'm::C/x', kind: 'field', parent: 'm::C' },
     { id: 'm::C/run', kind: 'method', parent: 'm::C' },
     { id: 'm::C/stop', kind: 'method', parent: 'm::C' },
@@ -33,7 +33,7 @@ const graph: CodeGraph = {
 };
 
 const everything: Selection = {
-  nodeKinds: new Set(['module', 'type', 'field', 'method']),
+  nodeKinds: new Set(['module', 'class', 'field', 'method']),
   edgeKinds: new Set(['contains', 'calls', 'reads', 'writes']),
   heuristic: true,
 };
@@ -44,7 +44,7 @@ describe('parseCodeGraph', () => {
   });
 
   it('rejects other schemas, unknown kinds and dangling edges', () => {
-    expect(() => parseCodeGraph({ ...graph, schema: 'x' })).toThrow('code-graph/2');
+    expect(() => parseCodeGraph({ ...graph, schema: 'x' })).toThrow('code-graph/3');
     expect(() => parseCodeGraph({ ...graph, nodes: [{ id: 'a', kind: 'blob' }] })).toThrow('unknown kind');
     expect(() => parseCodeGraph({ ...graph, edges: [{ source: 'm', target: 'zzz', kind: 'calls' }] })).toThrow('unknown node');
   });
@@ -57,6 +57,14 @@ describe('selectEdges', () => {
     expect(adjacency['m']).toBeUndefined();
     expect(adjacency['m::C/run']).toEqual(['m::C/x', 'm::C/stop']);
     expect(kinds.get(linkKey('m::C/run', 'm::C/x'))).toBe('writes');
+  });
+
+  it('keeps the nodes alone when no edge kind is selected (hierarchy view)', () => {
+    const { adjacency, kinds } = selectEdges(graph, { ...everything, edgeKinds: new Set() });
+
+    expect(adjacency['m']).toEqual([]);
+    expect(adjacency['m::C']).toEqual([]);
+    expect(kinds.size).toBe(0);
   });
 
   it('drops heuristic edges on demand', () => {

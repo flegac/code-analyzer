@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
 default-run = "code-parser"
-description = "Parses a code base into a code-graph/2 document: data, transformations and how they relate"
+description = "Parses a code base into a code-graph/3 document: data, transformations and how they relate"
 license = "MIT"
 
 [features]

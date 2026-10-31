@@ -3,6 +3,8 @@ import chroma from 'chroma-js';
 
 import { endpointId } from '../core/graph/graph.model';
 import type { GraphModel } from '../core/graph/graph.model';
+import type { NodeKind } from '../core/graph/code-graph';
+import { styleOf } from '../core/render/node-style';
 import { ClosenessCentrality } from '../core/metrics/closeness-centrality';
 import { CycleCounter } from '../core/metrics/cycle-counter';
 import type { NodeMetrics } from '../core/metrics/node-metrics';
@@ -33,14 +35,24 @@ export class NodeAttributesService {
   }
 
   updateRadius(): void {
-    const { size } = this.visual.config().mesh;
+    const { mesh, types } = this.visual.config();
     for (const node of this.graphs.nodes()) {
-      node.write('radius', this.visual.expectedRadius(node.read<number>(size) ?? 1));
+      const style = styleOf(types, node.read<NodeKind>('kind') ?? 'symbol');
+      node.write('radius', this.visual.expectedRadius(node.read<number>(mesh.size) ?? 1) * style.size);
     }
   }
 
+  /** Shape of every node, and its color unless the colors come from the clusters. */
   updateColor(): void {
+    const { types } = this.visual.config();
     const nodes = this.graphs.nodes();
+    for (const node of nodes) {
+      const style = styleOf(types, node.read<NodeKind>('kind') ?? 'symbol');
+      node.write('shape', style.shape);
+      if (types.colorBy === 'type') node.write('color', style.color);
+    }
+    if (types.colorBy === 'type') return;
+
     const groups = [...new Set(nodes.map((node) => node.read('group')))];
     if (groups.length === 0) return;
 

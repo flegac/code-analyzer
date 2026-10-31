@@ -26,14 +26,19 @@ export class VisualService {
   }
 
   textSize(node: GraphNode): number {
-    const isModule = node.read('category') === 'Module';
-    return isModule ? 10 / Math.pow(2, node.id.split('.').length) : 1;
+    return this.isFileLevel(node) ? 10 / Math.pow(2, node.id.split('.').length) : 1;
   }
 
   visibleText(node: GraphNode): boolean {
     const { isVisible, showModule, showClass } = this.config().text;
     if (!isVisible) return false;
-    return node.read('category') === 'Module' ? showModule : showClass;
+    return this.isFileLevel(node) ? showModule : showClass;
+  }
+
+  /** Packages and modules get the labels of the source tree, the others those of the code. */
+  private isFileLevel(node: GraphNode): boolean {
+    const kind = node.read('kind');
+    return kind === 'package' || kind === 'module';
   }
 
   visibleMesh(node: GraphNode): boolean {

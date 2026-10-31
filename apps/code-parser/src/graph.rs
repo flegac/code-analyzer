@@ -1,18 +1,24 @@
-//! The `code-graph/2` document (see `docs/graph-format.md`) and a builder producing it deterministically.
+//! The `code-graph/3` document (see `docs/graph-format.md`) and a builder producing it deterministically.
 
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-pub const SCHEMA: &str = "code-graph/2";
+pub const SCHEMA: &str = "code-graph/3";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum NodeKind {
+    /// A folder of the source tree.
+    Package,
+    /// A source file.
     Module,
-    Type,
+    Class,
+    Interface,
+    Enum,
     Field,
     Variable,
+    Constant,
     Function,
     Method,
     Symbol,
@@ -21,7 +27,12 @@ pub enum NodeKind {
 impl NodeKind {
     /// Data nodes are what transformations read and write.
     pub fn is_data(self) -> bool {
-        matches!(self, Self::Field | Self::Variable)
+        matches!(self, Self::Field | Self::Variable | Self::Constant)
+    }
+
+    /// Classes, interfaces and enums: what fields are typed with and what is inherited.
+    pub fn is_type(self) -> bool {
+        matches!(self, Self::Class | Self::Interface | Self::Enum)
     }
 
     pub fn is_transformation(self) -> bool {
@@ -156,26 +167,41 @@ pub struct CodeGraph {
 /// The views the viewer proposes; the first one is shown by default.
 pub fn default_views() -> Vec<View> {
     use EdgeKind::{Calls, Extends, Implements, Imports, Reads, TypeOf, Writes};
-    use NodeKind::{Field, Function, Method, Module, Type, Variable};
+    use NodeKind::{
+        Class, Constant, Enum, Field, Function, Interface, Method, Module, Package, Variable,
+    };
+    let every_kind = vec![
+        Package, Module, Class, Interface, Enum, Field, Variable, Constant, Function, Method,
+    ];
     vec![
         View {
             name: "dependencies".into(),
-            node_kinds: vec![Module, Type],
+            node_kinds: vec![Module, Class, Interface, Enum],
             edge_kinds: vec![Imports, Extends, Implements],
         },
         View {
+            name: "hierarchy".into(),
+            node_kinds: every_kind.clone(),
+            edge_kinds: vec![],
+        },
+        View {
+            name: "usage".into(),
+            node_kinds: every_kind,
+            edge_kinds: vec![Imports, Calls, Reads, Writes, Extends, Implements, TypeOf],
+        },
+        View {
             name: "data-flow".into(),
-            node_kinds: vec![Field, Variable, Function, Method],
+            node_kinds: vec![Field, Variable, Constant, Function, Method],
             edge_kinds: vec![Reads, Writes, Calls],
         },
         View {
             name: "calls".into(),
-            node_kinds: vec![Type, Function, Method],
+            node_kinds: vec![Class, Interface, Enum, Function, Method],
             edge_kinds: vec![Calls],
         },
         View {
             name: "data-model".into(),
-            node_kinds: vec![Type, Field, Variable],
+            node_kinds: vec![Class, Interface, Enum, Field, Variable, Constant],
             edge_kinds: vec![TypeOf, Extends, Implements],
         },
     ]

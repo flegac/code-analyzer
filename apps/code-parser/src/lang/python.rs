@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use tree_sitter::Node;
 
-use super::common::{Cx, ScopeKind, children, constant, flavor, pos_of};
+use super::common::{Cx, ScopeKind, children, pos_of};
 use crate::facts::{AccessKind, Import, ImportedName, Inherit, Pos, TypeRef};
 use crate::graph::{EdgeKind, NodeKind};
 
@@ -94,11 +94,11 @@ fn class(node: Node<'_>, cx: &mut Cx<'_>) {
         return;
     };
     let path = cx.define(
-        NodeKind::Type,
+        NodeKind::Class,
         cx.text(name_node),
         node,
         name_node,
-        flavor("class"),
+        BTreeMap::new(),
     );
 
     if let Some(superclasses) = node.child_by_field_name("superclasses") {
@@ -248,14 +248,10 @@ fn bind_name(name_node: Node<'_>, cx: &mut Cx<'_>, annotation: Option<Node<'_>>)
             return;
         }
         ScopeKind::Type => NodeKind::Field,
+        ScopeKind::Module if is_constant_name(name) => NodeKind::Constant,
         ScopeKind::Module => NodeKind::Variable,
     };
-    let attrs = if kind == NodeKind::Variable && is_constant_name(name) {
-        constant()
-    } else {
-        BTreeMap::new()
-    };
-    let path = cx.define(kind, name, name_node, name_node, attrs);
+    let path = cx.define(kind, name, name_node, name_node, BTreeMap::new());
     if let Some(annotation) = annotation {
         type_refs(annotation, cx, &path);
     }
@@ -466,8 +462,8 @@ class Counter(Base):
             .map(|d| (d.path.as_str(), d.kind))
             .collect();
 
-        assert!(kinds.contains(&("LIMIT", NodeKind::Variable)));
-        assert!(kinds.contains(&("Counter", NodeKind::Type)));
+        assert!(kinds.contains(&("LIMIT", NodeKind::Constant)));
+        assert!(kinds.contains(&("Counter", NodeKind::Class)));
         assert!(kinds.contains(&("Counter/step", NodeKind::Field)));
         assert!(kinds.contains(&("Counter/value", NodeKind::Field)));
         assert!(kinds.contains(&("Counter/history", NodeKind::Field)));

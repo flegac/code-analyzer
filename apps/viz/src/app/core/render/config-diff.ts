@@ -1,9 +1,26 @@
 import type { PhysicsConfig, VisualConfig } from '../visual-config';
+import type { TypesConfig } from './node-style';
 
 /** What has to be redone on screen after a configuration change, from the cheapest to the dearest. */
 export type RenderStep = 'links' | 'metrics' | 'colors' | 'sizes' | 'meshes' | 'physics';
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+const styles = (types: TypesConfig) => Object.entries(types.styles);
+
+/** Shapes live in the meshes, colors and sizes only need a repaint. */
+function typeSteps(previous: TypesConfig, next: TypesConfig): RenderStep[] {
+  if (previous.colorBy !== next.colorBy || !same(previous.merge, next.merge)) return ['colors', 'sizes', 'meshes'];
+  const steps = new Set<RenderStep>();
+  const before = new Map(styles(previous));
+  for (const [key, style] of styles(next)) {
+    const old = before.get(key);
+    if (old === undefined || old.shape !== style.shape) steps.add('meshes');
+    if (old?.color !== style.color) steps.add('colors');
+    if (old?.size !== style.size) steps.add('sizes');
+  }
+  return [...steps];
+}
 
 const textStyle = (config: VisualConfig) => ({ ...config.text, scaling: undefined });
 const linkStyle = (config: VisualConfig) => ({ ...config.links, metrics: undefined });
@@ -15,6 +32,7 @@ export function visualSteps(previous: VisualConfig, next: VisualConfig): Set<Ren
   if (previous.mesh.isVisible !== next.mesh.isVisible) steps.add('meshes');
   if (previous.mesh.scaling !== next.mesh.scaling || previous.mesh.size !== next.mesh.size) steps.add('sizes');
   if (previous.mesh.color !== next.mesh.color) steps.add('colors');
+  for (const step of typeSteps(previous.types, next.types)) steps.add(step);
 
   if (previous.text.scaling !== next.text.scaling) steps.add('sizes');
   if (!same(textStyle(previous), textStyle(next))) steps.add('meshes');

@@ -7,7 +7,7 @@ use code_parser::lang::Lang;
 use code_parser::walk::WalkOptions;
 use code_parser::{Options, analyze, write_project};
 
-/// Parses a code base into a `code-graph/2` document for the 3D viewer.
+/// Parses a code base into a `code-graph/3` document for the 3D viewer.
 #[derive(Debug, Parser)]
 #[command(version, about, long_about = None)]
 struct Cli {

@@ -116,7 +116,7 @@ export class RenderService {
 
   private apply(steps: ReadonlySet<RenderStep>): void {
     if (steps.has('metrics')) this.attributes.updateMetrics();
-    if (steps.has('colors')) {
+    if (steps.has('colors') || steps.has('meshes')) {
       this.attributes.updateGroup();
       this.attributes.updateColor();
     }

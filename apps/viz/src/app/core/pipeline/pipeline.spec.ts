@@ -21,7 +21,7 @@ const shapes = (): CodeGraph => ({
   meta: { name: 'shapes' },
   nodes: [
     node('m', 'module'),
-    node('m::Shape', 'type', 'm'),
+    node('m::Shape', 'class', 'm'),
     ...['x', 'y', 'color', 'width', 'unused'].map((name) => node(`m::Shape/${name}`, 'field', 'm::Shape')),
     ...['move_to', 'distance', 'paint', 'outline'].map((name) => node(`m::Shape/${name}`, 'method', 'm::Shape')),
     node('m::main', 'function', 'm'),
@@ -222,6 +222,7 @@ describe('seedBlocks', () => {
 
     expect(blocks.map((b) => b.type)).toEqual(['select-nodes', 'node-kinds', 'edge-kinds', 'collapse-depth']);
     expect(viewBlocks(undefined)).toEqual([]);
+    expect(viewBlocks({ nodeKinds: ['module'], edgeKinds: [] }).map((b) => b.type)).toEqual(['node-kinds', 'edge-kinds']);
   });
 
   it('only collapses graphs without a view', () => {

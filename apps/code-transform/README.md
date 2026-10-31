@@ -1,6 +1,6 @@
 # code-transform
 
-Proposes a **data-oriented regrouping** of a [`code-graph/2`](../../docs/graph-format.md): data that is
+Proposes a **data-oriented regrouping** of a [`code-graph/3`](../../docs/graph-format.md): data that is
 used together should live together. The result is a variant of the graph, with better cohesion and
 modularity, that the viewer opens in its own tab.
 

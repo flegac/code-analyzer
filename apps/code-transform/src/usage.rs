@@ -160,7 +160,7 @@ pub(crate) mod fixtures {
         let t = "m::Shape";
         let nodes = vec![
             node("m", NodeKind::Module, None),
-            node(t, NodeKind::Type, Some("m")),
+            node(t, NodeKind::Class, Some("m")),
             node("m::Shape/x", NodeKind::Field, Some(t)),
             node("m::Shape/y", NodeKind::Field, Some(t)),
             node("m::Shape/color", NodeKind::Field, Some(t)),

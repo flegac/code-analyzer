@@ -12,7 +12,7 @@ import { SliderField } from '../fields/slider-field';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CheckField, SliderField],
   template: `
-    <h3>Physics</h3>
+    <h4>Physics</h4>
     <div class="row">
       <cv-check label="Running" [checked]="config().isActive" (checkedChange)="update({ isActive: $event })" />
       <button type="button" (click)="render.simulate()">🔥 Simulate</button>

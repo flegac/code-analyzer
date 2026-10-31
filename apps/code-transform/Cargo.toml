@@ -3,7 +3,7 @@ name = "code-transform"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
-description = "Proposes a data-oriented regrouping of a code-graph/2: data used together lives together"
+description = "Proposes a data-oriented regrouping of a code-graph/3: data used together lives together"
 license = "MIT"
 
 [[bin]]

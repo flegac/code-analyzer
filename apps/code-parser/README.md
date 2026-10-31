@@ -1,6 +1,6 @@
 # code-parser
 
-Parses a code base into a [`code-graph/2`](../../docs/graph-format.md) document: the **data** (fields,
+Parses a code base into a [`code-graph/3`](../../docs/graph-format.md) document: the **data** (fields,
 variables) *and* the **transformations** (functions, methods) of the code, and how they relate
 (`reads`, `writes`, `calls`, `imports`, `extends`...). The 3D viewer in `apps/viz` shows the result.
 
@@ -48,9 +48,9 @@ just api                   # http://127.0.0.1:4201 (--port, --host, --data <fold
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/api/projects` | catalogue, newest first (one entry per project holding a `code-graph/2` graph) |
+| `GET` | `/api/projects` | catalogue, newest first (one entry per project holding a `code-graph/3` graph) |
 | `GET` | `/api/projects/{name}` | one catalogue entry |
-| `GET` | `/api/projects/{name}/graph` | the `code-graph/2` document |
+| `GET` | `/api/projects/{name}/graph` | the `code-graph/3` document |
 | `GET` `PUT` | `/api/projects/{name}/config` | project configuration (`config.json`, `{}` when absent) |
 | `DELETE` | `/api/projects/{name}` | remove the project folder |
 | `GET` | `/api/browse?path=`, `/api/places` | sub-folders of an absolute folder and the places to start from (the viewer's file explorer) |

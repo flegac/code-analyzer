@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use tree_sitter::Node;
 
-use super::common::{Cx, ScopeKind, children, constant, flavor, pos_of};
+use super::common::{Cx, ScopeKind, children, pos_of};
 use crate::facts::{AccessKind, Import, ImportedName, Inherit, Pos, TypeRef};
 use crate::graph::{EdgeKind, NodeKind};
 
@@ -37,8 +37,8 @@ fn visit(node: Node<'_>, cx: &mut Cx<'_>) {
         "export_statement" => export(node, cx),
         "class_declaration" | "abstract_class_declaration" | "class" => class(node, cx),
         "interface_declaration" => interface(node, cx),
-        "enum_declaration" => type_like(node, cx, "enum"),
-        "type_alias_declaration" => type_like(node, cx, "alias"),
+        "enum_declaration" => type_like(node, cx, NodeKind::Enum),
+        "type_alias_declaration" => type_like(node, cx, NodeKind::Interface),
         "function_declaration" | "generator_function_declaration" => function_declaration(node, cx),
         "lexical_declaration" | "variable_declaration" => variables(node, cx),
         "arrow_function" | "function_expression" | "function" | "generator_function" => {
@@ -228,11 +228,11 @@ fn class(node: Node<'_>, cx: &mut Cx<'_>) {
         return;
     };
     let path = cx.define(
-        NodeKind::Type,
+        NodeKind::Class,
         cx.text(name_node),
         node,
         name_node,
-        flavor("class"),
+        BTreeMap::new(),
     );
 
     for heritage in children(node)
@@ -367,11 +367,11 @@ fn interface(node: Node<'_>, cx: &mut Cx<'_>) {
         return;
     };
     let path = cx.define(
-        NodeKind::Type,
+        NodeKind::Interface,
         cx.text(name_node),
         node,
         name_node,
-        flavor("interface"),
+        BTreeMap::new(),
     );
 
     for clause in children(node)
@@ -414,15 +414,9 @@ fn interface(node: Node<'_>, cx: &mut Cx<'_>) {
     cx.leave();
 }
 
-fn type_like(node: Node<'_>, cx: &mut Cx<'_>, kind: &str) {
+fn type_like(node: Node<'_>, cx: &mut Cx<'_>, kind: NodeKind) {
     if let Some(name_node) = node.child_by_field_name("name") {
-        cx.define(
-            NodeKind::Type,
-            cx.text(name_node),
-            node,
-            name_node,
-            flavor(kind),
-        );
+        cx.define(kind, cx.text(name_node), node, name_node, BTreeMap::new());
     }
 }
 
@@ -507,13 +501,12 @@ fn variables(node: Node<'_>, cx: &mut Cx<'_>) {
                         enter_function(path, callable, cx);
                     }
                     None => {
-                        let attrs = if is_const {
-                            constant()
+                        let kind = if is_const {
+                            NodeKind::Constant
                         } else {
-                            BTreeMap::new()
+                            NodeKind::Variable
                         };
-                        let path =
-                            cx.define(NodeKind::Variable, name, declarator, name_node, attrs);
+                        let path = cx.define(kind, name, declarator, name_node, BTreeMap::new());
                         if let Some(annotation) = declarator.child_by_field_name("type") {
                             push_type_refs(annotation, cx, &path);
                         }
@@ -661,8 +654,8 @@ export function run(counter: Counter) {
             .map(|d| (d.path.as_str(), d.kind))
             .collect();
 
-        assert!(kinds.contains(&("LIMIT", NodeKind::Variable)));
-        assert!(kinds.contains(&("Counter", NodeKind::Type)));
+        assert!(kinds.contains(&("LIMIT", NodeKind::Constant)));
+        assert!(kinds.contains(&("Counter", NodeKind::Class)));
         assert!(kinds.contains(&("Counter/history", NodeKind::Field)));
         assert!(kinds.contains(&("Counter/value", NodeKind::Field)));
         assert!(kinds.contains(&("Counter/store", NodeKind::Field)));
