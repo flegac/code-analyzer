@@ -12,7 +12,7 @@ import { ClusterService } from './cluster.service';
 import { FilterService } from './filter.service';
 import { GraphService } from './graph.service';
 import { KeyboardService } from './keyboard.service';
-import { LayoutService, WORKFLOW_STEPS } from './layout.service';
+import { ACTIVITIES, LayoutService } from './layout.service';
 import { LabelService } from './label.service';
 import { ClusterShellService } from './cluster-shell.service';
 import { SphereGuideService } from './sphere-guide.service';
@@ -314,7 +314,7 @@ export class SceneService {
         ' ': () => this.clusterShells.showAll(),
         escape: () => this.clusterShells.clear(),
         '&': () => this.layout.toggleTable(),
-        ...Object.fromEntries(WORKFLOW_STEPS.map((step) => [step.key, () => this.layout.toggleSidePanel(step.id)])),
+        ...Object.fromEntries(ACTIVITIES.map((activity) => [activity.key, () => this.layout.toggleSidePanel(activity.id)])),
         pagedown: () => this.cycleTab(1),
         pageup: () => this.cycleTab(-1),
       })

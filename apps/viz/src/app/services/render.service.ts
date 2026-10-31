@@ -57,6 +57,10 @@ export class RenderService {
       };
       untracked(() => this.onChange(next));
     });
+    effect(() => {
+      this.graphs.highlighted();
+      untracked(() => this.request(new Set<RenderStep>(['colors'])));
+    });
   }
 
   /** Takes the current configuration as already drawn: the next change is compared with it. */

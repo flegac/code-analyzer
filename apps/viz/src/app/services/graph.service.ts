@@ -16,6 +16,8 @@ export class GraphService {
   readonly nodes = signal<readonly GraphNode[]>([]);
   readonly links = signal<readonly GraphLink[]>([]);
   readonly selected = signal<GraphNode | null>(null);
+  /** Ids of the nodes set apart (by the table): the other nodes are dimmed. */
+  readonly highlighted = signal<ReadonlySet<string>>(new Set());
 
   get graph(): ForceGraph3DInstance {
     const graph = this.instance();

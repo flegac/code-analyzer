@@ -2,28 +2,30 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
 import { LayoutService } from './services/layout.service';
 import { SceneService } from './services/scene.service';
+import { ParseDialog } from './ui/catalog/parse-dialog';
 import { GraphCanvas } from './ui/canvas/graph-canvas';
 import { RendererDebug } from './ui/debug/renderer-debug';
 import { NavigationPanel } from './ui/navigation/navigation-panel';
+import { ActivityBar } from './ui/shell/activity-bar';
+import { MenuBar } from './ui/shell/menu-bar';
 import { StatsPanel } from './ui/stats/stats-panel';
 import { TabBar } from './ui/tabs/tab-bar';
-import { TablePanel } from './ui/table/table-panel';
-import { Toolbox } from './ui/toolbox/toolbox';
-import { Breadcrumb } from './ui/workflow/breadcrumb';
+import { TableDock } from './ui/table/table-dock';
 import { WorkflowPanel } from './ui/workflow/workflow-panel';
 
 @Component({
   selector: 'cv-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    Breadcrumb,
+    ActivityBar,
+    ParseDialog,
     GraphCanvas,
+    MenuBar,
     NavigationPanel,
     RendererDebug,
     StatsPanel,
     TabBar,
-    TablePanel,
-    Toolbox,
+    TableDock,
     WorkflowPanel,
   ],
   templateUrl: './app.html',

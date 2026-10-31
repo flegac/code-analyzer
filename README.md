@@ -31,8 +31,12 @@ just fmt                    # format the Rust sources
 just editor                 # run the code editor (experimental)
 ```
 
-The viewer follows a workflow shown as a breadcrumb along the top of the page; each step opens its panel on the left
-(or press its key: `(`, `é`, `"`, `'`, `-`):
+The viewer is laid out like a desktop application. A **menu bar** runs along the top: *File* (open from the
+catalogue, parse a code base, open a local folder, refresh, close the tab), *View* (show or hide the panels, the
+table, the statistics, the navigation and the renderer; fit to the screen; reset the render), and two menus to switch
+at any time: *Layout* and *Display* list the layouts and the display profiles, one click sets the view to one.
+An **activity bar** of icons along the left edge opens the panels, each also on a key (`(`, `é`, `"`, `'`, `-`),
+with the table of the nodes (`&`) and the renderer at the bottom:
 
 1. **Catalogue** (`(`): the graphs listed by the REST server of `code-parser` (`just api`, also started by `just viz`;
    127.0.0.1:4201, local only, see `apps/code-parser/README.md`); the viewer never reads the files itself. Click a
@@ -45,7 +49,7 @@ The viewer follows a workflow shown as a breadcrumb along the top of the page; e
    the open graph updates by itself (the tab bar shows `● live`).
 2. **Layouts** (`é`): the catalogue of layouts. A layout is a whole configuration of the view (blocks, display,
    placement) kept as a yaml file by the server in `data/layouts` (option `--layouts`), like the catalogue of
-   projects. Click one to set the view to it. **Save the current view** stores the view as it is under a name; only
+   projects. Click one to set the view to it (or use the *Layout* menu). **Save the current view** stores the view as it is under a name; only
    the settings that differ from the defaults are written. The folder is filled on first start with *Data oriented*
    (data on the inner sphere, operations on the outer one, each community drawn as a sphere on its layer, sizes by number of uses), *Data clusters*, *Usage* (links
    thicker with the number of uses), *Hubs*, *Problems*, *Structure*, *Architecture*, *Call graph*, *Object model* and
@@ -86,7 +90,7 @@ The viewer follows a workflow shown as a breadcrumb along the top of the page; e
    depth. Nodes can still be unticked by hand ("Pick nodes by hand"). Loading a layout keeps the filters you set.
 4. **Display** (`'`): the catalogue of display profiles. A profile is a look of the graph (colours, shapes, sizes,
    labels, links) kept as a yaml file by the server in `data/display-profiles` (option `--profiles`), like the
-   layouts. Click one to set the look to it. *Save the current look* stores it under a name. The folder starts with
+   layouts. Click one to set the look to it (or use the *Display* menu). *Save the current look* stores it under a name. The folder starts with
    *By type* (the default look), *By cluster*, *Data and operations* (data and operations drawn alike so their
    clusters stand out), *Size by uses*, *Hubs* (size and colour by number of users), *Problems* (colour by loop,
    too big, unused), *Centrality*, *Cycles*, *By file* and *Heavy links*. The ones built on the usage figures need
@@ -107,6 +111,16 @@ The viewer follows a workflow shown as a breadcrumb along the top of the page; e
    problems, which are underlined; **Apply** (or `Ctrl+Enter`) writes the code in place of the node in the file, after
    asking to apply again if problems remain. The write is refused when the code changed meanwhile (edited elsewhere
    or on disk): the panel then offers to reload it. The graph updates by itself once the file is written.
+6. **Table** (`&`, the table icon): the nodes as raw data, docked under the graph (drag its top edge to resize it),
+   for what a drawing does not tell. One row per node the pipeline keeps, one column per attribute (kind, file,
+   `fanIn`, `uses`, problems...), sortable, and the columns can be hidden. The search takes terms separated by
+   spaces, all of which must match: a word (in the id or any text column), `kind:func` (contains), `kind=class`,
+   `kind!=class`, `fanIn>5` (also `>=`, `<`, `<=`), `-test` to negate, `"two words"`, `/regex/i` on the id.
+   Click picks a row, Ctrl-click adds or removes it, Shift-click extends, the header checkbox picks all the rows
+   shown; double-click shows the node in the graph. A picked set can be **highlighted** (the other nodes fade in the
+   graph), **fitted** by the camera, kept alone or dropped (**Keep only** / **Drop** add an editable filter, *Chosen
+   nodes*, to the filter panel), copied as ids or downloaded as csv. The graphs give an intuition and show where
+   to look; the table is for working through what they found.
 
 Changing a setting redraws only what it affects: link styles, colours, sizes, the node meshes (text, visibility)
 or the simulation, once per batch of changes. Links are coloured by kind. A new graph starts with the filters of its

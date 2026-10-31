@@ -1,22 +1,21 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
 import { CatalogService } from '../../services/catalog.service';
+import { LayoutService } from '../../services/layout.service';
 import { SceneService } from '../../services/scene.service';
 import { TabsService } from '../../services/tabs.service';
-import { ParseDialog } from './parse-dialog';
 
 /** Lists the graphs of the catalogue; a click opens one in a tab, "Parse" adds one. */
 @Component({
   selector: 'cv-catalog-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ParseDialog, DatePipe],
+  imports: [DatePipe],
   template: `
     <div class="catalog-search">
       <h3>Catalogue</h3>
-      <button type="button" class="primary" title="Parse a code base into the catalogue" (click)="parsing.set(true)">＋ Parse</button>
+      <button type="button" class="primary" title="Parse a code base into the catalogue" (click)="layout.parseOpen.set(true)">＋ Parse</button>
     </div>
-    <cv-parse-dialog [(open)]="parsing" />
     <div class="catalog-search">
       <input
         type="search"
@@ -62,5 +61,5 @@ export class CatalogPanel {
   protected readonly catalog = inject(CatalogService);
   protected readonly scene = inject(SceneService);
   protected readonly tabs = inject(TabsService);
-  protected readonly parsing = signal(false);
+  protected readonly layout = inject(LayoutService);
 }

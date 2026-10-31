@@ -66,6 +66,31 @@ const selectNodes: BlockDefinition = {
   },
 };
 
+const nodesById: BlockDefinition = {
+  type: 'nodes-by-id',
+  label: 'Chosen nodes',
+  group: 'filter',
+  description: 'Keeps only the nodes listed by their exact id, or drops them. Made by the table of nodes.',
+  defaults: { mode: 'keep', ids: [] },
+  fields: [
+    {
+      key: 'mode',
+      label: 'The listed nodes are',
+      kind: 'select',
+      options: [
+        { value: 'keep', label: 'the only ones kept' },
+        { value: 'drop', label: 'dropped' },
+      ],
+    },
+    { key: 'ids', label: 'Ids (one per line)', kind: 'patterns' },
+  ],
+  apply: (graph, params) => {
+    const ids = new Set(listParam(params, 'ids'));
+    const keep = textParam(params, 'mode', 'keep') === 'keep';
+    return keepNodes(graph, (node) => ids.has(node.id) === keep);
+  },
+};
+
 const minDegree: BlockDefinition = {
   type: 'min-degree',
   label: 'Minimum degree',
@@ -162,6 +187,7 @@ export const FILTER_BLOCKS: readonly BlockDefinition[] = [
   nodeKinds,
   edgeKinds,
   selectNodes,
+  nodesById,
   minDegree,
   minEdgeCount,
   neighborhood,

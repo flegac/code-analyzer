@@ -1,7 +1,7 @@
-<cv-breadcrumb class="breadcrumb-bar" />
+<cv-menu-bar class="menubar-host" />
 
 <div class="workspace">
-  <cv-toolbox class="toolbox" />
+  <cv-activity-bar />
 
   @if (layout.sidePanel()) {
     <aside class="side-panel panel" [class.wide]="layout.sidePanel() === 'editor'">
@@ -13,17 +13,23 @@
     <cv-tab-bar class="tab-strip" />
     <div class="stage">
       <cv-graph-canvas />
-      <cv-stats class="overlay stats panel" />
+      @if (layout.statsVisible()) {
+        <cv-stats class="overlay stats panel" />
+      }
       @if (layout.debugVisible()) {
         <cv-renderer-debug class="overlay debug panel" />
       }
-      <cv-navigation class="overlay navigation panel" />
-      @if (layout.tableVisible()) {
-        <cv-table-panel class="overlay table panel" />
+      @if (layout.navigationVisible()) {
+        <cv-navigation class="overlay navigation panel" />
       }
       @if (scene.error(); as error) {
         <div class="overlay error panel">{{ error }}</div>
       }
     </div>
+    @if (layout.tableVisible()) {
+      <cv-table-dock [style.height.px]="layout.tableHeight()" />
+    }
   </main>
 </div>
+
+<cv-parse-dialog [(open)]="layout.parseOpen" />

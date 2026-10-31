@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import chroma from 'chroma-js';
 
 import { endpointId } from '../core/graph/graph.model';
 import type { GraphModel } from '../core/graph/graph.model';
@@ -15,6 +16,8 @@ import { GraphService } from './graph.service';
 import { VisualService } from './visual.service';
 
 const FALLBACK_COLOR = '#cccccc';
+const DIMMED_COLOR = '#2a2d34';
+const DIM_RATIO = 0.8;
 
 /** Computes the per-node values (metrics, group, radius, color, neighbours) used for rendering. */
 @Injectable({ providedIn: 'root' })
@@ -45,6 +48,21 @@ export class NodeAttributesService {
 
   /** Shape of every node, and its color: from an attribute when one is chosen, else from the type or the cluster. */
   updateColor(): void {
+    this.paint();
+    this.dimUnhighlighted();
+  }
+
+  /** The nodes the table set apart keep their colour, the others fade into the background. */
+  private dimUnhighlighted(): void {
+    const highlighted = this.graphs.highlighted();
+    if (highlighted.size === 0) return;
+    for (const node of this.graphs.nodes()) {
+      if (highlighted.has(node.id)) continue;
+      node.write('color', chroma.mix(node.read<string>('color') ?? FALLBACK_COLOR, DIMMED_COLOR, DIM_RATIO, 'rgb').hex());
+    }
+  }
+
+  private paint(): void {
     const { types, mesh } = this.visual.config();
     const nodes = this.graphs.nodes();
     for (const node of nodes) {

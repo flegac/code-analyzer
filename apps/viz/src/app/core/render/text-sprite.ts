@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import type { GraphNode } from '../graph/graph-node';
 import type { VisualService } from '../../services/visual.service';
 
+/** After everything the nodes and links are drawn with; the area labels come next. */
+export const LABEL_RENDER_ORDER = 900;
+
 /** Node label rendered once on a canvas and displayed as a sprite. */
 export class TextSprite {
   readonly mesh: THREE.Sprite;
@@ -50,8 +53,10 @@ export class TextSprite {
     context.textBaseline = 'top';
     context.fillText(label, 0, 0);
 
-    const material = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true });
+    // drawn over the nodes: a label is read, so a node in front of it must not hide it
+    const material = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthTest: false, depthWrite: false });
     const sprite = new THREE.Sprite(material);
+    sprite.renderOrder = LABEL_RENDER_ORDER;
     sprite.position.set(0, textOffsetY, 1);
     return { sprite, aspect: width / height };
   }

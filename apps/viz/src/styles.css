@@ -53,28 +53,42 @@ button.primary {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
 }
 
-.toolbox {
+.activity-bar {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 6px;
+  align-items: center;
+  width: 48px;
+  padding: 4px 0;
   background: #1d2026;
+  border-right: 1px solid var(--border);
   z-index: 10;
 }
 
-.toolbox button {
-  width: 36px;
-  height: 36px;
-}
-
-.toolbox button.active {
-  border-color: var(--accent);
-}
-
-.toolbox hr {
-  width: 100%;
+.activity {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 46px;
   border: 0;
-  border-top: 1px solid var(--border);
+  border-left: 2px solid transparent;
+  border-radius: 0;
+  color: var(--muted);
+  background: transparent;
+}
+
+.activity:hover {
+  color: var(--text);
+}
+
+.activity.active {
+  color: var(--text);
+  border-left-color: var(--accent);
+  background: rgba(79, 140, 255, 0.12);
+}
+
+.activity-spacer {
+  flex: 1;
 }
 
 .side-panel {
@@ -220,15 +234,6 @@ button.primary {
   overflow: auto;
 }
 
-.table {
-  left: 0;
-  right: 0;
-  bottom: 0;
-  max-height: 40%;
-  overflow: auto;
-  border-radius: 0;
-}
-
 .error {
   top: 1em;
   left: 50%;
@@ -354,36 +359,92 @@ dialog.export-dialog textarea {
   min-height: 0;
 }
 
-.breadcrumb {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
+.menubar-host {
+  display: block;
+  flex: 0 0 auto;
   background: #1d2026;
   border-bottom: 1px solid var(--border);
+  z-index: 30;
 }
 
-.crumb {
-  padding: 4px 10px;
+.menubar {
+  display: flex;
+  align-items: stretch;
+  height: 28px;
+}
+
+.menu {
+  position: relative;
+}
+
+.menu-title {
+  height: 100%;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.menu-title:hover,
+.menu-title.open {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.menu-list {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  min-width: 260px;
+  max-height: 70vh;
+  overflow: auto;
+  padding: 4px 0;
+  background: #22252c;
+  border: 1px solid var(--border);
+  border-radius: 0 0 6px 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+.menu-list hr {
+  margin: 4px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 12px 5px 6px;
+  border: 0;
+  border-radius: 0;
+  text-align: left;
+  background: transparent;
+}
+
+.menu-item:hover:not(:disabled) {
+  background: rgba(79, 140, 255, 0.25);
+}
+
+.menu-item:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.menu-item .check {
+  width: 1.2em;
+  text-align: center;
+  color: var(--accent);
+}
+
+.menu-item .menu-label {
+  flex: 1;
   white-space: nowrap;
 }
 
-.crumb.active {
-  border-color: var(--accent);
-  background: rgba(79, 140, 255, 0.18);
-}
-
-.crumb-separator {
+.menu-item .menu-hint {
   color: var(--muted);
-}
-
-.step-number {
-  display: inline-block;
-  width: 1.4em;
-  margin-right: 4px;
-  border-radius: 50%;
-  background: var(--border);
-  text-align: center;
+  font-size: 12px;
 }
 
 .row {
