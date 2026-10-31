@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, effect, inject, untrack
 import { CodeEditor } from '../../core/editor/code-editor';
 import { EditorService } from '../../services/editor.service';
 
-/** Stage 4 of the workflow: the code of the selected node, to read and to change. */
+/** Stage 5 of the workflow: the code of the selected node, to read and to change. */
 @Component({
   selector: 'cv-editor-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,

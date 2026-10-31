@@ -8,7 +8,7 @@ import { SelectField } from '../fields/select-field';
 import { SliderField } from '../fields/slider-field';
 import { PhysicsSettings } from '../settings/physics-settings';
 
-/** Stage 4 of the workflow ("Placement" in the breadcrumb): where the nodes go. The look of the nodes is in the Display stage. */
+/** Where the nodes go: shown in the Placement tab of the layout popup. The look of the nodes is in Display. */
 @Component({
   selector: 'cv-layout-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,

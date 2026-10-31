@@ -9,7 +9,7 @@ import { TypeStyles } from './type-styles';
 type DialogTab = 'settings' | 'yaml';
 
 /**
- * Stage 6 of the workflow: the catalogue of display profiles, each one a look of the nodes, links and
+ * Stage 4 of the workflow: the catalogue of display profiles, each one a look of the nodes, links and
  * labels. The precise settings and the yaml of a profile are in the popup of its Edit button.
  */
 @Component({
@@ -121,7 +121,7 @@ type DialogTab = 'settings' | 'yaml';
           </div>
           @if (profiles.selected(); as id) {
             <div class="actions">
-              <button type="button" class="primary" [disabled]="profiles.busy()" title="Write this look in the profile file" (click)="profiles.saveLookTo(id)">Save this look in the profile</button>
+              <button type="button" class="primary" [disabled]="profiles.busy()" title="Write this look in the profile file" (click)="profiles.saveViewTo(id)">Save this look in the profile</button>
             </div>
             @if (profiles.message(); as message) {
               <p [class]="message.kind">{{ message.text }}</p>

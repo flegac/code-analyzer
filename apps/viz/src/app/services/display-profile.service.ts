@@ -11,18 +11,6 @@ export class DisplayProfileService extends YamlCatalog<DisplayProfile> {
   protected readonly api = inject(ApiService).displayProfiles;
   private readonly visual = inject(VisualService);
 
-  /** Writes the look of the view into the profile, keeping its name and description. */
-  async saveLookTo(id: string): Promise<void> {
-    const entry = this.entries().find((candidate) => candidate.id === id);
-    if (!entry) return;
-    await this.run(async () => {
-      await this.api.save(id, captureProfile(entry.name, entry.description, this.visual.config()));
-      this.open(id, await this.api.yaml(id));
-      this.applied.set(id);
-      this.message.set({ kind: 'ok', text: 'Look saved in the profile.' });
-    });
-  }
-
   protected show(profile: DisplayProfile): void {
     this.visual.config.set(applyProfile(profile));
   }

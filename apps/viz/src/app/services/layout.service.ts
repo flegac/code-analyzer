@@ -1,7 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 
 /** The stages of the workflow; each one opens its panel on the left. */
-export type SidePanel = 'catalog' | 'layouts' | 'relations' | 'filter' | 'layout' | 'display' | 'editor';
+export type SidePanel = 'catalog' | 'layouts' | 'filter' | 'display' | 'editor';
 
 export interface WorkflowStep {
   id: SidePanel;
@@ -14,12 +14,10 @@ export interface WorkflowStep {
 /** In the order of the breadcrumb. */
 export const WORKFLOW_STEPS: readonly WorkflowStep[] = [
   { id: 'catalog', label: 'Catalogue', key: '(', hint: 'Pick a project, or parse a code base' },
-  { id: 'layouts', label: 'Layouts', key: 'ç', hint: 'Reload a saved configuration of the view, or save the current one' },
-  { id: 'relations', label: 'Relations', key: 'é', hint: 'Choose the relations of the graph: hierarchy, usage, the kinds of objects' },
+  { id: 'layouts', label: 'Layouts', key: 'é', hint: 'Pick how the code is read and placed: relations, placement. Edit it in detail, or save the current view' },
   { id: 'filter', label: 'Filter', key: '"', hint: 'Select the nodes and links to keep among the active relations' },
-  { id: 'layout', label: 'Placement', key: "'", hint: 'How the nodes are placed: main algorithm and its parameters' },
-  { id: 'display', label: 'Display', key: '-', hint: 'How nodes, links and labels look' },
-  { id: 'editor', label: 'Editor', key: 'è', hint: 'Read and edit the code of the selected node' },
+  { id: 'display', label: 'Display', key: "'", hint: 'Pick a look: colours, shapes, sizes, labels, links. Edit it in detail' },
+  { id: 'editor', label: 'Editor', key: '-', hint: 'Read and edit the code of the selected node' },
 ];
 
 @Injectable({ providedIn: 'root' })

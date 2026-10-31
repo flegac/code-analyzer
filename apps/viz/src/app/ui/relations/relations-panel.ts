@@ -7,7 +7,7 @@ import { CheckField } from '../fields/check-field';
 import { type LibraryOptions, summarizeLibraries } from '../../core/pipeline/libraries';
 import { BlockList } from '../pipeline/block-list';
 
-/** Stage 2 of the workflow: which relations the graph is made of, and which kinds of objects they join. */
+/** Which relations the graph is made of, and which kinds of objects they join. */
 @Component({
   selector: 'cv-relations-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,

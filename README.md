@@ -32,7 +32,7 @@ just editor                 # run the code editor (experimental)
 ```
 
 The viewer follows a workflow shown as a breadcrumb along the top of the page; each step opens its panel on the left
-(or press its key: `(`, `ç`, `é`, `"`, `'`, `-`, `è`):
+(or press its key: `(`, `é`, `"`, `'`, `-`):
 
 1. **Catalogue** (`(`): the graphs listed by the REST server of `code-parser` (`just api`, also started by `just viz`;
    127.0.0.1:4201, local only, see `apps/code-parser/README.md`); the viewer never reads the files itself. Click a
@@ -43,39 +43,42 @@ The viewer follows a workflow shown as a breadcrumb along the top of the page; e
    `PageUp`/`PageDown` to cycle. Each tab keeps its relations, filters, layout and display settings. The graph follows
    the code on disk: the server watches the folder, parses what changed incrementally and pushes the difference, so
    the open graph updates by itself (the tab bar shows `● live`).
-2. **Layouts** (`ç`): the catalogue of layouts. A layout is a whole configuration of the view (blocks, display,
+2. **Layouts** (`é`): the catalogue of layouts. A layout is a whole configuration of the view (blocks, display,
    placement) kept as a yaml file by the server in `data/layouts` (option `--layouts`), like the catalogue of
-   projects. Click one to read its yaml in the details editor, change it and **Save** (invalid yaml is refused),
-   **Load** it into the view, or **Delete** it. **Save the current view** stores the view as it is under a name; only
+   projects. Click one to set the view to it. **Save the current view** stores the view as it is under a name; only
    the settings that differ from the defaults are written. The folder is filled on first start with *Data oriented*
    (data on the inner sphere, operations on the outer one, sizes by number of uses), *Data clusters*, *Usage* (links
    thicker with the number of uses), *Hubs*, *Problems*, *Structure*, *Architecture*, *Call graph*, *Object model* and
    *Coupling*; a seed is never rewritten once the folder exists. Loading keeps the filters you set unless the layout
    brings its own.
-3. **Relations** (`é`): which relations the graph is made of. The two families of links can be switched (**hierarchy**: folders, files, members; **usage**: imports, calls,
-   reads, writes, inheritance, types), a view of the parser can be taken as a starting point (`dependencies`,
-   `hierarchy`, `usage`, `data-flow`, `calls`, `data-model`), and blocks refine them, applied in order: node kinds,
-   edge kinds (and exact links only), detecting communities (Louvain, stored in the `cluster` attribute), merging
-   groups (by module, type, kind, file or cluster), regrouping data (the data-oriented regrouping of
-   `code-transform`, run in the browser), and **usage, hubs and problems**: counts who uses what (`fanIn`, `fanOut`,
-   `uses`), marks the hubs (used by many) and the problems (loops of uses, classes or modules with too many members,
-   code nothing uses) as node attributes, to size nodes by or to filter on. Each block can be switched off, moved and shows the size of the graph it
-   outputs. A **Libraries** box decides whether the code outside the project is shown: libraries the code depends on
-   (`numpy`, `@angular/core`, `serde`...), and among them the standard library of the languages (`os`, `fs`, `std`).
-   They are ignored by default; the box shows how many libraries were found.
-4. **Filter** (`"`): which nodes and links to keep among those of the active relations: select by name (`a.b.*`,
+   The catalogue hides the details: **✎ Edit** opens a popup with the relations, the placement and the yaml of the
+   layout (**⚙ Customize** opens the first two alone), and **Save this view in the layout** writes the result in its
+   file. In the yaml tab, **Save** writes the text (invalid yaml is refused), **Save and load** also sets the view to
+   it, **Delete** removes the file.
+   - *Relations tab*: which relations the graph is made of. The two families of links can be switched (**hierarchy**: folders, files, members; **usage**: imports, calls,
+     reads, writes, inheritance, types), a view of the parser can be taken as a starting point (`dependencies`,
+     `hierarchy`, `usage`, `data-flow`, `calls`, `data-model`), and blocks refine them, applied in order: node kinds,
+     edge kinds (and exact links only), detecting communities (Louvain, stored in the `cluster` attribute), merging
+     groups (by module, type, kind, file or cluster), regrouping data (the data-oriented regrouping of
+     `code-transform`, run in the browser), and **usage, hubs and problems**: counts who uses what (`fanIn`, `fanOut`,
+     `uses`), marks the hubs (used by many) and the problems (loops of uses, classes or modules with too many members,
+     code nothing uses) as node attributes, to size nodes by or to filter on. Each block can be switched off, moved and shows the size of the graph it
+     outputs. A **Libraries** box decides whether the code outside the project is shown: libraries the code depends on
+     (`numpy`, `@angular/core`, `serde`...), and among them the standard library of the languages (`os`, `fs`, `std`).
+     They are ignored by default; the box shows how many libraries were found.
+   - *Placement tab*: where the nodes go. **↺ Reset render** puts the settings back as when the graph was opened (its
+     preset, else the defaults), lays the graph out again from scratch and fits the camera. The positioning algorithm
+     (force-directed, trees in 4 directions, radial, layers in depth) and its parameters: for the force layout the
+     physics (repulsion, attraction, spherical or planar constraint, strength of the hierarchy against the usage links,
+     collapse depth), for the trees the distance between levels. With the **spherical** constraint, nodes sit on
+     concentric spheres: choose how many, and for each kind of node (package, class, field, method...) the sphere it is
+     kept on, or leave it free to be shared among the spheres by connectivity. **By role** puts the data inside, the
+     operations around it and the containers outside; the *Data oriented* layout does it with two spheres. The
+     spheres themselves can be drawn (blue inside, orange outside) to see which one each node sits on.
+3. **Filter** (`"`): which nodes and links to keep among those of the active relations: select by name (`a.b.*`,
    `*.c`, `@group`), minimum degree, minimum link weight, neighbourhood of a node, collapse by
    depth. Nodes can still be unticked by hand ("Pick nodes by hand"). Loading a layout keeps the filters you set.
-5. **Placement** (`'`): where the nodes go. **↺ Reset render** puts the settings back as when the graph was opened (its
-   preset, else the defaults), lays the graph out again from scratch and fits the camera. The positioning algorithm
-   (force-directed, trees in 4 directions, radial, layers in depth) and its parameters: for the force layout the
-   physics (repulsion, attraction, spherical or planar constraint, strength of the hierarchy against the usage links,
-   collapse depth), for the trees the distance between levels. With the **spherical** constraint, nodes sit on
-   concentric spheres: choose how many, and for each kind of node (package, class, field, method...) the sphere it is
-   kept on, or leave it free to be shared among the spheres by connectivity. **By role** puts the data inside, the
-   operations around it and the containers outside; the *Data oriented* layout does it with two spheres. The
-   spheres themselves can be drawn (blue inside, orange outside) to see which one each node sits on.
-6. **Display** (`-`): the catalogue of display profiles. A profile is a look of the graph (colours, shapes, sizes,
+4. **Display** (`'`): the catalogue of display profiles. A profile is a look of the graph (colours, shapes, sizes,
    labels, links) kept as a yaml file by the server in `data/display-profiles` (option `--profiles`), like the
    layouts. Click one to set the look to it. *Save the current look* stores it under a name. The folder starts with
    *By type* (the default look), *By cluster*, *Data and operations* (data and operations drawn alike so their
@@ -93,7 +96,7 @@ The viewer follows a workflow shown as a breadcrumb along the top of the page; e
      (containers and well-connected nodes first, the selected node always) while each crowded area gets one label
      naming it. "Hide overlaps", "Area labels" and the spacing can be changed; zooming in brings the hidden labels back.
    - *Links*: colour of the hierarchy and of the usage, width (optionally by number of uses), opacity, particles, metrics.
-7. **Editor** (`è`): click a node of the graph (a file, a class, a function...) to read its code in a text editor
+5. **Editor** (`-`): click a node of the graph (a file, a class, a function...) to read its code in a text editor
    (CodeMirror: highlighting, line numbers of the file, undo). **Check** has the server's parser look for syntax
    problems, which are underlined; **Apply** (or `Ctrl+Enter`) writes the code in place of the node in the file, after
    asking to apply again if problems remain. The write is refused when the code changed meanwhile (edited elsewhere

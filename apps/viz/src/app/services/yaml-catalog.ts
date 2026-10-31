@@ -97,6 +97,18 @@ export abstract class YamlCatalog<T extends { name: string }> {
     if (!this.dirty()) await this.load(id);
   }
 
+  /** Writes the view as it is into an existing entry, keeping its name and description. */
+  async saveViewTo(id: string): Promise<void> {
+    const entry = this.entries().find((candidate) => candidate.id === id);
+    if (!entry) return;
+    await this.run(async () => {
+      await this.api.save(id, this.capturing(entry.name, entry.description));
+      this.open(id, await this.api.yaml(id));
+      this.applied.set(id);
+      this.message.set({ kind: 'ok', text: 'Saved in the file.' });
+    });
+  }
+
   /** Saves the view as it is under `name` (replacing the entry of that name), and opens it. */
   async capture(name: string, description?: string): Promise<void> {
     const id = slugOf(name);
