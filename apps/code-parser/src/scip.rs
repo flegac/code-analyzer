@@ -187,7 +187,11 @@ mod tests {
     fn finds_the_parsed_folder_inside_the_indexed_project() {
         let project = std::env::current_dir().unwrap();
         let slashed = project.to_string_lossy().replace('\\', "/");
-        let uri = if slashed.starts_with('/') { format!("file://{slashed}") } else { format!("file:///{slashed}") };
+        let uri = if slashed.starts_with('/') {
+            format!("file://{slashed}")
+        } else {
+            format!("file:///{slashed}")
+        };
 
         let prefix = project_prefix(&uri, &project.join("apps").join("tool"));
 
