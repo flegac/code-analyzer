@@ -6,7 +6,7 @@ modularity, that the viewer opens in its own tab.
 
 ```bash
 code-transform <graph.json | project folder> [--out data/projects] [--name NAME]
-               [--resolution 1.0] [--min-similarity 0.1] [--write-weight 2.0] [--exact-only] [--dry-run]
+               [--resolution 1.0] [--min-similarity 0.2] [--write-weight 2.0] [--include-heuristic] [--dry-run]
 ```
 
 From the repository root: `just transform [project] [flags]`.
@@ -14,8 +14,9 @@ From the repository root: `just transform [project] [flags]`.
 ## How it works
 
 1. **Usage**: the `reads` and `writes` edges give, for each data node (field, variable), the transformations
-   (function, method) using it. A write weighs `--write-weight` reads. Accesses matched by name only can be
-   left out with `--exact-only`.
+   (function, method) using it. A write weighs `--write-weight` reads. Accesses matched by name only are left
+   out unless `--include-heuristic` is given: on this repository they raise the coupling of the current
+   structure from 31 to 81 and blur the groups.
 2. **Co-usage graph**: two data nodes are linked by the cosine similarity of their usage vectors, so data
    touched by the same transformations are close. Links under `--min-similarity` are dropped.
 3. **Grouping**: [Louvain](https://en.wikipedia.org/wiki/Louvain_method) modularity maximisation on that graph.
@@ -40,5 +41,5 @@ proposal. `moved` lists the data leaving its type; `unused` the data nothing rea
 ## Limits
 
 - It only proposes a structure: no source code is rewritten.
-- It trusts the accesses found by `code-parser`; without `--exact-only`, name-matched accesses count too.
+- It trusts the accesses found by `code-parser`; `--include-heuristic` adds the name-matched ones.
 - Type boundaries that exist for other reasons (public API, persistence, layering) are not known to the tool.

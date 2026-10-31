@@ -30,16 +30,16 @@ struct Cli {
     resolution: f64,
 
     /// Data pairs used less alike than this (0 to 1) are considered unrelated
-    #[arg(long, default_value_t = 0.1)]
+    #[arg(long, default_value_t = 0.2)]
     min_similarity: f64,
 
     /// Weight of one write compared to one read
     #[arg(long, default_value_t = 2.0)]
     write_weight: f64,
 
-    /// Ignore accesses matched by name only
+    /// Also count accesses matched by name only (they blur the groups on real code)
     #[arg(long)]
-    exact_only: bool,
+    include_heuristic: bool,
 
     /// Print the report without writing anything
     #[arg(long)]
@@ -52,7 +52,7 @@ fn main() -> Result<()> {
     let options = Options {
         usage: UsageOptions {
             write_weight: cli.write_weight,
-            exact_only: cli.exact_only,
+            exact_only: !cli.include_heuristic,
         },
         resolution: cli.resolution,
         min_similarity: cli.min_similarity,
