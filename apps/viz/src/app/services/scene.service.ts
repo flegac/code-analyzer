@@ -12,6 +12,7 @@ import { FilterService } from './filter.service';
 import { GraphService } from './graph.service';
 import { KeyboardService } from './keyboard.service';
 import { LayoutService } from './layout.service';
+import { LiveService } from './live.service';
 import { PhysicsService } from './physics.service';
 import { PipelineService } from './pipeline.service';
 import { RenderService } from './render.service';
@@ -31,6 +32,7 @@ export class SceneService {
   private readonly clusters = inject(ClusterService);
   private readonly visual = inject(VisualService);
   private readonly physics = inject(PhysicsService);
+  private readonly live = inject(LiveService);
   private readonly camera = inject(CameraService);
   private readonly keyboard = inject(KeyboardService);
   private readonly layout = inject(LayoutService);
@@ -179,6 +181,8 @@ export class SceneService {
     this.tabs.activate(id);
     this.apply(loaded, tab.saved);
     this.syncUrl(id);
+    if (id.startsWith('local:')) this.live.unfollow();
+    else this.live.follow(id);
   }
 
   /** Remembers what the active tab looks like, to restore it when the user comes back. */
@@ -222,6 +226,7 @@ export class SceneService {
   }
 
   private clear(): void {
+    this.live.unfollow();
     this.projects.project.set(null);
     if (this.graphs.ready()) this.graphs.setData([], []);
   }

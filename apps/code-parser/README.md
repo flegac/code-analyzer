@@ -53,6 +53,12 @@ just api                   # http://127.0.0.1:4201 (--port, --host, --data <fold
 | `GET` | `/api/projects/{name}/graph` | the `code-graph/3` document |
 | `GET` `PUT` | `/api/projects/{name}/config` | project configuration (`config.json`, `{}` when absent) |
 | `DELETE` | `/api/projects/{name}` | remove the project folder |
+| `GET` | `/api/live/{name}/files`, `/graph` | files of the live project, and its graph with the revision deltas are counted from |
+| `GET` | `/api/live/{name}/source/<path>` | text of a file as the server has it |
+| `GET` | `/api/live/{name}/cst/<path>?depth=` | the concrete syntax tree of a file, kept up to date (default depth 64, max 256) |
+| `PATCH` | `/api/live/{name}/files/<path>` | edits `{changes: [{start, end, text}]}` (UTF-8 byte offsets), applied in memory and on disk |
+| `PUT` `POST` | `/api/live/{name}/files/<path>` | replaces the text of a file / creates a file `{text}` |
+| `GET` | `/api/ws` | WebSocket, see below |
 | `GET` | `/api/browse?path=`, `/api/places` | sub-folders of an absolute folder and the places to start from (the viewer's file explorer) |
 | `POST` | `/api/parse` | start a parse job: `{root, name?, langs?, exclude?, gitignore?, scip?}` → `202 {id, name}` |
 | `GET` | `/api/jobs`, `/api/jobs/{id}` | job status (`running` / `done` / `failed`) and log |
@@ -62,6 +68,36 @@ just api                   # http://127.0.0.1:4201 (--port, --host, --data <fold
 Errors are `{"detail": message}`. One parse runs at a time (`409` otherwise); a relative `root` is resolved from the
 working directory of the server. It only answers local hosts, serves `.json` files below the data directory and sends
 no CORS headers, so other sites can neither start a parse nor read the graphs.
+
+## Live projects
+
+A project is a folder on disk (its location is recorded in `data/projects/<name>/project.json` by the parse).
+The first time a client asks for it, the server opens it as a **live project**: every source file is parsed with
+[tree-sitter](https://tree-sitter.github.io) and its syntax tree is kept in memory, the folder is watched with
+[notify](https://docs.rs/notify), and from then on only what changes is parsed again, from the previous tree
+(`Tree::edit` + reparse), before the graph is resolved again from the cached facts. Every change, whether it
+comes from the disk or from an edit sent to the server, becomes a **delta** broadcast to the clients.
+
+The WebSocket (`/api/ws`) carries JSON text frames, `type` selects the message:
+
+| Client → server | Meaning |
+| --- | --- |
+| `{type: "subscribe", project}` | follow a project: answered by a `snapshot`, then `delta`s |
+| `{type: "unsubscribe", project}` | stop following |
+| `{type: "open", project, path}` | ask for the text of a file |
+| `{type: "edit", project, path, changes}` | edits, as in `PATCH` |
+| `{type: "replace", project, path, text}` | whole new text |
+
+| Server → client | Meaning |
+| --- | --- |
+| `snapshot {project, revision, graph}` | the whole graph; sent again if deltas were missed or the project was parsed again |
+| `delta {project, change: {revision, files, delta: {nodes, removedNodes, edges, removedEdges}}}` | what changed; upsert `nodes`/`edges`, delete the removed ones; ignore a revision not above the snapshot's |
+| `file`, `edited`, `error` | answers |
+
+The language servers (LSP) are the next step: this server would be their client, to ask `rust-analyzer`, `pyright`
+or `tsserver` for renames, code actions and refactorings, and apply the resulting edits through the same path.
+Folders are matched with the root `.gitignore` only when a file appears, whereas the first parse honours all
+ignore files.
 
 ## Development
 

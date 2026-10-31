@@ -6,6 +6,7 @@
 
 pub mod facts;
 pub mod graph;
+pub mod incremental;
 pub mod lang;
 pub mod resolve;
 pub mod scip;
@@ -114,9 +115,24 @@ pub fn analyze(root: &Path, name: &str, options: &Options) -> Result<(CodeGraph,
     stats.scip_occurrences = scip.as_ref().map_or(0, ScipIndex::occurrence_count);
 
     let languages: BTreeSet<&str> = files.iter().map(|file| file.lang.name()).collect();
-    let meta = Meta {
+    let meta = meta_for(root, name, &languages, git_revision(root));
+
+    let graph = resolve::build_graph(&files, scip.as_ref(), meta);
+    stats.nodes = graph.nodes.len();
+    stats.edges = graph.edges.len();
+    Ok((graph, stats))
+}
+
+/// The metadata of a graph generated now.
+pub(crate) fn meta_for(
+    root: &Path,
+    name: &str,
+    languages: &BTreeSet<&str>,
+    revision: Option<String>,
+) -> Meta {
+    Meta {
         name: name.to_owned(),
-        languages: languages.into_iter().map(str::to_owned).collect(),
+        languages: languages.iter().map(|lang| (*lang).to_owned()).collect(),
         root: root.to_string_lossy().replace('\\', "/"),
         generator: Generator {
             name: env!("CARGO_PKG_NAME").to_owned(),
@@ -127,13 +143,8 @@ pub fn analyze(root: &Path, name: &str, options: &Options) -> Result<(CodeGraph,
                 .duration_since(UNIX_EPOCH)
                 .map_or(0, |elapsed| elapsed.as_secs()),
         ),
-        revision: git_revision(root),
-    };
-
-    let graph = resolve::build_graph(&files, scip.as_ref(), meta);
-    stats.nodes = graph.nodes.len();
-    stats.edges = graph.edges.len();
-    Ok((graph, stats))
+        revision,
+    }
 }
 
 fn extract_file(root: &Path, file: &SourceFile) -> Option<FileFacts> {
@@ -141,7 +152,7 @@ fn extract_file(root: &Path, file: &SourceFile) -> Option<FileFacts> {
     lang::extract(file.lang, &file.rel, &source, root)
 }
 
-fn load_scip(root: &Path, paths: &[PathBuf]) -> Result<Option<ScipIndex>> {
+pub(crate) fn load_scip(root: &Path, paths: &[PathBuf]) -> Result<Option<ScipIndex>> {
     if paths.is_empty() {
         return Ok(None);
     }
@@ -155,7 +166,7 @@ fn load_scip(root: &Path, paths: &[PathBuf]) -> Result<Option<ScipIndex>> {
 }
 
 /// Short hash of `HEAD` when `root` is inside a git work tree.
-fn git_revision(root: &Path) -> Option<String> {
+pub(crate) fn git_revision(root: &Path) -> Option<String> {
     let output = Command::new("git")
         .arg("-C")
         .arg(root)

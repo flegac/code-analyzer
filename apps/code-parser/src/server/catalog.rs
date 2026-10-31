@@ -4,7 +4,7 @@ use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 pub const GRAPH_SCHEMA: &str = crate::graph::SCHEMA;
@@ -134,6 +134,45 @@ pub fn describe(directory: &Path) -> Option<CatalogEntry> {
     }
 
     None
+}
+
+/// Where the code of a project lives and how it is parsed: what a live session needs to open it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProjectSource {
+    pub root: String,
+    #[serde(default)]
+    pub langs: Vec<String>,
+    #[serde(default)]
+    pub exclude: Vec<String>,
+    #[serde(default = "enabled")]
+    pub gitignore: bool,
+}
+
+fn enabled() -> bool {
+    true
+}
+
+/// `project.json`, else the root recorded in the graph by the parser.
+pub fn read_source(directory: &Path) -> Option<ProjectSource> {
+    if let Some(source) = read_json(&directory.join("project.json"))
+        .and_then(|value| serde_json::from_value::<ProjectSource>(value).ok())
+    {
+        return Some(source);
+    }
+    let graph = read_json(&graph_file(directory))?;
+    let root = graph.get("meta")?.get("root")?.as_str()?.to_owned();
+    Some(ProjectSource {
+        root,
+        langs: Vec::new(),
+        exclude: Vec::new(),
+        gitignore: true,
+    })
+}
+
+pub fn write_source(directory: &Path, source: &ProjectSource) -> std::io::Result<()> {
+    let mut text = serde_json::to_string_pretty(source)?;
+    text.push('\n');
+    fs::write(directory.join("project.json"), text)
 }
 
 /// Every project, the most recently generated first.

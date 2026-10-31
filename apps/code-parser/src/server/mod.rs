@@ -4,6 +4,8 @@ mod api;
 pub mod browse;
 pub mod catalog;
 pub mod jobs;
+pub mod live;
+mod ws;
 
 use std::path::PathBuf;
 

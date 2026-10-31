@@ -5,19 +5,22 @@ import { definitionOf, groupedDefinitions } from '../../core/pipeline/registry';
 import { PipelineService } from '../../services/pipeline.service';
 import { ProjectService } from '../../services/project.service';
 import { FilterPanel } from '../filter/filter-panel';
+import { PerspectivePicker } from './perspective-picker';
 import { BlockForm } from './block-form';
 
 /** Stage 2 of the workflow: the blocks applied, in order, to the graph chosen in the catalogue. */
 @Component({
   selector: 'cv-pipeline-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BlockForm, FilterPanel],
+  imports: [BlockForm, FilterPanel, PerspectivePicker],
   template: `
     @if (project(); as current) {
       <p class="muted summary">
         {{ current.graph.nodes.length }} nodes · {{ current.graph.edges.length }} links →
         <strong>{{ outputNodes() }} nodes · {{ outputEdges() }} links</strong>
       </p>
+
+      <cv-perspective-picker />
 
       <div class="row">
         <select class="grow" (change)="applyView($any($event.target).value); $any($event.target).value = ''">

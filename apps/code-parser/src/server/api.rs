@@ -6,7 +6,7 @@ use axum::extract::{Path as UrlPath, Query, Request, State};
 use axum::http::{StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::get;
+use axum::routing::{get, patch, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -15,14 +15,18 @@ use super::Settings;
 use super::browse::{self, Listing, Place};
 use super::catalog::{self, CatalogEntry, CatalogError};
 use super::jobs::{Job, Jobs, ParseRequest, StartError};
+use super::live::{Live, LiveError, LiveProject};
+use super::ws;
+use crate::incremental::{Change, CstNode, FileInfo, TextEdit, WorkspaceError};
 
-struct Shared {
+pub(super) struct Shared {
+    pub(super) live: Live,
     data_dir: PathBuf,
     repo_root: PathBuf,
     jobs: Jobs,
 }
 
-type AppState = Arc<Shared>;
+pub(super) type AppState = Arc<Shared>;
 
 /// An error answered as `{"detail": message}`.
 #[derive(Debug)]
@@ -62,8 +66,14 @@ impl From<StartError> for ApiError {
 type ApiResult<T> = Result<T, ApiError>;
 
 pub fn router(settings: Settings) -> Router {
+    let live = Live::new(settings.data_dir.clone());
     let state = Arc::new(Shared {
-        jobs: Jobs::new(settings.data_dir.clone(), settings.repo_root.clone()),
+        jobs: Jobs::new(
+            settings.data_dir.clone(),
+            settings.repo_root.clone(),
+            live.clone(),
+        ),
+        live,
         data_dir: settings.data_dir,
         repo_root: settings.repo_root,
     });
@@ -80,9 +90,18 @@ pub fn router(settings: Settings) -> Router {
             "/api/projects/{name}/config",
             get(get_config).put(put_config),
         )
+        .route("/api/ws", get(ws::handler))
+        .route("/api/live/{name}/files", get(live_files))
+        .route("/api/live/{name}/graph", get(live_graph))
+        .route("/api/live/{name}/source/{*path}", get(live_source))
+        .route("/api/live/{name}/cst/{*path}", get(live_cst))
+        .route(
+            "/api/live/{name}/files/{*path}",
+            patch(live_edit).put(live_replace).post(live_create),
+        )
         .route("/api/browse", get(browse_folder))
         .route("/api/places", get(places))
-        .route("/api/parse", axum::routing::post(parse))
+        .route("/api/parse", post(parse))
         .route("/api/jobs", get(list_jobs))
         .route("/api/jobs/{id}", get(get_job))
         .route("/api/projects/{name}/files/{*path}", get(project_file))
@@ -105,7 +124,7 @@ async fn local_hosts_only(request: Request, next: Next) -> Response {
     }
 }
 
-fn is_local_host(host: &str) -> bool {
+pub(super) fn is_local_host(host: &str) -> bool {
     let name = if host.starts_with('[') {
         host.split_inclusive(']').next().unwrap_or_default()
     } else {
@@ -153,6 +172,12 @@ async fn index() -> Json<Value> {
             "GET /api/projects/{name}/graph",
             "GET|PUT /api/projects/{name}/config",
             "DELETE /api/projects/{name}",
+            "GET /api/ws (WebSocket: subscribe, snapshot, delta, edit)",
+            "GET /api/live/{name}/files",
+            "GET /api/live/{name}/graph",
+            "GET /api/live/{name}/source/{path}",
+            "GET /api/live/{name}/cst/{path}?depth=",
+            "PATCH|PUT|POST /api/live/{name}/files/{path}",
             "GET /api/browse?path=",
             "GET /api/places",
             "POST /api/parse",
@@ -221,9 +246,159 @@ async fn delete_project(
     State(state): State<AppState>,
     UrlPath(name): UrlPath<String>,
 ) -> ApiResult<StatusCode> {
+    state.live.close(&name);
     let data_dir = state.data_dir.clone();
     blocking(move || catalog::delete_project(&data_dir, &name)).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+impl From<LiveError> for ApiError {
+    fn from(error: LiveError) -> Self {
+        let status = match &error {
+            LiveError::Catalog(CatalogError::InvalidName(_)) => StatusCode::BAD_REQUEST,
+            LiveError::Catalog(CatalogError::NotFound(_)) | LiveError::NoSource(_) => {
+                StatusCode::NOT_FOUND
+            }
+            LiveError::Workspace(problem) => return Self::from(problem),
+            LiveError::Watch(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        };
+        Self::new(status, error.to_string())
+    }
+}
+
+impl From<&WorkspaceError> for ApiError {
+    fn from(error: &WorkspaceError) -> Self {
+        let status = match error {
+            WorkspaceError::UnknownFile(_) => StatusCode::NOT_FOUND,
+            WorkspaceError::InvalidEdit(_) | WorkspaceError::NotADirectory(_) => {
+                StatusCode::BAD_REQUEST
+            }
+            WorkspaceError::Io(_) | WorkspaceError::Other(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        };
+        Self::new(status, error.to_string())
+    }
+}
+
+impl From<WorkspaceError> for ApiError {
+    fn from(error: WorkspaceError) -> Self {
+        Self::from(&error)
+    }
+}
+
+async fn live_project(state: &AppState, name: &str) -> ApiResult<Arc<LiveProject>> {
+    Ok(state.live.open(name).await?)
+}
+
+async fn live_files(
+    State(state): State<AppState>,
+    UrlPath(name): UrlPath<String>,
+) -> ApiResult<Json<Vec<FileInfo>>> {
+    let project = live_project(&state, &name).await?;
+    Ok(Json(project.read(|workspace| workspace.files()).await))
+}
+
+/// The graph as the live session has it now, with the revision deltas are counted from.
+async fn live_graph(
+    State(state): State<AppState>,
+    UrlPath(name): UrlPath<String>,
+) -> ApiResult<Json<Value>> {
+    let project = live_project(&state, &name).await?;
+    let (revision, graph) = project
+        .read(|workspace| (workspace.revision(), workspace.graph().clone()))
+        .await;
+    Ok(Json(json!({ "revision": revision, "graph": graph })))
+}
+
+async fn live_source(
+    State(state): State<AppState>,
+    UrlPath((name, path)): UrlPath<(String, String)>,
+) -> ApiResult<String> {
+    let project = live_project(&state, &name).await?;
+    let wanted = path.clone();
+    let text = project
+        .read(move |workspace| workspace.source(&wanted).map(str::to_owned))
+        .await;
+    text.ok_or_else(|| ApiError::from(WorkspaceError::UnknownFile(path)))
+}
+
+#[derive(Debug, Deserialize)]
+struct CstQuery {
+    depth: Option<usize>,
+}
+
+const DEFAULT_CST_DEPTH: usize = 64;
+const MAX_CST_DEPTH: usize = 256;
+
+/// The concrete syntax tree of a file as the live session has it now.
+async fn live_cst(
+    State(state): State<AppState>,
+    UrlPath((name, path)): UrlPath<(String, String)>,
+    Query(query): Query<CstQuery>,
+) -> ApiResult<Json<CstNode>> {
+    let project = live_project(&state, &name).await?;
+    let depth = query.depth.unwrap_or(DEFAULT_CST_DEPTH).min(MAX_CST_DEPTH);
+    let wanted = path.clone();
+    let tree = project
+        .read(move |workspace| workspace.cst(&wanted, depth))
+        .await;
+    tree.map(Json)
+        .ok_or_else(|| ApiError::from(WorkspaceError::UnknownFile(path)))
+}
+
+#[derive(Debug, Deserialize)]
+struct EditBody {
+    changes: Vec<TextEdit>,
+}
+
+#[derive(Debug, Deserialize)]
+struct TextBody {
+    text: String,
+}
+
+/// Applies edits (UTF-8 byte offsets) to a file, in memory and on disk.
+async fn live_edit(
+    State(state): State<AppState>,
+    UrlPath((name, path)): UrlPath<(String, String)>,
+    Json(body): Json<EditBody>,
+) -> ApiResult<Json<Change>> {
+    let project = live_project(&state, &name).await?;
+    let change = state
+        .live
+        .mutate(&project, move |workspace| {
+            workspace.edit(&path, &body.changes)
+        })
+        .await?;
+    Ok(Json(change))
+}
+
+async fn live_replace(
+    State(state): State<AppState>,
+    UrlPath((name, path)): UrlPath<(String, String)>,
+    Json(body): Json<TextBody>,
+) -> ApiResult<Json<Change>> {
+    let project = live_project(&state, &name).await?;
+    let change = state
+        .live
+        .mutate(&project, move |workspace| {
+            workspace.replace(&path, &body.text)
+        })
+        .await?;
+    Ok(Json(change))
+}
+
+async fn live_create(
+    State(state): State<AppState>,
+    UrlPath((name, path)): UrlPath<(String, String)>,
+    Json(body): Json<TextBody>,
+) -> ApiResult<(StatusCode, Json<Change>)> {
+    let project = live_project(&state, &name).await?;
+    let change = state
+        .live
+        .mutate(&project, move |workspace| {
+            workspace.create(&path, &body.text)
+        })
+        .await?;
+    Ok((StatusCode::CREATED, Json(change)))
 }
 
 #[derive(Debug, Deserialize)]
@@ -519,6 +694,96 @@ mod tests {
 
         assert_eq!(job["status"], "done", "{job}");
         assert_eq!(projects[0]["id"], "sources");
+    }
+
+    async fn parse_sources(space: &Workspace) {
+        let sources = space.root.join("sources");
+        fs::create_dir(&sources).unwrap();
+        fs::write(sources.join("app.py"), "def run():\n    return 1\n").unwrap();
+        let (_, started) = call(
+            &space.app,
+            Method::POST,
+            "/api/parse",
+            Some(json!({ "root": "sources" })),
+        )
+        .await;
+        let uri = format!("/api/jobs/{}", started["id"].as_str().unwrap());
+        for _ in 0..600 {
+            let job = call(&space.app, Method::GET, &uri, None).await.1;
+            if job["status"] == "done" {
+                return;
+            }
+            assert_ne!(job["status"], "failed", "{job}");
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        panic!("the job did not finish");
+    }
+
+    #[tokio::test]
+    async fn serves_files_syntax_tree_and_edits_of_a_live_project() {
+        let space = workspace();
+        parse_sources(&space).await;
+
+        let (_, files) = call(&space.app, Method::GET, "/api/live/sources/files", None).await;
+        let (_, tree) = call(
+            &space.app,
+            Method::GET,
+            "/api/live/sources/cst/app.py?depth=3",
+            None,
+        )
+        .await;
+        let (status, change) = call(
+            &space.app,
+            Method::PATCH,
+            "/api/live/sources/files/app.py",
+            Some(json!({ "changes": [{ "start": 0, "end": 0, "text": "# hi\n" }] })),
+        )
+        .await;
+        let (_, graph) = call(&space.app, Method::GET, "/api/live/sources/graph", None).await;
+
+        assert_eq!(files[0]["path"], "app.py");
+        assert_eq!(tree["kind"], "module");
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(change["revision"], 1);
+        assert_eq!(graph["revision"], 1);
+        let on_disk = fs::read_to_string(space.root.join("sources/app.py")).unwrap();
+        assert!(on_disk.starts_with("# hi\n"));
+    }
+
+    #[tokio::test]
+    async fn refuses_bad_edits_and_creates_files() {
+        let space = workspace();
+        parse_sources(&space).await;
+        let outside = json!({ "changes": [{ "start": 0, "end": 999, "text": "" }] });
+
+        let bad = call(
+            &space.app,
+            Method::PATCH,
+            "/api/live/sources/files/app.py",
+            Some(outside),
+        )
+        .await;
+        let unknown = call(
+            &space.app,
+            Method::GET,
+            "/api/live/sources/cst/nope.py",
+            None,
+        )
+        .await;
+        let missing = call(&space.app, Method::GET, "/api/live/nothing/files", None).await;
+        let created = call(
+            &space.app,
+            Method::POST,
+            "/api/live/sources/files/lib.py",
+            Some(json!({ "text": "X = 1\n" })),
+        )
+        .await;
+
+        assert_eq!(bad.0, StatusCode::BAD_REQUEST);
+        assert_eq!(unknown.0, StatusCode::NOT_FOUND);
+        assert_eq!(missing.0, StatusCode::NOT_FOUND);
+        assert_eq!(created.0, StatusCode::CREATED);
+        assert!(space.root.join("sources/lib.py").is_file());
     }
 
     #[tokio::test]

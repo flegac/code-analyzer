@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use ignore::WalkBuilder;
+use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use ignore::overrides::OverrideBuilder;
 
 use crate::lang::Lang;
@@ -46,6 +47,11 @@ pub struct Discovered {
 }
 
 pub fn discover(root: &Path, options: &WalkOptions) -> Result<Discovered> {
+    discover_in(root, root, options)
+}
+
+/// The source files below `start`, a folder of `root`; paths stay relative to `root`.
+pub fn discover_in(root: &Path, start: &Path, options: &WalkOptions) -> Result<Discovered> {
     let mut overrides = OverrideBuilder::new(root);
     for glob in &options.excludes {
         overrides
@@ -54,7 +60,7 @@ pub fn discover(root: &Path, options: &WalkOptions) -> Result<Discovered> {
     }
 
     let respect = options.respect_ignore_files;
-    let walker = WalkBuilder::new(root)
+    let walker = WalkBuilder::new(start)
         .hidden(true)
         .ignore(respect)
         .git_ignore(respect)
@@ -104,6 +110,58 @@ pub fn discover(root: &Path, options: &WalkOptions) -> Result<Discovered> {
 
     found.files.sort_by(|a, b| a.rel.cmp(&b.rel));
     Ok(found)
+}
+
+/// Decides, file by file, what `discover` would keep: used for the files a watcher reports.
+/// Only the `.gitignore` at the root is honoured, the exclude globs and the skipped folders fully.
+pub struct WalkFilter {
+    langs: Vec<Lang>,
+    gitignore: Option<Gitignore>,
+    excludes: Gitignore,
+}
+
+impl WalkFilter {
+    pub fn new(root: &Path, options: &WalkOptions) -> Result<Self> {
+        let mut excludes = GitignoreBuilder::new(root);
+        for glob in &options.excludes {
+            excludes
+                .add_line(None, glob)
+                .with_context(|| format!("invalid exclude glob {glob:?}"))?;
+        }
+        let gitignore = options
+            .respect_ignore_files
+            .then(|| Gitignore::new(root.join(".gitignore")).0);
+        Ok(Self {
+            langs: options.langs.clone(),
+            gitignore,
+            excludes: excludes.build()?,
+        })
+    }
+
+    /// True for hidden folders, the skipped ones, and anything matched by an ignore rule.
+    pub fn is_ignored(&self, rel: &str, is_dir: bool) -> bool {
+        let path = Path::new(rel);
+        let in_skipped_tree = path.components().any(|part| {
+            let name = part.as_os_str().to_string_lossy();
+            name.starts_with('.') || SKIPPED_DIRECTORIES.contains(&name.as_ref())
+        });
+        in_skipped_tree
+            || self
+                .excludes
+                .matched_path_or_any_parents(path, is_dir)
+                .is_ignore()
+            || self
+                .gitignore
+                .as_ref()
+                .is_some_and(|rules| rules.matched_path_or_any_parents(path, is_dir).is_ignore())
+    }
+
+    /// The language of a file `discover` would have kept.
+    pub fn accepts(&self, rel: &str) -> Option<Lang> {
+        let lang = Lang::from_path(Path::new(rel))?;
+        let wanted = self.langs.is_empty() || self.langs.contains(&lang);
+        (wanted && !self.is_ignored(rel, false)).then_some(lang)
+    }
 }
 
 fn relative_path(root: &Path, path: &Path) -> String {

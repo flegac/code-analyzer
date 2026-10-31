@@ -9,7 +9,7 @@ mod typescript;
 use std::path::Path;
 
 use clap::ValueEnum;
-use tree_sitter::{Language, Parser};
+use tree_sitter::{Language, Parser, Tree};
 
 use crate::facts::FileFacts;
 
@@ -218,12 +218,21 @@ fn grammar(lang: Lang, rel: &str) -> Language {
     }
 }
 
-/// Parses one file and extracts its facts; `None` when the grammar cannot be loaded or parsing fails.
-pub fn extract(lang: Lang, rel: &str, source: &[u8], root: &Path) -> Option<FileFacts> {
+/// Parses a file, reusing the edited `old` tree when there is one; `None` when the grammar cannot be loaded.
+pub fn parse(lang: Lang, rel: &str, source: &[u8], old: Option<&Tree>) -> Option<Tree> {
     let mut parser = Parser::new();
     parser.set_language(&grammar(lang, rel)).ok()?;
-    let tree = parser.parse(source, None)?;
+    parser.parse(source, old)
+}
 
+/// Parses one file and extracts its facts; `None` when the grammar cannot be loaded or parsing fails.
+pub fn extract(lang: Lang, rel: &str, source: &[u8], root: &Path) -> Option<FileFacts> {
+    let tree = parse(lang, rel, source, None)?;
+    Some(facts_of(lang, rel, source, root, &tree))
+}
+
+/// The facts of a file whose syntax tree is already built.
+pub fn facts_of(lang: Lang, rel: &str, source: &[u8], root: &Path, tree: &Tree) -> FileFacts {
     let lines = u32::try_from(source.split(|&byte| byte == b'\n').count()).unwrap_or(u32::MAX);
     let mut facts = match lang {
         Lang::Python => {
@@ -247,7 +256,7 @@ pub fn extract(lang: Lang, rel: &str, source: &[u8], root: &Path) -> Option<File
         Lang::TypeScript => typescript::extract(tree.root_node(), &mut cx),
         Lang::Rust => rust::extract(tree.root_node(), &mut cx),
     }
-    Some(facts)
+    facts
 }
 
 #[cfg(test)]

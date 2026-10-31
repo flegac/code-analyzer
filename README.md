@@ -49,6 +49,11 @@ The viewer follows a three-stage workflow, in the side panel (or keys `(`, `é`,
      type, kind, file or cluster);
    - *transformations*: regroup data (the data-oriented regrouping of `code-transform`, run in the browser).
    Nodes can still be unticked by hand ("Pick nodes by hand").
+   The graph follows the code on disk: the server watches the folder, parses what changed incrementally and pushes
+   the difference, so the open graph updates by itself (the tab bar shows `● live`).
+   A **Perspective** picker on top of the pipeline sets the blocks, the type styles and the layout in one click:
+   *Data ⇄ operations* (data-oriented), *Data clusters (regrouped)*, *Actual structure* (folders, files, classes,
+   members), *Architecture* (imports and inheritance), *Call graph*, *Object model* and *Coupling hotspots*.
 3. **Display** (🎨): **↺ Reset render** puts the settings back as when the graph was opened (its preset, else the
    defaults), lays the graph out again from scratch and fits the camera. Then, kept apart:
    - *Types*: colour, shape (sphere, square, diamond, triangle, hexagon, ring) and size of each kind of object

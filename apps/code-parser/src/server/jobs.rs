@@ -10,7 +10,8 @@ use clap::ValueEnum;
 use serde::{Deserialize, Serialize};
 
 use crate::lang::Lang;
-use crate::server::catalog::is_valid_name;
+use crate::server::catalog::{self, ProjectSource, is_valid_name};
+use crate::server::live::Live;
 use crate::walk::WalkOptions;
 use crate::{Options, analyze, write_project};
 
@@ -18,7 +19,7 @@ const MAX_JOBS: usize = 20;
 const MAX_LOG_BYTES: usize = 20_000;
 const MAX_NAME_LEN: usize = 64;
 const MAX_GLOB_LEN: usize = 200;
-const MAX_SIZE_BYTES: u64 = 1024 * 1024;
+pub(super) const MAX_SIZE_BYTES: u64 = 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -75,14 +76,16 @@ pub struct Jobs {
     state: Arc<Mutex<State>>,
     data_dir: PathBuf,
     repo_root: PathBuf,
+    live: Live,
 }
 
 impl Jobs {
-    pub fn new(data_dir: PathBuf, repo_root: PathBuf) -> Self {
+    pub fn new(data_dir: PathBuf, repo_root: PathBuf, live: Live) -> Self {
         Self {
             state: Arc::default(),
             data_dir,
             repo_root,
+            live,
         }
     }
 
@@ -200,6 +203,7 @@ impl Jobs {
         let outcome = panic::catch_unwind(AssertUnwindSafe(|| self.analyse(plan)));
         match outcome {
             Ok(Ok(report)) => {
+                self.live.close(&plan.name);
                 self.log(id, &report);
                 self.finish(id, Status::Done);
             }
@@ -217,6 +221,20 @@ impl Jobs {
     fn analyse(&self, plan: &Plan) -> Result<String> {
         let (graph, stats) = analyze(&plan.root, &plan.name, &plan.options)?;
         let target = write_project(&self.data_dir, &plan.name, &graph)?;
+        let walk = &plan.options.walk;
+        catalog::write_source(
+            &self.data_dir.join(&plan.name),
+            &ProjectSource {
+                root: plan.root.to_string_lossy().into_owned(),
+                langs: walk
+                    .langs
+                    .iter()
+                    .map(|lang| lang.name().to_owned())
+                    .collect(),
+                exclude: walk.excludes.clone(),
+                gitignore: walk.respect_ignore_files,
+            },
+        )?;
         Ok(format!(
             "{}\n{}\n",
             stats.summary(&plan.name),
@@ -281,7 +299,11 @@ mod tests {
     use super::*;
 
     fn jobs_in(workspace: &Path) -> Jobs {
-        Jobs::new(workspace.join("projects"), workspace.to_path_buf())
+        Jobs::new(
+            workspace.join("projects"),
+            workspace.to_path_buf(),
+            Live::new(workspace.join("projects")),
+        )
     }
 
     fn request(root: &str) -> ParseRequest {
