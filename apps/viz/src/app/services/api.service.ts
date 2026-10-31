@@ -7,9 +7,30 @@ import type { ProjectConfig } from '../core/graph/project';
 
 export interface ParseRequest {
   root: string;
+  /** Empty: named after the folder. */
   name: string;
+  /** Empty: every language. */
   langs: string[];
   exclude: string[];
+  gitignore: boolean;
+}
+
+export interface Folder {
+  name: string;
+  path: string;
+  /** Looks like the root of a code base. */
+  project: boolean;
+}
+
+export interface Listing {
+  path: string;
+  parent: string | null;
+  folders: Folder[];
+}
+
+export interface Place {
+  name: string;
+  path: string;
 }
 
 export interface ParseJob {
@@ -42,6 +63,16 @@ export class ApiService {
   /** Another json document of the project: preset, legacy relation or features. */
   document<T>(name: string, path: string): Promise<T | null> {
     return this.orNull(this.http.get<T>(`${projectUrl(name)}/files/${path}`));
+  }
+
+  /** Sub-folders of a folder of the machine, by default the one next to the repository. */
+  browse(path?: string): Promise<Listing> {
+    const params = path ? { params: { path } } : {};
+    return firstValueFrom(this.http.get<Listing>('api/browse', params));
+  }
+
+  places(): Promise<Place[]> {
+    return firstValueFrom(this.http.get<Place[]>('api/places'));
   }
 
   startParse(request: ParseRequest): Promise<{ id: string; name: string }> {

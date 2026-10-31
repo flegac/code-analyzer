@@ -53,7 +53,8 @@ just api                   # http://127.0.0.1:4201 (--port, --host, --data <fold
 | `GET` | `/api/projects/{name}/graph` | the `code-graph/2` document |
 | `GET` `PUT` | `/api/projects/{name}/config` | project configuration (`config.json`, `{}` when absent) |
 | `DELETE` | `/api/projects/{name}` | remove the project folder |
-| `POST` | `/api/parse` | start a parse job: `{root, name?, langs?, exclude?, scip?}` → `202 {id, name}` |
+| `GET` | `/api/browse?path=`, `/api/places` | sub-folders of an absolute folder and the places to start from (the viewer's file explorer) |
+| `POST` | `/api/parse` | start a parse job: `{root, name?, langs?, exclude?, gitignore?, scip?}` → `202 {id, name}` |
 | `GET` | `/api/jobs`, `/api/jobs/{id}` | job status (`running` / `done` / `failed`) and log |
 | `GET` | `/api/projects/{name}/files/<path>.json` | other json documents of the project (presets, legacy `relation.json`, `nodes/*.json`) |
 | `GET` | `/api/health`, `/` | liveness, list of endpoints |

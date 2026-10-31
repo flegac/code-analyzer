@@ -1,6 +1,7 @@
 //! REST backend of the viewer: parses code bases on demand and manages the catalogue of graphs.
 
 mod api;
+pub mod browse;
 pub mod catalog;
 pub mod jobs;
 

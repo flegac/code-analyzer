@@ -16,6 +16,7 @@ use crate::{Options, analyze, write_project};
 
 const MAX_JOBS: usize = 20;
 const MAX_LOG_BYTES: usize = 20_000;
+const MAX_NAME_LEN: usize = 64;
 const MAX_GLOB_LEN: usize = 200;
 const MAX_SIZE_BYTES: u64 = 1024 * 1024;
 
@@ -45,6 +46,8 @@ pub struct ParseRequest {
     /// Empty means every language.
     pub langs: Vec<String>,
     pub exclude: Vec<String>,
+    /// Honour `.gitignore` and the like, default: yes.
+    pub gitignore: Option<bool>,
     /// SCIP indexes refining the resolution.
     pub scip: Vec<String>,
 }
@@ -123,6 +126,8 @@ impl Jobs {
         let name = match request.name.as_deref().map(str::trim) {
             Some(name) if !name.is_empty() => name.to_owned(),
             _ => folder_name(&root)
+                .map(|folder| project_name(&folder))
+                .filter(|name| !name.is_empty())
                 .ok_or_else(|| StartError::Invalid("give the project a name".into()))?,
         };
         if !is_valid_name(&name) {
@@ -161,7 +166,7 @@ impl Jobs {
                 walk: WalkOptions {
                     langs,
                     excludes,
-                    respect_ignore_files: true,
+                    respect_ignore_files: request.gitignore.unwrap_or(true),
                     max_bytes: MAX_SIZE_BYTES,
                 },
                 scip,
@@ -244,6 +249,25 @@ impl Jobs {
     }
 }
 
+/// A folder name turned into a valid project name.
+fn project_name(folder: &str) -> String {
+    let cleaned: String = folder
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    cleaned
+        .trim_start_matches(|c: char| !c.is_ascii_alphanumeric())
+        .chars()
+        .take(MAX_NAME_LEN)
+        .collect()
+}
+
 fn folder_name(root: &Path) -> Option<String> {
     let absolute = root.canonicalize().ok()?;
     Some(absolute.file_name()?.to_string_lossy().into_owned())
@@ -298,6 +322,13 @@ mod tests {
                 .is_file()
         );
         assert_eq!(jobs.all().len(), 1);
+    }
+
+    #[test]
+    fn folder_names_become_project_names() {
+        assert_eq!(project_name("my app (v2)"), "my-app--v2-");
+        assert_eq!(project_name("_private"), "private");
+        assert_eq!(project_name("---"), "");
     }
 
     #[test]

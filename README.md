@@ -37,9 +37,9 @@ The viewer follows a three-stage workflow, in the side panel (or keys `(`, `é`,
 
 1. **Catalogue** (📚): the graphs listed by the REST server of `code-parser` (`just api`, also started by `just viz`;
    127.0.0.1:4201, local only, see `apps/code-parser/README.md`); the viewer never reads the files itself. Click a
-   graph to open it in a tab. **＋ Parse** opens a popup: give a folder (absolute, or relative to where the server
-   runs), a name, the languages and globs to skip, then **Run**; the graph is added to the catalogue and opened
-   (parsing a name again replaces its graph). Tabs work like an editor's: click to switch, `×` or
+   graph to open it in a tab. **＋ Parse** opens a popup centred on the screen: browse the machine's folders in a file explorer, tick the
+   languages, whether to skip tests or build output and to follow `.gitignore`, then **Run** (nothing to type; the
+   project is named after the folder). The graph is added to the catalogue and opened (parsing a name again replaces its graph). Tabs work like an editor's: click to switch, `×` or
    middle click to close, `PageUp`/`PageDown` to cycle. Each tab keeps its pipeline, layout and settings.
 2. **Pipeline** (🧪): the blocks applied, in order, to the graph of the tab. Each block can be switched off,
    moved, edited and shows the size of the graph it outputs. Start from one of the views the parser proposes

@@ -2,20 +2,23 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use axum::extract::{Path as UrlPath, Request, State};
+use axum::extract::{Path as UrlPath, Query, Request, State};
 use axum::http::{StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
+use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use super::Settings;
+use super::browse::{self, Listing, Place};
 use super::catalog::{self, CatalogEntry, CatalogError, Format};
 use super::jobs::{Job, Jobs, ParseRequest, StartError};
 
 struct Shared {
     data_dir: PathBuf,
+    repo_root: PathBuf,
     jobs: Jobs,
 }
 
@@ -60,8 +63,9 @@ type ApiResult<T> = Result<T, ApiError>;
 
 pub fn router(settings: Settings) -> Router {
     let state = Arc::new(Shared {
-        jobs: Jobs::new(settings.data_dir.clone(), settings.repo_root),
+        jobs: Jobs::new(settings.data_dir.clone(), settings.repo_root.clone()),
         data_dir: settings.data_dir,
+        repo_root: settings.repo_root,
     });
     Router::new()
         .route("/", get(index))
@@ -76,6 +80,8 @@ pub fn router(settings: Settings) -> Router {
             "/api/projects/{name}/config",
             get(get_config).put(put_config),
         )
+        .route("/api/browse", get(browse_folder))
+        .route("/api/places", get(places))
         .route("/api/parse", axum::routing::post(parse))
         .route("/api/jobs", get(list_jobs))
         .route("/api/jobs/{id}", get(get_job))
@@ -147,6 +153,8 @@ async fn index() -> Json<Value> {
             "GET /api/projects/{name}/graph",
             "GET|PUT /api/projects/{name}/config",
             "DELETE /api/projects/{name}",
+            "GET /api/browse?path=",
+            "GET /api/places",
             "POST /api/parse",
             "GET /api/jobs",
             "GET /api/jobs/{id}",
@@ -220,6 +228,37 @@ async fn delete_project(
     let data_dir = state.data_dir.clone();
     blocking(move || catalog::delete_project(&data_dir, &name)).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Debug, Deserialize)]
+struct BrowseQuery {
+    path: Option<String>,
+}
+
+/// Sub-folders of an absolute folder (by default the one next to the repository), for the file explorer.
+async fn browse_folder(
+    State(state): State<AppState>,
+    Query(query): Query<BrowseQuery>,
+) -> ApiResult<Json<Listing>> {
+    let path = match query.path.as_deref().filter(|path| !path.is_empty()) {
+        Some(path) => PathBuf::from(path),
+        None => browse::start(&state.repo_root),
+    };
+    if !path.is_absolute() {
+        return Err(ApiError::new(
+            StatusCode::BAD_REQUEST,
+            "the path must be absolute",
+        ));
+    }
+    let listing = blocking(move || browse::list(&path))
+        .await
+        .map_err(|error| ApiError::new(StatusCode::NOT_FOUND, error.to_string()))?;
+    Ok(Json(listing))
+}
+
+async fn places(State(state): State<AppState>) -> Json<Vec<Place>> {
+    let repo_root = state.repo_root.clone();
+    Json(blocking(move || browse::places(&repo_root)).await)
 }
 
 async fn parse(
@@ -421,6 +460,20 @@ mod tests {
         assert_eq!(ok.0, StatusCode::OK);
         assert_eq!(escape.0, StatusCode::NOT_FOUND);
         assert_eq!(invalid.0, StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn browses_folders() {
+        let space = workspace();
+
+        let (status, listing) = call(&space.app, Method::GET, "/api/browse", None).await;
+        let relative = call(&space.app, Method::GET, "/api/browse?path=sources", None).await;
+        let (_, places) = call(&space.app, Method::GET, "/api/places", None).await;
+
+        assert_eq!(status, StatusCode::OK);
+        assert!(listing["folders"].is_array());
+        assert_eq!(relative.0, StatusCode::BAD_REQUEST);
+        assert_eq!(places[0]["name"], "Repository");
     }
 
     #[tokio::test]

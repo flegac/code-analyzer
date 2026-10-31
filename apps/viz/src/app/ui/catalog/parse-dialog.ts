@@ -1,78 +1,150 @@
-import { ChangeDetectionStrategy, Component, inject, model, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, model, signal, viewChild } from '@angular/core';
 
+import { type Listing, type Place, ApiService } from '../../services/api.service';
 import { AnalysisService } from '../../services/analysis.service';
+import { CatalogService } from '../../services/catalog.service';
 import { CheckField } from '../fields/check-field';
 
 const LANGUAGES = ['python', 'typescript', 'rust'] as const;
 
-/** Popup configuring a parse of a folder of the machine; "Run" adds the result to the catalogue. */
+const SKIPPABLE = [
+  { id: 'tests', label: 'Skip tests', globs: ['tests/', 'test/', '__tests__/', '*.test.*', '*.spec.*'] },
+  { id: 'build', label: 'Skip build output', globs: ['dist/', 'build/', 'out/', 'venv/'] },
+] as const;
+
+/** Same rule as the server: a folder name turned into a project name. */
+const projectName = (path: string): string =>
+  (path.split(/[\\/]/).filter(Boolean).at(-1) ?? '').replace(/[^A-Za-z0-9._-]/g, '-').replace(/^[^A-Za-z0-9]+/, '').slice(0, 64);
+
+/** Popup to parse a folder of the machine: pick it in a file explorer, set the options, run. */
 @Component({
   selector: 'cv-parse-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CheckField],
-  host: { '(document:keydown.escape)': 'close()' },
   styles: `
-    .backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 50;
-      background: rgba(0, 0, 0, 0.5);
-    }
-    .dialog {
-      position: fixed;
-      top: 50%;
-      left: 50%;
-      z-index: 51;
-      width: min(460px, 92vw);
+    dialog {
+      width: min(640px, 94vw);
       max-height: 90vh;
-      overflow: auto;
-      transform: translate(-50%, -50%);
-      padding: 1rem;
+      padding: 0;
       border: 1px solid var(--border);
       border-radius: 8px;
+      color: var(--text);
       background: #22252c;
       box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
     }
-    header {
+    dialog::backdrop {
+      background: rgba(0, 0, 0, 0.55);
+    }
+    .body {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      padding: 1rem;
+    }
+    header,
+    footer,
+    .places,
+    .location,
+    .options {
       display: flex;
       align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+    header {
       justify-content: space-between;
+    }
+    footer {
+      justify-content: flex-end;
     }
     h3 {
       margin: 0;
     }
-    footer {
+    .path {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      direction: rtl;
+      text-align: left;
+    }
+    .folders {
       display: flex;
-      justify-content: flex-end;
-      gap: 0.5rem;
-      margin-top: 0.75rem;
+      flex-direction: column;
+      height: 240px;
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+    .folder {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.3rem 0.6rem;
+      border: 0;
+      border-radius: 0;
+      text-align: left;
+      background: transparent;
+    }
+    .folder:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+    .selection {
+      margin: 0;
     }
   `,
   template: `
-    @if (open()) {
-      <div class="backdrop" (click)="close()"></div>
-      <section class="dialog" role="dialog" aria-modal="true" aria-label="Parse a code base">
+    <dialog #dialog aria-label="Parse a code base" (close)="open.set(false)" (click)="closeOnBackdrop($event)">
+      <div class="body">
         <header>
           <h3>Parse a code base</h3>
-          <button type="button" title="Close" (click)="close()">×</button>
+          <button type="button" title="Close" (click)="open.set(false)">×</button>
         </header>
-        <label class="field stacked">
-          <span class="field-label">Folder (absolute, or relative to the repository)</span>
-          <input type="text" placeholder="../my-app" [value]="root()" (input)="root.set($any($event.target).value)" (keydown.enter)="run()" />
-        </label>
-        <label class="field stacked">
-          <span class="field-label">Name (default: folder name)</span>
-          <input type="text" [value]="name()" (input)="name.set($any($event.target).value)" (keydown.enter)="run()" />
-        </label>
-        <div class="multi">
+
+        <div class="places">
+          @for (place of places(); track place.path) {
+            <button type="button" (click)="go(place.path)">{{ place.name }}</button>
+          }
+        </div>
+
+        <div class="location">
+          <button type="button" title="Parent folder" [disabled]="!listing()?.parent" (click)="go(listing()?.parent ?? undefined)">↑</button>
+          <span class="path" [title]="listing()?.path ?? ''">{{ listing()?.path }}</span>
+        </div>
+
+        <div class="folders">
+          @for (folder of listing()?.folders; track folder.path) {
+            <button type="button" class="folder" (click)="go(folder.path)">
+              <span>📁 {{ folder.name }}</span>
+              @if (folder.project) {
+                <span class="tag">project</span>
+              }
+            </button>
+          } @empty {
+            <p class="muted">{{ error() ?? (loading() ? 'Loading…' : 'No sub-folder.') }}</p>
+          }
+        </div>
+
+        <div class="options">
           @for (language of languages; track language) {
             <cv-check [label]="language" [checked]="selected().includes(language)" (checkedChange)="toggle(language, $event)" />
           }
         </div>
-        <label class="field stacked">
-          <span class="field-label">Skip (globs, one per line)</span>
-          <textarea rows="2" placeholder="tests/**" [value]="exclude()" (input)="exclude.set($any($event.target).value)"></textarea>
-        </label>
+        <div class="options">
+          @for (group of skippable; track group.id) {
+            <cv-check [label]="group.label" [checked]="skipped().includes(group.id)" (checkedChange)="skip(group.id, $event)" />
+          }
+          <cv-check label="Follow .gitignore" [checked]="gitignore()" (checkedChange)="gitignore.set($event)" />
+        </div>
+
+        <p class="muted selection">
+          Project <strong>{{ name() }}</strong>
+          @if (replaces()) {
+            (replaces the existing graph)
+          }
+        </p>
+
         @if (analysis.job(); as job) {
           <p class="muted step">
             {{ job.name }}: {{ job.status === 'running' ? 'running' : job.status === 'done' ? 'done, opened in a tab' : 'failed' }}
@@ -80,46 +152,88 @@ const LANGUAGES = ['python', 'typescript', 'rust'] as const;
           <pre class="log" [class.failed]="job.status === 'failed'">{{ job.log }}</pre>
         }
         <footer>
-          <button type="button" (click)="close()">Close</button>
-          <button type="button" class="primary" [disabled]="analysis.busy() || !root().trim()" (click)="run()">
+          <button type="button" (click)="open.set(false)">Close</button>
+          <button type="button" class="primary" [disabled]="analysis.busy() || !listing()" (click)="run()">
             {{ analysis.busy() ? 'Running…' : 'Run' }}
           </button>
         </footer>
-      </section>
-    }
+      </div>
+    </dialog>
   `,
 })
 export class ParseDialog {
   protected readonly analysis = inject(AnalysisService);
+  private readonly api = inject(ApiService);
+  private readonly catalog = inject(CatalogService);
+  private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
   readonly open = model(false);
 
   protected readonly languages = LANGUAGES;
-  protected readonly root = signal('');
-  protected readonly name = signal('');
+  protected readonly skippable = SKIPPABLE;
   protected readonly selected = signal<readonly string[]>([...LANGUAGES]);
-  protected readonly exclude = signal('');
+  protected readonly skipped = signal<readonly string[]>([]);
+  protected readonly gitignore = signal(true);
 
-  protected close(): void {
-    this.open.set(false);
+  protected readonly listing = signal<Listing | null>(null);
+  protected readonly places = signal<readonly Place[]>([]);
+  protected readonly loading = signal(false);
+  protected readonly error = signal<string | null>(null);
+
+  protected readonly name = computed(() => projectName(this.listing()?.path ?? ''));
+  protected readonly replaces = computed(() => this.catalog.find(this.name()) !== undefined);
+
+  constructor() {
+    effect(() => {
+      const dialog = this.dialog().nativeElement;
+      if (this.open()) {
+        if (!dialog.open) dialog.showModal();
+        void this.start();
+      } else if (dialog.open) {
+        dialog.close();
+      }
+    });
+  }
+
+  protected closeOnBackdrop(event: MouseEvent): void {
+    if (event.target === this.dialog().nativeElement) this.open.set(false);
+  }
+
+  protected async go(path?: string): Promise<void> {
+    this.loading.set(true);
+    try {
+      this.listing.set(await this.api.browse(path));
+      this.error.set(null);
+    } catch (error) {
+      this.error.set((error as { error?: { detail?: string } })?.error?.detail ?? 'The code-parser server is unreachable.');
+    } finally {
+      this.loading.set(false);
+    }
   }
 
   protected toggle(language: string, enabled: boolean): void {
     this.selected.update((current) => (enabled ? [...current, language] : current.filter((l) => l !== language)));
   }
 
+  protected skip(id: string, enabled: boolean): void {
+    this.skipped.update((current) => (enabled ? [...current, id] : current.filter((s) => s !== id)));
+  }
+
   protected async run(): Promise<void> {
-    if (this.analysis.busy() || !this.root().trim()) return;
-    const everything = this.selected().length === LANGUAGES.length;
+    const folder = this.listing()?.path;
+    if (!folder || this.analysis.busy()) return;
     await this.analysis.start({
-      root: this.root().trim(),
-      name: this.name().trim(),
-      langs: everything ? [] : [...this.selected()],
-      exclude: this.exclude()
-        .split('\n')
-        .map((line) => line.trim())
-        .filter((line) => line.length > 0),
+      root: folder,
+      name: '',
+      langs: this.selected().length === LANGUAGES.length ? [] : [...this.selected()],
+      exclude: SKIPPABLE.filter(({ id }) => this.skipped().includes(id)).flatMap(({ globs }) => globs),
+      gitignore: this.gitignore(),
     });
-    if (this.analysis.job()?.status === 'done') this.close();
+    if (this.analysis.job()?.status === 'done') this.open.set(false);
+  }
+
+  private async start(): Promise<void> {
+    if (this.places().length === 0) this.places.set(await this.api.places().catch(() => []));
+    if (this.listing() === null) await this.go();
   }
 }
