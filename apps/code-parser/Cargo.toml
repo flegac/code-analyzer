@@ -3,15 +3,26 @@ name = "code-parser"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
+default-run = "code-parser"
 description = "Parses a code base into a code-graph/2 document: data, transformations and how they relate"
 license = "MIT"
+
+[features]
+# REST backend of the viewer (`code-parser-server`)
+server = ["dep:axum", "dep:tokio"]
 
 [[bin]]
 name = "code-parser"
 path = "src/main.rs"
 
+[[bin]]
+name = "code-parser-server"
+path = "src/bin/server.rs"
+required-features = ["server"]
+
 [dependencies]
 anyhow = "1"
+axum = { version = "0.8", optional = true }
 clap = { version = "4", features = ["derive"] }
 ignore = "0.4"
 protobuf = "3"
@@ -19,13 +30,16 @@ rayon = "1"
 scip = "0.5"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+tokio = { version = "1", optional = true, features = ["macros", "net", "rt-multi-thread", "signal", "time"] }
 tree-sitter = "0.25"
 tree-sitter-python = "0.23"
 tree-sitter-rust = "0.23"
 tree-sitter-typescript = "0.23"
 
 [dev-dependencies]
+http-body-util = "0.1"
 tempfile = "3"
+tower = { version = "0.5", features = ["util"] }
 
 [lints.rust]
 unsafe_code = "forbid"

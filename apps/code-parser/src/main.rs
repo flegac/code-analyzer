@@ -1,13 +1,11 @@
-use std::fs::{self, File};
-use std::io::BufWriter;
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use clap::Parser;
 
 use code_parser::lang::Lang;
 use code_parser::walk::WalkOptions;
-use code_parser::{Options, analyze};
+use code_parser::{Options, analyze, write_project};
 
 /// Parses a code base into a `code-graph/2` document for the 3D viewer.
 #[derive(Debug, Parser)]
@@ -66,33 +64,12 @@ fn main() -> Result<()> {
     };
 
     let (graph, stats) = analyze(&cli.root, &name, &options)?;
-    eprintln!(
-        "{name}: {} files, {} nodes, {} edges{}",
-        stats.files,
-        stats.nodes,
-        stats.edges,
-        if stats.scip_occurrences > 0 {
-            format!(", {} SCIP occurrences", stats.scip_occurrences)
-        } else {
-            String::new()
-        },
-    );
-    if stats.too_large + stats.unreadable + stats.duplicated_modules > 0 {
-        eprintln!(
-            "skipped: {} too large, {} unreadable, {} duplicated modules",
-            stats.too_large, stats.unreadable, stats.duplicated_modules
-        );
-    }
+    eprintln!("{}", stats.summary(&name));
     if cli.dry_run {
         return Ok(());
     }
 
-    let directory = cli.out.join(&name);
-    fs::create_dir_all(&directory).with_context(|| format!("creating {}", directory.display()))?;
-    let target = directory.join("graph.json");
-    let file = File::create(&target).with_context(|| format!("creating {}", target.display()))?;
-    serde_json::to_writer_pretty(BufWriter::new(file), &graph)
-        .with_context(|| format!("writing {}", target.display()))?;
+    let target = write_project(&cli.out, &name, &graph)?;
     println!("{}", target.display());
     Ok(())
 }

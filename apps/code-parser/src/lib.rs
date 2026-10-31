@@ -9,6 +9,8 @@ pub mod graph;
 pub mod lang;
 pub mod resolve;
 pub mod scip;
+#[cfg(feature = "server")]
+pub mod server;
 pub mod walk;
 
 use std::collections::BTreeSet;
@@ -42,6 +44,38 @@ pub struct Stats {
     pub scip_occurrences: usize,
     pub nodes: usize,
     pub edges: usize,
+}
+
+impl Stats {
+    /// What the command line and the server report once a code base is parsed.
+    pub fn summary(&self, name: &str) -> String {
+        let mut text = format!(
+            "{name}: {} files, {} nodes, {} edges",
+            self.files, self.nodes, self.edges
+        );
+        if self.scip_occurrences > 0 {
+            text.push_str(&format!(", {} SCIP occurrences", self.scip_occurrences));
+        }
+        if self.too_large + self.unreadable + self.duplicated_modules > 0 {
+            text.push_str(&format!(
+                "\nskipped: {} too large, {} unreadable, {} duplicated modules",
+                self.too_large, self.unreadable, self.duplicated_modules
+            ));
+        }
+        text
+    }
+}
+
+/// Writes the graph to `<out>/<name>/graph.json` and returns that path.
+pub fn write_project(out: &Path, name: &str, graph: &CodeGraph) -> Result<PathBuf> {
+    let directory = out.join(name);
+    fs::create_dir_all(&directory).with_context(|| format!("creating {}", directory.display()))?;
+    let target = directory.join("graph.json");
+    let file =
+        fs::File::create(&target).with_context(|| format!("creating {}", target.display()))?;
+    serde_json::to_writer_pretty(std::io::BufWriter::new(file), graph)
+        .with_context(|| format!("writing {}", target.display()))?;
+    Ok(target)
 }
 
 /// Parses the code base under `root` and returns its graph.

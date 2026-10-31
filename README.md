@@ -37,8 +37,8 @@ The viewer follows a three-stage workflow, in the side panel (or keys `(`, `é`,
 
 1. **Catalogue** (📚): click a graph to open it in a tab. **＋ Analyze a code base** adds an entry: give a
    folder (absolute, or relative to the repository), a name, the languages and globs to skip. The parser runs
-   through the FastAPI server of `code-parser` (`just api`, also started by `just viz`; 127.0.0.1:4201, local only,
-   see `apps/code-parser/server`), which also manages `data/projects` so new analyses show up at once; analysing a name again replaces its graph. Tabs work like an editor's: click to switch, `×` or
+   through the REST server of `code-parser` (`just api`, also started by `just viz`; 127.0.0.1:4201, local only,
+   see `apps/code-parser/README.md`), which also manages `data/projects` so new analyses show up at once; analysing a name again replaces its graph. Tabs work like an editor's: click to switch, `×` or
    middle click to close, `PageUp`/`PageDown` to cycle. Each tab keeps its pipeline, layout and settings.
 2. **Pipeline** (🧪): the blocks applied, in order, to the graph of the tab. Each block can be switched off,
    moved, edited and shows the size of the graph it outputs. Start from one of the views the parser proposes

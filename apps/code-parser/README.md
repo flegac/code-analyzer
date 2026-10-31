@@ -37,9 +37,35 @@ The output is deterministic, so graphs diff well in git.
   by their unique suffix.
 - Inline Rust `mod x { }` blocks are flattened into their file's module.
 
+## Server
+
+`code-parser-server` is the REST backend of the viewer (feature `server`, axum): it runs the parser on folders of the
+machine and manages the catalogue of graphs in `data/projects`.
+
+```bash
+just api                   # http://127.0.0.1:4201 (--port, --host, --data <folder>)
+```
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/projects` | catalogue, newest first (`code-graph/2` and legacy `relation.json` projects) |
+| `GET` | `/api/projects/{name}` | one catalogue entry |
+| `GET` | `/api/projects/{name}/graph` | the `code-graph/2` document |
+| `GET` `PUT` | `/api/projects/{name}/config` | project configuration (`config.json`, `{}` when absent) |
+| `DELETE` | `/api/projects/{name}` | remove the project folder |
+| `POST` | `/api/parse` | start a parse job: `{root, name?, langs?, exclude?, scip?}` → `202 {id, name}` |
+| `GET` | `/api/jobs`, `/api/jobs/{id}` | job status (`running` / `done` / `failed`) and log |
+| `GET` | `/api/data/catalog.json`, `/api/data/<path>.json` | the data directory under the paths the viewer reads |
+| `GET` | `/api/health`, `/` | liveness, list of endpoints |
+
+Errors are `{"detail": message}`. One parse runs at a time (`409` otherwise); a relative `root` is resolved from the
+working directory of the server. It only answers local hosts, serves `.json` files below the data directory and sends
+no CORS headers, so other sites can neither start a parse nor read the graphs.
+
 ## Development
 
 ```bash
-just code-parser-check     # fmt, clippy, tests
+just code-parser-lint      # fmt, clippy (CLI and server)
+just code-parser-test      # tests (CLI and server)
 cargo run -- . --dry-run   # from apps/code-parser
 ```

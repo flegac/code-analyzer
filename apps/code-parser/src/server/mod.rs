@@ -1,0 +1,17 @@
+//! REST backend of the viewer: parses code bases on demand and manages the catalogue of graphs.
+
+mod api;
+pub mod catalog;
+pub mod jobs;
+
+use std::path::PathBuf;
+
+pub use api::router;
+
+#[derive(Debug, Clone)]
+pub struct Settings {
+    /// Folder holding one sub-folder per project.
+    pub data_dir: PathBuf,
+    /// Base of the relative folders given to `/api/parse`.
+    pub repo_root: PathBuf,
+}
