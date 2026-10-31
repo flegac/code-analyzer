@@ -92,7 +92,8 @@ with the table of the nodes (`&`) and the renderer at the bottom:
      **Clusters as spheres**: tick "Draw the clusters as spheres" and each cluster (communities, packages... as chosen
      in the grouping settings) is drawn as a translucent sphere around its nodes; with the spherical constraint a
      cluster is drawn once per sphere it has nodes on, so a data cluster and the operations around it stand apart.
-     The clusters are things of the scene: click a sphere (the smallest one under the pointer) or pick it from the
+     The name of each cluster is written over it, always readable at any distance (the 60 biggest; tick it off to
+     hide them), whether or not the spheres are drawn. The clusters are things of the scene: click a sphere (the smallest one under the pointer) or pick it from the
      list, and the camera moves to it and follows it, so that the rotation keys and the mouse turn around the
      cluster, inside the sphere of the layout. Space shows the whole graph again, `Esc` just lets go.
 3. **Filter** (`"`): which nodes and links to keep among those of the active relations: select by name (`a.b.*`,

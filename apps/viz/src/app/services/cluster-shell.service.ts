@@ -97,7 +97,8 @@ export class ClusterShellService {
   }
 
   private tick(shells: ClusterShells): void {
-    if (!this.graphs.ready() || !this.physics.config().showClusters) {
+    const { showClusters, showClusterNames } = this.physics.config();
+    if (!this.graphs.ready() || !(showClusters || showClusterNames)) {
       if (this.bounds.length > 0) {
         this.bounds = [];
         shells.clear();
@@ -107,7 +108,13 @@ export class ClusterShellService {
 
     const nodes = this.graphs.nodes();
     this.bounds = clusterBounds(nodes, { spheresOf: systemLookup(this.physics.sphereSystems()) });
-    shells.update(this.bounds, groupColors(nodes.map((node) => node.read('group'))), this.selected());
+    const camera = this.graphs.graph.camera() as THREE.PerspectiveCamera;
+    const viewHeight = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    shells.update(this.bounds, groupColors(nodes.map((node) => node.read('group'))), this.selected(), {
+      spheres: showClusters,
+      names: showClusterNames,
+      viewHeight,
+    });
 
     const selected = this.bounds.find((cluster) => cluster.key === this.selected());
     if (selected) this.camera.follow(selected.center);

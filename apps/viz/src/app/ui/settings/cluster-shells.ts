@@ -47,6 +47,11 @@ import { CheckField } from '../fields/check-field';
       [checked]="physics.config().showClusters"
       (checkedChange)="physics.patch({ showClusters: $event })"
     />
+    <cv-check
+      label="Write the name of each cluster over it"
+      [checked]="physics.config().showClusterNames"
+      (checkedChange)="physics.patch({ showClusterNames: $event })"
+    />
     @if (physics.config().showClusters) {
       <p class="muted">Click a sphere, or pick one below: the camera follows it and turns around it. Space or Esc to get out.</p>
       <div class="list">

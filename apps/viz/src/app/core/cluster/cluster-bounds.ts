@@ -82,5 +82,14 @@ export function smallestHit(hits: readonly ClusterBounds[]): ClusterBounds | nul
 
 const groupLabel = (group: ClusterKey): string => (typeof group === 'number' ? `cluster ${group}` : group);
 
+/** The tail of a dotted name, the part that tells clusters apart: `app.core.services` gives `core.services`. */
+export const shortName = (name: string, segments = 2): string => name.split('.').slice(-segments).join('.');
+
+/** A name short enough to float over the cluster; the sphere is added when the spheres split the cluster. */
+export const clusterTitle = ({ group, layer }: Pick<ClusterBounds, 'group' | 'layer'>): string => {
+  const name = typeof group === 'number' ? `cluster ${group}` : shortName(group);
+  return layer === null ? name : `${name} · ${layer}`;
+};
+
 export const clusterLabel = ({ group, layer }: Pick<ClusterBounds, 'group' | 'layer'>): string =>
   layer === null ? groupLabel(group) : `${groupLabel(group)} · sphere ${layer}`;

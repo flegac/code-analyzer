@@ -55,7 +55,7 @@ export const DEFAULT_VISUAL_CONFIG: VisualConfig = {
   mesh: { isVisible: true, scaling: 0.5, size: null, color: null },
   text: {
     isVisible: true,
-    scaling: 0.5,
+    scaling: 1,
     showModule: true,
     showClass: true,
     padding: 2,
@@ -101,6 +101,8 @@ export interface PhysicsConfig {
   isActive: boolean;
   /** Draw the clusters as spheres around their nodes, which can then be picked. */
   showClusters: boolean;
+  /** Write the name of each cluster over it, always readable. */
+  showClusterNames: boolean;
   layout: LayoutAlgorithm;
   /** Distance between the levels of a hierarchical layout. */
   levelDistance: number;
@@ -131,6 +133,7 @@ export function freeLayers(): Record<string, number> {
 export const DEFAULT_PHYSICS_CONFIG: PhysicsConfig = {
   isActive: true,
   showClusters: false,
+  showClusterNames: true,
   layout: 'force',
   levelDistance: 120,
   friction: 0.25,

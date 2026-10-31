@@ -59,6 +59,7 @@ export function visualSteps(previous: VisualConfig, next: VisualConfig): Set<Ren
 const behaviour = (config: PhysicsConfig) => ({
   ...config,
   showClusters: undefined,
+  showClusterNames: undefined,
   constraints: { ...config.constraints, showSpheres: undefined },
 });
 

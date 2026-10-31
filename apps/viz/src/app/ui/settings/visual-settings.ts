@@ -27,7 +27,7 @@ const METRICS: readonly MetricName[] = ['centrality', 'cycles'];
 
     <div class="row">
       <cv-check label="Texts" [checked]="config().text.isVisible" (checkedChange)="update({ text: { isVisible: $event } })" />
-      <cv-slider label="Scale" [min]="0.1" [max]="1" [value]="config().text.scaling" (valueChange)="update({ text: { scaling: $event } })" />
+      <cv-slider label="Scale" [min]="0.1" [max]="3" [step]="0.05" [value]="config().text.scaling" (valueChange)="update({ text: { scaling: $event } })" />
     </div>
     <div class="row">
       <cv-check label="Hide overlaps" [checked]="config().text.declutter" (checkedChange)="update({ text: { declutter: $event } })" />

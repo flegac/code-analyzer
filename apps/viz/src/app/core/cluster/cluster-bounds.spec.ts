@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { GraphNode } from '../graph/graph-node';
-import { clusterBounds, clusterLabel, smallestHit } from './cluster-bounds';
+import { clusterBounds, clusterLabel, clusterTitle, shortName, smallestHit } from './cluster-bounds';
 
 const node = (id: string, group: string | number | null, x: number, y = 0, z = 0, radius = 0): GraphNode => {
   const result = new GraphNode(id);
@@ -63,6 +63,16 @@ describe('smallestHit', () => {
     const at = (key: string, radius: number) => ({ key, group: key, layer: null, size: 2, center: { x: 0, y: 0, z: 0 }, radius });
     expect(smallestHit([at('big', 30), at('small', 5), at('mid', 10)])?.key).toBe('small');
     expect(smallestHit([])).toBeNull();
+  });
+});
+
+describe('clusterTitle', () => {
+  it('keeps the tail of a dotted name', () => {
+    expect(shortName('app.core.services')).toBe('core.services');
+    expect(shortName('app')).toBe('app');
+    expect(clusterTitle({ group: 'app.core.services', layer: null })).toBe('core.services');
+    expect(clusterTitle({ group: 'app.core.services', layer: 2 })).toBe('core.services · 2');
+    expect(clusterTitle({ group: 4, layer: null })).toBe('cluster 4');
   });
 });
 
