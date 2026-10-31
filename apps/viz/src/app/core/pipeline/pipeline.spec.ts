@@ -224,7 +224,7 @@ describe('seedBlocks', () => {
     expect(viewBlocks(undefined)).toEqual([]);
   });
 
-  it('only collapses legacy graphs', () => {
+  it('only collapses graphs without a view', () => {
     expect(seedBlocks(shapes()).map((b) => b.type)).toEqual(['collapse-depth']);
   });
 });

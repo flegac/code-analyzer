@@ -1,7 +1,6 @@
 import { type AdjacencyGraph, linkKey } from './graph.model';
 
 export const SCHEMA = 'code-graph/2';
-export const LEGACY_GENERATOR = 'legacy-adapter';
 
 export const NODE_KINDS = ['module', 'type', 'field', 'variable', 'function', 'method', 'symbol'] as const;
 export const EDGE_KINDS = ['contains', 'imports', 'calls', 'reads', 'writes', 'extends', 'implements', 'type_of'] as const;
@@ -109,79 +108,6 @@ export function parseCodeGraph(value: unknown): CodeGraph {
   return { schema: SCHEMA, meta: meta as unknown as CodeGraphMeta, nodes: nodes as CodeNode[], edges: edges as CodeEdge[], views: views as CodeView[] | undefined };
 }
 
-export interface LegacyProject {
-  name: string;
-  relation: AdjacencyGraph;
-  /** Optional `classes.json`: class -> methods. */
-  classes?: AdjacencyGraph | null;
-  /** `<label>.<number|text>` -> (node id -> value), as read from `nodes/`. */
-  features?: Record<string, Record<string, unknown>>;
-}
-
-const LEGACY_CATEGORY: Record<string, NodeKind> = {
-  Module: 'module',
-  Class: 'type',
-  Method: 'method',
-  Function: 'function',
-  Constant: 'variable',
-};
-
-/** Guesses the kind of a v1 node id (`a.b`, `a.b::Name`, `a.b::Class/method`). */
-function legacyKind(id: string, category: unknown): NodeKind {
-  if (typeof category === 'string') return LEGACY_CATEGORY[category] ?? 'symbol';
-  if (id.includes('/')) return 'method';
-  if (!id.includes('::')) return 'module';
-  const name = id.slice(id.lastIndexOf('::') + 2);
-  return /^[A-Z]/.test(name) ? 'type' : 'function';
-}
-
-function legacyParent(id: string, known: ReadonlySet<string>): string | null {
-  const slash = id.lastIndexOf('/');
-  if (slash >= 0) return id.slice(0, slash);
-  const separator = id.lastIndexOf('::');
-  if (separator >= 0) return id.slice(0, separator);
-  for (let dot = id.lastIndexOf('.'); dot > 0; dot = id.lastIndexOf('.', dot - 1)) {
-    const ancestor = id.slice(0, dot);
-    if (known.has(ancestor)) return ancestor;
-  }
-  return null;
-}
-
-/** Converts a v1 project (adjacency lists + node data files) into an in-memory v2 graph. */
-export function fromLegacy({ name, relation, classes, features = {} }: LegacyProject): CodeGraph {
-  const ids = new Set<string>();
-  for (const [source, targets] of Object.entries({ ...classes, ...relation })) {
-    ids.add(source);
-    targets.forEach((target) => ids.add(target));
-  }
-
-  const category = features['category.text'] ?? {};
-  const nodes: CodeNode[] = [...ids].map((id) => {
-    const kind = legacyKind(id, category[id]);
-    const node: CodeNode = { id, kind, name: id.split(/::|\/|\./).pop() ?? id, parent: legacyParent(id, ids) };
-    const attrs: Record<string, AttrValue> = {};
-    if (category[id] === 'Constant') attrs['constant'] = true;
-    for (const [key, values] of Object.entries(features)) {
-      const [label] = key.split('.');
-      const value = values[id];
-      if (label === 'category' || (typeof value !== 'number' && typeof value !== 'string')) continue;
-      attrs[label] = value;
-    }
-    if (Object.keys(attrs).length > 0) node.attrs = attrs;
-    return node;
-  });
-
-  const edges: CodeEdge[] = [];
-  for (const [source, targets] of Object.entries(classes ?? {})) {
-    targets.forEach((target) => edges.push({ source, target, kind: 'contains' }));
-  }
-  for (const [source, targets] of Object.entries(relation)) {
-    targets.forEach((target) => edges.push({ source, target, kind: 'imports' }));
-  }
-
-  return { schema: SCHEMA, meta: { name, generator: { name: LEGACY_GENERATOR } }, nodes, edges };
-}
-
 export interface Selection {
   nodeKinds: ReadonlySet<NodeKind>;
   edgeKinds: ReadonlySet<EdgeKind>;
@@ -197,10 +123,6 @@ export interface SelectedEdges {
 
 const betterKind = (current: EdgeKind | undefined, candidate: EdgeKind): EdgeKind =>
   current === undefined || KIND_PRIORITY.indexOf(candidate) < KIND_PRIORITY.indexOf(current) ? candidate : current;
-
-export function isLegacy(graph: CodeGraph): boolean {
-  return graph.meta.generator?.name === LEGACY_GENERATOR;
-}
 
 /** Number of edges of each kind, and of nodes of each kind. */
 export function kindCounts(graph: CodeGraph): { nodes: Map<NodeKind, number>; edges: Map<EdgeKind, number> } {
@@ -224,7 +146,6 @@ export function defaultSelection(graph: CodeGraph, view: CodeView | undefined = 
 /**
  * The relation to display: edges of the enabled kinds between nodes of the enabled kinds.
  * `contains` is never part of it, the hierarchy is drawn from the ids.
- * Isolated nodes are kept only for legacy graphs, where `relation.json` lists them.
  */
 export function selectEdges(graph: CodeGraph, selection: Selection): SelectedEdges {
   const kindOf = new Map(graph.nodes.map((node) => [node.id, node.kind] as const));
@@ -239,7 +160,6 @@ export function selectEdges(graph: CodeGraph, selection: Selection): SelectedEdg
     if (!targets) sets.set(id, (targets = new Set()));
     return targets;
   };
-  if (isLegacy(graph)) for (const node of graph.nodes) if (visible(node.id)) touch(node.id);
 
   const kinds = new Map<string, EdgeKind>();
   for (const edge of graph.edges) {

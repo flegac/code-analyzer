@@ -2,7 +2,6 @@ export interface CatalogEntry {
   /** Folder name under `data/projects`. */
   id: string;
   name: string;
-  format: 'code-graph/2' | 'legacy';
   languages: string[];
   nodes: number;
   edges: number;

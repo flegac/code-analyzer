@@ -39,9 +39,6 @@ import { ParseDialog } from './parse-dialog';
           @for (language of entry.languages; track language) {
             <span class="tag">{{ language }}</span>
           }
-          @if (entry.format === 'legacy') {
-            <span class="tag" title="Legacy relation.json project">v1</span>
-          }
         </span>
         <span class="muted">{{ entry.nodes }} nodes · {{ entry.edges }} edges</span>
         @if (entry.generatedAt) {

@@ -1,9 +1,8 @@
 set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
 
 pm := "bun"
-project := "code-analyzer"
 projects := "data/projects"
-parser_manifest := "apps/code-parser/Cargo.toml"
+parser := "apps/code-parser/Cargo.toml"
 transform_manifest := "apps/code-transform/Cargo.toml"
 
 [private]
@@ -11,155 +10,72 @@ default:
     @just --list --unsorted
 
 # Install the dependencies of every app
-setup: code-parser-setup code-transform-setup parser-setup viz-setup editor-setup
-
-# Build every app
-build: code-parser-build code-transform-build parser-build viz-build editor-build
-
-# Lint and test every app
-check: code-parser-lint code-parser-test code-transform-lint code-transform-test parser-lint parser-test viz-check
-
-# Format the Rust and Python sources
-fmt: code-parser-fmt code-transform-fmt
-    uv run --project apps/parser ruff check --fix apps/parser
-    uv run --project apps/parser black apps/parser
-
-# ---- the workflow: parse a code base, then explore it --------------------------------------------
-
-# Parse a code base into `data/projects/<name>`; the name is the folder name unless `--name <name>` is given
-[group('workflow')]
-parse root='.' *flags:
-    cargo run --quiet --release --manifest-path {{ parser_manifest }} -- {{ root }} --out {{ projects }} {{ flags }}
-
-# Propose a data-oriented regrouping of a parsed project, written as `<name>-dop` (flags: --resolution, --min-similarity, --include-heuristic...)
-[group('workflow')]
-transform name=project *flags:
-    cargo run --quiet --release --manifest-path {{ transform_manifest }} -- {{ projects }}/{{ name }} --out {{ projects }} {{ flags }}
-
-# Run the REST API of the viewer (parse jobs, catalogue) on http://127.0.0.1:4201
-[group('workflow')]
-api *flags:
-    cargo run --quiet --release --manifest-path {{ parser_manifest }} --features server --bin code-parser-server -- {{ flags }}
-
-# Serve the 3D viewer on http://localhost:4200 with `<name>` open (the catalogue lists every graph)
-[group('workflow')]
-[working-directory: 'apps/viz']
-viz name=project:
-    @echo Open http://localhost:4200/?project={{ name }}
-    {{ pm }} run start
-
-# Parse a code base under the given project name, then serve the viewer on it
-[group('workflow')]
-open root name:
-    just parse {{ root }} --name {{ name }}
-    just viz {{ name }}
-
-# Parse this repository, then serve the viewer on it
-[group('workflow')]
-demo:
-    just parse . --name {{ project }}
-    just viz {{ project }}
-
-# ---- code-parser (Rust) ---------------------------------------------------------------------------
-
-[group('code-parser')]
-code-parser-setup:
-    cargo fetch --manifest-path {{ parser_manifest }}
-
-[group('code-parser')]
-code-parser-build:
-    cargo build --release --all-features --manifest-path {{ parser_manifest }}
-
-[group('code-parser')]
-code-parser-test:
-    cargo test --all-features --manifest-path {{ parser_manifest }}
-
-[group('code-parser')]
-code-parser-lint:
-    cargo fmt --manifest-path {{ parser_manifest }} --check
-    cargo clippy --all-features --manifest-path {{ parser_manifest }} --all-targets -- -D warnings
-
-[group('code-parser')]
-code-parser-fmt:
-    cargo fmt --manifest-path {{ parser_manifest }}
-
-# ---- code-transform (Rust) ------------------------------------------------------------------------
-
-[group('code-transform')]
-code-transform-setup:
+setup: viz-install editor-install
+    cargo fetch --manifest-path {{ parser }}
     cargo fetch --manifest-path {{ transform_manifest }}
 
-[group('code-transform')]
-code-transform-build:
+# Build every app
+build: viz-build editor-build
+    cargo build --release --all-features --manifest-path {{ parser }}
     cargo build --release --manifest-path {{ transform_manifest }}
 
-[group('code-transform')]
-code-transform-test:
-    cargo test --manifest-path {{ transform_manifest }}
-
-[group('code-transform')]
-code-transform-lint:
+# Lint and test every app
+check: viz-check
+    cargo fmt --manifest-path {{ parser }} --check
+    cargo clippy --all-features --manifest-path {{ parser }} --all-targets -- -D warnings
+    cargo test --all-features --manifest-path {{ parser }}
     cargo fmt --manifest-path {{ transform_manifest }} --check
     cargo clippy --manifest-path {{ transform_manifest }} --all-targets -- -D warnings
+    cargo test --manifest-path {{ transform_manifest }}
 
-[group('code-transform')]
-code-transform-fmt:
+# Format the Rust sources
+fmt:
+    cargo fmt --manifest-path {{ parser }}
     cargo fmt --manifest-path {{ transform_manifest }}
 
-# ---- python-parser (legacy `relation.json` format) -------------------------------------------------
+# Parse a code base into `data/projects/<name>` (flags: --name, --lang, --exclude, --scip...)
+parse root='.' *flags:
+    cargo run --quiet --release --manifest-path {{ parser }} -- {{ root }} --out {{ projects }} {{ flags }}
 
-# Parse a Python source tree with the legacy parser into `data/projects/<name>`
-[group('parser')]
-parse-py root='apps/parser/src' name=project:
-    uv run --project apps/parser python-parser {{ root }} --name {{ name }} --out {{ projects }}
+# Propose a data-oriented regrouping of a parsed project, written as `<name>-dop` (flags: --resolution, --min-similarity...)
+transform name *flags:
+    cargo run --quiet --release --manifest-path {{ transform_manifest }} -- {{ projects }}/{{ name }} --out {{ projects }} {{ flags }}
 
-[group('parser')]
-parser-setup:
-    uv sync --project apps/parser
+# Run the REST server alone (parse jobs, catalogue) on http://127.0.0.1:4201
+api *flags:
+    cargo run --quiet --release --manifest-path {{ parser }} --features server --bin code-parser-server -- {{ flags }}
 
-[group('parser')]
-parser-build:
-    uv build apps/parser
-
-[group('parser')]
-parser-test:
-    uv run --project apps/parser pytest apps/parser/tests
-
-[group('parser')]
-parser-lint:
-    uv run --project apps/parser ruff check apps/parser
-    uv run --project apps/parser black --check apps/parser
-
-# ---- viz -------------------------------------------------------------------------------------------
-
-[group('viz')]
+# Serve the 3D viewer on http://localhost:4200, with the REST server it needs
 [working-directory: 'apps/viz']
-viz-setup:
+viz:
+    {{ pm }} run start
+
+# Run the code editor
+[working-directory: 'apps/editor']
+editor:
+    {{ pm }} run dev
+
+[private]
+[working-directory: 'apps/viz']
+viz-install:
     {{ pm }} install
 
-[group('viz')]
+[private]
 [working-directory: 'apps/viz']
 viz-build:
     {{ pm }} run build
 
-[group('viz')]
+[private]
 [working-directory: 'apps/viz']
 viz-check:
     {{ pm }} x ng test --no-watch
 
-# ---- editor ----------------------------------------------------------------------------------------
-
-[group('editor')]
+[private]
 [working-directory: 'apps/editor']
-editor-setup:
+editor-install:
     {{ pm }} install
 
-[group('editor')]
+[private]
 [working-directory: 'apps/editor']
 editor-build:
     {{ pm }} run build
-
-[group('editor')]
-[working-directory: 'apps/editor']
-editor-dev:
-    {{ pm }} run dev

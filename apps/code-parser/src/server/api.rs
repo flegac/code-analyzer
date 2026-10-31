@@ -13,7 +13,7 @@ use serde_json::{Map, Value, json};
 
 use super::Settings;
 use super::browse::{self, Listing, Place};
-use super::catalog::{self, CatalogEntry, CatalogError, Format};
+use super::catalog::{self, CatalogEntry, CatalogError};
 use super::jobs::{Job, Jobs, ParseRequest, StartError};
 
 struct Shared {
@@ -184,11 +184,7 @@ async fn get_graph(
     State(state): State<AppState>,
     UrlPath(name): UrlPath<String>,
 ) -> ApiResult<Response> {
-    let (directory, entry) = project(&state, name.clone()).await?;
-    if entry.format != Format::Graph {
-        let message = format!("{name:?} has no {} document", catalog::GRAPH_SCHEMA);
-        return Err(ApiError::new(StatusCode::NOT_FOUND, message));
-    }
+    let (directory, _) = project(&state, name).await?;
     read_document(catalog::graph_file(&directory)).await
 }
 
@@ -288,7 +284,7 @@ async fn get_job(
         .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "unknown job"))
 }
 
-/// A json document of the project (presets, legacy relation and features...), never outside its folder.
+/// A json document of the project (such as a preset), never outside its folder.
 async fn project_file(
     State(state): State<AppState>,
     UrlPath((name, path)): UrlPath<(String, String)>,

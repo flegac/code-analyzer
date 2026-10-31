@@ -12,9 +12,6 @@ A project lives in `data/projects/<name>/`:
 | `config.json` | user | optional viewer manifest: `preset`, `filter` (see README) |
 | `presets/<name>.preset.json` | user | optional physics and visual settings |
 
-Legacy projects (`relation.json` + `nodes/*.json`, "v1") are still readable: the viewer converts them
-in memory. See [Legacy adapter](#legacy-adapter-v1).
-
 ## Document
 
 ```jsonc
@@ -120,15 +117,6 @@ symbol path  = nested definitions joined with "/"   Class   Class/method   outer
 
 External modules use their import name (`numpy`, `@angular/core`), external symbols
 `<module>::<name>`.
-
-## Legacy adapter (v1)
-
-The viewer maps a v1 project to v2 when `graph.json` is absent:
-
-- every id of `relation.json` becomes a node; `kind` comes from `nodes/category.text.json` when present
-  (`Module`, `Class`, `Method`, `Function`, `Constant`), otherwise from the id convention above;
-- every adjacency becomes an `imports` edge, `classes.json` adjacencies become `contains` edges;
-- `nodes/<label>.number.json` / `.text.json` become `attrs.<label>`.
 
 ## Catalogue
 

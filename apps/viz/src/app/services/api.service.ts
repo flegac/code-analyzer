@@ -55,12 +55,12 @@ export class ApiService {
     return firstValueFrom(this.http.get<ProjectConfig>(`${projectUrl(name)}/config`));
   }
 
-  /** The `code-graph/2` document, `null` for a project without one (legacy format). */
+  /** The `code-graph/2` document, `null` when the project has none. */
   graph(name: string): Promise<unknown | null> {
     return this.orNull(this.http.get<unknown>(`${projectUrl(name)}/graph`));
   }
 
-  /** Another json document of the project: preset, legacy relation or features. */
+  /** Another json document of the project, such as a preset. */
   document<T>(name: string, path: string): Promise<T | null> {
     return this.orNull(this.http.get<T>(`${projectUrl(name)}/files/${path}`));
   }

@@ -48,7 +48,7 @@ just api                   # http://127.0.0.1:4201 (--port, --host, --data <fold
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/api/projects` | catalogue, newest first (`code-graph/2` and legacy `relation.json` projects) |
+| `GET` | `/api/projects` | catalogue, newest first (one entry per project holding a `code-graph/2` graph) |
 | `GET` | `/api/projects/{name}` | one catalogue entry |
 | `GET` | `/api/projects/{name}/graph` | the `code-graph/2` document |
 | `GET` `PUT` | `/api/projects/{name}/config` | project configuration (`config.json`, `{}` when absent) |
@@ -56,7 +56,7 @@ just api                   # http://127.0.0.1:4201 (--port, --host, --data <fold
 | `GET` | `/api/browse?path=`, `/api/places` | sub-folders of an absolute folder and the places to start from (the viewer's file explorer) |
 | `POST` | `/api/parse` | start a parse job: `{root, name?, langs?, exclude?, gitignore?, scip?}` → `202 {id, name}` |
 | `GET` | `/api/jobs`, `/api/jobs/{id}` | job status (`running` / `done` / `failed`) and log |
-| `GET` | `/api/projects/{name}/files/<path>.json` | other json documents of the project (presets, legacy `relation.json`, `nodes/*.json`) |
+| `GET` | `/api/projects/{name}/files/<path>.json` | other json documents of the project (such as presets) |
 | `GET` | `/api/health`, `/` | liveness, list of endpoints |
 
 Errors are `{"detail": message}`. One parse runs at a time (`409` otherwise); a relative `root` is resolved from the
@@ -66,7 +66,6 @@ no CORS headers, so other sites can neither start a parse nor read the graphs.
 ## Development
 
 ```bash
-just code-parser-lint      # fmt, clippy (CLI and server)
-just code-parser-test      # tests (CLI and server)
+just check                 # fmt, clippy and tests of every app
 cargo run -- . --dry-run   # from apps/code-parser
 ```

@@ -6,7 +6,6 @@ import {
   SCHEMA,
   defaultSelection,
   featuresOf,
-  fromLegacy,
   parseCodeGraph,
   remapKinds,
   selectEdges,
@@ -117,38 +116,5 @@ describe('featuresOf', () => {
     expect(features['category.text']['m']).toBe('Module');
     expect(features['file.text']['m']).toBe('m.py');
     expect(features['lines.number']['m']).toBe(40);
-  });
-});
-
-describe('fromLegacy', () => {
-  const legacy = fromLegacy({
-    name: 'old',
-    relation: { 'pkg.mod': ['pkg.other', 'pkg.other::helper', 'pkg.other::MAX'], 'pkg.other': [] },
-    classes: { 'pkg.other::Cls': ['pkg.other::Cls/run'] },
-    features: {
-      'category.text': { 'pkg.other::MAX': 'Constant' },
-      'lines.number': { 'pkg.mod': 12 },
-    },
-  });
-  const byId = new Map(legacy.nodes.map((node) => [node.id, node]));
-
-  it('infers kinds and parents from the id convention', () => {
-    expect(byId.get('pkg.mod')?.kind).toBe('module');
-    expect(byId.get('pkg.other::helper')?.kind).toBe('function');
-    expect(byId.get('pkg.other::Cls')?.kind).toBe('type');
-    expect(byId.get('pkg.other::Cls/run')).toMatchObject({ kind: 'method', parent: 'pkg.other::Cls' });
-    expect(byId.get('pkg.other::MAX')?.attrs).toEqual({ constant: true });
-  });
-
-  it('turns adjacencies into imports and classes into containment', () => {
-    expect(legacy.edges).toContainEqual({ source: 'pkg.mod', target: 'pkg.other', kind: 'imports' });
-    expect(legacy.edges).toContainEqual({ source: 'pkg.other::Cls', target: 'pkg.other::Cls/run', kind: 'contains' });
-    expect(byId.get('pkg.mod')?.attrs).toEqual({ lines: 12 });
-  });
-
-  it('keeps isolated nodes visible, as relation.json listed them', () => {
-    const { adjacency } = selectEdges(legacy, defaultSelection(legacy));
-
-    expect(adjacency['pkg.other']).toEqual([]);
   });
 });

@@ -1,33 +1,20 @@
 //! The catalogue: one entry per folder of the data directory that holds a graph.
 
-use std::collections::HashSet;
 use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::UNIX_EPOCH;
 
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use crate::graph::rfc3339_utc;
-
 pub const GRAPH_SCHEMA: &str = "code-graph/2";
 const MAX_NAME_LEN: usize = 64;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub enum Format {
-    #[serde(rename = "code-graph/2")]
-    Graph,
-    #[serde(rename = "legacy")]
-    Legacy,
-}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CatalogEntry {
     pub id: String,
     pub name: String,
-    pub format: Format,
     pub languages: Vec<String>,
     pub nodes: usize,
     pub edges: usize,
@@ -138,7 +125,6 @@ pub fn describe(directory: &Path) -> Option<CatalogEntry> {
         return Some(CatalogEntry {
             name: text("name").unwrap_or_else(|| id.clone()),
             id,
-            format: Format::Graph,
             languages,
             nodes: nodes.len(),
             edges: edges.len(),
@@ -147,39 +133,7 @@ pub fn describe(directory: &Path) -> Option<CatalogEntry> {
         });
     }
 
-    let relation_file = config_file(directory, &config, "relation", "relation");
-    let Some(Value::Object(relation)) = read_json(&relation_file) else {
-        return None;
-    };
-    let mut ids = HashSet::new();
-    let mut edges = 0;
-    for (source, targets) in &relation {
-        ids.insert(source.as_str());
-        for target in targets
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-        {
-            ids.insert(target);
-            edges += 1;
-        }
-    }
-    let modified = fs::metadata(&relation_file)
-        .and_then(|metadata| metadata.modified())
-        .ok()
-        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
-        .map(|elapsed| rfc3339_utc(elapsed.as_secs()));
-    Some(CatalogEntry {
-        name: id.clone(),
-        id,
-        format: Format::Legacy,
-        languages: Vec::new(),
-        nodes: ids.len(),
-        edges,
-        generated_at: modified,
-        revision: None,
-    })
+    None
 }
 
 /// Every project, the most recently generated first.
@@ -273,27 +227,8 @@ mod tests {
 
         let value = serde_json::to_value(describe(&data.path().join("demo")).unwrap()).unwrap();
 
-        assert_eq!(value["format"], "code-graph/2");
+        assert_eq!(value["languages"][0], "rust");
         assert_eq!(value["generatedAt"], "2026-01-01T00:00:00Z");
-    }
-
-    #[test]
-    fn describes_legacy_projects() {
-        let data = tempfile::tempdir().unwrap();
-        let directory = data.path().join("legacy");
-        fs::create_dir(&directory).unwrap();
-        fs::write(
-            directory.join("relation.json"),
-            r#"{"a":["b","c"],"b":["c"]}"#,
-        )
-        .unwrap();
-
-        let entry = describe(&directory).unwrap();
-
-        assert_eq!(
-            (entry.format, entry.nodes, entry.edges),
-            (Format::Legacy, 3, 3)
-        );
     }
 
     #[test]

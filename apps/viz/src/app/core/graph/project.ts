@@ -17,12 +17,8 @@ export type FeatureMaps = Record<string, FeatureMap>;
 export interface ProjectConfig {
   /** Graph file to display, without extension (defaults to `graph`). */
   graph?: string;
-  /** Legacy (v1) relation file to display, without extension. */
-  relation?: string;
   preset?: string;
   filter?: FilterConfig;
-  /** Legacy (v1) node data files to load, as `<label>.<number|text>`. */
-  nodeValues?: string[];
 }
 
 export interface Preset {

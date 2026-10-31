@@ -8,15 +8,13 @@ methods) and explores it in 3D.
 | `apps/code-parser` | Rust executable: parses a folder (Python, TypeScript/JavaScript, Rust) into `graph.json` |
 | `apps/code-transform` | Rust executable: proposes a data-oriented regrouping of a parsed graph (`<name>-dop`) |
 | `apps/viz` | Angular 3D viewer: catalogue of graphs, one tab per open graph |
-| `apps/parser` | Legacy Python parser producing `relation.json` (still readable by the viewer) |
 | `apps/editor` | Electron + WebGL code editor (experimental) |
-| `data/projects` | Parsed projects, shared by the parsers (output) and the viewer (input) |
+| `data/projects` | Parsed projects, written by the parser and served to the viewer by the REST server |
 | `docs/graph-format.md` | The `code-graph/2` exchange format |
 
 ## Requirements
 
-[just](https://just.systems), [Rust](https://rustup.rs) (1.88+), [bun](https://bun.sh) (override with `just pm=npm ...`),
-and [uv](https://docs.astral.sh/uv/) for the legacy Python parser.
+[just](https://just.systems), [Rust](https://rustup.rs) (1.88+), [bun](https://bun.sh) (override with `just pm=npm ...`).
 
 ## Usage
 
@@ -27,10 +25,10 @@ just parse ../other-repo    # parse another folder (project named after the fold
 just parse ../repo --name my-name --lang rust,python --exclude 'tests/**'
 just api                    # run the REST server alone (http://127.0.0.1:4201)
 just viz                    # serve the viewer on http://localhost:4200 (starts the server too)
-just open ../other-repo other   # parse under the name `other`, then serve the viewer on it
-just demo                   # parse this repository, then serve the viewer
 just transform              # propose a data-oriented regrouping of code-analyzer as `code-analyzer-dop`
 just check                  # lint and test every app
+just fmt                    # format the Rust sources
+just editor                 # run the code editor (experimental)
 ```
 
 The viewer follows a three-stage workflow, in the side panel (or keys `(`, `é`, `"`):
@@ -79,9 +77,6 @@ A project lives in `data/projects/<name>/`:
 - `graph.json`: the graph, see [docs/graph-format.md](docs/graph-format.md) (generated, not committed)
 - `config.json`: optional, `preset`, `filter` (and `graph` to display another file than `graph.json`)
 - `presets/<name>.preset.json`: optional physics and visual settings
-
-Legacy projects (`relation.json`, `nodes/<label>.<number|text>.json`, `config.json` with `relation` and
-`nodeValues`) are converted in memory by the viewer. `just parse-py` still produces them.
 
 `filter` selects and excludes nodes before display:
 

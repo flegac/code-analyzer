@@ -1,9 +1,8 @@
 import { DOCUMENT } from '@angular/common';
 import { Injectable, inject, signal } from '@angular/core';
 
-import { fromLegacy, parseCodeGraph } from '../core/graph/code-graph';
-import type { AdjacencyGraph } from '../core/graph/graph.model';
-import { type FeatureMaps, type Preset, Project, type ProjectConfig } from '../core/graph/project';
+import { parseCodeGraph } from '../core/graph/code-graph';
+import { type Preset, Project, type ProjectConfig } from '../core/graph/project';
 import { ApiService } from './api.service';
 import { CatalogService } from './catalog.service';
 
@@ -18,7 +17,6 @@ interface ProjectReader {
   /** The `code-graph/2` document, `null` when the project has none. */
   graph(config: ProjectConfig): Promise<unknown | null>;
   document<T>(file: string): Promise<T | null>;
-  listFeatures(names: string[] | undefined): Promise<FeatureMaps>;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -59,10 +57,7 @@ export class ProjectService {
     const document = await reader.graph(config);
     if (document !== null) return { project: new Project(name, parseCodeGraph(document), config), preset };
 
-    const relation = await reader.document<AdjacencyGraph>(`${config.relation ?? 'relation'}.json`);
-    if (relation === null) throw new Error(`Project "${name}" has neither graph.json nor ${config.relation ?? 'relation'}.json`);
-    const features = await reader.listFeatures(config.nodeValues);
-    return { project: new Project(name, fromLegacy({ name, relation, features }), config), preset };
+    throw new Error(`Project "${name}" has no ${config.graph ?? 'graph'}.json`);
   }
 
   private apiReader(name: string): ProjectReader {
@@ -71,12 +66,6 @@ export class ProjectService {
       config: () => this.api.config(name).catch(() => ({})),
       graph: () => this.api.graph(name),
       document,
-      listFeatures: async (names) => {
-        const entries = await Promise.all(
-          (names ?? []).map(async (key) => [key, await document<Record<string, unknown>>(`nodes/${key}.json`)] as const),
-        );
-        return Object.fromEntries(entries.filter(([, values]) => values !== null)) as FeatureMaps;
-      },
     };
   }
 }
@@ -99,13 +88,5 @@ function folderReader(project: string, files: FileList): ProjectReader {
     config: async () => (await readJson<ProjectConfig>('config.json')) ?? {},
     graph: (config) => readJson(`${config.graph ?? 'graph'}.json`),
     document: readJson,
-    listFeatures: async () => {
-      const prefix = `${project}/nodes/`;
-      const paths = [...byPath.keys()].filter((path) => path.startsWith(prefix) && path.endsWith('.json'));
-      const entries = await Promise.all(
-        paths.map(async (path) => [path.slice(prefix.length, -'.json'.length), await readJson<Record<string, unknown>>(path.slice(project.length + 1))] as const),
-      );
-      return Object.fromEntries(entries.filter(([, values]) => values !== null)) as FeatureMaps;
-    },
   };
 }
