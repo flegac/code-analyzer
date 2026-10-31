@@ -61,6 +61,7 @@ export class AnalysisService {
 }
 
 function describe(error: unknown): string {
-  const body = (error as { error?: { error?: string } } | null)?.error?.error;
-  return body ?? (error instanceof Error ? error.message : String(error));
+  const detail = (error as { error?: { detail?: string | { msg: string }[] } } | null)?.error?.detail;
+  if (Array.isArray(detail)) return detail.map(({ msg }) => msg).join('\n');
+  return detail ?? (error instanceof Error ? error.message : String(error));
 }

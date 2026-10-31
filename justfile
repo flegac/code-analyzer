@@ -11,16 +11,16 @@ default:
     @just --list --unsorted
 
 # Install the dependencies of every app
-setup: code-parser-setup code-transform-setup parser-setup viz-setup editor-setup
+setup: code-parser-setup code-parser-server-setup code-transform-setup parser-setup viz-setup editor-setup
 
 # Build every app
 build: code-parser-build code-transform-build parser-build viz-build editor-build
 
 # Lint and test every app
-check: code-parser-lint code-parser-test code-transform-lint code-transform-test parser-lint parser-test viz-check
+check: code-parser-lint code-parser-test code-parser-server-lint code-parser-server-test code-transform-lint code-transform-test parser-lint parser-test viz-check
 
 # Format the Rust and Python sources
-fmt: code-parser-fmt code-transform-fmt
+fmt: code-parser-fmt code-parser-server-fmt code-transform-fmt
     uv run --project apps/parser ruff check --fix apps/parser
     uv run --project apps/parser black apps/parser
 
@@ -35,6 +35,11 @@ parse root='.' *flags:
 [group('workflow')]
 transform name=project *flags:
     cargo run --quiet --release --manifest-path {{ transform_manifest }} -- {{ projects }}/{{ name }} --out {{ projects }} {{ flags }}
+
+# Run the REST API of the viewer (parse jobs, catalogue) on http://127.0.0.1:4201, docs on /docs
+[group('workflow')]
+api *flags:
+    uv run --project apps/code-parser/server code-parser-server {{ flags }}
 
 # Serve the 3D viewer on http://localhost:4200 with `<name>` open (the catalogue lists every graph)
 [group('workflow')]
@@ -82,6 +87,26 @@ code-parser-lint:
 [group('code-parser')]
 code-parser-fmt:
     cargo fmt --manifest-path {{ parser_manifest }}
+
+# ---- code-parser server (FastAPI) -----------------------------------------------------------------
+
+[group('code-parser-server')]
+code-parser-server-setup:
+    uv sync --project apps/code-parser/server
+
+[group('code-parser-server')]
+code-parser-server-test:
+    uv run --project apps/code-parser/server pytest apps/code-parser/server/tests
+
+[group('code-parser-server')]
+code-parser-server-lint:
+    uv run --project apps/code-parser/server ruff check apps/code-parser/server
+    uv run --project apps/code-parser/server black --check apps/code-parser/server
+
+[group('code-parser-server')]
+code-parser-server-fmt:
+    uv run --project apps/code-parser/server ruff check --fix apps/code-parser/server
+    uv run --project apps/code-parser/server black apps/code-parser/server
 
 # ---- code-transform (Rust) ------------------------------------------------------------------------
 

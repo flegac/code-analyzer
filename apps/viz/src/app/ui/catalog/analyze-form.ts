@@ -43,7 +43,7 @@ const LANGUAGES = ['python', 'typescript', 'rust'] as const;
         }
       } @else {
         <p class="muted">
-          Analyses run through the local helper started by <code>just viz</code>; this viewer cannot reach it.
+          Analyses run through the code-parser server started by <code>just viz</code> (or <code>just api</code>); this viewer cannot reach it.
         </p>
       }
     </details>

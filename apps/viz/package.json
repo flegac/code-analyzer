@@ -7,8 +7,7 @@
     "start": "node scripts/dev.mjs",
     "build": "node scripts/sync-projects.mjs && ng build",
     "watch": "node scripts/sync-projects.mjs && ng build --watch --configuration development",
-    "test": "ng test",
-    "api": "node scripts/api.mjs"
+    "test": "ng test"
   },
   "dependencies": {
     "3d-force-graph": "^1.79.0",
