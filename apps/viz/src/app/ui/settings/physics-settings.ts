@@ -6,11 +6,12 @@ import { PhysicsService } from '../../services/physics.service';
 import { RenderService } from '../../services/render.service';
 import { CheckField } from '../fields/check-field';
 import { SliderField } from '../fields/slider-field';
+import { SphereLayers } from './sphere-layers';
 
 @Component({
   selector: 'cv-physics-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CheckField, SliderField],
+  imports: [CheckField, SliderField, SphereLayers],
   template: `
     <h4>Physics</h4>
     <div class="row">
@@ -22,7 +23,9 @@ import { SliderField } from '../fields/slider-field';
       <cv-check label="Planar" [checked]="config().constraints.planar" (checkedChange)="update({ constraints: { planar: $event } })" />
       <cv-check label="Spherical" [checked]="config().constraints.spherical" (checkedChange)="update({ constraints: { spherical: $event } })" />
     </div>
-    <cv-slider label="Sphere layers" [min]="1" [max]="10" [step]="1" [value]="config().constraints.sphericalDepth" (valueChange)="update({ constraints: { sphericalDepth: $event } })" />
+    @if (config().constraints.spherical) {
+      <cv-sphere-layers />
+    }
     <cv-slider label="Repulsion" [step]="0.001" [value]="config().repulsionFactor" (valueChange)="update({ repulsionFactor: $event })" />
     <cv-slider label="Attraction" [step]="0.001" [value]="config().attractionFactor" (valueChange)="update({ attractionFactor: $event })" />
     <cv-slider label="Hierarchy ⟷ Relation" [value]="config().link.relationStrengthFactor" (valueChange)="update({ link: { relationStrengthFactor: $event } })" />

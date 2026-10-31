@@ -104,6 +104,7 @@ export class PhysicsService {
           radii: regularIntervals(config.constraints.sphericalDepth, radius, 2 * radius),
           power: config.repulsionFactor,
           fixer: Fixers.hard,
+          layerOf: (node) => config.constraints.layerOf[node.read<string>('kind') ?? ''] ?? 0,
         }),
       );
     } else {

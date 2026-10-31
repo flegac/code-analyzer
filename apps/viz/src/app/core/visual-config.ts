@@ -1,4 +1,5 @@
 import type { MetricName } from './metrics/node-metrics';
+import { NODE_KINDS } from './graph/code-graph';
 import { DEFAULT_TYPES, type TypesConfig } from './render/node-style';
 
 export interface LinkStyle {
@@ -100,6 +101,8 @@ export interface PhysicsConfig {
     planar: boolean;
     spherical: boolean;
     sphericalDepth: number;
+    /** Concentric sphere (1 = innermost) each kind of node is kept on; 0 shares the kind among all the spheres. */
+    layerOf: Record<string, number>;
   };
   repulsionFactor: number;
   attractionFactor: number;
@@ -108,12 +111,17 @@ export interface PhysicsConfig {
   };
 }
 
+/** No kind bound to a sphere: nodes are shared among the spheres by connectivity. */
+export function freeLayers(): Record<string, number> {
+  return Object.fromEntries(NODE_KINDS.map((kind) => [kind, 0]));
+}
+
 export const DEFAULT_PHYSICS_CONFIG: PhysicsConfig = {
   isActive: true,
   layout: 'force',
   levelDistance: 120,
   friction: 0.25,
-  constraints: { planar: false, spherical: true, sphericalDepth: 1 },
+  constraints: { planar: false, spherical: true, sphericalDepth: 1, layerOf: freeLayers() },
   repulsionFactor: 0.5,
   attractionFactor: 0.5,
   link: { relationStrengthFactor: 0.1 },

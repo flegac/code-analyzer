@@ -24,7 +24,7 @@ export class PerspectiveService {
     if (!perspective) return;
     this.pipeline.blocks.set(blocksOf(perspective, this.pipeline.blocksIn('filter')));
     this.visual.patch(deepMerge(BASE_VISUAL, perspective.visual));
-    this.physics.patch({ ...BASE_PHYSICS, ...perspective.physics });
+    this.physics.patch(deepMerge(BASE_PHYSICS, perspective.physics));
     this.active.set(id);
   }
 }

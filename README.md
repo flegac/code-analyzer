@@ -62,7 +62,10 @@ The viewer follows a workflow shown as a breadcrumb along the top of the page; e
    preset, else the defaults), lays the graph out again from scratch and fits the camera. The positioning algorithm
    (force-directed, trees in 4 directions, radial, layers in depth) and its parameters: for the force layout the
    physics (repulsion, attraction, spherical or planar constraint, strength of the hierarchy against the usage links,
-   collapse depth), for the trees the distance between levels.
+   collapse depth), for the trees the distance between levels. With the **spherical** constraint, nodes sit on
+   concentric spheres: choose how many, and for each kind of node (package, class, field, method...) the sphere it is
+   kept on, or leave it free to be shared among the spheres by connectivity. **By role** puts the data inside, the
+   operations around it and the containers outside; the *Data ⇄ operations* perspective does it with two spheres.
 5. **Display** (`-`): how things look, whatever their position.
    - *Types*: colour, shape (sphere, square, diamond, triangle, hexagon, ring) and size of each kind of object
      (package, module, class, interface, enum, field, variable, constant, function, method). Tick or untick

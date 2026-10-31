@@ -1,7 +1,7 @@
 import type { EdgeKind, NodeKind } from './graph/code-graph';
 import type { Params } from './pipeline/block';
 import type { DeepPartial } from './util/deep-merge';
-import type { PhysicsConfig, VisualConfig } from './visual-config';
+import { type PhysicsConfig, type VisualConfig, freeLayers } from './visual-config';
 
 /**
  * A way of reading the code base, for a given kind of reader: which objects and relations are kept,
@@ -27,7 +27,7 @@ export const BASE_VISUAL: DeepPartial<VisualConfig> = {
   links: { metrics: 'centrality', hierarchy: { isVisible: true }, relation: { isVisible: true } },
 };
 
-export const BASE_PHYSICS: DeepPartial<PhysicsConfig> = { layout: 'force' };
+export const BASE_PHYSICS: DeepPartial<PhysicsConfig> = { layout: 'force', constraints: { sphericalDepth: 1, layerOf: freeLayers() } };
 
 const CONTAINERS: readonly NodeKind[] = ['package', 'module', 'class', 'interface', 'enum'];
 const MEMBERS: readonly NodeKind[] = ['field', 'variable', 'constant', 'function', 'method'];
@@ -40,6 +40,7 @@ export const PERSPECTIVES: readonly Perspective[] = [
     nodeKinds: MEMBERS,
     edgeKinds: ['reads', 'writes', 'calls'],
     visual: { types: { merge: { data: true, transformations: true } } },
+    physics: { constraints: { spherical: true, sphericalDepth: 2, layerOf: { ...freeLayers(), field: 1, variable: 1, constant: 1, function: 2, method: 2 } } },
   },
   {
     id: 'data-clusters',

@@ -21,10 +21,15 @@ export interface SphericalOptions {
   radii: number[];
   power: number;
   fixer: Fixer;
+  /** The sphere (1 = innermost) a node is bound to, 0 for none. */
+  layerOf: (node: GraphNode) => number;
 }
 
-/** d3 force keeping nodes on concentric spheres, the most connected nodes getting the innermost ones. */
-export function sphericalConstraint({ radii, power, fixer }: SphericalOptions) {
+/**
+ * d3 force keeping nodes on concentric spheres. A node bound to a sphere stays on it; the others are
+ * shared among the spheres, the most connected nodes getting the innermost ones.
+ */
+export function sphericalConstraint({ radii, power, fixer, layerOf }: SphericalOptions) {
   let nodes: GraphNode[] = [];
   let assigned: number[] = [];
 
@@ -42,27 +47,39 @@ export function sphericalConstraint({ radii, power, fixer }: SphericalOptions) {
   };
   force.initialize = (inputNodes: GraphNode[]) => {
     nodes = inputNodes;
-    assigned = assignRadii(nodes, radii);
+    assigned = assignRadii(
+      nodes.map((node) => ({ layer: layerOf(node), degree: node.readList('relation.in').length })),
+      radii,
+    );
   };
   return force;
 }
 
-function assignRadii(nodes: GraphNode[], radii: number[]): number[] {
-  const byInDegree = nodes
-    .map((node, index) => ({ index, degree: node.readList('relation.in').length }))
-    .sort((a, b) => b.degree - a.degree)
-    .map(({ index }) => index);
+export interface LayerInput {
+  /** The sphere the node is bound to (1 = innermost), 0 when it is free. */
+  layer: number;
+  degree: number;
+}
 
+/** The radius each node must have. */
+export function assignRadii(inputs: readonly LayerInput[], radii: readonly number[]): number[] {
+  const assigned = new Array<number>(inputs.length).fill(radii[radii.length - 1]);
+  const free: number[] = [];
+  inputs.forEach((input, index) => {
+    if (input.layer >= 1) assigned[index] = radii[Math.min(input.layer, radii.length) - 1];
+    else free.push(index);
+  });
+
+  const byDegree = free.sort((a, b) => inputs[b].degree - inputs[a].degree);
   const total = radii.reduce((sum, r) => sum + r, 0);
-  const layerCounts = radii.map((r) => Math.round((r / total) * nodes.length));
+  const layerCounts = radii.map((r) => Math.round((r / total) * byDegree.length));
   const largestLayer = radii.indexOf(Math.max(...radii));
-  layerCounts[largestLayer] += nodes.length - layerCounts.reduce((sum, c) => sum + c, 0);
+  layerCounts[largestLayer] += byDegree.length - layerCounts.reduce((sum, c) => sum + c, 0);
 
-  const assigned = new Array<number>(nodes.length).fill(radii[radii.length - 1]);
   let cursor = 0;
   radii.forEach((radius, layer) => {
-    for (let i = 0; i < layerCounts[layer] && cursor < byInDegree.length; i++, cursor++) {
-      assigned[byInDegree[cursor]] = radius;
+    for (let i = 0; i < layerCounts[layer] && cursor < byDegree.length; i++, cursor++) {
+      assigned[byDegree[cursor]] = radius;
     }
   });
   return assigned;
