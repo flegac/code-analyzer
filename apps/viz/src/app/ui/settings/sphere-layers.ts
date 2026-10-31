@@ -4,13 +4,14 @@ import { layersByConnectivity, layersByRole } from '../../core/forces/sphere-lay
 import { NODE_KINDS } from '../../core/graph/code-graph';
 import { STYLE_LABELS } from '../../core/render/node-style';
 import { PhysicsService } from '../../services/physics.service';
+import { CheckField } from '../fields/check-field';
 import { SliderField } from '../fields/slider-field';
 
 /** The concentric spheres of the spherical layout, and which kinds of node are kept on each. */
 @Component({
   selector: 'cv-sphere-layers',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SliderField],
+  imports: [CheckField, SliderField],
   styles: `
     .layer-row {
       display: flex;
@@ -21,6 +22,7 @@ import { SliderField } from '../fields/slider-field';
     }
   `,
   template: `
+    <cv-check label="Show the spheres" [checked]="constraints().showSpheres" (checkedChange)="physics.patch({ constraints: { showSpheres: $event } })" />
     <cv-slider label="Spheres" [min]="1" [max]="8" [step]="1" [value]="constraints().sphericalDepth" (valueChange)="physics.patch({ constraints: { sphericalDepth: $event } })" />
     <div class="row">
       <button type="button" title="Data inside, operations around it, containers outside" (click)="apply(byRole())">By role</button>

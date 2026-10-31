@@ -101,6 +101,8 @@ export interface PhysicsConfig {
     planar: boolean;
     spherical: boolean;
     sphericalDepth: number;
+    /** Draw the spheres, to see which one each node is kept on. */
+    showSpheres: boolean;
     /** Concentric sphere (1 = innermost) each kind of node is kept on; 0 shares the kind among all the spheres. */
     layerOf: Record<string, number>;
   };
@@ -121,7 +123,7 @@ export const DEFAULT_PHYSICS_CONFIG: PhysicsConfig = {
   layout: 'force',
   levelDistance: 120,
   friction: 0.25,
-  constraints: { planar: false, spherical: true, sphericalDepth: 1, layerOf: freeLayers() },
+  constraints: { planar: false, spherical: true, sphericalDepth: 1, showSpheres: true, layerOf: freeLayers() },
   repulsionFactor: 0.5,
   attractionFactor: 0.5,
   link: { relationStrengthFactor: 0.1 },

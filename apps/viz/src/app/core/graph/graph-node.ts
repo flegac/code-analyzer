@@ -7,6 +7,10 @@ export class GraphNode {
   fx?: number | undefined;
   fy?: number | undefined;
   fz?: number | undefined;
+  /** Velocity, kept by the d3 simulation. */
+  vx?: number | undefined;
+  vy?: number | undefined;
+  vz?: number | undefined;
   meshes: NodeMeshModel | null = null;
 
   private readonly data = new Map<string, unknown>();

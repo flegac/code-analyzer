@@ -35,6 +35,9 @@ export class PhysicsService {
   /** True once the simulation has cooled down; it is not the user's choice, so it leaves `config` alone. */
   readonly settled = signal(false);
 
+  /** Radii of the spheres nodes are kept on, innermost first; none when the constraint is off. */
+  readonly sphereRadii = signal<readonly number[]>([]);
+
   markStopped(): void {
     this.settled.set(true);
   }
@@ -62,6 +65,7 @@ export class PhysicsService {
       this.configureForces(forces, config);
     } else {
       this.suspendForces(forces);
+      this.sphereRadii.set([]);
     }
 
     for (const node of this.graphs.nodes()) node.fz = config.constraints.planar ? 0 : undefined;
@@ -98,10 +102,12 @@ export class PhysicsService {
     if (config.constraints.spherical) {
       const nodeCount = this.graphs.nodes().length;
       const radius = Math.sqrt(nodeCount) * this.visual.expectedRadius();
+      const radii = regularIntervals(config.constraints.sphericalDepth, radius, 2 * radius);
+      this.sphereRadii.set(radii);
       forces.d3Force(
         'spherical',
         sphericalConstraint({
-          radii: regularIntervals(config.constraints.sphericalDepth, radius, 2 * radius),
+          radii,
           power: config.repulsionFactor,
           fixer: Fixers.hard,
           layerOf: (node) => config.constraints.layerOf[node.read<string>('kind') ?? ''] ?? 0,
@@ -109,6 +115,7 @@ export class PhysicsService {
       );
     } else {
       forces.d3Force('spherical', null);
+      this.sphereRadii.set([]);
     }
   }
 }

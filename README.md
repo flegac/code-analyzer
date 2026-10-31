@@ -65,7 +65,8 @@ The viewer follows a workflow shown as a breadcrumb along the top of the page; e
    collapse depth), for the trees the distance between levels. With the **spherical** constraint, nodes sit on
    concentric spheres: choose how many, and for each kind of node (package, class, field, method...) the sphere it is
    kept on, or leave it free to be shared among the spheres by connectivity. **By role** puts the data inside, the
-   operations around it and the containers outside; the *Data ⇄ operations* perspective does it with two spheres.
+   operations around it and the containers outside; the *Data ⇄ operations* perspective does it with two spheres. The
+   spheres themselves can be drawn (blue inside, orange outside) to see which one each node sits on.
 5. **Display** (`-`): how things look, whatever their position.
    - *Types*: colour, shape (sphere, square, diamond, triangle, hexagon, ring) and size of each kind of object
      (package, module, class, interface, enum, field, variable, constant, function, method). Tick or untick

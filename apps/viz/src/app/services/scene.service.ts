@@ -14,6 +14,7 @@ import { GraphService } from './graph.service';
 import { KeyboardService } from './keyboard.service';
 import { LayoutService, WORKFLOW_STEPS } from './layout.service';
 import { LabelService } from './label.service';
+import { SphereGuideService } from './sphere-guide.service';
 import { LiveService } from './live.service';
 import { PhysicsService } from './physics.service';
 import { PipelineService } from './pipeline.service';
@@ -36,6 +37,7 @@ export class SceneService {
   private readonly physics = inject(PhysicsService);
   private readonly live = inject(LiveService);
   private readonly labels = inject(LabelService);
+  private readonly sphereGuides = inject(SphereGuideService);
   private readonly camera = inject(CameraService);
   private readonly keyboard = inject(KeyboardService);
   private readonly layout = inject(LayoutService);
@@ -85,8 +87,10 @@ export class SceneService {
     );
     this.bindKeys();
     const stopLabels = this.labels.start();
+    const stopSphereGuides = this.sphereGuides.start();
 
     return () => {
+      stopSphereGuides();
       stopLabels();
       stopOrientation();
       disposeGraph();

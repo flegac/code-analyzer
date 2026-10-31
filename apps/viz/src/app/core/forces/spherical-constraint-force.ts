@@ -14,8 +14,22 @@ export const Fixers = {
     node.x *= scale;
     node.y *= scale;
     node.z *= scale;
+    keepOnSphere(node, target);
   },
 } satisfies Record<string, Fixer>;
+
+/**
+ * Takes the radial part out of the velocity: the simulation moves a node by its velocity right after
+ * the forces, which would otherwise carry it off its sphere (far off while the simulation is still hot).
+ */
+function keepOnSphere(node: GraphNode, radius: number): void {
+  const { vx, vy, vz } = node;
+  if (vx === undefined || vy === undefined || vz === undefined || radius === 0) return;
+  const outward = (vx * node.x + vy * node.y + vz * node.z) / (radius * radius);
+  node.vx = vx - outward * node.x;
+  node.vy = vy - outward * node.y;
+  node.vz = vz - outward * node.z;
+}
 
 export interface SphericalOptions {
   radii: number[];

@@ -55,6 +55,9 @@ export function visualSteps(previous: VisualConfig, next: VisualConfig): Set<Ren
 }
 
 /** Any change of the physics or of the layout restarts the simulation. */
+/** What the simulation depends on: drawing the spheres is not part of it. */
+const behaviour = (config: PhysicsConfig) => ({ ...config, constraints: { ...config.constraints, showSpheres: undefined } });
+
 export function physicsSteps(previous: PhysicsConfig, next: PhysicsConfig): Set<RenderStep> {
-  return same(previous, next) ? new Set() : new Set<RenderStep>(['physics']);
+  return same(behaviour(previous), behaviour(next)) ? new Set() : new Set<RenderStep>(['physics']);
 }

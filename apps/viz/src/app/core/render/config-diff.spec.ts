@@ -67,4 +67,10 @@ describe('physicsSteps', () => {
     expect([...physicsSteps(DEFAULT_PHYSICS_CONFIG, changed)]).toEqual(['physics']);
     expect(physicsSteps(DEFAULT_PHYSICS_CONFIG, { ...DEFAULT_PHYSICS_CONFIG }).size).toBe(0);
   });
+
+  it('does not restart it to show or hide the spheres', () => {
+    const hidden: PhysicsConfig = { ...DEFAULT_PHYSICS_CONFIG, constraints: { ...DEFAULT_PHYSICS_CONFIG.constraints, showSpheres: false } };
+
+    expect(physicsSteps(DEFAULT_PHYSICS_CONFIG, hidden).size).toBe(0);
+  });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { assignRadii } from './spherical-constraint-force';
+import type { GraphNode } from '../graph/graph-node';
+import { Fixers, assignRadii } from './spherical-constraint-force';
 
 const radii = [10, 20];
 const free = (degree: number) => ({ layer: 0, degree });
@@ -35,5 +36,25 @@ describe('assignRadii', () => {
   it('copes with a single sphere and with no node', () => {
     expect(assignRadii([free(1), free(2)], [15])).toEqual([15, 15]);
     expect(assignRadii([], radii)).toEqual([]);
+  });
+});
+
+describe('hard fixer', () => {
+  it('puts the node on the sphere and keeps its velocity tangent to it', () => {
+    const node = { x: 3, y: 4, z: 0, vx: 10, vy: 0, vz: 5 } as GraphNode;
+
+    Fixers.hard(node, 5, 10, 1);
+
+    expect(Math.hypot(node.x, node.y, node.z)).toBeCloseTo(10);
+    expect((node.vx ?? 0) * node.x + (node.vy ?? 0) * node.y + (node.vz ?? 0) * node.z).toBeCloseTo(0);
+    expect(node.vz).toBe(5);
+  });
+
+  it('copes with nodes that have no velocity yet', () => {
+    const node = { x: 3, y: 4, z: 0 } as GraphNode;
+
+    Fixers.hard(node, 5, 10, 1);
+
+    expect(node.x).toBeCloseTo(6);
   });
 });
