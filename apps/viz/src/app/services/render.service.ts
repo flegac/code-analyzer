@@ -1,0 +1,157 @@
+import { Injectable, effect, inject, untracked } from '@angular/core';
+
+import type { ClusterStrategy } from '../core/cluster/cluster-strategy';
+import type { GraphNode } from '../core/graph/graph-node';
+import type { GraphLink, GraphModel } from '../core/graph/graph.model';
+import { type RenderStep, physicsSteps, visualSteps } from '../core/render/config-diff';
+import { NodeMeshModel } from '../core/render/node-mesh';
+import type { PhysicsConfig, VisualConfig } from '../core/visual-config';
+import { CameraService } from './camera.service';
+import { ClusterService } from './cluster.service';
+import { GraphService } from './graph.service';
+import { NodeAttributesService } from './node-attributes.service';
+import { PhysicsService } from './physics.service';
+import { VisualService } from './visual.service';
+
+const asNode = (node: object) => node as GraphNode;
+const asLink = (link: object) => link as GraphLink;
+
+/** Delays before a batch of changes is drawn; rebuilding every mesh is dear, so it waits a little longer. */
+const FRAME_DELAY_MS = 16;
+const MESH_DELAY_MS = 120;
+
+interface Snapshot {
+  visual: VisualConfig;
+  physics: PhysicsConfig;
+  group: ClusterStrategy;
+  collapse: ClusterStrategy;
+}
+
+/**
+ * Keeps the 3D scene in line with the configuration. Panels only change the configuration; this
+ * service finds out what that implies (restyle the links, recolour, resize, rebuild the meshes,
+ * restart the simulation) and does the least needed, once per batch of changes.
+ */
+@Injectable({ providedIn: 'root' })
+export class RenderService {
+  private readonly graphs = inject(GraphService);
+  private readonly attributes = inject(NodeAttributesService);
+  private readonly visual = inject(VisualService);
+  private readonly physics = inject(PhysicsService);
+  private readonly clusters = inject(ClusterService);
+  private readonly camera = inject(CameraService);
+
+  private snapshot: Snapshot | null = null;
+  private pending = new Set<RenderStep>();
+  private timer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor() {
+    effect(() => {
+      const next: Snapshot = {
+        visual: this.visual.config(),
+        physics: this.physics.config(),
+        group: this.clusters.groupStrategy(),
+        collapse: this.clusters.collapseStrategy(),
+      };
+      untracked(() => this.onChange(next));
+    });
+  }
+
+  /** Takes the current configuration as already drawn: the next change is compared with it. */
+  baseline(): void {
+    this.snapshot = untracked(() => ({
+      visual: this.visual.config(),
+      physics: this.physics.config(),
+      group: this.clusters.groupStrategy(),
+      collapse: this.clusters.collapseStrategy(),
+    }));
+    this.cancel();
+  }
+
+  /** Draws a freshly built graph from scratch. */
+  refresh(relation: GraphModel): void {
+    this.cancel();
+    this.attributes.updateMetrics(relation);
+    this.attributes.updateNavigation();
+    this.apply(new Set<RenderStep>(['colors', 'sizes', 'meshes', 'links']));
+  }
+
+  /** Runs the simulation, even if the user paused physics. */
+  simulate(): void {
+    this.physics.apply(true);
+  }
+
+  private onChange(next: Snapshot): void {
+    const previous = this.snapshot;
+    this.snapshot = next;
+    if (!previous) return;
+
+    const steps = new Set<RenderStep>([
+      ...visualSteps(previous.visual, next.visual),
+      ...physicsSteps(previous.physics, next.physics),
+    ]);
+    if (previous.group !== next.group) steps.add('colors');
+    if (previous.collapse !== next.collapse) steps.add('physics');
+    this.request(steps);
+  }
+
+  private request(steps: ReadonlySet<RenderStep>): void {
+    if (steps.size === 0) return;
+    for (const step of steps) this.pending.add(step);
+    const delay = this.pending.has('meshes') ? MESH_DELAY_MS : FRAME_DELAY_MS;
+    this.timer ??= setTimeout(() => this.flush(), delay);
+  }
+
+  private cancel(): void {
+    clearTimeout(this.timer);
+    this.timer = undefined;
+    this.pending = new Set();
+  }
+
+  private flush(): void {
+    const steps = this.pending;
+    this.cancel();
+    if (this.graphs.ready()) this.apply(steps);
+  }
+
+  private apply(steps: ReadonlySet<RenderStep>): void {
+    if (steps.has('metrics')) this.attributes.updateMetrics();
+    if (steps.has('colors')) {
+      this.attributes.updateGroup();
+      this.attributes.updateColor();
+    }
+    if (steps.has('sizes')) this.attributes.updateRadius();
+
+    if (steps.has('meshes')) {
+      this.rebuildMeshes();
+    } else {
+      for (const node of this.graphs.nodes()) {
+        if (steps.has('colors')) node.meshes?.recolor(node.read<string>('color') ?? '#ffffff');
+        if (steps.has('sizes')) node.meshes?.resize(node.read<number>('radius') ?? 1);
+      }
+    }
+
+    if (steps.has('links') || steps.has('meshes')) this.styleGraph();
+    if (steps.has('physics')) this.physics.apply();
+  }
+
+  private rebuildMeshes(): void {
+    this.graphs.graph.nodeThreeObject(
+      (node) => new NodeMeshModel(asNode(node), this.visual, this.camera.position).group,
+    );
+  }
+
+  private styleGraph(): void {
+    const { links } = this.visual.config();
+    this.graphs.graph
+      .nodeLabel((node) => this.visual.nodeTooltip(asNode(node)))
+      .linkCurvature(0)
+      .linkDirectionalParticles(links.particles)
+      .linkDirectionalParticleWidth(links.particleWidthMultiplier * links.width)
+      .linkDirectionalParticleSpeed(0.01)
+      .linkWidth((link) => (asLink(link).label === 'hierarchy' ? 10 : links.width))
+      .linkColor((link) => this.visual.linkColor(asLink(link)))
+      .linkVisibility((link) => links.width > 0 && links[asLink(link).label].isVisible)
+      .linkOpacity(links.opacity);
+  }
+}

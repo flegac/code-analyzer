@@ -2,25 +2,25 @@ import { DOCUMENT } from '@angular/common';
 import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 
 import { GraphNode } from '../core/graph/graph-node';
-import { type GraphLink, type GraphModel, endpointId } from '../core/graph/graph.model';
-import { NodeMeshModel } from '../core/render/node-mesh';
+import { type GraphModel, endpointId } from '../core/graph/graph.model';
 import { DEFAULT_PHYSICS_CONFIG, DEFAULT_VISUAL_CONFIG } from '../core/visual-config';
 import { startBillboardOrientation } from '../core/render/billboard';
 import { CameraService } from './camera.service';
 import { CatalogService } from './catalog.service';
+import { ClusterService } from './cluster.service';
+import { DataSourceService } from './data-source.service';
 import { FilterService } from './filter.service';
 import { GraphService } from './graph.service';
 import { KeyboardService } from './keyboard.service';
 import { LayoutService } from './layout.service';
-import { NodeAttributesService } from './node-attributes.service';
 import { PhysicsService } from './physics.service';
 import { PipelineService } from './pipeline.service';
+import { RenderService } from './render.service';
 import { type LoadedProject, ProjectService } from './project.service';
 import { type SavedTabState, TabsService } from './tabs.service';
 import { VisualService } from './visual.service';
 
 const asNode = (node: object) => node as GraphNode;
-const asLink = (link: object) => link as GraphLink;
 
 /** Orchestrates project loading, graph (re)building and the application of visual/physics settings. */
 @Injectable({ providedIn: 'root' })
@@ -28,7 +28,8 @@ export class SceneService {
   private readonly projects = inject(ProjectService);
   private readonly filter = inject(FilterService);
   private readonly graphs = inject(GraphService);
-  private readonly attributes = inject(NodeAttributesService);
+  private readonly render = inject(RenderService);
+  private readonly clusters = inject(ClusterService);
   private readonly visual = inject(VisualService);
   private readonly physics = inject(PhysicsService);
   private readonly camera = inject(CameraService);
@@ -37,10 +38,13 @@ export class SceneService {
   private readonly tabs = inject(TabsService);
   private readonly pipeline = inject(PipelineService);
   private readonly catalog = inject(CatalogService);
+  private readonly source = inject(DataSourceService);
   private readonly document = inject(DOCUMENT);
 
   /** Positions to restore on the next rebuild, after switching back to a tab. */
   private pendingPositions: ReadonlyMap<string, { x: number; y: number; z: number }> | null = null;
+  /** Zoom to fit once the simulation settles, after a reset. */
+  private fitWhenSettled = false;
   /** False right after a project switch: nodes of the previous project must not lend their position. */
   private keepPrevious = true;
 
@@ -60,7 +64,13 @@ export class SceneService {
     const disposeGraph = this.graphs.create(container);
     const graph = this.graphs.graph;
 
-    graph.onEngineStop(() => this.physics.markStopped());
+    graph.onEngineStop(() => {
+      this.physics.markStopped();
+      if (this.fitWhenSettled) {
+        this.fitWhenSettled = false;
+        this.camera.zoomToFit(400);
+      }
+    });
     graph.onNodeClick((node) => {
       this.camera.focusOn(asNode(node));
       this.graphs.select(asNode(node));
@@ -79,8 +89,9 @@ export class SceneService {
   }
 
   async openDefault(): Promise<void> {
-    void this.catalog.refresh();
     try {
+      await this.source.detect();
+      void this.catalog.refresh();
       await this.openProject(await this.projects.defaultName());
     } catch (error) {
       this.fail(error);
@@ -91,6 +102,14 @@ export class SceneService {
   async openProject(id: string, title = this.catalog.find(id)?.name ?? id): Promise<void> {
     this.tabs.ensure(id, title);
     await this.show(id);
+  }
+
+  /** Shows a project read again from disk: a new analysis replaces what an open tab had loaded. */
+  async openFresh(id: string): Promise<void> {
+    const tab = this.tabs.ensure(id, this.catalog.find(id)?.name ?? id);
+    tab.loaded = undefined;
+    tab.saved = undefined;
+    await this.show(id, true);
   }
 
   async openFolder(files: FileList): Promise<void> {
@@ -128,38 +147,17 @@ export class SceneService {
     if (relation && hierarchy) this.rebuild(relation, hierarchy);
   }
 
-  applyPhysics(): void {
-    this.physics.apply();
-  }
-
-  applyVisuals(): void {
-    this.attributes.updateGroup();
-    this.attributes.updateRadius();
-    this.attributes.updateColor();
-    this.rebuildMeshes();
-
-    const { links } = this.visual.config();
-    this.graphs.graph
-      .nodeLabel((node) => this.visual.nodeTooltip(asNode(node)))
-      .linkCurvature(0)
-      .linkDirectionalParticles(links.particles)
-      .linkDirectionalParticleWidth(links.particleWidthMultiplier * links.width)
-      .linkDirectionalParticleSpeed(0.01)
-      .linkWidth((link) => (asLink(link).label === 'hierarchy' ? 10 : links.width))
-      .linkColor((link) => this.visual.linkColor(asLink(link)))
-      .linkVisibility((link) => links.width > 0 && links[asLink(link).label].isVisible)
-      .linkOpacity(links.opacity);
-  }
-
-  /** Resizes existing meshes without rebuilding them. */
-  resizeNodes(): void {
-    this.attributes.updateRadius();
-    for (const node of this.graphs.nodes()) node.meshes?.resize(node.read<number>('radius') ?? 1);
-  }
-
-  changeMetrics(): void {
-    this.attributes.updateMetrics();
-    this.applyVisuals();
+  /**
+   * Puts the rendering back as when the graph was opened: settings of its preset (or the defaults),
+   * a new layout from scratch, and the camera fitted to the result.
+   */
+  resetRender(): void {
+    const preset = this.tabs.active()?.loaded?.preset ?? null;
+    this.applySettings(preset, undefined);
+    this.pendingPositions = null;
+    this.keepPrevious = false;
+    this.fitWhenSettled = true;
+    this.refresh();
   }
 
   private async show(id: string, reload = false): Promise<void> {
@@ -192,6 +190,7 @@ export class SceneService {
     if (!tab) return;
     tab.saved = {
       blocks: this.pipeline.blocks(),
+      cluster: this.clusters.state(),
       visual: this.visual.config(),
       physics: this.physics.config(),
       positions: new Map(this.graphs.nodes().map((node) => [node.id, { x: node.x, y: node.y, z: node.z }] as const)),
@@ -199,22 +198,30 @@ export class SceneService {
   }
 
   private apply({ project, preset }: LoadedProject, saved: SavedTabState | undefined): void {
-    if (saved) {
-      this.visual.config.set(saved.visual);
-      this.physics.config.set(saved.physics);
-    } else {
-      this.visual.config.set(DEFAULT_VISUAL_CONFIG);
-      this.physics.config.set(DEFAULT_PHYSICS_CONFIG);
-      this.visual.patch(preset?.visuals);
-      this.physics.patch(preset?.physics);
-      this.visual.patch({ mesh: { size: null, color: null } });
-    }
+    this.applySettings(preset, saved);
     this.pendingPositions = saved?.positions ?? null;
     this.keepPrevious = false;
     this.error.set(null);
     if (saved) this.pipeline.blocks.set(saved.blocks);
     else this.pipeline.reset(project);
     this.projects.project.set(project);
+  }
+
+  /** Visual, physics and cluster settings: those saved with the tab, else the preset over the defaults. */
+  private applySettings(preset: LoadedProject['preset'], saved: SavedTabState | undefined): void {
+    if (saved) {
+      this.visual.config.set(saved.visual);
+      this.physics.config.set(saved.physics);
+      this.clusters.restore(saved.cluster);
+    } else {
+      this.visual.config.set(DEFAULT_VISUAL_CONFIG);
+      this.physics.config.set(DEFAULT_PHYSICS_CONFIG);
+      this.visual.patch(preset?.visuals);
+      this.physics.patch(preset?.physics);
+      this.visual.patch({ mesh: { size: null, color: null } });
+      this.clusters.reset();
+    }
+    this.render.baseline();
   }
 
   private clear(): void {
@@ -262,18 +269,8 @@ export class SceneService {
     this.pendingPositions = null;
     this.keepPrevious = true;
 
-    this.attributes.updateMetrics(relation);
-    this.attributes.updateNavigation();
-    this.applyVisuals();
-
-    this.physics.patch({ isActive: true });
-    this.physics.apply();
-  }
-
-  private rebuildMeshes(): void {
-    this.graphs.graph.nodeThreeObject(
-      (node) => new NodeMeshModel(asNode(node), this.visual, this.camera.position).group,
-    );
+    this.render.refresh(relation);
+    this.render.simulate();
   }
 
   private bindKeys(): void {

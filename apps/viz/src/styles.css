@@ -447,3 +447,24 @@ select.add {
   color: #ff8a8a;
   font-size: 12px;
 }
+
+.log {
+  max-height: 160px;
+  margin: 4px 0 0;
+  padding: 4px 6px;
+  overflow: auto;
+  font-size: 11px;
+  white-space: pre-wrap;
+  background: rgba(0, 0, 0, 0.35);
+  border-radius: 4px;
+}
+
+.log.failed {
+  color: #ff8a8a;
+}
+
+.multi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+}

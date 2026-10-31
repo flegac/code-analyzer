@@ -2,11 +2,13 @@ import { Injectable, computed, signal } from '@angular/core';
 
 import type { Block } from '../core/pipeline/block';
 import type { PhysicsConfig, VisualConfig } from '../core/visual-config';
+import type { ClusterState } from './cluster.service';
 import type { LoadedProject } from './project.service';
 
 /** What the user left behind when switching away from a tab. */
 export interface SavedTabState {
   blocks: readonly Block[];
+  cluster: ClusterState;
   visual: VisualConfig;
   physics: PhysicsConfig;
   positions: ReadonlyMap<string, { x: number; y: number; z: number }>;

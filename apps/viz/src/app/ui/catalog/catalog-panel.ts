@@ -4,14 +4,16 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { CatalogService } from '../../services/catalog.service';
 import { SceneService } from '../../services/scene.service';
 import { TabsService } from '../../services/tabs.service';
+import { AnalyzeForm } from './analyze-form';
 
 /** Lists the graphs of `data/projects`; a click opens one in a tab. */
 @Component({
   selector: 'cv-catalog-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe],
+  imports: [AnalyzeForm, DatePipe],
   template: `
     <h3>Catalogue</h3>
+    <cv-analyze-form />
     <div class="catalog-search">
       <input
         type="search"

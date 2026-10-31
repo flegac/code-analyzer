@@ -32,14 +32,20 @@ export class PhysicsService {
     this.config.update((config) => deepMerge(config, patch));
   }
 
+  /** True once the simulation has cooled down; it is not the user's choice, so it leaves `config` alone. */
+  readonly settled = signal(false);
+
   markStopped(): void {
-    this.patch({ isActive: false });
+    this.settled.set(true);
   }
 
-  apply(): void {
+  /** Applies the configuration; `forceRun` simulates even when the user paused physics (new data needs a layout). */
+  apply(forceRun = false): void {
     const graph = this.graphs.graph;
     const forces = graph as unknown as ForceApi;
     const config = this.config();
+    const simulating = config.isActive || forceRun;
+    this.settled.set(!simulating);
 
     graph.d3VelocityDecay(config.friction);
 
@@ -51,7 +57,7 @@ export class PhysicsService {
       // a hierarchical layout of a graph with cycles still draws, the back links just ignore the levels
       .onDagError(() => undefined);
 
-    if (config.isActive) {
+    if (simulating) {
       this.resumeForces(forces);
       this.configureForces(forces, config);
     } else {
@@ -60,8 +66,8 @@ export class PhysicsService {
 
     for (const node of this.graphs.nodes()) node.fz = config.constraints.planar ? 0 : undefined;
 
-    graph.cooldownTicks(config.isActive ? COOLDOWN_TICKS : 0);
-    if (config.isActive) graph.d3ReheatSimulation();
+    graph.cooldownTicks(simulating ? COOLDOWN_TICKS : 0);
+    if (simulating) graph.d3ReheatSimulation();
   }
 
   private suspendForces(forces: ForceApi): void {

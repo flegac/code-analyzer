@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+
+import { DEFAULT_PHYSICS_CONFIG, DEFAULT_VISUAL_CONFIG, type PhysicsConfig, type VisualConfig } from '../visual-config';
+import { physicsSteps, visualSteps } from './config-diff';
+
+const visual = (patch: (config: VisualConfig) => void): VisualConfig => {
+  const copy = structuredClone(DEFAULT_VISUAL_CONFIG);
+  patch(copy);
+  return copy;
+};
+
+const steps = (patch: (config: VisualConfig) => void) => [...visualSteps(DEFAULT_VISUAL_CONFIG, visual(patch))].sort();
+
+describe('visualSteps', () => {
+  it('does nothing when nothing changed', () => {
+    expect(visualSteps(DEFAULT_VISUAL_CONFIG, structuredClone(DEFAULT_VISUAL_CONFIG)).size).toBe(0);
+  });
+
+  it('only restyles the links for a link setting', () => {
+    expect(steps((c) => (c.links.opacity = 0.9))).toEqual(['links']);
+    expect(steps((c) => (c.links.relation.color = '#00ff00'))).toEqual(['links']);
+    expect(steps((c) => (c.links.particles = 3))).toEqual(['links']);
+  });
+
+  it('resizes without rebuilding for the scales and the radius attribute', () => {
+    expect(steps((c) => (c.mesh.scaling = 0.8))).toEqual(['sizes']);
+    expect(steps((c) => (c.text.scaling = 0.8))).toEqual(['sizes']);
+    expect(steps((c) => (c.mesh.size = 'lines'))).toEqual(['sizes']);
+  });
+
+  it('recolours for the colour attribute', () => {
+    expect(steps((c) => (c.mesh.color = 'kind'))).toEqual(['colors']);
+  });
+
+  it('rebuilds the meshes when what is drawn changes', () => {
+    expect(steps((c) => (c.mesh.isVisible = false))).toEqual(['meshes']);
+    expect(steps((c) => (c.text.showClass = false))).toEqual(['meshes']);
+    expect(steps((c) => (c.text.fontSize = 32))).toEqual(['meshes']);
+  });
+
+  it('recomputes the metrics, which drive sizes and link colours', () => {
+    expect(steps((c) => (c.links.metrics = 'cycles'))).toEqual(['links', 'metrics', 'sizes']);
+  });
+});
+
+describe('physicsSteps', () => {
+  it('restarts the simulation on any change', () => {
+    const changed: PhysicsConfig = { ...DEFAULT_PHYSICS_CONFIG, layout: 'radial' };
+
+    expect([...physicsSteps(DEFAULT_PHYSICS_CONFIG, changed)]).toEqual(['physics']);
+    expect(physicsSteps(DEFAULT_PHYSICS_CONFIG, { ...DEFAULT_PHYSICS_CONFIG }).size).toBe(0);
+  });
+});

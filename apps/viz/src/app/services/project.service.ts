@@ -6,8 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { fromLegacy, parseCodeGraph } from '../core/graph/code-graph';
 import type { AdjacencyGraph } from '../core/graph/graph.model';
 import { type FeatureMaps, type Preset, Project, type ProjectConfig } from '../core/graph/project';
-
-export const PROJECTS_URL = 'projects';
+import { DataSourceService } from './data-source.service';
 
 export interface LoadedProject {
   project: Project;
@@ -23,6 +22,7 @@ interface JsonReader {
 export class ProjectService {
   private readonly http = inject(HttpClient);
   private readonly document = inject(DOCUMENT);
+  private readonly source = inject(DataSourceService);
 
   /** Project currently displayed. */
   readonly project = signal<Project | null>(null);
@@ -30,7 +30,7 @@ export class ProjectService {
   /** Name requested by the `?project=` query parameter, else the one declared in `projects/config.json`. */
   async defaultName(): Promise<string> {
     const requested = new URLSearchParams(this.document.location.search).get('project');
-    const name = requested ?? (await this.readJson<{ project: string }>(`${PROJECTS_URL}/config.json`))?.project;
+    const name = requested ?? (await this.readJson<{ project: string }>(this.source.url('config.json')))?.project;
     if (!name) throw new Error('No project requested and no default project configured');
     return name;
   }
@@ -56,9 +56,8 @@ export class ProjectService {
 
     const relation = await reader.readJson<AdjacencyGraph>(path(`${config.relation ?? 'relation'}.json`));
     if (relation === null) throw new Error(`Project "${name}" has neither graph.json nor ${config.relation ?? 'relation'}.json`);
-    const classes = await reader.readJson<AdjacencyGraph>(path('classes.json'));
     const features = await reader.listFeatures(name, config.nodeValues);
-    return { project: new Project(name, fromLegacy({ name, relation, classes, features }), config), preset };
+    return { project: new Project(name, fromLegacy({ name, relation, features }), config), preset };
   }
 
   private readJson<T>(url: string): Promise<T | null> {
@@ -67,10 +66,10 @@ export class ProjectService {
 
   private httpReader(): JsonReader {
     return {
-      readJson: (path) => this.readJson(`${PROJECTS_URL}/${path}`),
+      readJson: (path) => this.readJson(this.source.url(path)),
       listFeatures: async (project, names) => {
         const entries = await Promise.all(
-          (names ?? []).map(async (key) => [key, await this.readJson<Record<string, unknown>>(`${PROJECTS_URL}/${project}/nodes/${key}.json`)] as const),
+          (names ?? []).map(async (key) => [key, await this.readJson<Record<string, unknown>>(this.source.url(`${project}/nodes/${key}.json`))] as const),
         );
         return Object.fromEntries(entries.filter(([, values]) => values !== null)) as FeatureMaps;
       },

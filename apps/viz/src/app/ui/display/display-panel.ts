@@ -13,19 +13,22 @@ import { SettingsPanel } from '../settings/settings-panel';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [SelectField, SettingsPanel, SliderField],
   template: `
+    <div class="row">
+      <button type="button" class="grow" title="Back to the settings of the graph, new layout, camera fitted" (click)="scene.resetRender()">↺ Reset render</button>
+    </div>
     <section class="card">
       <h3>Layout</h3>
       <cv-select label="Algorithm" [options]="labels" [value]="current()" (valueChange)="select($event)" />
       @if (config().layout !== 'force') {
-        <cv-slider label="Level distance" [min]="20" [max]="500" [step]="10" [value]="config().levelDistance" [live]="false" (valueChange)="distance($event)" />
+        <cv-slider label="Level distance" [min]="20" [max]="500" [step]="10" [value]="config().levelDistance" [live]="false" (valueChange)="physics.patch({ levelDistance: $event })" />
       }
     </section>
     <cv-settings-panel />
   `,
 })
 export class DisplayPanel {
-  private readonly physics = inject(PhysicsService);
-  private readonly scene = inject(SceneService);
+  protected readonly physics = inject(PhysicsService);
+  protected readonly scene = inject(SceneService);
 
   protected readonly config = this.physics.config;
   protected readonly labels = LAYOUT_OPTIONS.map((option) => option.label);
@@ -34,11 +37,5 @@ export class DisplayPanel {
   protected select(label: string | null): void {
     const layout: LayoutAlgorithm = LAYOUT_OPTIONS.find((option) => option.label === label)?.value ?? 'force';
     this.physics.patch({ layout });
-    this.scene.applyPhysics();
-  }
-
-  protected distance(levelDistance: number): void {
-    this.physics.patch({ levelDistance });
-    this.scene.applyPhysics();
   }
 }

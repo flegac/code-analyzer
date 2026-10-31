@@ -3,12 +3,13 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 import { type Catalog, type CatalogEntry, matchesQuery } from '../core/catalog/catalog';
-import { PROJECTS_URL } from './project.service';
+import { DataSourceService } from './data-source.service';
 
 /** The graphs available to the viewer, as listed by `projects/catalog.json`. */
 @Injectable({ providedIn: 'root' })
 export class CatalogService {
   private readonly http = inject(HttpClient);
+  private readonly source = inject(DataSourceService);
 
   readonly entries = signal<readonly CatalogEntry[]>([]);
   readonly query = signal('');
@@ -17,7 +18,7 @@ export class CatalogService {
   readonly visible = computed(() => this.entries().filter((entry) => matchesQuery(entry, this.query())));
 
   async refresh(): Promise<void> {
-    const catalog = await firstValueFrom(this.http.get<Catalog>(`${PROJECTS_URL}/catalog.json`)).catch(() => null);
+    const catalog = await firstValueFrom(this.http.get<Catalog>(this.source.url('catalog.json'))).catch(() => null);
     this.entries.set(catalog?.projects ?? []);
     this.loaded.set(true);
   }

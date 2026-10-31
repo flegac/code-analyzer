@@ -18,6 +18,10 @@ export class NodeMeshModel {
     node.meshes = this;
   }
 
+  recolor(color: string): void {
+    this.billboard?.colorize(color);
+  }
+
   resize(radius: number): void {
     this.billboard?.resize(radius);
     this.text?.resize(1);

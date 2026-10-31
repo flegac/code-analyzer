@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import type { DeepPartial } from '../../core/util/deep-merge';
 import type { PhysicsConfig } from '../../core/visual-config';
 import { PhysicsService } from '../../services/physics.service';
-import { SceneService } from '../../services/scene.service';
+import { RenderService } from '../../services/render.service';
 import { CheckField } from '../fields/check-field';
 import { SliderField } from '../fields/slider-field';
 
@@ -15,7 +15,8 @@ import { SliderField } from '../fields/slider-field';
     <h3>Physics</h3>
     <div class="row">
       <cv-check label="Running" [checked]="config().isActive" (checkedChange)="update({ isActive: $event })" />
-      <button type="button" (click)="scene.applyPhysics()">🔥 Simulate</button>
+      <button type="button" (click)="render.simulate()">🔥 Simulate</button>
+      <span class="muted">{{ physics.settled() ? 'settled' : 'simulating' }}</span>
     </div>
     <div class="row">
       <cv-check label="Planar" [checked]="config().constraints.planar" (checkedChange)="update({ constraints: { planar: $event } })" />
@@ -28,12 +29,11 @@ import { SliderField } from '../fields/slider-field';
   `,
 })
 export class PhysicsSettings {
-  private readonly physics = inject(PhysicsService);
-  protected readonly scene = inject(SceneService);
+  protected readonly physics = inject(PhysicsService);
+  protected readonly render = inject(RenderService);
   protected readonly config = this.physics.config;
 
   protected update(patch: DeepPartial<PhysicsConfig>): void {
     this.physics.patch(patch);
-    this.scene.applyPhysics();
   }
 }
