@@ -52,9 +52,11 @@ The viewer follows a workflow shown as a breadcrumb along the top of the page; e
    edge kinds (and exact links only), detecting communities (Louvain, stored in the `cluster` attribute), merging
    groups (by module, type, kind, file or cluster), regrouping data (the data-oriented regrouping of
    `code-transform`, run in the browser). Each block can be switched off, moved and shows the size of the graph it
-   outputs.
+   outputs. A **Libraries** box decides whether the code outside the project is shown: libraries the code depends on
+   (`numpy`, `@angular/core`, `serde`...), and among them the standard library of the languages (`os`, `fs`, `std`).
+   They are ignored by default; the box shows how many libraries were found.
 3. **Filter** (`"`): which nodes and links to keep among those of the active relations: select by name (`a.b.*`,
-   `*.c`, `@group`), hide external code, minimum degree, minimum link weight, neighbourhood of a node, collapse by
+   `*.c`, `@group`), minimum degree, minimum link weight, neighbourhood of a node, collapse by
    depth. Nodes can still be unticked by hand ("Pick nodes by hand"). A perspective keeps the filters you set.
 4. **Layout** (`'`): where the nodes go. **↺ Reset render** puts the settings back as when the graph was opened (its
    preset, else the defaults), lays the graph out again from scratch and fits the camera. The positioning algorithm

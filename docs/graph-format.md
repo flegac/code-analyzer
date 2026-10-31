@@ -73,6 +73,10 @@ Node kinds and their role in the data-oriented reading:
 | `method` | **transformation** | function owned by a type |
 | `symbol` | unknown | imported name whose definition was not found (usually external) |
 
+External nodes (modules imported from a library, their symbols) carry `attrs.library` (the library: `numpy`,
+`@angular/core`, `serde`, `std`) and `attrs.libraryKind` (`standard` for the language's standard library: `os`, `node:fs`,
+`std`; `third-party` otherwise).
+
 Consumers must derive roles from `kind` (above), not from the id.
 
 ### Edge

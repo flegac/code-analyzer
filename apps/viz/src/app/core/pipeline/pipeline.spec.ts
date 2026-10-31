@@ -78,10 +78,6 @@ describe('filter blocks', () => {
     expect(ids(graph)).toEqual(['m::Shape/color', 'm::Shape/distance', 'm::Shape/move_to', 'm::Shape/paint', 'm::Shape/width', 'm::Shape/x', 'm::Shape/y']);
   });
 
-  it('hides external code', () => {
-    expect(ids(apply(shapes(), 'hide-external').graph)).not.toContain('lib');
-  });
-
   it('drops isolated nodes with a minimum degree', () => {
     const { graph } = apply(shapes(), 'min-degree', { minDegree: 1 });
 
@@ -194,7 +190,7 @@ describe('data-oriented regrouping', () => {
 describe('runPipeline', () => {
   it('chains blocks in order, skipping disabled ones', () => {
     const blocks: Block[] = [
-      createBlock('hide-external'),
+      createBlock('select-nodes', { excluded: ['lib'] }),
       { ...createBlock('node-kinds', { kinds: ['module'] }), enabled: false },
       createBlock('min-degree', { minDegree: 1 }),
     ];
@@ -233,11 +229,11 @@ describe('seedBlocks', () => {
 describe('stages', () => {
   it('puts the relations in one stage and the filters in the other', () => {
     expect(['node-kinds', 'edge-kinds', 'contract', 'communities', 'dop-regroup'].map(stageOfBlock)).toEqual(Array(5).fill('relations'));
-    expect(['select-nodes', 'hide-external', 'min-degree', 'min-edge-count', 'neighborhood', 'collapse-depth'].map(stageOfBlock)).toEqual(Array(6).fill('filter'));
+    expect(['select-nodes', 'min-degree', 'min-edge-count', 'neighborhood', 'collapse-depth'].map(stageOfBlock)).toEqual(Array(5).fill('filter'));
   });
 
   it('moves a block among those of its stage only', () => {
-    const [a, b, c, d] = ['node-kinds', 'hide-external', 'edge-kinds', 'collapse-depth'].map((type) => createBlock(type));
+    const [a, b, c, d] = ['node-kinds', 'min-degree', 'edge-kinds', 'collapse-depth'].map((type) => createBlock(type));
     const relations = (block: { type: string }) => stageOfBlock(block.type) === 'relations';
 
     expect(moveWithin([a, b, c, d], c.id, -1, relations)).toEqual([c, b, a, d]);

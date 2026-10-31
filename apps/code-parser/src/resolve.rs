@@ -1,13 +1,14 @@
 //! Turns the facts of every file into the graph: symbol tables, import bindings and the resolution
 //! of each access to the definition it designates.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::facts::{Access, AccessKind, FileFacts, Import, Pos, node_id};
 use crate::graph::{
     AttrValue, Confidence, EdgeKind, GraphBuilder, Loc, Meta, Node, NodeKind, Origin,
 };
 use crate::lang::{Lang, strip_script_extension};
+use crate::library::library_of;
 use crate::scip::{ScipIndex, ScipLookup};
 
 const MAX_HOPS: usize = 6;
@@ -920,7 +921,7 @@ impl<'a> Index<'a> {
                 }
                 ModuleRef::External(name) => {
                     let external = external_module_id(&name);
-                    add_external(builder, &external, None);
+                    add_external(builder, file.lang, &external, None);
                     builder.add_edge(
                         &file.module,
                         &external,
@@ -928,7 +929,8 @@ impl<'a> Index<'a> {
                         Confidence::Exact,
                     );
                     for imported in import.names.iter().filter(|imported| imported.name != "*") {
-                        let symbol = add_external(builder, &external, Some(&imported.name));
+                        let symbol =
+                            add_external(builder, file.lang, &external, Some(&imported.name));
                         builder.add_edge(
                             &file.module,
                             &symbol,
@@ -986,8 +988,30 @@ fn external_module_id(name: &str) -> String {
     name.replace("::", ".")
 }
 
-/// Registers an external module (`name` = None) or one of its symbols; returns the node id.
-fn add_external(builder: &mut GraphBuilder, module: &str, symbol: Option<&str>) -> String {
+/// Registers an external module (`symbol` = None) or one of its symbols; returns the node id.
+/// Both say which library they come from and whether it is a standard one.
+fn add_external(
+    builder: &mut GraphBuilder,
+    lang: Lang,
+    module: &str,
+    symbol: Option<&str>,
+) -> String {
+    let library = library_of(lang, module);
+    let attrs: BTreeMap<String, AttrValue> = [
+        ("library".to_owned(), AttrValue::Text(library.name)),
+        (
+            "libraryKind".to_owned(),
+            AttrValue::Text(
+                if library.standard {
+                    "standard"
+                } else {
+                    "third-party"
+                }
+                .to_owned(),
+            ),
+        ),
+    ]
+    .into();
     if !builder.has_node(module) {
         builder.add_node(Node {
             id: module.to_owned(),
@@ -996,7 +1020,7 @@ fn add_external(builder: &mut GraphBuilder, module: &str, symbol: Option<&str>) 
             parent: None,
             origin: Origin::External,
             loc: None,
-            attrs: Default::default(),
+            attrs: attrs.clone(),
         });
     }
     let Some(symbol) = symbol else {
@@ -1011,7 +1035,7 @@ fn add_external(builder: &mut GraphBuilder, module: &str, symbol: Option<&str>) 
             parent: Some(module.to_owned()),
             origin: Origin::External,
             loc: None,
-            attrs: Default::default(),
+            attrs,
         });
     }
     id
@@ -1234,6 +1258,14 @@ mod tests {
             .find(|n| n.id == "numpy")
             .expect("external module");
         assert_eq!(numpy.origin, Origin::External);
+        assert_eq!(
+            numpy.attrs.get("library"),
+            Some(&AttrValue::Text("numpy".into()))
+        );
+        assert_eq!(
+            numpy.attrs.get("libraryKind"),
+            Some(&AttrValue::Text("third-party".into()))
+        );
         assert!(edge(&graph, "pkg.app", "numpy::array", EdgeKind::Imports).is_some());
     }
 

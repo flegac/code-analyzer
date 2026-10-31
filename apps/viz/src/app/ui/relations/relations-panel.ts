@@ -4,6 +4,7 @@ import { PipelineService } from '../../services/pipeline.service';
 import { ProjectService } from '../../services/project.service';
 import { VisualService } from '../../services/visual.service';
 import { CheckField } from '../fields/check-field';
+import { type LibraryOptions, summarizeLibraries } from '../../core/pipeline/libraries';
 import { BlockList } from '../pipeline/block-list';
 import { PerspectivePicker } from '../pipeline/perspective-picker';
 
@@ -35,6 +36,20 @@ import { PerspectivePicker } from '../pipeline/perspective-picker';
         />
       </section>
 
+      <section class="card">
+        <h3>Libraries</h3>
+        <cv-check
+          [label]="'Show the libraries the code depends on' + libraryCount()"
+          [checked]="pipeline.libraries().include"
+          (checkedChange)="libraries({ include: $event })"
+        />
+        <cv-check
+          label="Including the standard library (os, fs, std...)"
+          [checked]="pipeline.libraries().standard"
+          (checkedChange)="libraries({ standard: $event })"
+        />
+      </section>
+
       <div class="row">
         <select class="grow" (change)="applyView($any($event.target).value); $any($event.target).value = ''">
           <option value="">Start from a view…</option>
@@ -59,9 +74,19 @@ export class RelationsPanel {
 
   protected readonly project = this.projects.project;
   protected readonly links = computed(() => this.visual.config().links);
+  protected readonly libraryCount = computed(() => {
+    const graph = this.projects.project()?.graph;
+    if (!graph) return '';
+    const { thirdParty, standard } = summarizeLibraries(graph);
+    return thirdParty + standard === 0 ? ' (none found)' : ` (${thirdParty} libraries, ${standard} standard)`;
+  });
   protected readonly views = computed(() => this.projects.project()?.graph.views ?? []);
   protected readonly outputNodes = computed(() => this.pipeline.result()?.graph.nodes.length ?? 0);
   protected readonly outputEdges = computed(() => this.pipeline.result()?.graph.edges.length ?? 0);
+
+  protected libraries(change: Partial<LibraryOptions>): void {
+    this.pipeline.libraries.update((options) => ({ ...options, ...change }));
+  }
 
   protected applyView(name: string): void {
     const view = this.views().find((candidate) => candidate.name === name);

@@ -8,6 +8,7 @@ pub mod facts;
 pub mod graph;
 pub mod incremental;
 pub mod lang;
+pub mod library;
 pub mod resolve;
 pub mod scip;
 #[cfg(feature = "server")]

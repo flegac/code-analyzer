@@ -3,6 +3,7 @@ import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 
 import { GraphNode } from '../core/graph/graph-node';
 import { type GraphModel, endpointId } from '../core/graph/graph.model';
+import { DEFAULT_LIBRARIES } from '../core/pipeline/libraries';
 import { DEFAULT_PHYSICS_CONFIG, DEFAULT_VISUAL_CONFIG } from '../core/visual-config';
 import { startBillboardOrientation } from '../core/render/billboard';
 import { CameraService } from './camera.service';
@@ -195,6 +196,7 @@ export class SceneService {
     if (!tab) return;
     tab.saved = {
       blocks: this.pipeline.blocks(),
+      libraries: this.pipeline.libraries(),
       cluster: this.clusters.state(),
       visual: this.visual.config(),
       physics: this.physics.config(),
@@ -207,6 +209,7 @@ export class SceneService {
     this.pendingPositions = saved?.positions ?? null;
     this.keepPrevious = false;
     this.error.set(null);
+    this.pipeline.libraries.set(saved?.libraries ?? DEFAULT_LIBRARIES);
     if (saved) this.pipeline.blocks.set(saved.blocks);
     else this.pipeline.reset(project);
     this.projects.project.set(project);

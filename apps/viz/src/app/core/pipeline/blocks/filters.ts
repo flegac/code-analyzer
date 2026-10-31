@@ -66,16 +66,6 @@ const selectNodes: BlockDefinition = {
   },
 };
 
-const hideExternal: BlockDefinition = {
-  type: 'hide-external',
-  label: 'Hide external code',
-  group: 'filter',
-  description: 'Drops libraries and standard modules that are referenced but not part of the parsed code.',
-  defaults: {},
-  fields: [],
-  apply: (graph) => keepNodes(graph, (node) => node.origin !== 'external'),
-};
-
 const minDegree: BlockDefinition = {
   type: 'min-degree',
   label: 'Minimum degree',
@@ -172,7 +162,6 @@ export const FILTER_BLOCKS: readonly BlockDefinition[] = [
   nodeKinds,
   edgeKinds,
   selectNodes,
-  hideExternal,
   minDegree,
   minEdgeCount,
   neighborhood,

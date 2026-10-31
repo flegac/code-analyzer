@@ -3,6 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import type { CodeView } from '../core/graph/code-graph';
 import type { Project } from '../core/graph/project';
 import type { Block, BlockStage, Params, PipelineResult } from '../core/pipeline/block';
+import { DEFAULT_LIBRARIES, type LibraryOptions, withLibraries } from '../core/pipeline/libraries';
 import { moveWithin, runPipeline } from '../core/pipeline/pipeline';
 import { createBlock, seedBlocks, stageOfBlock, viewBlocks } from '../core/pipeline/registry';
 import { ProjectService } from './project.service';
@@ -13,10 +14,12 @@ export class PipelineService {
   private readonly projects = inject(ProjectService);
 
   readonly blocks = signal<readonly Block[]>([]);
+  /** Whether the code outside the project (libraries) is shown. Applied before the blocks. */
+  readonly libraries = signal<LibraryOptions>(DEFAULT_LIBRARIES);
 
   readonly result = computed<PipelineResult | null>(() => {
     const project = this.projects.project();
-    return project ? runPipeline(project.graph, this.blocks()) : null;
+    return project ? runPipeline(withLibraries(project.graph, this.libraries()), this.blocks()) : null;
   });
 
   /** The project as seen after the pipeline: what is displayed. */

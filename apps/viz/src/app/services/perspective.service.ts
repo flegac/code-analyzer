@@ -35,7 +35,7 @@ function blocksOf(perspective: Perspective, filters: readonly Block[]) {
     createBlock('edge-kinds', { kinds: [...perspective.edgeKinds] }),
     ...(perspective.blocks ?? []).map(({ type, params }) => createBlock(type, params)),
   ];
-  return [...relations, ...(filters.length > 0 ? filters : [createBlock('hide-external')])].sort(
+  return [...relations, ...filters].sort(
     (a, b) => Number(stageOfBlock(a.type) === 'filter') - Number(stageOfBlock(b.type) === 'filter'),
   );
 }
