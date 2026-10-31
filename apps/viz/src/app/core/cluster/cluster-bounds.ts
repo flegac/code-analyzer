@@ -20,18 +20,21 @@ export interface ClusterBounds {
   radius: number;
 }
 
+/** Fewer nodes than this inside a group make it a mere folder, not a cluster worth drawing. */
+export const DEFAULT_MIN_SIZE = 4;
+
 /** Room left around the nodes of a cluster. */
 const MARGIN = 1.15;
 
 export interface ClusterOptions {
-  /** Fewer nodes than this make no cluster. */
+  /** A group with fewer nodes inside it than this (not counting the node naming the group) is no cluster. */
   minSize?: number;
   /** The concentric spheres a node sits on: a cluster is then one per sphere it has nodes on. */
   spheresOf?: (node: GraphNode) => { center: Point; radii: readonly number[] } | undefined;
 }
 
 /** The clusters of at least `minSize` positioned nodes; nodes without a cluster belong to none. */
-export function clusterBounds(nodes: readonly GraphNode[], { minSize = 2, spheresOf }: ClusterOptions = {}): ClusterBounds[] {
+export function clusterBounds(nodes: readonly GraphNode[], { minSize = DEFAULT_MIN_SIZE, spheresOf }: ClusterOptions = {}): ClusterBounds[] {
   const groups = new Map<string, { group: ClusterKey; layer: number | null; members: GraphNode[] }>();
   for (const node of nodes) {
     const group = node.read<ClusterKey>('group');
@@ -46,7 +49,7 @@ export function clusterBounds(nodes: readonly GraphNode[], { minSize = 2, sphere
 
   const bounds: ClusterBounds[] = [];
   for (const [key, { group, layer, members }] of groups) {
-    if (members.length < minSize) continue;
+    if (members.filter((member) => member.id !== String(group)).length < minSize) continue;
     const center = centroid(members);
     const radius = Math.max(...members.map((node) => Math.hypot(node.x - center.x, node.y - center.y, node.z - center.z) + (node.read<number>('radius') ?? 0)));
     bounds.push({ key, group, layer, size: members.length, center, radius: radius * MARGIN });

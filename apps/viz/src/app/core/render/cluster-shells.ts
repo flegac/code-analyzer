@@ -57,7 +57,8 @@ export class ClusterShells {
       const sprite = showName ? this.nameOf(cluster) : this.names.get(cluster.key);
       if (sprite) {
         sprite.visible = showName;
-        sprite.position.set(cluster.center.x, cluster.center.y + cluster.radius, cluster.center.z);
+        // at the middle of its nodes, so that it never drifts away from them whatever the size of the sphere
+        sprite.position.set(cluster.center.x, cluster.center.y, cluster.center.z);
         const height = NAME_SCREEN_SHARE * mode.viewHeight * (cluster.key === selected ? SELECTED_NAME_FACTOR : 1);
         sprite.scale.set(height * (sprite.userData['aspect'] as number), height, 1);
       }

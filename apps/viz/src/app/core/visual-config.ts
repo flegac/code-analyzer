@@ -103,6 +103,8 @@ export interface PhysicsConfig {
   showClusters: boolean;
   /** Write the name of each cluster over it, always readable. */
   showClusterNames: boolean;
+  /** Fewest nodes inside a group for it to count as a cluster. */
+  clusterMinSize: number;
   layout: LayoutAlgorithm;
   /** Distance between the levels of a hierarchical layout. */
   levelDistance: number;
@@ -134,6 +136,7 @@ export const DEFAULT_PHYSICS_CONFIG: PhysicsConfig = {
   isActive: true,
   showClusters: false,
   showClusterNames: true,
+  clusterMinSize: 4,
   layout: 'force',
   levelDistance: 120,
   friction: 0.25,

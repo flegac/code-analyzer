@@ -3,12 +3,13 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { ClusterShellService } from '../../services/cluster-shell.service';
 import { PhysicsService } from '../../services/physics.service';
 import { CheckField } from '../fields/check-field';
+import { SliderField } from '../fields/slider-field';
 
 /** The clusters drawn as spheres, and the list to pick one: the camera then turns around it. */
 @Component({
   selector: 'cv-cluster-shells',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CheckField],
+  imports: [CheckField, SliderField],
   styles: `
     .list {
       display: flex;
@@ -51,6 +52,14 @@ import { CheckField } from '../fields/check-field';
       label="Write the name of each cluster over it"
       [checked]="physics.config().showClusterNames"
       (checkedChange)="physics.patch({ showClusterNames: $event })"
+    />
+    <cv-slider
+      label="Fewest nodes in a cluster"
+      [min]="2"
+      [max]="30"
+      [step]="1"
+      [value]="physics.config().clusterMinSize"
+      (valueChange)="physics.patch({ clusterMinSize: $event })"
     />
     @if (physics.config().showClusters) {
       <p class="muted">Click a sphere, or pick one below: the camera follows it and turns around it. Space or Esc to get out.</p>

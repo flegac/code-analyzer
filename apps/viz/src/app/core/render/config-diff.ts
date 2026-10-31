@@ -60,6 +60,7 @@ const behaviour = (config: PhysicsConfig) => ({
   ...config,
   showClusters: undefined,
   showClusterNames: undefined,
+  clusterMinSize: undefined,
   constraints: { ...config.constraints, showSpheres: undefined },
 });
 
