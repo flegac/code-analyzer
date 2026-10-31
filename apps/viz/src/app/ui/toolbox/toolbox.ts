@@ -15,6 +15,7 @@ import { SceneService } from '../../services/scene.service';
     <hr />
     <button type="button" title="Pipeline (é)" [class.active]="layout.sidePanel() === 'pipeline'" (click)="layout.toggleSidePanel('pipeline')">🧪</button>
     <button type="button" title="Display (&quot;)" [class.active]="layout.sidePanel() === 'display'" (click)="layout.toggleSidePanel('display')">🎨</button>
+    <button type="button" title="Editor (')" [class.active]="layout.sidePanel() === 'editor'" (click)="layout.toggleSidePanel('editor')">✏️</button>
     <hr />
     <button type="button" title="GL renderer panel" [class.active]="layout.debugVisible()" (click)="layout.toggleDebug()">🐞</button>
   `,

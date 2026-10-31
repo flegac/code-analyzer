@@ -1,7 +1,7 @@
 <cv-toolbox class="toolbox" />
 
 @if (layout.sidePanel()) {
-  <aside class="side-panel panel">
+  <aside class="side-panel panel" [class.wide]="layout.sidePanel() === 'editor'">
     <cv-workflow-panel />
   </aside>
 }

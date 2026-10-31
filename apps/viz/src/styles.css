@@ -84,6 +84,10 @@ button.primary {
   border-radius: 0;
 }
 
+.side-panel.wide {
+  flex-basis: 560px;
+}
+
 .card {
   margin-top: 8px;
   padding: 8px;

@@ -1,7 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 
-/** The three stages of the workflow, shown in the side panel. */
-export type SidePanel = 'catalog' | 'pipeline' | 'display';
+/** The stages of the workflow, shown in the side panel. */
+export type SidePanel = 'catalog' | 'pipeline' | 'display' | 'editor';
 
 @Injectable({ providedIn: 'root' })
 export class LayoutService {

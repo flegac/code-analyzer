@@ -40,6 +40,34 @@ export interface ParseJob {
   log: string;
 }
 
+/** The lines of a node (the whole file for a module) and where they stand in their file. */
+export interface NodeSource {
+  id: string;
+  kind: string;
+  path: string;
+  lang: 'python' | 'typescript' | 'rust';
+  /** UTF-8 byte range of the lines in the file. */
+  start: number;
+  end: number;
+  startLine: number;
+  endLine: number;
+  text: string;
+}
+
+/** A syntax problem found by the server: one-based line of the file, column in UTF-8 bytes. */
+export interface SyntaxProblem {
+  line: number;
+  column: number;
+  message: string;
+  snippet: string;
+}
+
+export interface NodeReplacement {
+  change: { revision: number; files: string[] };
+  /** The node as it reads now, `null` when it no longer exists under the same id. */
+  node: NodeSource | null;
+}
+
 const projectUrl = (name: string) => `api/projects/${encodeURIComponent(name)}`;
 
 /** The REST API of the code-parser server: the viewer reads and writes the catalogue only through it. */
@@ -73,6 +101,21 @@ export class ApiService {
 
   places(): Promise<Place[]> {
     return firstValueFrom(this.http.get<Place[]>('api/places'));
+  }
+
+  nodeSource(project: string, id: string): Promise<NodeSource> {
+    return firstValueFrom(this.http.get<NodeSource>(`api/live/${encodeURIComponent(project)}/node`, { params: { id } }));
+  }
+
+  /** Syntax problems the node's file would have if `text` replaced the node. Nothing is written. */
+  checkNode(project: string, source: NodeSource, text: string): Promise<SyntaxProblem[]> {
+    const changes = [{ start: source.start, end: source.end, text }];
+    return firstValueFrom(this.http.post<SyntaxProblem[]>(`api/live/${encodeURIComponent(project)}/check`, { path: source.path, changes }));
+  }
+
+  /** Writes `text` in place of the node; refused (409) if the node no longer reads `original`. */
+  replaceNode(project: string, id: string, original: string, text: string): Promise<NodeReplacement> {
+    return firstValueFrom(this.http.put<NodeReplacement>(`api/live/${encodeURIComponent(project)}/node`, { original, text }, { params: { id } }));
   }
 
   startParse(request: ParseRequest): Promise<{ id: string; name: string }> {

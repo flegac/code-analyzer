@@ -15,19 +15,24 @@ use serde::{Deserialize, Serialize};
 use tree_sitter::{InputEdit, Point, Tree, TreeCursor};
 
 use crate::facts::FileFacts;
-use crate::graph::{CodeGraph, Edge, EdgeKind, Node};
+use crate::graph::{CodeGraph, Edge, EdgeKind, Node, NodeKind};
 use crate::lang::{self, Lang};
 use crate::scip::ScipIndex;
 use crate::walk::{self, SourceFile, WalkFilter};
 use crate::{Options, Stats, git_revision, load_scip, meta_for, resolve};
 
 const MAX_TEXT_PREVIEW: usize = 80;
+const MAX_DIAGNOSTICS: usize = 20;
 
 #[derive(Debug)]
 pub enum WorkspaceError {
     NotADirectory(PathBuf),
     UnknownFile(String),
     InvalidEdit(String),
+    /// The text changed since the caller read it.
+    Conflict(String),
+    /// The node has no source of its own to edit (a folder, an external symbol).
+    NotEditable(String),
     Io(String),
     Other(String),
 }
@@ -37,9 +42,11 @@ impl fmt::Display for WorkspaceError {
         match self {
             Self::NotADirectory(path) => write!(formatter, "{} is not a directory", path.display()),
             Self::UnknownFile(rel) => write!(formatter, "unknown file {rel:?}"),
-            Self::InvalidEdit(message) | Self::Io(message) | Self::Other(message) => {
-                formatter.write_str(message)
-            }
+            Self::InvalidEdit(message)
+            | Self::Conflict(message)
+            | Self::NotEditable(message)
+            | Self::Io(message)
+            | Self::Other(message) => formatter.write_str(message),
         }
     }
 }
@@ -109,6 +116,33 @@ pub struct FileInfo {
     pub bytes: usize,
 }
 
+/// The source of a node of the graph: the lines it spans in its file, as bytes and as text.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NodeSource {
+    pub id: String,
+    pub kind: NodeKind,
+    pub path: String,
+    pub lang: &'static str,
+    /// UTF-8 byte range of whole lines, trailing newline included.
+    pub start: usize,
+    pub end: usize,
+    pub start_line: u32,
+    pub end_line: u32,
+    pub text: String,
+}
+
+/// A syntax problem found by the parser.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Diagnostic {
+    /// One-based.
+    pub line: usize,
+    pub column: usize,
+    pub message: String,
+    /// The source line, to show the problem in context.
+    pub snippet: String,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct Position {
     pub row: usize,
@@ -168,25 +202,7 @@ impl Buffer {
 
     /// Applies the edits, tells the tree what moved, and reparses from the old tree.
     fn apply(&mut self, root: &Path, rel: &str, edits: &[TextEdit]) -> Result<(), WorkspaceError> {
-        let mut ordered: Vec<&TextEdit> = edits.iter().collect();
-        ordered.sort_by_key(|edit| (edit.start, edit.end));
-        let mut previous_end = 0;
-        for edit in &ordered {
-            let valid = edit.start <= edit.end
-                && edit.end <= self.text.len()
-                && self.text.is_char_boundary(edit.start)
-                && self.text.is_char_boundary(edit.end)
-                && edit.start >= previous_end;
-            if !valid {
-                return Err(WorkspaceError::InvalidEdit(format!(
-                    "edit {}..{} does not fit in {rel:?} ({} bytes), overlaps another one or cuts a character",
-                    edit.start,
-                    edit.end,
-                    self.text.len()
-                )));
-            }
-            previous_end = edit.end;
-        }
+        let ordered = validate_edits(&self.text, rel, edits)?;
 
         // last edit first: the offsets of the earlier ones stay valid
         for edit in ordered.into_iter().rev() {
@@ -205,6 +221,95 @@ impl Buffer {
     /// Takes `text` as the new content, as one edit covering what differs.
     fn replace(&mut self, root: &Path, rel: &str, text: &str) -> Result<(), WorkspaceError> {
         self.apply(root, rel, &[diff(&self.text, text)])
+    }
+}
+
+fn validate_edits<'a>(
+    text: &str,
+    rel: &str,
+    edits: &'a [TextEdit],
+) -> Result<Vec<&'a TextEdit>, WorkspaceError> {
+    let mut ordered: Vec<&TextEdit> = edits.iter().collect();
+    ordered.sort_by_key(|edit| (edit.start, edit.end));
+    let mut previous_end = 0;
+    for edit in &ordered {
+        let valid = edit.start <= edit.end
+            && edit.end <= text.len()
+            && text.is_char_boundary(edit.start)
+            && text.is_char_boundary(edit.end)
+            && edit.start >= previous_end;
+        if !valid {
+            return Err(WorkspaceError::InvalidEdit(format!(
+                "edit {}..{} does not fit in {rel:?} ({} bytes), overlaps another one or cuts a character",
+                edit.start,
+                edit.end,
+                text.len()
+            )));
+        }
+        previous_end = edit.end;
+    }
+    Ok(ordered)
+}
+
+/// `text` with the edits applied, without touching the original.
+fn apply_edits(text: &str, rel: &str, edits: &[TextEdit]) -> Result<String, WorkspaceError> {
+    let ordered = validate_edits(text, rel, edits)?;
+    let mut result = text.to_owned();
+    for edit in ordered.into_iter().rev() {
+        result.replace_range(edit.start..edit.end, &edit.text);
+    }
+    Ok(result)
+}
+
+/// Byte range of the lines `first..=last` (one-based), trailing newline included.
+fn line_range(text: &str, first: u32, last: u32) -> (usize, usize) {
+    let mut starts = vec![0];
+    starts.extend(text.match_indices('\n').map(|(at, _)| at + 1));
+    let start = starts
+        .get(first.saturating_sub(1) as usize)
+        .copied()
+        .unwrap_or(text.len());
+    let end = starts.get(last as usize).copied().unwrap_or(text.len());
+    (start, end.max(start))
+}
+
+fn diagnostics(tree: &Tree, text: &str) -> Vec<Diagnostic> {
+    let mut found = Vec::new();
+    let mut cursor = tree.walk();
+    collect_problems(&mut cursor, text, &mut found);
+    found
+}
+
+fn collect_problems(cursor: &mut TreeCursor<'_>, text: &str, found: &mut Vec<Diagnostic>) {
+    let node = cursor.node();
+    if found.len() >= MAX_DIAGNOSTICS || !node.has_error() {
+        return;
+    }
+    if node.is_missing() || node.is_error() {
+        let start = node.start_position();
+        found.push(Diagnostic {
+            line: start.row + 1,
+            column: start.column + 1,
+            message: if node.is_missing() {
+                format!("missing {}", node.kind())
+            } else {
+                "syntax error".to_owned()
+            },
+            snippet: text.lines().nth(start.row).unwrap_or_default().to_owned(),
+        });
+        // an error node holds its own symptoms: one report is enough
+        if node.is_error() {
+            return;
+        }
+    }
+    if cursor.goto_first_child() {
+        loop {
+            collect_problems(cursor, text, found);
+            if !cursor.goto_next_sibling() {
+                break;
+            }
+        }
+        cursor.goto_parent();
     }
 }
 
@@ -402,6 +507,76 @@ impl Workspace {
         buffer.replace(&root, rel, text)?;
         write_atomically(&root.join(rel), &buffer.text)?;
         Ok(self.commit(vec![rel.to_owned()]))
+    }
+
+    /// The source of a node: the whole file for a module, else the lines of its definition.
+    pub fn node_source(&self, id: &str) -> Result<NodeSource, WorkspaceError> {
+        let node = self
+            .graph
+            .nodes
+            .iter()
+            .find(|node| node.id == id)
+            .ok_or_else(|| WorkspaceError::NotEditable(format!("unknown node {id:?}")))?;
+        let loc = node.loc.as_ref().ok_or_else(|| {
+            WorkspaceError::NotEditable(format!("{id:?} has no source of its own"))
+        })?;
+        let buffer = self
+            .files
+            .get(&loc.file)
+            .ok_or_else(|| WorkspaceError::UnknownFile(loc.file.clone()))?;
+
+        let (start, end, start_line, end_line) = if node.kind == NodeKind::Module {
+            (0, buffer.text.len(), 1, buffer.facts.lines)
+        } else {
+            let (start, end) = line_range(&buffer.text, loc.line, loc.end_line);
+            (start, end, loc.line, loc.end_line)
+        };
+        Ok(NodeSource {
+            id: id.to_owned(),
+            kind: node.kind,
+            path: loc.file.clone(),
+            lang: buffer.lang.name(),
+            start,
+            end,
+            start_line,
+            end_line,
+            text: buffer.text[start..end].to_owned(),
+        })
+    }
+
+    /// The syntax problems the file would have once `edits` are applied; nothing is changed.
+    pub fn check(&self, rel: &str, edits: &[TextEdit]) -> Result<Vec<Diagnostic>, WorkspaceError> {
+        let buffer = self
+            .files
+            .get(rel)
+            .ok_or_else(|| WorkspaceError::UnknownFile(rel.to_owned()))?;
+        let text = apply_edits(&buffer.text, rel, edits)?;
+        let tree = lang::parse(buffer.lang, rel, text.as_bytes(), None)
+            .ok_or_else(|| WorkspaceError::Other(format!("cannot parse {rel:?}")))?;
+        Ok(diagnostics(&tree, &text))
+    }
+
+    /// Replaces the source of a node by `text`, provided it still reads `original`.
+    pub fn replace_node(
+        &mut self,
+        id: &str,
+        original: &str,
+        text: &str,
+    ) -> Result<Change, WorkspaceError> {
+        let source = self.node_source(id)?;
+        if source.text != original {
+            return Err(WorkspaceError::Conflict(format!(
+                "{id:?} changed since it was read: reload it before applying"
+            )));
+        }
+        self.edit(
+            &source.path,
+            &[TextEdit {
+                start: source.start,
+                end: source.end,
+                text: text.to_owned(),
+            }],
+        )
     }
 
     /// Creates a new source file.
@@ -917,6 +1092,114 @@ mod tests {
         assert!(workspace.create("pkg/new.py", "").is_err());
         assert!(workspace.create("../escape.py", "").is_err());
         assert!(workspace.create("pkg/readme.md", "").is_err());
+    }
+
+    #[test]
+    fn gives_the_source_of_a_node_and_replaces_it() {
+        let dir = project();
+        let mut workspace = Workspace::open(dir.path(), "demo", options()).unwrap();
+
+        let bump = workspace.node_source("pkg.model::Counter/bump").unwrap();
+        let file = workspace.node_source("pkg.model").unwrap();
+
+        assert_eq!(bump.path, "pkg/model.py");
+        assert_eq!((bump.start_line, bump.end_line), (5, 6));
+        assert_eq!(bump.text, "    def bump(self):\n        self.value += 1\n");
+        assert_eq!(file.text, MODEL);
+        assert!(matches!(
+            workspace.node_source("pkg"),
+            Err(WorkspaceError::NotEditable(_))
+        ));
+        assert!(matches!(
+            workspace.node_source("nope"),
+            Err(WorkspaceError::NotEditable(_))
+        ));
+
+        let rewritten = "    def bump(self, by):\n        self.value += by\n";
+        let change = workspace
+            .replace_node("pkg.model::Counter/bump", &bump.text, rewritten)
+            .unwrap();
+
+        let on_disk = fs::read_to_string(dir.path().join("pkg/model.py")).unwrap();
+        assert!(on_disk.contains("def bump(self, by):"));
+        assert!(
+            on_disk.contains("def __init__"),
+            "the rest of the file is untouched"
+        );
+        assert_eq!(change.files, ["pkg/model.py"]);
+        assert_eq!(
+            workspace
+                .node_source("pkg.model::Counter/bump")
+                .unwrap()
+                .text,
+            rewritten
+        );
+    }
+
+    #[test]
+    fn a_stale_node_is_not_replaced() {
+        let dir = project();
+        let mut workspace = Workspace::open(dir.path(), "demo", options()).unwrap();
+        let bump = workspace.node_source("pkg.model::Counter/bump").unwrap();
+        let changed = MODEL.replace("+= 1", "+= 2");
+        fs::write(dir.path().join("pkg/model.py"), &changed).unwrap();
+        workspace
+            .refresh(&[dir.path().join("pkg/model.py")])
+            .unwrap();
+
+        let result = workspace.replace_node("pkg.model::Counter/bump", &bump.text, "pass\n");
+
+        assert!(matches!(result, Err(WorkspaceError::Conflict(_))));
+        assert_eq!(
+            fs::read_to_string(dir.path().join("pkg/model.py")).unwrap(),
+            changed
+        );
+    }
+
+    #[test]
+    fn checks_syntax_without_changing_anything() {
+        let dir = project();
+        let workspace = Workspace::open(dir.path(), "demo", options()).unwrap();
+        let bump = workspace.node_source("pkg.model::Counter/bump").unwrap();
+        let broken = |text: &str| {
+            workspace
+                .check(
+                    "pkg/model.py",
+                    &[TextEdit {
+                        start: bump.start,
+                        end: bump.end,
+                        text: text.to_owned(),
+                    }],
+                )
+                .unwrap()
+        };
+
+        assert!(broken(&bump.text).is_empty());
+        let problems = broken("    def bump(self:\n        self.value += 1\n");
+        assert!(!problems.is_empty());
+        assert_eq!(problems[0].line, 5);
+        assert!(problems[0].snippet.contains("def bump"));
+        assert_eq!(workspace.source("pkg/model.py"), Some(MODEL));
+        assert!(
+            workspace
+                .check(
+                    "pkg/model.py",
+                    &[TextEdit {
+                        start: 0,
+                        end: 9999,
+                        text: String::new()
+                    }]
+                )
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn line_ranges_include_the_newline_and_stop_at_the_end() {
+        assert_eq!(line_range("a\nbb\nccc", 2, 2), (2, 5));
+        assert_eq!(line_range("a\nbb\nccc", 3, 3), (5, 8));
+        assert_eq!(line_range("a\nbb\nccc", 1, 3), (0, 8));
+        assert_eq!(line_range("a\n", 5, 6), (2, 2));
     }
 
     #[test]

@@ -299,6 +299,7 @@ export class SceneService {
         '(': () => this.layout.toggleSidePanel('catalog'),
         é: () => this.layout.toggleSidePanel('pipeline'),
         '"': () => this.layout.toggleSidePanel('display'),
+        "'": () => this.layout.toggleSidePanel('editor'),
         pagedown: () => this.cycleTab(1),
         pageup: () => this.cycleTab(-1),
       })

@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { LayoutService, type SidePanel } from '../../services/layout.service';
 import { CatalogPanel } from '../catalog/catalog-panel';
 import { DisplayPanel } from '../display/display-panel';
+import { EditorPanel } from '../editor/editor-panel';
 import { PipelinePanel } from '../pipeline/pipeline-panel';
 
 interface Step {
@@ -10,11 +11,11 @@ interface Step {
   label: string;
 }
 
-/** The workflow in three stages: pick a graph, transform it, choose how it is drawn. */
+/** The workflow in four stages: pick a graph, transform it, choose how it is drawn, edit its code. */
 @Component({
   selector: 'cv-workflow-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CatalogPanel, DisplayPanel, PipelinePanel],
+  imports: [CatalogPanel, DisplayPanel, EditorPanel, PipelinePanel],
   template: `
     <nav class="steps">
       @for (step of steps; track step.id; let index = $index) {
@@ -33,6 +34,9 @@ interface Step {
       @case ('display') {
         <cv-display-panel />
       }
+      @case ('editor') {
+        <cv-editor-panel />
+      }
     }
   `,
 })
@@ -42,5 +46,6 @@ export class WorkflowPanel {
     { id: 'catalog', label: 'Catalogue' },
     { id: 'pipeline', label: 'Pipeline' },
     { id: 'display', label: 'Display' },
+    { id: 'editor', label: 'Editor' },
   ];
 }

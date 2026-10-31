@@ -57,6 +57,8 @@ just api                   # http://127.0.0.1:4201 (--port, --host, --data <fold
 | `GET` | `/api/live/{name}/source/<path>` | text of a file as the server has it |
 | `GET` | `/api/live/{name}/cst/<path>?depth=` | the concrete syntax tree of a file, kept up to date (default depth 64, max 256) |
 | `PATCH` | `/api/live/{name}/files/<path>` | edits `{changes: [{start, end, text}]}` (UTF-8 byte offsets), applied in memory and on disk |
+| `GET` `PUT` | `/api/live/{name}/node?id=<node id>` | the lines of a node (the whole file for a module): text, byte range, file; `PUT {original, text}` replaces them, `409` if they no longer read `original` |
+| `POST` | `/api/live/{name}/check` | syntax problems a file would have with `{path, changes}` applied, nothing written |
 | `PUT` `POST` | `/api/live/{name}/files/<path>` | replaces the text of a file / creates a file `{text}` |
 | `GET` | `/api/ws` | WebSocket, see below |
 | `GET` | `/api/browse?path=`, `/api/places` | sub-folders of an absolute folder and the places to start from (the viewer's file explorer) |

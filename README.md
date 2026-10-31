@@ -31,7 +31,7 @@ just fmt                    # format the Rust sources
 just editor                 # run the code editor (experimental)
 ```
 
-The viewer follows a three-stage workflow, in the side panel (or keys `(`, `é`, `"`):
+The viewer follows a four-stage workflow, in the side panel (or keys `(`, `é`, `"`, `'`):
 
 1. **Catalogue** (📚): the graphs listed by the REST server of `code-parser` (`just api`, also started by `just viz`;
    127.0.0.1:4201, local only, see `apps/code-parser/README.md`); the viewer never reads the files itself. Click a
@@ -71,6 +71,12 @@ The viewer follows a three-stage workflow, in the side panel (or keys `(`, `é`,
 
 Changing a setting redraws only what it affects: link styles, colours, sizes, the node meshes (text, visibility)
 or the simulation, once per batch of changes. Links are coloured by kind. A new graph starts with the filters of its first view and a depth collapse of 4.
+
+4. **Editor** (✏️): click a node of the graph (a file, a class, a function...) to read its code in a text editor
+   (CodeMirror: highlighting, line numbers of the file, undo). **Check** has the server's parser look for syntax
+   problems, which are underlined; **Apply** (or `Ctrl+Enter`) writes the code in place of the node in the file, after
+   asking to apply again if problems remain. The write is refused when the code changed meanwhile (edited elsewhere
+   or on disk): the panel then offers to reload it. The graph updates by itself once the file is written.
 
 ### Regrouping data (data-oriented design)
 

@@ -17,7 +17,9 @@ use super::catalog::{self, CatalogEntry, CatalogError};
 use super::jobs::{Job, Jobs, ParseRequest, StartError};
 use super::live::{Live, LiveError, LiveProject};
 use super::ws;
-use crate::incremental::{Change, CstNode, FileInfo, TextEdit, WorkspaceError};
+use crate::incremental::{
+    Change, CstNode, Diagnostic, FileInfo, NodeSource, TextEdit, WorkspaceError,
+};
 
 pub(super) struct Shared {
     pub(super) live: Live,
@@ -95,6 +97,11 @@ pub fn router(settings: Settings) -> Router {
         .route("/api/live/{name}/graph", get(live_graph))
         .route("/api/live/{name}/source/{*path}", get(live_source))
         .route("/api/live/{name}/cst/{*path}", get(live_cst))
+        .route(
+            "/api/live/{name}/node",
+            get(live_node).put(live_replace_node),
+        )
+        .route("/api/live/{name}/check", post(live_check))
         .route(
             "/api/live/{name}/files/{*path}",
             patch(live_edit).put(live_replace).post(live_create),
@@ -178,6 +185,8 @@ async fn index() -> Json<Value> {
             "GET /api/live/{name}/source/{path}",
             "GET /api/live/{name}/cst/{path}?depth=",
             "PATCH|PUT|POST /api/live/{name}/files/{path}",
+            "GET|PUT /api/live/{name}/node?id=",
+            "POST /api/live/{name}/check",
             "GET /api/browse?path=",
             "GET /api/places",
             "POST /api/parse",
@@ -269,7 +278,10 @@ impl From<LiveError> for ApiError {
 impl From<&WorkspaceError> for ApiError {
     fn from(error: &WorkspaceError) -> Self {
         let status = match error {
-            WorkspaceError::UnknownFile(_) => StatusCode::NOT_FOUND,
+            WorkspaceError::UnknownFile(_) | WorkspaceError::NotEditable(_) => {
+                StatusCode::NOT_FOUND
+            }
+            WorkspaceError::Conflict(_) => StatusCode::CONFLICT,
             WorkspaceError::InvalidEdit(_) | WorkspaceError::NotADirectory(_) => {
                 StatusCode::BAD_REQUEST
             }
@@ -343,6 +355,72 @@ async fn live_cst(
         .await;
     tree.map(Json)
         .ok_or_else(|| ApiError::from(WorkspaceError::UnknownFile(path)))
+}
+
+#[derive(Debug, Deserialize)]
+struct NodeQuery {
+    id: String,
+}
+
+/// The lines of a node (the whole file for a module), as text and as the byte range they cover.
+async fn live_node(
+    State(state): State<AppState>,
+    UrlPath(name): UrlPath<String>,
+    Query(query): Query<NodeQuery>,
+) -> ApiResult<Json<NodeSource>> {
+    let project = live_project(&state, &name).await?;
+    let source = project
+        .read(move |workspace| workspace.node_source(&query.id))
+        .await?;
+    Ok(Json(source))
+}
+
+#[derive(Debug, Deserialize)]
+struct NodeBody {
+    /// What the caller read: the replacement is refused if the node reads otherwise now.
+    original: String,
+    text: String,
+}
+
+async fn live_replace_node(
+    State(state): State<AppState>,
+    UrlPath(name): UrlPath<String>,
+    Query(query): Query<NodeQuery>,
+    Json(body): Json<NodeBody>,
+) -> ApiResult<Json<Value>> {
+    let project = live_project(&state, &name).await?;
+    let id = query.id;
+    let target = id.clone();
+    let change = state
+        .live
+        .mutate(&project, move |workspace| {
+            workspace.replace_node(&target, &body.original, &body.text)
+        })
+        .await?;
+    // the lines the node covers have moved: hand the caller the new ones
+    let source = project
+        .read(move |workspace| workspace.node_source(&id).ok())
+        .await;
+    Ok(Json(json!({ "change": change, "node": source })))
+}
+
+#[derive(Debug, Deserialize)]
+struct CheckBody {
+    path: String,
+    changes: Vec<TextEdit>,
+}
+
+/// Syntax problems a file would have with the edits applied; nothing is written.
+async fn live_check(
+    State(state): State<AppState>,
+    UrlPath(name): UrlPath<String>,
+    Json(body): Json<CheckBody>,
+) -> ApiResult<Json<Vec<Diagnostic>>> {
+    let project = live_project(&state, &name).await?;
+    let diagnostics = project
+        .read(move |workspace| workspace.check(&body.path, &body.changes))
+        .await?;
+    Ok(Json(diagnostics))
 }
 
 #[derive(Debug, Deserialize)]
@@ -748,6 +826,59 @@ mod tests {
         assert_eq!(graph["revision"], 1);
         let on_disk = fs::read_to_string(space.root.join("sources/app.py")).unwrap();
         assert!(on_disk.starts_with("# hi\n"));
+    }
+
+    #[tokio::test]
+    async fn edits_a_node_after_checking_it() {
+        let space = workspace();
+        parse_sources(&space).await;
+        let (_, node) = call(
+            &space.app,
+            Method::GET,
+            "/api/live/sources/node?id=app::run",
+            None,
+        )
+        .await;
+        let original = node["text"].as_str().unwrap().to_owned();
+        assert_eq!(node["path"], "app.py");
+
+        let broken = call(
+            &space.app,
+            Method::POST,
+            "/api/live/sources/check",
+            Some(json!({ "path": "app.py", "changes": [{ "start": node["start"], "end": node["end"], "text": "def run(:\n" }] })),
+        )
+        .await;
+        let applied = call(
+            &space.app,
+            Method::PUT,
+            "/api/live/sources/node?id=app::run",
+            Some(json!({ "original": original, "text": "def run():\n    return 2\n" })),
+        )
+        .await;
+        let stale = call(
+            &space.app,
+            Method::PUT,
+            "/api/live/sources/node?id=app::run",
+            Some(json!({ "original": original, "text": "pass\n" })),
+        )
+        .await;
+        let folder = call(
+            &space.app,
+            Method::GET,
+            "/api/live/sources/node?id=nothing",
+            None,
+        )
+        .await;
+
+        assert_eq!(broken.0, StatusCode::OK);
+        assert!(!broken.1.as_array().unwrap().is_empty());
+        assert_eq!(applied.0, StatusCode::OK);
+        assert_eq!(applied.1["node"]["text"], "def run():\n    return 2\n");
+        assert_eq!(stale.0, StatusCode::CONFLICT);
+        assert_eq!(folder.0, StatusCode::NOT_FOUND);
+        let on_disk = fs::read_to_string(space.root.join("sources/app.py")).unwrap();
+        assert_eq!(on_disk, "def run():\n    return 2\n");
     }
 
     #[tokio::test]
