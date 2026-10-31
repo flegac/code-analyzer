@@ -1,6 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 
 import { clusterForce } from '../core/forces/cluster-force';
+import { renderTier } from '../core/render/render-tier';
 import { Fixers, sphericalConstraint } from '../core/forces/spherical-constraint-force';
 import { type SphereSystem, buildSystems, countProjects, systemLookup } from '../core/projects/sphere-systems';
 import type { GraphLink } from '../core/graph/graph.model';
@@ -10,7 +11,6 @@ import { ClusterService } from './cluster.service';
 import { GraphService } from './graph.service';
 import { VisualService } from './visual.service';
 
-const COOLDOWN_TICKS = 500;
 /** Room between the spheres of two sub-projects, in node radii. */
 const PROJECT_GAP = 12;
 const ATTRACTION_CURVE_POWER = 4;
@@ -34,6 +34,10 @@ export class PhysicsService {
 
   patch(patch: DeepPartial<PhysicsConfig> | null | undefined): void {
     this.config.update((config) => deepMerge(config, patch));
+  }
+
+  private tier() {
+    return renderTier(this.graphs.nodes().length, this.graphs.links().length);
   }
 
   /** True once the simulation has cooled down; it is not the user's choice, so it leaves `config` alone. */
@@ -74,7 +78,7 @@ export class PhysicsService {
 
     for (const node of this.graphs.nodes()) node.fz = config.constraints.planar ? 0 : undefined;
 
-    graph.cooldownTicks(simulating ? COOLDOWN_TICKS : 0);
+    graph.cooldownTicks(simulating ? this.tier().cooldownTicks : 0);
     if (simulating) graph.d3ReheatSimulation();
   }
 
@@ -101,7 +105,7 @@ export class PhysicsService {
       return share * attraction;
     });
 
-    forces.d3Force('cluster', clusterForce(() => this.clusters.collapseStrategy()));
+    forces.d3Force('cluster', this.tier().clusterForce ? clusterForce(() => this.clusters.collapseStrategy()) : null);
 
     if (config.constraints.spherical) {
       const nodes = this.graphs.nodes();

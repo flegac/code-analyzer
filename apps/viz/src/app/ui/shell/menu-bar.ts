@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, ElementRef, HostListener, computed, inject, signal, viewChild } from '@angular/core';
 
+import { DETAIL_PRESETS } from '../../core/pipeline/detail';
 import { CameraService } from '../../services/camera.service';
 import { DisplayProfileService } from '../../services/display-profile.service';
 import { ACTIVITIES, LayoutService } from '../../services/layout.service';
 import { LayoutCatalogService } from '../../services/layout-catalog.service';
+import { PipelineService } from '../../services/pipeline.service';
 import { SceneService } from '../../services/scene.service';
 import { TabsService } from '../../services/tabs.service';
 
@@ -63,6 +65,7 @@ export class MenuBar {
   private readonly camera = inject(CameraService);
   private readonly layouts = inject(LayoutCatalogService);
   private readonly profiles = inject(DisplayProfileService);
+  private readonly pipeline = inject(PipelineService);
 
   private readonly folder = viewChild.required<ElementRef<HTMLInputElement>>('folder');
 
@@ -139,6 +142,13 @@ export class MenuBar {
         { label: 'Statistics', checked: this.layout.statsVisible(), run: () => this.layout.toggleStats() },
         { label: 'Navigation', checked: this.layout.navigationVisible(), run: () => this.layout.toggleNavigation() },
         { label: 'Renderer', checked: this.layout.debugVisible(), run: () => this.layout.toggleDebug() },
+        SEPARATOR,
+        ...DETAIL_PRESETS.map((preset): MenuItem => ({
+          label: `Detail: ${preset.label}`,
+          hint: preset.budget > 0 ? `${preset.budget} nodes` : 'no limit',
+          checked: this.pipeline.detail() === preset.budget,
+          run: () => this.pipeline.setDetail(preset),
+        })),
         SEPARATOR,
         { label: 'Fit to the screen', hint: 'Space', run: () => this.camera.zoomToFit() },
         { label: 'Reset the render', run: () => this.scene.resetRender() },

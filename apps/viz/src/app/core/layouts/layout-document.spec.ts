@@ -31,6 +31,22 @@ describe('applyLayout', () => {
     expect(applied.blocks.map((block) => block.type)).toEqual(['with-attribute']);
   });
 
+  it('keeps the current level of detail, whatever filters the layout brings', () => {
+    const detail = createBlock('auto-detail', { budget: 300 });
+    const kept = applyLayout({ name: 'x', blocks: [{ type: 'node-kinds' }] }, [createBlock('min-degree'), detail]);
+    expect(kept.blocks.map((block) => block.type)).toEqual(['node-kinds', 'min-degree', 'auto-detail']);
+
+    const replaced = applyLayout({ name: 'x', blocks: [{ type: 'with-attribute', params: { attribute: 'hub' } }] }, [detail]);
+    expect(replaced.blocks.map((block) => block.type)).toEqual(['with-attribute', 'auto-detail']);
+    expect(replaced.blocks[1].params['budget']).toBe(300);
+  });
+
+  it('takes the level of detail of the layout when it has one', () => {
+    const applied = applyLayout({ name: 'x', blocks: [{ type: 'auto-detail', params: { budget: 50 } }] }, [createBlock('auto-detail', { budget: 300 })]);
+    expect(applied.blocks).toHaveLength(1);
+    expect(applied.blocks[0].params['budget']).toBe(50);
+  });
+
   it('honours disabled blocks', () => {
     const applied = applyLayout({ name: 'x', blocks: [{ type: 'node-kinds', enabled: false }] }, []);
     expect(applied.blocks[0].enabled).toBe(false);

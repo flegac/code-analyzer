@@ -6,6 +6,8 @@ import type { GraphModel } from '../core/graph/graph.model';
 import type { NodeKind } from '../core/graph/code-graph';
 import { groupColors } from '../core/cluster/group-colors';
 import { colorsByValue } from '../core/render/attribute-colors';
+import { labelPriority, labelled } from '../core/render/label-priority';
+import { renderTier } from '../core/render/render-tier';
 import { styleOf } from '../core/render/node-style';
 import { ClosenessCentrality } from '../core/metrics/closeness-centrality';
 import { CycleCounter } from '../core/metrics/cycle-counter';
@@ -31,6 +33,22 @@ export class NodeAttributesService {
     if (!relation) return;
     const metrics = this.createMetrics(relation);
     for (const node of this.graphs.nodes()) node.write(metrics.name, metrics.valueOf(node));
+  }
+
+  /** In a big graph only the nodes that deserve it get a label: a text sprite for each of thousands would weigh the scene down. */
+  updateLabelBudget(): void {
+    const nodes = this.graphs.nodes();
+    const { labelBudget } = renderTier(nodes.length, this.graphs.links().length);
+    const candidates = nodes.map((node) => ({
+      node,
+      priority: labelPriority(
+        node.read<NodeKind>('kind') ?? 'symbol',
+        node.readList('relation.in').length + node.readList('relation.out').length,
+        node.id.split(/[.:/]+/).length,
+      ),
+    }));
+    const allowed = labelled(candidates, labelBudget);
+    for (const candidate of candidates) candidate.node.write('labelled', allowed.has(candidate));
   }
 
   updateGroup(): void {

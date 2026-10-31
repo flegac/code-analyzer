@@ -2,10 +2,12 @@ import type { CodeGraph } from '../graph/code-graph';
 import { CLUSTER_BLOCKS } from './blocks/clustering';
 import { TRANSFORM_BLOCKS } from './blocks/dop';
 import { FILTER_BLOCKS } from './blocks/filters';
+import { DETAIL_BLOCKS } from './blocks/detail';
+import { DEFAULT_DETAIL, DENSE_LINKS, DENSE_LINKS_PER_NODE } from './detail';
 import { USAGE_BLOCKS } from './blocks/usage';
 import { type Block, type BlockDefinition, type BlockGroup, type BlockStage, type Params, stageOfGroup } from './block';
 
-export const BLOCK_DEFINITIONS: readonly BlockDefinition[] = [...FILTER_BLOCKS, ...USAGE_BLOCKS, ...CLUSTER_BLOCKS, ...TRANSFORM_BLOCKS];
+export const BLOCK_DEFINITIONS: readonly BlockDefinition[] = [...FILTER_BLOCKS, ...DETAIL_BLOCKS, ...USAGE_BLOCKS, ...CLUSTER_BLOCKS, ...TRANSFORM_BLOCKS];
 
 export const GROUP_LABELS: Readonly<Record<BlockGroup, string>> = {
   relations: 'Relations',
@@ -47,7 +49,7 @@ export function groupedDefinitions(stage?: BlockStage): { group: BlockGroup; lab
 
 /**
  * The pipeline a freshly opened graph starts with: the filter rules of the project, the kinds of
- * its first view, and the depth collapse the viewer always applied.
+ * its first view, and the level of detail that keeps a big graph workable.
  */
 export function seedBlocks(graph: CodeGraph, rules: { selected?: string[]; excluded?: string[]; groups?: Record<string, string[]> } = {}): Block[] {
   const blocks: Block[] = [];
@@ -57,7 +59,8 @@ export function seedBlocks(graph: CodeGraph, rules: { selected?: string[]; exclu
     );
   }
   blocks.push(...viewBlocks(graph.views?.[0]));
-  blocks.push(createBlock('collapse-depth', { depth: 4 }));
+  blocks.push(createBlock('auto-detail', { budget: DEFAULT_DETAIL }));
+  if (graph.edges.length > DENSE_LINKS) blocks.push(createBlock('strongest-links', { perNode: DENSE_LINKS_PER_NODE }));
   return blocks;
 }
 

@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import * as THREE from 'three';
 
 import type { NodeKind } from '../core/graph/code-graph';
+import { labelPriority } from '../core/render/label-priority';
 import type { GraphNode } from '../core/graph/graph-node';
 import { AreaLabelLayer } from '../core/render/area-labels';
 import { DEFAULT_LAYOUT_OPTIONS, type LabelCandidate, layoutLabels } from '../core/render/label-layout';
@@ -16,20 +17,6 @@ const MIN_READABLE_PX = 7;
 const AREA_LABEL_FACTOR = 1.4;
 /** Offscreen margin kept, so labels do not pop in at the border. */
 const SCREEN_MARGIN = 1.05;
-
-const KIND_RANK: Record<NodeKind, number> = {
-  package: 6,
-  module: 5,
-  class: 4,
-  interface: 4,
-  enum: 4,
-  function: 3,
-  method: 2.5,
-  constant: 1.5,
-  field: 1.5,
-  variable: 1.5,
-  symbol: 0.5,
-};
 
 /**
  * Picks the labels worth drawing in the current view. Containers and well connected nodes keep
@@ -160,7 +147,7 @@ function candidateOf(
   return {
     ...screen,
     id: node.id,
-    priority: (KIND_RANK[kind] ?? 0) * 1000 + Math.min(degree, 300) * 2 - depth,
+    priority: labelPriority(kind, degree, depth),
     path: node.id.split('::')[0],
     name: node.id.split(/::|\//).pop() ?? node.id,
     world: { x: node.x, y: node.y, z: node.z },

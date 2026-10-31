@@ -43,6 +43,7 @@ export interface AppliedLayout {
 }
 
 const isFilter = (block: Block) => stageOfBlock(block.type) === 'filter';
+const isDetail = (block: Block) => block.type === 'auto-detail';
 
 /**
  * Turns a layout into the state of the view. A layout without filters keeps the current ones, so that
@@ -50,7 +51,10 @@ const isFilter = (block: Block) => stageOfBlock(block.type) === 'filter';
  */
 export function applyLayout(layout: LayoutDocument, current: readonly Block[]): AppliedLayout {
   const own = (layout.blocks ?? []).map(({ type, params, enabled }): Block => ({ ...createBlock(type, params), enabled: enabled ?? true }));
-  const filters = own.some(isFilter) ? own.filter(isFilter) : current.filter(isFilter);
+  const chosen = own.some(isFilter) ? own.filter(isFilter) : current.filter(isFilter);
+  // how much to show depends on the graph rather than on the way to read it: a layout without one keeps the current
+  const detail = own.find(isDetail) ?? current.find(isDetail);
+  const filters = [...chosen.filter((block) => !isDetail(block)), ...(detail ? [detail] : [])];
   return {
     blocks: [...own.filter((block) => !isFilter(block)), ...filters],
     libraries: { ...DEFAULT_LIBRARIES, ...layout.libraries },

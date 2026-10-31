@@ -5,6 +5,7 @@ import type { Project } from '../core/graph/project';
 import type { Block, BlockStage, Params, PipelineResult } from '../core/pipeline/block';
 import { DEFAULT_LIBRARIES, type LibraryOptions, withLibraries } from '../core/pipeline/libraries';
 import { moveWithin, runPipeline } from '../core/pipeline/pipeline';
+import type { DetailPreset } from '../core/pipeline/detail';
 import { createBlock, seedBlocks, stageOfBlock, viewBlocks } from '../core/pipeline/registry';
 import { ProjectService } from './project.service';
 
@@ -28,6 +29,28 @@ export class PipelineService {
     const result = this.result();
     return project && result ? project.derive(result.graph) : null;
   });
+
+  /** The most nodes shown, from the level-of-detail block; null when there is none. */
+  readonly detail = computed(() => {
+    const block = this.blocks().find((candidate) => candidate.type === 'auto-detail' && candidate.enabled);
+    return block ? Number(block.params['budget'] ?? 0) : null;
+  });
+
+  /** Shows what the preset says: at most so many nodes and so many links per node, with blocks added when missing. */
+  setDetail({ budget, linksPerNode }: DetailPreset): void {
+    this.setBlock('auto-detail', { budget }, true);
+    this.setBlock('strongest-links', linksPerNode > 0 ? { perNode: linksPerNode } : {}, linksPerNode > 0);
+  }
+
+  /** Updates the first block of the type, adds one when wanted and missing, switches it off when not wanted. */
+  private setBlock(type: string, params: Params, wanted: boolean): void {
+    const existing = this.blocks().find((block) => block.type === type);
+    if (!existing) {
+      if (wanted) this.add(type, params);
+      return;
+    }
+    this.blocks.update((blocks) => blocks.map((block) => (block === existing ? { ...block, enabled: wanted, params: { ...block.params, ...params } } : block)));
+  }
 
   /** The pipeline a project starts with. */
   reset(project: Project): void {

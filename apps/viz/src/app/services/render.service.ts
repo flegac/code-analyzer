@@ -9,6 +9,7 @@ import type { PhysicsConfig, VisualConfig } from '../core/visual-config';
 import { CameraService } from './camera.service';
 import { ClusterService } from './cluster.service';
 import { GraphService } from './graph.service';
+import { renderTier } from '../core/render/render-tier';
 import { LabelService } from './label.service';
 import { NodeAttributesService } from './node-attributes.service';
 import { PhysicsService } from './physics.service';
@@ -129,6 +130,7 @@ export class RenderService {
     if (steps.has('sizes')) this.attributes.updateRadius();
 
     if (steps.has('meshes')) {
+      this.attributes.updateLabelBudget();
       this.rebuildMeshes();
     } else {
       for (const node of this.graphs.nodes()) {
@@ -149,12 +151,16 @@ export class RenderService {
     );
   }
 
+  private tier() {
+    return renderTier(this.graphs.nodes().length, this.graphs.links().length);
+  }
+
   private styleGraph(): void {
     const { links } = this.visual.config();
     this.graphs.graph
       .nodeLabel((node) => this.visual.nodeTooltip(asNode(node)))
       .linkCurvature(0)
-      .linkDirectionalParticles(links.particles)
+      .linkDirectionalParticles(this.tier().particles ? links.particles : 0)
       .linkDirectionalParticleWidth(links.particleWidthMultiplier * links.width)
       .linkDirectionalParticleSpeed(0.01)
       .linkWidth((link) => this.visual.linkWidth(asLink(link)))

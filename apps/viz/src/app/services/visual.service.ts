@@ -31,7 +31,7 @@ export class VisualService {
 
   visibleText(node: GraphNode): boolean {
     const { isVisible, showModule, showClass } = this.config().text;
-    if (!isVisible) return false;
+    if (!isVisible || node.read('labelled') === false) return false;
     return this.isFileLevel(node) ? showModule : showClass;
   }
 

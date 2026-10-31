@@ -1,0 +1,76 @@
+import type { CodeNode } from '../../graph/code-graph';
+import { type BlockDefinition, type BlockOutput, numberParam } from '../block';
+import { DEFAULT_DETAIL, DETAIL_PRESETS } from '../detail';
+import { detailCut } from '../detail-cut';
+import { keepEdges, mergeNodes } from '../graph-ops';
+
+const autoDetail: BlockDefinition = {
+  type: 'auto-detail',
+  label: 'Level of detail',
+  group: 'filter',
+  description:
+    'Keeps at most N nodes: it opens the folders level by level, the biggest first, and what stays closed stands for ' +
+    'everything below it (see `members`). Whatever the size of the graph, it stays workable. 0: no limit.',
+  defaults: { budget: DEFAULT_DETAIL },
+  fields: [
+    {
+      key: 'budget',
+      label: 'Most nodes shown (0: no limit)',
+      kind: 'number',
+      min: 0,
+      max: 50000,
+      step: 100,
+    },
+  ],
+  apply: (graph, params): BlockOutput => {
+    const budget = numberParam(params, 'budget', DEFAULT_DETAIL);
+    const cut = detailCut(graph.nodes.map((node) => node.id), budget);
+    if (cut.members.size === 0) return { graph, info: budget > 0 ? 'everything fits' : 'no limit' };
+
+    const merged = mergeNodes(
+      graph,
+      (node) => cut.coverOf.get(node.id) ?? node.id,
+      (id): CodeNode => ({ id, kind: 'package', name: id.split('.').pop() ?? id, parent: null }),
+    );
+    const nodes = merged.nodes.map((node) => {
+      const members = cut.members.get(node.id);
+      return members === undefined ? node : { ...node, attrs: { ...node.attrs, members, collapsed: true } };
+    });
+    return { graph: { ...merged, nodes }, info: `${nodes.length} of ${graph.nodes.length} nodes` };
+  },
+};
+
+const strongestLinks: BlockDefinition = {
+  type: 'strongest-links',
+  label: 'Strongest links',
+  group: 'filter',
+  description:
+    'Keeps, for each node, its N strongest links (the most used) in and out, and drops the others. A dense graph becomes ' +
+    'readable; the folders and files stay as they are.',
+  defaults: { perNode: 10 },
+  fields: [{ key: 'perNode', label: 'Links kept per node', kind: 'number', min: 1, max: 200, step: 1 }],
+  apply: (graph, params): BlockOutput => {
+    const perNode = Math.max(1, numberParam(params, 'perNode', 10));
+    const usage = graph.edges.filter((edge) => edge.kind !== 'contains');
+    const strongest = new Set<(typeof usage)[number]>();
+    for (const side of ['source', 'target'] as const) {
+      const byNode = new Map<string, typeof usage>();
+      for (const edge of usage) {
+        const list = byNode.get(edge[side]);
+        if (list) list.push(edge);
+        else byNode.set(edge[side], [edge]);
+      }
+      for (const edges of byNode.values()) {
+        if (edges.length <= perNode) edges.forEach((edge) => strongest.add(edge));
+        else [...edges].sort((a, b) => (b.count ?? 1) - (a.count ?? 1)).slice(0, perNode).forEach((edge) => strongest.add(edge));
+      }
+    }
+    const result = keepEdges(graph, (edge) => edge.kind === 'contains' || strongest.has(edge));
+    return { graph: result, info: `${result.edges.length} of ${graph.edges.length} links` };
+  },
+};
+
+export const DETAIL_BLOCKS: readonly BlockDefinition[] = [autoDetail, strongestLinks];
+
+/** The preset closest to a budget, for showing which one is active. */
+export const presetOf = (budget: number | null) => DETAIL_PRESETS.find((preset) => preset.budget === budget) ?? null;

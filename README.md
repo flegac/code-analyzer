@@ -99,6 +99,15 @@ with the table of the nodes (`&`) and the renderer at the bottom:
 3. **Filter** (`"`): which nodes and links to keep among those of the active relations: select by name (`a.b.*`,
    `*.c`, `@group`), minimum degree, minimum link weight, neighbourhood of a node, collapse by
    depth. Nodes can still be unticked by hand ("Pick nodes by hand"). Loading a layout keeps the filters you set.
+   **Level of detail** keeps a graph of any size workable: *Overview* (about 200 nodes and the 6 strongest links of
+   each), *Balanced* (1500, the default), *Detailed* (5000, the weakest links dropped) or *Everything* (also in the
+   *View* menu). The graph is cut like a tree: the top level first, then the folders are opened level by level,
+   the biggest first, as long as the nodes fit; what stays closed stands for everything below it (it is drawn as
+   one node, with the number of `members` as an attribute to size it by). A graph that fits is shown whole, and
+   one with hundreds of thousands of nodes is cut in about a second. The *strongest links* filter keeps, for
+   each node, only its N most used links. For the drawing itself a big graph is made lighter: past a few
+   thousand nodes and links only the nodes that deserve a label get one, the cluster force and the moving dots
+   on the links are switched off, and the simulation stops earlier.
 4. **Display** (`'`): the catalogue of display profiles. A profile is a look of the graph (colours, shapes, sizes,
    labels, links) kept as a yaml file by the server in `data/display-profiles` (option `--profiles`), like the
    layouts. Click one to set the look to it (or use the *Display* menu). *Save the current look* stores it under a name. The folder starts with
@@ -135,7 +144,7 @@ with the table of the nodes (`&`) and the renderer at the bottom:
 
 Changing a setting redraws only what it affects: link styles, colours, sizes, the node meshes (text, visibility)
 or the simulation, once per batch of changes. Links are coloured by kind. A new graph starts with the filters of its
-first view and a depth collapse of 4.
+first view and the *Balanced* level of detail.
 
 ### Regrouping data (data-oriented design)
 

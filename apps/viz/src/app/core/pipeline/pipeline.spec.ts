@@ -216,13 +216,13 @@ describe('seedBlocks', () => {
 
     const blocks = seedBlocks(graph, { excluded: ['x.*'] });
 
-    expect(blocks.map((b) => b.type)).toEqual(['select-nodes', 'node-kinds', 'edge-kinds', 'collapse-depth']);
+    expect(blocks.map((b) => b.type)).toEqual(['select-nodes', 'node-kinds', 'edge-kinds', 'auto-detail']);
     expect(viewBlocks(undefined)).toEqual([]);
     expect(viewBlocks({ nodeKinds: ['module'], edgeKinds: [] }).map((b) => b.type)).toEqual(['node-kinds', 'edge-kinds']);
   });
 
   it('only collapses graphs without a view', () => {
-    expect(seedBlocks(shapes()).map((b) => b.type)).toEqual(['collapse-depth']);
+    expect(seedBlocks(shapes()).map((b) => b.type)).toEqual(['auto-detail']);
   });
 });
 
