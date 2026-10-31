@@ -8,7 +8,6 @@ import { startBillboardOrientation } from '../core/render/billboard';
 import { CameraService } from './camera.service';
 import { CatalogService } from './catalog.service';
 import { ClusterService } from './cluster.service';
-import { DataSourceService } from './data-source.service';
 import { FilterService } from './filter.service';
 import { GraphService } from './graph.service';
 import { KeyboardService } from './keyboard.service';
@@ -38,7 +37,6 @@ export class SceneService {
   private readonly tabs = inject(TabsService);
   private readonly pipeline = inject(PipelineService);
   private readonly catalog = inject(CatalogService);
-  private readonly source = inject(DataSourceService);
   private readonly document = inject(DOCUMENT);
 
   /** Positions to restore on the next rebuild, after switching back to a tab. */
@@ -90,9 +88,8 @@ export class SceneService {
 
   async openDefault(): Promise<void> {
     try {
-      await this.source.detect();
-      void this.catalog.refresh();
-      await this.openProject(await this.projects.defaultName());
+      await this.catalog.refresh();
+      await this.openProject(this.projects.defaultName());
     } catch (error) {
       this.fail(error);
     }

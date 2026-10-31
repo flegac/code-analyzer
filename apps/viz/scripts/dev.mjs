@@ -1,12 +1,10 @@
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-import './sync-projects.mjs';
-
 const root = fileURLToPath(new URL('../../..', import.meta.url));
 const ng = fileURLToPath(new URL('../node_modules/@angular/cli/bin/ng.js', import.meta.url));
 
-// `ng serve` proxies /api to the code-parser server, which runs the parser and serves data/projects live
+// `ng serve` proxies /api to the code-parser server, the backend that parses and manages the catalogue
 const api = spawn(
   'cargo',
   ['run', '--quiet', '--release', '--features', 'server', '--bin', 'code-parser-server', '--manifest-path', 'apps/code-parser/Cargo.toml'],

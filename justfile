@@ -60,11 +60,6 @@ demo:
     just parse . --name {{ project }}
     just viz {{ project }}
 
-# List the graphs the viewer can show
-[group('workflow')]
-graphs:
-    node apps/viz/scripts/catalog.mjs {{ projects }}
-
 # ---- code-parser (Rust) ---------------------------------------------------------------------------
 
 [group('code-parser')]

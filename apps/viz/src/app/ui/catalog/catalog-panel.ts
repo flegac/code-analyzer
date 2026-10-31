@@ -1,19 +1,22 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
 import { CatalogService } from '../../services/catalog.service';
 import { SceneService } from '../../services/scene.service';
 import { TabsService } from '../../services/tabs.service';
-import { AnalyzeForm } from './analyze-form';
+import { ParseDialog } from './parse-dialog';
 
-/** Lists the graphs of `data/projects`; a click opens one in a tab. */
+/** Lists the graphs of the catalogue; a click opens one in a tab, "Parse" adds one. */
 @Component({
   selector: 'cv-catalog-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AnalyzeForm, DatePipe],
+  imports: [ParseDialog, DatePipe],
   template: `
-    <h3>Catalogue</h3>
-    <cv-analyze-form />
+    <div class="catalog-search">
+      <h3>Catalogue</h3>
+      <button type="button" class="primary" title="Parse a code base into the catalogue" (click)="parsing.set(true)">＋ Parse</button>
+    </div>
+    <cv-parse-dialog [(open)]="parsing" />
     <div class="catalog-search">
       <input
         type="search"
@@ -46,7 +49,15 @@ import { AnalyzeForm } from './analyze-form';
         }
       </button>
     } @empty {
-      <p class="muted">{{ catalog.loaded() ? 'No graph found. Run "just parse".' : 'Loading…' }}</p>
+      <p class="muted">
+        @if (!catalog.loaded()) {
+          Loading…
+        } @else if (catalog.unreachable()) {
+          The code-parser server is unreachable: start it with <code>just api</code>.
+        } @else {
+          No graph found. Use <strong>Parse</strong> to add one.
+        }
+      </p>
     }
   `,
 })
@@ -54,4 +65,5 @@ export class CatalogPanel {
   protected readonly catalog = inject(CatalogService);
   protected readonly scene = inject(SceneService);
   protected readonly tabs = inject(TabsService);
+  protected readonly parsing = signal(false);
 }

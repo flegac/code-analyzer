@@ -79,8 +79,7 @@ pub fn router(settings: Settings) -> Router {
         .route("/api/parse", axum::routing::post(parse))
         .route("/api/jobs", get(list_jobs))
         .route("/api/jobs/{id}", get(get_job))
-        .route("/api/data/catalog.json", get(data_catalog))
-        .route("/api/data/{*path}", get(data_file))
+        .route("/api/projects/{name}/files/{*path}", get(project_file))
         .layer(middleware::from_fn(local_hosts_only))
         .with_state(state)
 }
@@ -151,8 +150,7 @@ async fn index() -> Json<Value> {
             "POST /api/parse",
             "GET /api/jobs",
             "GET /api/jobs/{id}",
-            "GET /api/data/catalog.json",
-            "GET /api/data/{path}",
+            "GET /api/projects/{name}/files/{path}",
             "GET /api/health",
         ],
     }))
@@ -251,19 +249,13 @@ async fn get_job(
         .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "unknown job"))
 }
 
-async fn data_catalog(State(state): State<AppState>) -> Json<Value> {
-    let data_dir = state.data_dir.clone();
-    let projects = blocking(move || catalog::list_projects(&data_dir)).await;
-    Json(json!({ "projects": projects }))
-}
-
-/// The files of the data directory under the paths the viewer fetches them from.
-async fn data_file(
+/// A json document of the project (presets, legacy relation and features...), never outside its folder.
+async fn project_file(
     State(state): State<AppState>,
-    UrlPath(path): UrlPath<String>,
+    UrlPath((name, path)): UrlPath<(String, String)>,
 ) -> ApiResult<Response> {
-    let data_dir = state.data_dir.clone();
-    let file = blocking(move || catalog::json_file_within(&data_dir, &path)).await;
+    let directory = catalog::project_directory(&state.data_dir, &name)?;
+    let file = blocking(move || catalog::json_file_within(&directory, &path)).await;
     match file {
         Some(file) => read_document(file).await,
         None => Err(ApiError::new(StatusCode::NOT_FOUND, "not found")),
@@ -344,17 +336,15 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn lists_the_catalogue_where_the_viewer_reads_it() {
+    async fn lists_the_catalogue() {
         let space = workspace();
         write_graph(&space.root, "demo");
 
         let (status, projects) = call(&space.app, Method::GET, "/api/projects", None).await;
-        let (_, catalogue) = call(&space.app, Method::GET, "/api/data/catalog.json", None).await;
 
         assert_eq!(status, StatusCode::OK);
         assert_eq!(projects[0]["id"], "demo");
         assert_eq!(projects[0]["nodes"], 2);
-        assert_eq!(catalogue["projects"][0]["id"], "demo");
     }
 
     #[tokio::test]
@@ -401,14 +391,32 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn data_files_stay_inside_the_data_directory() {
+    async fn project_files_stay_inside_the_project() {
         let space = workspace();
         write_graph(&space.root, "demo");
-        fs::write(space.root.join("secret.json"), "{}").unwrap();
+        fs::write(space.root.join("projects/secret.json"), "{}").unwrap();
 
-        let ok = call(&space.app, Method::GET, "/api/data/demo/graph.json", None).await;
-        let escape = call(&space.app, Method::GET, "/api/data/..%2Fsecret.json", None).await;
-        let invalid = call(&space.app, Method::GET, "/api/projects/..x", None).await;
+        let ok = call(
+            &space.app,
+            Method::GET,
+            "/api/projects/demo/files/graph.json",
+            None,
+        )
+        .await;
+        let escape = call(
+            &space.app,
+            Method::GET,
+            "/api/projects/demo/files/..%2Fsecret.json",
+            None,
+        )
+        .await;
+        let invalid = call(
+            &space.app,
+            Method::GET,
+            "/api/projects/..x/files/graph.json",
+            None,
+        )
+        .await;
 
         assert_eq!(ok.0, StatusCode::OK);
         assert_eq!(escape.0, StatusCode::NOT_FOUND);

@@ -132,10 +132,10 @@ The viewer maps a v1 project to v2 when `graph.json` is absent:
 
 ## Catalogue
 
-`apps/viz/scripts/catalog.mjs` scans `data/projects/*` and writes `catalog.json`, the index the viewer's
-catalogue panel shows (`just catalog` prints it):
+The REST server (`GET /api/projects`) scans `data/projects/*` and lists one entry per project, the index the
+viewer's catalogue panel shows:
 
 ```json
-{ "projects": [ { "id": "code-analyzer", "format": "code-graph/2", "name": "code-analyzer",
-  "languages": ["python"], "nodes": 120, "edges": 340, "generatedAt": "...", "revision": "a1cbe17" } ] }
+[ { "id": "code-analyzer", "format": "code-graph/2", "name": "code-analyzer",
+  "languages": ["python"], "nodes": 120, "edges": 340, "generatedAt": "...", "revision": "a1cbe17" } ]
 ```

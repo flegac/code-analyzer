@@ -55,7 +55,7 @@ just api                   # http://127.0.0.1:4201 (--port, --host, --data <fold
 | `DELETE` | `/api/projects/{name}` | remove the project folder |
 | `POST` | `/api/parse` | start a parse job: `{root, name?, langs?, exclude?, scip?}` → `202 {id, name}` |
 | `GET` | `/api/jobs`, `/api/jobs/{id}` | job status (`running` / `done` / `failed`) and log |
-| `GET` | `/api/data/catalog.json`, `/api/data/<path>.json` | the data directory under the paths the viewer reads |
+| `GET` | `/api/projects/{name}/files/<path>.json` | other json documents of the project (presets, legacy `relation.json`, `nodes/*.json`) |
 | `GET` | `/api/health`, `/` | liveness, list of endpoints |
 
 Errors are `{"detail": message}`. One parse runs at a time (`409` otherwise); a relative `root` is resolved from the

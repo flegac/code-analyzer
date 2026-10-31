@@ -1,40 +1,25 @@
-import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 
+import { ApiService, type ParseJob, type ParseRequest } from './api.service';
 import { CatalogService } from './catalog.service';
 import { SceneService } from './scene.service';
 
-export interface AnalysisRequest {
-  root: string;
-  name: string;
-  langs: string[];
-  exclude: string[];
-}
-
-export interface AnalysisJob {
-  id: string;
-  name: string;
-  status: 'running' | 'done' | 'failed';
-  log: string;
-}
-
 const POLL_MS = 800;
 
-/** Runs the parser on a folder through the local API, then shows the graph it produced. */
+/** Runs the parser on a folder through the REST API, then shows the graph it produced. */
 @Injectable({ providedIn: 'root' })
 export class AnalysisService {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(ApiService);
   private readonly catalog = inject(CatalogService);
   private readonly scene = inject(SceneService);
 
-  readonly job = signal<AnalysisJob | null>(null);
+  readonly job = signal<ParseJob | null>(null);
   readonly busy = computed(() => this.job()?.status === 'running');
 
-  async start(request: AnalysisRequest): Promise<void> {
+  async start(request: ParseRequest): Promise<void> {
     if (this.busy()) return;
     try {
-      const { id, name } = await firstValueFrom(this.http.post<{ id: string; name: string }>('api/parse', request));
+      const { id, name } = await this.api.startParse(request);
       this.job.set({ id, name, status: 'running', log: '' });
       await this.follow(id);
     } catch (error) {
@@ -44,7 +29,7 @@ export class AnalysisService {
 
   private async follow(id: string): Promise<void> {
     for (;;) {
-      const job = await firstValueFrom(this.http.get<AnalysisJob>(`api/jobs/${id}`));
+      const job = await this.api.job(id);
       this.job.set(job);
       if (job.status !== 'running') {
         if (job.status === 'done') await this.show(job.name);
@@ -61,7 +46,7 @@ export class AnalysisService {
 }
 
 function describe(error: unknown): string {
-  const detail = (error as { error?: { detail?: string | { msg: string }[] } } | null)?.error?.detail;
-  if (Array.isArray(detail)) return detail.map(({ msg }) => msg).join('\n');
+  const detail = (error as { error?: { detail?: string } } | null)?.error?.detail;
+  if ((error as { status?: number } | null)?.status === 0) return 'The code-parser server is unreachable (just api).';
   return detail ?? (error instanceof Error ? error.message : String(error));
 }

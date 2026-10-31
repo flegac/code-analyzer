@@ -25,20 +25,21 @@ just setup                  # install every app
 just parse                  # parse this repository into data/projects/code-analyzer
 just parse ../other-repo    # parse another folder (project named after the folder)
 just parse ../repo --name my-name --lang rust,python --exclude 'tests/**'
-just viz                    # serve the viewer on http://localhost:4200
+just api                    # run the REST server alone (http://127.0.0.1:4201)
+just viz                    # serve the viewer on http://localhost:4200 (starts the server too)
 just open ../other-repo other   # parse under the name `other`, then serve the viewer on it
 just demo                   # parse this repository, then serve the viewer
 just transform              # propose a data-oriented regrouping of code-analyzer as `code-analyzer-dop`
-just graphs                 # list the graphs the viewer can show
 just check                  # lint and test every app
 ```
 
 The viewer follows a three-stage workflow, in the side panel (or keys `(`, `é`, `"`):
 
-1. **Catalogue** (📚): click a graph to open it in a tab. **＋ Analyze a code base** adds an entry: give a
-   folder (absolute, or relative to the repository), a name, the languages and globs to skip. The parser runs
-   through the REST server of `code-parser` (`just api`, also started by `just viz`; 127.0.0.1:4201, local only,
-   see `apps/code-parser/README.md`), which also manages `data/projects` so new analyses show up at once; analysing a name again replaces its graph. Tabs work like an editor's: click to switch, `×` or
+1. **Catalogue** (📚): the graphs listed by the REST server of `code-parser` (`just api`, also started by `just viz`;
+   127.0.0.1:4201, local only, see `apps/code-parser/README.md`); the viewer never reads the files itself. Click a
+   graph to open it in a tab. **＋ Parse** opens a popup: give a folder (absolute, or relative to where the server
+   runs), a name, the languages and globs to skip, then **Run**; the graph is added to the catalogue and opened
+   (parsing a name again replaces its graph). Tabs work like an editor's: click to switch, `×` or
    middle click to close, `PageUp`/`PageDown` to cycle. Each tab keeps its pipeline, layout and settings.
 2. **Pipeline** (🧪): the blocks applied, in order, to the graph of the tab. Each block can be switched off,
    moved, edited and shows the size of the graph it outputs. Start from one of the views the parser proposes

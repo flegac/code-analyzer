@@ -1,25 +1,29 @@
-import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 
-import { type Catalog, type CatalogEntry, matchesQuery } from '../core/catalog/catalog';
-import { DataSourceService } from './data-source.service';
+import { type CatalogEntry, matchesQuery } from '../core/catalog/catalog';
+import { ApiService } from './api.service';
 
-/** The graphs available to the viewer, as listed by `projects/catalog.json`. */
+/** The graphs available to the viewer, as listed by the REST API. */
 @Injectable({ providedIn: 'root' })
 export class CatalogService {
-  private readonly http = inject(HttpClient);
-  private readonly source = inject(DataSourceService);
+  private readonly api = inject(ApiService);
 
   readonly entries = signal<readonly CatalogEntry[]>([]);
   readonly query = signal('');
   readonly loaded = signal(false);
+  /** True when the server did not answer the last refresh. */
+  readonly unreachable = signal(false);
 
   readonly visible = computed(() => this.entries().filter((entry) => matchesQuery(entry, this.query())));
 
   async refresh(): Promise<void> {
-    const catalog = await firstValueFrom(this.http.get<Catalog>(this.source.url('catalog.json'))).catch(() => null);
-    this.entries.set(catalog?.projects ?? []);
+    try {
+      this.entries.set(await this.api.projects());
+      this.unreachable.set(false);
+    } catch {
+      this.entries.set([]);
+      this.unreachable.set(true);
+    }
     this.loaded.set(true);
   }
 
