@@ -159,7 +159,7 @@ export class RenderService {
       .linkDirectionalParticleSpeed(0.01)
       .linkWidth((link) => this.visual.linkWidth(asLink(link)))
       .linkColor((link) => this.visual.linkColor(asLink(link)))
-      .linkVisibility((link) => links.width > 0 && links[asLink(link).label].isVisible)
+      .linkVisibility((link) => links.width > 0 && links[asLink(link).label].isVisible && (links.crossProject.isVisible || !this.visual.isCrossProject(asLink(link))))
       .linkOpacity(links.opacity);
   }
 }

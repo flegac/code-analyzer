@@ -68,9 +68,17 @@ export class VisualService {
     return links.widthByCount ? links.width * Math.sqrt(link.count ?? 1) : links.width;
   }
 
+  /** True for a link between two different sub-projects. */
+  isCrossProject(link: GraphLink): boolean {
+    const from = this.graphs.findNode(endpointId(link.source))?.read<string>('project') ?? null;
+    const to = this.graphs.findNode(endpointId(link.target))?.read<string>('project') ?? null;
+    return from !== null && to !== null && from !== to;
+  }
+
   linkColor(link: GraphLink): string {
     const { links } = this.config();
     if (link.label === 'hierarchy') return links.hierarchy.color;
+    if (this.isCrossProject(link)) return links.crossProject.color;
     if (link.kind && EDGE_COLORS[link.kind]) return EDGE_COLORS[link.kind];
 
     const source = this.graphs.findNode(endpointId(link.source));

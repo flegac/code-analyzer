@@ -75,6 +75,10 @@ pub const PROFILE_SEEDS: &[Seed] = &[
         include_str!("../../display-profiles/by-file.yaml"),
     ),
     (
+        "by-project",
+        include_str!("../../display-profiles/by-project.yaml"),
+    ),
+    (
         "heavy-links",
         include_str!("../../display-profiles/heavy-links.yaml"),
     ),

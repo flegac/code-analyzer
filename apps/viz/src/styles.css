@@ -214,6 +214,13 @@ button.primary {
   padding: 8px;
 }
 
+.switcher {
+  top: 0.5em;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0;
+}
+
 .stats {
   top: 1em;
   right: 1em;

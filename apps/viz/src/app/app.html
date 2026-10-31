@@ -13,6 +13,9 @@
     <cv-tab-bar class="tab-strip" />
     <div class="stage">
       <cv-graph-canvas />
+      @if (subProjects.projects().length > 0) {
+        <cv-project-switcher class="overlay switcher panel" />
+      }
       @if (layout.statsVisible()) {
         <cv-stats class="overlay stats panel" />
       }

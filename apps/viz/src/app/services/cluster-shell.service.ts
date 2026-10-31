@@ -3,6 +3,7 @@ import * as THREE from 'three';
 
 import { type ClusterBounds, clusterBounds, clusterLabel, smallestHit } from '../core/cluster/cluster-bounds';
 import { groupColors } from '../core/cluster/group-colors';
+import { systemLookup } from '../core/projects/sphere-systems';
 import { ClusterShells } from '../core/render/cluster-shells';
 import { CameraService } from './camera.service';
 import { GraphService } from './graph.service';
@@ -105,7 +106,7 @@ export class ClusterShellService {
     }
 
     const nodes = this.graphs.nodes();
-    this.bounds = clusterBounds(nodes, { radii: this.physics.sphereRadii() });
+    this.bounds = clusterBounds(nodes, { spheresOf: systemLookup(this.physics.sphereSystems()) });
     shells.update(this.bounds, groupColors(nodes.map((node) => node.read('group'))), this.selected());
 
     const selected = this.bounds.find((cluster) => cluster.key === this.selected());

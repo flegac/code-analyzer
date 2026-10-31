@@ -49,6 +49,10 @@ const METRICS: readonly MetricName[] = ['centrality', 'cycles'];
       <cv-color label="Usage color" [value]="config().links.relation.color" (valueChange)="update({ links: { relation: { color: $event } } })" />
     </div>
 
+    <div class="row">
+      <cv-check label="Links between sub-projects" [checked]="config().links.crossProject.isVisible" (checkedChange)="update({ links: { crossProject: { isVisible: $event } } })" />
+      <cv-color label="Sub-project links color" [value]="config().links.crossProject.color" (valueChange)="update({ links: { crossProject: { color: $event } } })" />
+    </div>
     <cv-select label="Metrics" [options]="metrics" [value]="config().links.metrics" (valueChange)="update({ links: { metrics: $any($event ?? 'centrality') } })" />
     <cv-slider label="Particles" [max]="10" [step]="1" [value]="config().links.particles" (valueChange)="update({ links: { particles: $event } })" />
     <cv-slider label="Width" [max]="30" [step]="0.1" [value]="config().links.width" (valueChange)="update({ links: { width: $event } })" />

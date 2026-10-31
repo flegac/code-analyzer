@@ -9,6 +9,7 @@ pub mod graph;
 pub mod incremental;
 pub mod lang;
 pub mod library;
+pub mod projects;
 pub mod resolve;
 pub mod scip;
 #[cfg(feature = "server")]
@@ -118,7 +119,8 @@ pub fn analyze(root: &Path, name: &str, options: &Options) -> Result<(CodeGraph,
     let languages: BTreeSet<&str> = files.iter().map(|file| file.lang.name()).collect();
     let meta = meta_for(root, name, &languages, git_revision(root));
 
-    let graph = resolve::build_graph(&files, scip.as_ref(), meta);
+    let mut graph = resolve::build_graph(&files, scip.as_ref(), meta);
+    projects::Projects::detect(root, name, &files).assign(&mut graph);
     stats.nodes = graph.nodes.len();
     stats.edges = graph.edges.len();
     Ok((graph, stats))

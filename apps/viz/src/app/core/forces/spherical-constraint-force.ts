@@ -1,3 +1,4 @@
+import type { Point } from '../cluster/cluster-bounds';
 import type { GraphNode } from '../graph/graph-node';
 
 export type Fixer = (node: GraphNode, current: number, target: number, strength: number) => void;
@@ -32,7 +33,8 @@ function keepOnSphere(node: GraphNode, radius: number): void {
 }
 
 export interface SphericalOptions {
-  radii: number[];
+  /** The spheres a node lives on: the ones around the centre of its sub-project. */
+  systemOf: (node: GraphNode) => { center: Point; radii: readonly number[] };
   power: number;
   fixer: Fixer;
   /** The sphere (1 = innermost) a node is bound to, 0 for none. */
@@ -40,31 +42,53 @@ export interface SphericalOptions {
 }
 
 /**
- * d3 force keeping nodes on concentric spheres. A node bound to a sphere stays on it; the others are
- * shared among the spheres, the most connected nodes getting the innermost ones.
+ * d3 force keeping nodes on concentric spheres, each sub-project having its own around its own centre.
+ * A node bound to a sphere stays on it; the others are shared among the spheres of their system, the most
+ * connected nodes getting the innermost ones.
  */
-export function sphericalConstraint({ radii, power, fixer, layerOf }: SphericalOptions) {
+export function sphericalConstraint({ systemOf, power, fixer, layerOf }: SphericalOptions) {
   let nodes: GraphNode[] = [];
   let assigned: number[] = [];
+  let centers: Point[] = [];
 
   const force = (alpha: number) => {
     nodes.forEach((node, i) => {
+      const { x, y, z } = centers[i];
+      node.x -= x;
+      node.y -= y;
+      node.z -= z;
       const radius = Math.hypot(node.x, node.y, node.z);
       if (radius === 0) {
         node.x = Math.random();
         node.y = Math.random();
         node.z = Math.random();
-        return;
+      } else {
+        fixer(node, radius, assigned[i], power * alpha);
       }
-      fixer(node, radius, assigned[i], power * alpha);
+      node.x += x;
+      node.y += y;
+      node.z += z;
     });
   };
   force.initialize = (inputNodes: GraphNode[]) => {
     nodes = inputNodes;
-    assigned = assignRadii(
-      nodes.map((node) => ({ layer: layerOf(node), degree: node.readList('relation.in').length })),
-      radii,
-    );
+    assigned = new Array<number>(nodes.length).fill(0);
+    centers = nodes.map((node) => systemOf(node).center);
+
+    const members = new Map<readonly number[], number[]>();
+    nodes.forEach((node, index) => {
+      const { radii } = systemOf(node);
+      const list = members.get(radii);
+      if (list) list.push(index);
+      else members.set(radii, [index]);
+    });
+    for (const [radii, indices] of members) {
+      const radiiOfSystem = assignRadii(
+        indices.map((index) => ({ layer: layerOf(nodes[index]), degree: nodes[index].readList('relation.in').length })),
+        radii,
+      );
+      indices.forEach((index, position) => (assigned[index] = radiiOfSystem[position]));
+    }
   };
   return force;
 }

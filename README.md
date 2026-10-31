@@ -79,6 +79,16 @@ with the table of the nodes (`&`) and the renderer at the bottom:
      kept on, or leave it free to be shared among the spheres by connectivity. **By role** puts the data inside, the
      operations around it and the containers outside; the *Data oriented* layout does it with two spheres. The
      spheres themselves can be drawn (blue inside, orange outside) to see which one each node sits on.
+     **Sub-projects**: a repository often holds several projects (here a Rust crate and an Angular app). The parser
+     recognises them by their manifests (`Cargo.toml`, `package.json`, `pyproject.toml`, `setup.py`, `go.mod`) and
+     marks every node with its `project` (parse again to get it). With the spherical constraint each sub-project
+     then gets concentric spheres of its own, sized by its nodes, side by side on a ring (what belongs to none
+     sits in the middle) and named over their spheres; untick "Spheres of their own for each sub-project" to put
+     everything on the same spheres. The links between two sub-projects (a call, an import) are the ones that cross
+     from one set of spheres to the other, drawn in their own colour (Display, links) that can be hidden. A bar over
+     the graph lists the sub-projects: click one, or use the left and right arrows, to move the camera to the next;
+     the camera then turns around that sub-project, and Space shows the whole graph again. *By project* in the
+     display profiles colours the nodes by sub-project.
      **Clusters as spheres**: tick "Draw the clusters as spheres" and each cluster (communities, packages... as chosen
      in the grouping settings) is drawn as a translucent sphere around its nodes; with the spherical constraint a
      cluster is drawn once per sphere it has nodes on, so a data cluster and the operations around it stand apart.
@@ -91,7 +101,7 @@ with the table of the nodes (`&`) and the renderer at the bottom:
 4. **Display** (`'`): the catalogue of display profiles. A profile is a look of the graph (colours, shapes, sizes,
    labels, links) kept as a yaml file by the server in `data/display-profiles` (option `--profiles`), like the
    layouts. Click one to set the look to it (or use the *Display* menu). *Save the current look* stores it under a name. The folder starts with
-   *By type* (the default look), *By cluster*, *Data and operations* (data and operations drawn alike so their
+   *By type* (the default look), *By cluster*, *By project*, *Data and operations* (data and operations drawn alike so their
    clusters stand out), *Size by uses*, *Hubs* (size and colour by number of users), *Problems* (colour by loop,
    too big, unused), *Centrality*, *Cycles*, *By file* and *Heavy links*. The ones built on the usage figures need
    the *usage, hubs and problems* block of the relations. **✎ Edit** opens a popup with the precise settings

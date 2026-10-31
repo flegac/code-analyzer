@@ -39,12 +39,18 @@ describe('clusterBounds', () => {
 describe('clusterBounds on spheres', () => {
   it('makes one cluster per sphere a group has nodes on', () => {
     const nodes = [node('a', 'g', 10), node('b', 'g', -10), node('c', 'g', 20), node('d', 'g', -20)];
-    const bounds = clusterBounds(nodes, { radii: [10, 20] });
+    const bounds = clusterBounds(nodes, { spheresOf: () => ({ center: { x: 0, y: 0, z: 0 }, radii: [10, 20] }) });
     expect(bounds.map((cluster) => [cluster.group, cluster.layer, cluster.size])).toEqual([
       ['g', 1, 2],
       ['g', 2, 2],
     ]);
     expect(new Set(bounds.map((cluster) => cluster.key)).size).toBe(2);
+  });
+
+  it('measures from the centre of the system of each node', () => {
+    const nodes = [node('a', 'g', 110), node('b', 'g', 90), node('c', 'g', 120), node('d', 'g', 80)];
+    const bounds = clusterBounds(nodes, { spheresOf: () => ({ center: { x: 100, y: 0, z: 0 }, radii: [10, 20] }) });
+    expect(bounds.map((cluster) => cluster.layer)).toEqual([1, 2]);
   });
 
   it('keeps one cluster per group without spheres', () => {

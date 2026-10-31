@@ -26,17 +26,18 @@ const MARGIN = 1.15;
 export interface ClusterOptions {
   /** Fewer nodes than this make no cluster. */
   minSize?: number;
-  /** Radii of the concentric spheres the nodes sit on: a cluster is then one per sphere it has nodes on. */
-  radii?: readonly number[];
+  /** The concentric spheres a node sits on: a cluster is then one per sphere it has nodes on. */
+  spheresOf?: (node: GraphNode) => { center: Point; radii: readonly number[] } | undefined;
 }
 
 /** The clusters of at least `minSize` positioned nodes; nodes without a cluster belong to none. */
-export function clusterBounds(nodes: readonly GraphNode[], { minSize = 2, radii = [] }: ClusterOptions = {}): ClusterBounds[] {
+export function clusterBounds(nodes: readonly GraphNode[], { minSize = 2, spheresOf }: ClusterOptions = {}): ClusterBounds[] {
   const groups = new Map<string, { group: ClusterKey; layer: number | null; members: GraphNode[] }>();
   for (const node of nodes) {
     const group = node.read<ClusterKey>('group');
     if (group === null || !Number.isFinite(node.x + node.y + node.z)) continue;
-    const layer = layerOf(node, radii);
+    const spheres = spheresOf?.(node);
+    const layer = spheres ? layerOf(node, spheres) : null;
     const key = layer === null ? String(group) : `${group}\u0000${layer}`;
     const entry = groups.get(key);
     if (entry) entry.members.push(node);
@@ -53,10 +54,10 @@ export function clusterBounds(nodes: readonly GraphNode[], { minSize = 2, radii 
   return bounds;
 }
 
-/** The sphere (1 = innermost) a node is closest to, null without spheres. */
-function layerOf(node: GraphNode, radii: readonly number[]): number | null {
+/** The sphere (1 = innermost) of its system a node is closest to, null without spheres. */
+function layerOf(node: GraphNode, { center, radii }: { center: Point; radii: readonly number[] }): number | null {
   if (radii.length === 0) return null;
-  const distance = Math.hypot(node.x, node.y, node.z);
+  const distance = Math.hypot(node.x - center.x, node.y - center.y, node.z - center.z);
   let nearest = 0;
   radii.forEach((radius, index) => {
     if (Math.abs(radius - distance) < Math.abs(radii[nearest] - distance)) nearest = index;

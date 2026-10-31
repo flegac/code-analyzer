@@ -45,6 +45,8 @@ export interface VisualConfig {
     colorHigh: string;
     relation: LinkStyle;
     hierarchy: LinkStyle;
+    /** Links between two sub-projects (a call from the web app to the crate...). */
+    crossProject: LinkStyle;
   };
 }
 
@@ -76,6 +78,7 @@ export const DEFAULT_VISUAL_CONFIG: VisualConfig = {
     colorHigh: '#ff0000',
     relation: { isVisible: true, color: '#ff0000' },
     hierarchy: { isVisible: true, color: '#ffffff' },
+    crossProject: { isVisible: true, color: '#ff9f43' },
   },
 };
 
@@ -106,6 +109,8 @@ export interface PhysicsConfig {
     planar: boolean;
     spherical: boolean;
     sphericalDepth: number;
+    /** Each sub-project (a crate, a web app...) gets spheres of its own, side by side. */
+    perProject: boolean;
     /** Draw the spheres, to see which one each node is kept on. */
     showSpheres: boolean;
     /** Concentric sphere (1 = innermost) each kind of node is kept on; 0 shares the kind among all the spheres. */
@@ -129,7 +134,7 @@ export const DEFAULT_PHYSICS_CONFIG: PhysicsConfig = {
   layout: 'force',
   levelDistance: 120,
   friction: 0.25,
-  constraints: { planar: false, spherical: true, sphericalDepth: 1, showSpheres: true, layerOf: freeLayers() },
+  constraints: { planar: false, spherical: true, sphericalDepth: 1, perProject: true, showSpheres: true, layerOf: freeLayers() },
   repulsionFactor: 0.5,
   attractionFactor: 0.5,
   link: { relationStrengthFactor: 0.1 },

@@ -15,6 +15,7 @@ import { KeyboardService } from './keyboard.service';
 import { ACTIVITIES, LayoutService } from './layout.service';
 import { LabelService } from './label.service';
 import { ClusterShellService } from './cluster-shell.service';
+import { SubProjectService } from './sub-project.service';
 import { SphereGuideService } from './sphere-guide.service';
 import { LiveService } from './live.service';
 import { PhysicsService } from './physics.service';
@@ -40,6 +41,7 @@ export class SceneService {
   private readonly labels = inject(LabelService);
   private readonly sphereGuides = inject(SphereGuideService);
   private readonly clusterShells = inject(ClusterShellService);
+  private readonly subProjects = inject(SubProjectService);
   private readonly camera = inject(CameraService);
   private readonly keyboard = inject(KeyboardService);
   private readonly layout = inject(LayoutService);
@@ -311,7 +313,9 @@ export class SceneService {
         w: () => this.camera.alignFrontToAxis('x'),
         x: () => this.camera.alignFrontToAxis('y'),
         c: () => this.camera.alignFrontToAxis('z'),
-        ' ': () => this.clusterShells.showAll(),
+        ' ': () => this.subProjects.showAll(),
+        arrowright: () => this.subProjects.step(1),
+        arrowleft: () => this.subProjects.step(-1),
         escape: () => this.clusterShells.clear(),
         '&': () => this.layout.toggleTable(),
         ...Object.fromEntries(ACTIVITIES.map((activity) => [activity.key, () => this.layout.toggleSidePanel(activity.id)])),

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import type { GraphNode } from '../graph/graph-node';
-import { Fixers, assignRadii } from './spherical-constraint-force';
+import { GraphNode as Node } from '../graph/graph-node';
+import { Fixers, assignRadii, sphericalConstraint } from './spherical-constraint-force';
 
 const radii = [10, 20];
 const free = (degree: number) => ({ layer: 0, degree });
@@ -56,5 +57,50 @@ describe('hard fixer', () => {
     Fixers.hard(node, 5, 10, 1);
 
     expect(node.x).toBeCloseTo(6);
+  });
+});
+
+describe('sphericalConstraint', () => {
+  const place = (id: string, x: number, y: number, z: number) => {
+    const node = new Node(id);
+    Object.assign(node, { x, y, z });
+    return node;
+  };
+
+  it('keeps each node on a sphere around the centre of its own system', () => {
+    const left = { center: { x: -100, y: 0, z: 0 }, radii: [10, 20] };
+    const right = { center: { x: 100, y: 0, z: 0 }, radii: [5, 15] };
+    const nodes = [place('a', -95, 3, 1), place('b', -80, 30, 4), place('c', 103, 2, 1), place('d', 90, 40, 2)];
+    const systems = new Map([['a', left], ['b', left], ['c', right], ['d', right]]);
+    const force = sphericalConstraint({
+      systemOf: (node) => systems.get(node.id)!,
+      power: 1,
+      fixer: Fixers.hard,
+      layerOf: (node) => (node.id === 'a' || node.id === 'c' ? 1 : 2),
+    });
+
+    force.initialize(nodes);
+    force(1);
+
+    const distanceFromCentre = (node: Node, centre: { x: number; y: number; z: number }) =>
+      Math.hypot(node.x - centre.x, node.y - centre.y, node.z - centre.z);
+    expect(distanceFromCentre(nodes[0], left.center)).toBeCloseTo(10);
+    expect(distanceFromCentre(nodes[1], left.center)).toBeCloseTo(20);
+    expect(distanceFromCentre(nodes[2], right.center)).toBeCloseTo(5);
+    expect(distanceFromCentre(nodes[3], right.center)).toBeCloseTo(15);
+  });
+
+  it('shares the free nodes among the spheres of their own system only', () => {
+    const small = { center: { x: 0, y: 0, z: 0 }, radii: [10, 20] };
+    const other = { center: { x: 500, y: 0, z: 0 }, radii: [100, 200] };
+    const nodes = [place('a', 1, 2, 3), place('b', 4, 5, 6), place('c', 501, 2, 3)];
+    const systems = new Map([['a', small], ['b', small], ['c', other]]);
+    const force = sphericalConstraint({ systemOf: (node) => systems.get(node.id)!, power: 1, fixer: Fixers.hard, layerOf: () => 0 });
+
+    force.initialize(nodes);
+    force(1);
+
+    expect(Math.hypot(nodes[2].x - 500, nodes[2].y, nodes[2].z)).toBeGreaterThanOrEqual(100 - 1e-6);
+    expect([10, 20]).toContain(Math.round(Math.hypot(nodes[0].x, nodes[0].y, nodes[0].z)));
   });
 });

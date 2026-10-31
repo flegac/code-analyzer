@@ -2,6 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 
 import { clusterForce } from '../core/forces/cluster-force';
 import { Fixers, sphericalConstraint } from '../core/forces/spherical-constraint-force';
+import { type SphereSystem, buildSystems, countProjects, systemLookup } from '../core/projects/sphere-systems';
 import type { GraphLink } from '../core/graph/graph.model';
 import { DEFAULT_PHYSICS_CONFIG, LAYOUT_OPTIONS, type PhysicsConfig } from '../core/visual-config';
 import { type DeepPartial, deepMerge } from '../core/util/deep-merge';
@@ -10,6 +11,8 @@ import { GraphService } from './graph.service';
 import { VisualService } from './visual.service';
 
 const COOLDOWN_TICKS = 500;
+/** Room between the spheres of two sub-projects, in node radii. */
+const PROJECT_GAP = 12;
 const ATTRACTION_CURVE_POWER = 4;
 const SIMULATED_FORCES = ['charge', 'link', 'spherical', 'cluster'] as const;
 
@@ -27,6 +30,7 @@ export class PhysicsService {
 
   readonly config = signal<PhysicsConfig>(DEFAULT_PHYSICS_CONFIG);
   private suspendedForces = new Map<string, unknown>();
+  private removedCenter: unknown = null;
 
   patch(patch: DeepPartial<PhysicsConfig> | null | undefined): void {
     this.config.update((config) => deepMerge(config, patch));
@@ -35,8 +39,8 @@ export class PhysicsService {
   /** True once the simulation has cooled down; it is not the user's choice, so it leaves `config` alone. */
   readonly settled = signal(false);
 
-  /** Radii of the spheres nodes are kept on, innermost first; none when the constraint is off. */
-  readonly sphereRadii = signal<readonly number[]>([]);
+  /** The spheres nodes are kept on, one system per sub-project; none when the constraint is off. */
+  readonly sphereSystems = signal<readonly SphereSystem[]>([]);
 
   markStopped(): void {
     this.settled.set(true);
@@ -65,7 +69,7 @@ export class PhysicsService {
       this.configureForces(forces, config);
     } else {
       this.suspendForces(forces);
-      this.sphereRadii.set([]);
+      this.sphereSystems.set([]);
     }
 
     for (const node of this.graphs.nodes()) node.fz = config.constraints.planar ? 0 : undefined;
@@ -100,14 +104,17 @@ export class PhysicsService {
     forces.d3Force('cluster', clusterForce(() => this.clusters.collapseStrategy()));
 
     if (config.constraints.spherical) {
-      const nodeCount = this.graphs.nodes().length;
-      const radius = Math.sqrt(nodeCount) * this.visual.expectedRadius();
-      const radii = regularIntervals(config.constraints.sphericalDepth, radius, 2 * radius);
-      this.sphereRadii.set(radii);
+      const nodes = this.graphs.nodes();
+      const unit = this.visual.expectedRadius();
+      const counts = config.constraints.perProject ? countProjects(nodes) : new Map([[null, nodes.length]]);
+      const systems = buildSystems(counts, { depth: config.constraints.sphericalDepth, unit, gap: PROJECT_GAP * unit });
+      this.sphereSystems.set(systems);
+      this.centerNodes(forces, systems.length === 1);
+      const systemOf = systemLookup(systems);
       forces.d3Force(
         'spherical',
         sphericalConstraint({
-          radii,
+          systemOf: (node) => systemOf(node) ?? systems[0],
           power: config.repulsionFactor,
           fixer: Fixers.hard,
           layerOf: (node) => config.constraints.layerOf[node.read<string>('kind') ?? ''] ?? 0,
@@ -115,13 +122,19 @@ export class PhysicsService {
       );
     } else {
       forces.d3Force('spherical', null);
-      this.sphereRadii.set([]);
+      this.sphereSystems.set([]);
+      this.centerNodes(forces, true);
     }
   }
-}
 
-function regularIntervals(count: number, from: number, to: number): number[] {
-  if (count <= 1) return [from];
-  const step = (to - from) / (count - 1);
-  return Array.from({ length: count }, (_, i) => from + i * step);
+  /** The centring force drags every node by the mean of all of them, which would slide the nodes off the spheres of side-by-side sub-projects. */
+  private centerNodes(forces: ForceApi, on: boolean): void {
+    if (on && this.removedCenter) {
+      forces.d3Force('center', this.removedCenter);
+      this.removedCenter = null;
+    } else if (!on && !this.removedCenter) {
+      this.removedCenter = forces.d3Force('center') ?? null;
+      if (this.removedCenter) forces.d3Force('center', null);
+    }
+  }
 }

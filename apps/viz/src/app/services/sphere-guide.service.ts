@@ -13,9 +13,9 @@ export class SphereGuideService {
 
   constructor() {
     effect(() => {
-      const radii = this.physics.sphereRadii();
-      const visible = this.physics.config().constraints.showSpheres;
-      untracked(() => this.guides?.show(visible ? radii : []));
+      this.physics.sphereSystems();
+      this.physics.config();
+      untracked(() => this.draw());
     });
   }
 
@@ -24,13 +24,20 @@ export class SphereGuideService {
     const guides = new SphereGuides();
     this.guides = guides;
     this.graphs.graph.scene().add(guides.group);
-    const radii = this.physics.sphereRadii();
-    guides.show(this.physics.config().constraints.showSpheres ? radii : []);
+    this.draw();
 
     return () => {
       this.graphs.graph.scene().remove(guides.group);
       guides.clear();
       this.guides = null;
     };
+  }
+
+  /** Several sub-projects: each one is named over its spheres. */
+  private draw(): void {
+    const systems = this.physics.sphereSystems();
+    const visible = this.physics.config().constraints.showSpheres;
+    const named = systems.length > 1;
+    this.guides?.show(visible ? systems.map((system) => ({ center: system.center, radii: system.radii, name: named ? (system.id ?? 'shared') : undefined })) : []);
   }
 }

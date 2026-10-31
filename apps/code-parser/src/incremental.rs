@@ -17,6 +17,7 @@ use tree_sitter::{InputEdit, Point, Tree, TreeCursor};
 use crate::facts::FileFacts;
 use crate::graph::{CodeGraph, Edge, EdgeKind, Node, NodeKind};
 use crate::lang::{self, Lang};
+use crate::projects::Projects;
 use crate::scip::ScipIndex;
 use crate::walk::{self, SourceFile, WalkFilter};
 use crate::{Options, Stats, git_revision, load_scip, meta_for, resolve};
@@ -721,7 +722,9 @@ fn build(
     }
     let languages: BTreeSet<&str> = facts.iter().map(|file| file.lang.name()).collect();
     let meta = meta_for(root, name, &languages, revision);
-    (resolve::build_graph(&facts, scip, meta), duplicated)
+    let mut graph = resolve::build_graph(&facts, scip, meta);
+    Projects::detect(root, name, &facts).assign(&mut graph);
+    (graph, duplicated)
 }
 
 fn diff_graphs(old: &CodeGraph, new: &CodeGraph) -> GraphDelta {
