@@ -2,11 +2,12 @@ import type { CodeGraph } from '../graph/code-graph';
 import { CLUSTER_BLOCKS } from './blocks/clustering';
 import { TRANSFORM_BLOCKS } from './blocks/dop';
 import { FILTER_BLOCKS } from './blocks/filters';
-import type { Block, BlockDefinition, BlockGroup, Params } from './block';
+import { type Block, type BlockDefinition, type BlockGroup, type BlockStage, type Params, stageOfGroup } from './block';
 
 export const BLOCK_DEFINITIONS: readonly BlockDefinition[] = [...FILTER_BLOCKS, ...CLUSTER_BLOCKS, ...TRANSFORM_BLOCKS];
 
 export const GROUP_LABELS: Readonly<Record<BlockGroup, string>> = {
+  relations: 'Relations',
   filter: 'Filters',
   cluster: 'Clustering',
   transform: 'Transformations',
@@ -15,6 +16,12 @@ export const GROUP_LABELS: Readonly<Record<BlockGroup, string>> = {
 const definitions = new Map(BLOCK_DEFINITIONS.map((definition) => [definition.type, definition] as const));
 
 export const definitionOf = (type: string): BlockDefinition | undefined => definitions.get(type);
+
+/** The workflow stage a block of this type belongs to; unknown types count as relations. */
+export const stageOfBlock = (type: string): BlockStage => {
+  const definition = definitionOf(type);
+  return definition ? stageOfGroup(definition.group) : 'relations';
+};
 
 let counter = 0;
 
@@ -26,13 +33,15 @@ export function createBlock(type: string, params: Params = {}): Block {
   return { id: `${type}-${counter}-${Math.random().toString(36).slice(2, 6)}`, type, enabled: true, params: { ...definition.defaults, ...params } };
 }
 
-/** Block types by group, in display order. */
-export function groupedDefinitions(): { group: BlockGroup; label: string; definitions: BlockDefinition[] }[] {
-  return (Object.keys(GROUP_LABELS) as BlockGroup[]).map((group) => ({
-    group,
-    label: GROUP_LABELS[group],
-    definitions: BLOCK_DEFINITIONS.filter((definition) => definition.group === group),
-  }));
+/** Block types by group, in display order; only those of one stage when given. */
+export function groupedDefinitions(stage?: BlockStage): { group: BlockGroup; label: string; definitions: BlockDefinition[] }[] {
+  return (Object.keys(GROUP_LABELS) as BlockGroup[])
+    .filter((group) => stage === undefined || stageOfGroup(group) === stage)
+    .map((group) => ({
+      group,
+      label: GROUP_LABELS[group],
+      definitions: BLOCK_DEFINITIONS.filter((definition) => definition.group === group),
+    }));
 }
 
 /**

@@ -11,7 +11,7 @@ import { ClusterService } from './cluster.service';
 import { FilterService } from './filter.service';
 import { GraphService } from './graph.service';
 import { KeyboardService } from './keyboard.service';
-import { LayoutService } from './layout.service';
+import { LayoutService, WORKFLOW_STEPS } from './layout.service';
 import { LabelService } from './label.service';
 import { LiveService } from './live.service';
 import { PhysicsService } from './physics.service';
@@ -296,10 +296,7 @@ export class SceneService {
         c: () => this.camera.alignFrontToAxis('z'),
         ' ': () => this.camera.zoomToFit(),
         '&': () => this.layout.toggleTable(),
-        '(': () => this.layout.toggleSidePanel('catalog'),
-        é: () => this.layout.toggleSidePanel('pipeline'),
-        '"': () => this.layout.toggleSidePanel('display'),
-        "'": () => this.layout.toggleSidePanel('editor'),
+        ...Object.fromEntries(WORKFLOW_STEPS.map((step) => [step.key, () => this.layout.toggleSidePanel(step.id)])),
         pagedown: () => this.cycleTab(1),
         pageup: () => this.cycleTab(-1),
       })

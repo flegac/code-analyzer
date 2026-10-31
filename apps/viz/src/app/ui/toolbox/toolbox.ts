@@ -9,13 +9,8 @@ import { SceneService } from '../../services/scene.service';
   template: `
     <input #folder type="file" webkitdirectory hidden (change)="open($any($event.target).files)" />
     <button type="button" title="Open project" (click)="folder.click()">📂</button>
-    <button type="button" title="Catalogue (()" [class.active]="layout.sidePanel() === 'catalog'" (click)="layout.toggleSidePanel('catalog')">📚</button>
     <button type="button" title="Refresh graph data" (click)="scene.refresh()">🔄</button>
     <button type="button" title="Node tabular data (&)" [class.active]="layout.tableVisible()" (click)="layout.toggleTable()">📊</button>
-    <hr />
-    <button type="button" title="Pipeline (é)" [class.active]="layout.sidePanel() === 'pipeline'" (click)="layout.toggleSidePanel('pipeline')">🧪</button>
-    <button type="button" title="Display (&quot;)" [class.active]="layout.sidePanel() === 'display'" (click)="layout.toggleSidePanel('display')">🎨</button>
-    <button type="button" title="Editor (')" [class.active]="layout.sidePanel() === 'editor'" (click)="layout.toggleSidePanel('editor')">✏️</button>
     <hr />
     <button type="button" title="GL renderer panel" [class.active]="layout.debugVisible()" (click)="layout.toggleDebug()">🐞</button>
   `,

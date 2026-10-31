@@ -11,13 +11,14 @@ import { SliderField } from '../fields/slider-field';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [SelectField, SliderField],
   template: `
-    <h3>Clusters</h3>
     @if (colorByCluster()) {
+    <section class="card">
+    <h3>Cluster colors</h3>
     <cv-select label="Group by" emptyLabel="Hierarchy depth" [options]="categories()" [value]="state().attribute" (valueChange)="clusters.groupByAttribute($event)" />
     <cv-slider label="Color depth" [min]="1" [max]="5" [step]="1" [value]="state().colorDepth" (valueChange)="clusters.groupByDepth($event)" />
     <cv-slider label="Color clusters" [min]="1" [max]="20" [step]="1" [value]="state().colorClusters" [live]="false" (valueChange)="clusters.groupByWard($event)" />
- }
-    <cv-slider label="Collapse depth" [min]="1" [max]="5" [step]="1" [value]="state().collapseDepth" (valueChange)="clusters.collapseByDepth($event)" />
+    </section>
+    }
   `,
 })
 export class ClusterSettings {

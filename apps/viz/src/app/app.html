@@ -1,25 +1,29 @@
-<cv-toolbox class="toolbox" />
+<cv-breadcrumb class="breadcrumb-bar" />
 
-@if (layout.sidePanel()) {
-  <aside class="side-panel panel" [class.wide]="layout.sidePanel() === 'editor'">
-    <cv-workflow-panel />
-  </aside>
-}
+<div class="workspace">
+  <cv-toolbox class="toolbox" />
 
-<main class="view">
-  <cv-tab-bar class="tab-strip" />
-  <div class="stage">
-    <cv-graph-canvas />
-    <cv-stats class="overlay stats panel" />
-    @if (layout.debugVisible()) {
-      <cv-renderer-debug class="overlay debug panel" />
-    }
-    <cv-navigation class="overlay navigation panel" />
-    @if (layout.tableVisible()) {
-      <cv-table-panel class="overlay table panel" />
-    }
-    @if (scene.error(); as error) {
-      <div class="overlay error panel">{{ error }}</div>
-    }
-  </div>
-</main>
+  @if (layout.sidePanel()) {
+    <aside class="side-panel panel" [class.wide]="layout.sidePanel() === 'editor'">
+      <cv-workflow-panel />
+    </aside>
+  }
+
+  <main class="view">
+    <cv-tab-bar class="tab-strip" />
+    <div class="stage">
+      <cv-graph-canvas />
+      <cv-stats class="overlay stats panel" />
+      @if (layout.debugVisible()) {
+        <cv-renderer-debug class="overlay debug panel" />
+      }
+      <cv-navigation class="overlay navigation panel" />
+      @if (layout.tableVisible()) {
+        <cv-table-panel class="overlay table panel" />
+      }
+      @if (scene.error(); as error) {
+        <div class="overlay error panel">{{ error }}</div>
+      }
+    </div>
+  </main>
+</div>

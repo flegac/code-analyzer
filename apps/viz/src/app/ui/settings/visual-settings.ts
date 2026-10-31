@@ -40,11 +40,11 @@ const METRICS: readonly MetricName[] = ['centrality', 'cycles'];
 
     <h3>Links</h3>
     <div class="row">
-      <cv-check label="Hierarchy (folders, files, members)" [checked]="config().links.hierarchy.isVisible" (checkedChange)="update({ links: { hierarchy: { isVisible: $event } } })" />
+      <span class="field-label">Hierarchy color</span>
       <cv-color label="Hierarchy color" [value]="config().links.hierarchy.color" (valueChange)="update({ links: { hierarchy: { color: $event } } })" />
     </div>
     <div class="row">
-      <cv-check label="Usage (calls, reads, writes...)" [checked]="config().links.relation.isVisible" (checkedChange)="update({ links: { relation: { isVisible: $event } } })" />
+      <span class="field-label">Usage color</span>
       <cv-color label="Usage color" [value]="config().links.relation.color" (valueChange)="update({ links: { relation: { color: $event } } })" />
     </div>
 

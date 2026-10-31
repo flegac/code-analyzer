@@ -2,9 +2,9 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 
 import type { CodeView } from '../core/graph/code-graph';
 import type { Project } from '../core/graph/project';
-import type { Block, Params, PipelineResult } from '../core/pipeline/block';
-import { runPipeline } from '../core/pipeline/pipeline';
-import { createBlock, seedBlocks, viewBlocks } from '../core/pipeline/registry';
+import type { Block, BlockStage, Params, PipelineResult } from '../core/pipeline/block';
+import { moveWithin, runPipeline } from '../core/pipeline/pipeline';
+import { createBlock, seedBlocks, stageOfBlock, viewBlocks } from '../core/pipeline/registry';
 import { ProjectService } from './project.service';
 
 /** The blocks applied, in order, to the graph of the open project, and what comes out. */
@@ -39,16 +39,14 @@ export class PipelineService {
     this.blocks.update((blocks) => blocks.filter((block) => block.id !== id));
   }
 
-  /** Moves a block `offset` places (negative: earlier). */
-  move(id: string, offset: number): void {
-    this.blocks.update((blocks) => {
-      const from = blocks.findIndex((block) => block.id === id);
-      const to = from + offset;
-      if (from < 0 || to < 0 || to >= blocks.length) return blocks;
-      const next = [...blocks];
-      next.splice(to, 0, ...next.splice(from, 1));
-      return next;
-    });
+  /** The blocks of one workflow stage, in order. */
+  blocksIn(stage: BlockStage): readonly Block[] {
+    return this.blocks().filter((block) => stageOfBlock(block.type) === stage);
+  }
+
+  /** Moves a block `offset` places (negative: earlier) among the blocks of its stage. */
+  move(id: string, offset: number, stage: BlockStage): void {
+    this.blocks.update((blocks) => moveWithin(blocks, id, offset, (block) => stageOfBlock(block.type) === stage));
   }
 
   setEnabled(id: string, enabled: boolean): void {

@@ -11,7 +11,7 @@ import { VisualSettings } from './visual-settings';
   imports: [ClusterSettings, VisualSettings],
   template: `
     <button type="button" class="primary" (click)="dialogRef().nativeElement.showModal()">📦 Export config</button>
-    <section class="card"><cv-cluster-settings /></section>
+    <cv-cluster-settings />
     <section class="card"><cv-visual-settings /></section>
 
     <dialog #dialog class="export-dialog">

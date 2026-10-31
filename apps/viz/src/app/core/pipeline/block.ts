@@ -17,7 +17,13 @@ export type Field =
   | { key: string; label: string; kind: 'multi'; options: readonly SelectOption[] }
   | { key: string; label: string; kind: 'patterns'; placeholder?: string };
 
-export type BlockGroup = 'filter' | 'cluster' | 'transform';
+export type BlockGroup = 'relations' | 'filter' | 'cluster' | 'transform';
+
+/** The two stages of the workflow a block can belong to: choosing the relations, filtering among them. */
+export type BlockStage = 'relations' | 'filter';
+
+/** Blocks that change which relations the graph holds, or restructure them, are part of the relations stage. */
+export const stageOfGroup = (group: BlockGroup): BlockStage => (group === 'filter' ? 'filter' : 'relations');
 
 export interface BlockDefinition {
   type: string;

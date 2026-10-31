@@ -19,6 +19,7 @@ body {
 
 cv-root {
   display: flex;
+  flex-direction: column;
   height: 100vh;
   width: 100vw;
   overflow: hidden;
@@ -347,21 +348,33 @@ dialog.export-dialog textarea {
   background: #0f1115;
 }
 
-.steps {
+.workspace {
   display: flex;
-  gap: 4px;
-  margin-bottom: 8px;
+  flex: 1;
+  min-height: 0;
 }
 
-.steps button {
-  flex: 1;
-  padding: 6px 4px;
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  background: #1d2026;
+  border-bottom: 1px solid var(--border);
+}
+
+.crumb {
+  padding: 4px 10px;
   white-space: nowrap;
 }
 
-.steps button.active {
+.crumb.active {
   border-color: var(--accent);
   background: rgba(79, 140, 255, 0.18);
+}
+
+.crumb-separator {
+  color: var(--muted);
 }
 
 .step-number {

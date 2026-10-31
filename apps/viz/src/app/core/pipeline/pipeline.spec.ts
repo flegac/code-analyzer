@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { type CodeEdge, type CodeGraph, type CodeNode, type EdgeKind, type NodeKind, SCHEMA } from '../graph/code-graph';
 import { type Block, type Params } from './block';
 import { regroup, tokens } from './blocks/dop';
-import { createBlock, seedBlocks, viewBlocks } from './registry';
-import { runPipeline } from './pipeline';
+import { createBlock, seedBlocks, stageOfBlock, viewBlocks } from './registry';
+import { moveWithin, runPipeline } from './pipeline';
 
 const node = (id: string, kind: NodeKind, parent: string | null = null, extra: Partial<CodeNode> = {}): CodeNode => ({
   id,
@@ -227,5 +227,22 @@ describe('seedBlocks', () => {
 
   it('only collapses graphs without a view', () => {
     expect(seedBlocks(shapes()).map((b) => b.type)).toEqual(['collapse-depth']);
+  });
+});
+
+describe('stages', () => {
+  it('puts the relations in one stage and the filters in the other', () => {
+    expect(['node-kinds', 'edge-kinds', 'contract', 'communities', 'dop-regroup'].map(stageOfBlock)).toEqual(Array(5).fill('relations'));
+    expect(['select-nodes', 'hide-external', 'min-degree', 'min-edge-count', 'neighborhood', 'collapse-depth'].map(stageOfBlock)).toEqual(Array(6).fill('filter'));
+  });
+
+  it('moves a block among those of its stage only', () => {
+    const [a, b, c, d] = ['node-kinds', 'hide-external', 'edge-kinds', 'collapse-depth'].map((type) => createBlock(type));
+    const relations = (block: { type: string }) => stageOfBlock(block.type) === 'relations';
+
+    expect(moveWithin([a, b, c, d], c.id, -1, relations)).toEqual([c, b, a, d]);
+    expect(moveWithin([a, b, c, d], a.id, 1, relations)).toEqual([c, b, a, d]);
+    expect(moveWithin([a, b, c, d], a.id, -1, relations)).toEqual([a, b, c, d]);
+    expect(moveWithin([a, b, c, d], b.id, 1, (block) => !relations(block))).toEqual([a, d, c, b]);
   });
 });

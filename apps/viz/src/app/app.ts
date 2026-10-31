@@ -9,12 +9,14 @@ import { StatsPanel } from './ui/stats/stats-panel';
 import { TabBar } from './ui/tabs/tab-bar';
 import { TablePanel } from './ui/table/table-panel';
 import { Toolbox } from './ui/toolbox/toolbox';
+import { Breadcrumb } from './ui/workflow/breadcrumb';
 import { WorkflowPanel } from './ui/workflow/workflow-panel';
 
 @Component({
   selector: 'cv-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    Breadcrumb,
     GraphCanvas,
     NavigationPanel,
     RendererDebug,

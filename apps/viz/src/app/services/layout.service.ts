@@ -1,7 +1,25 @@
 import { Injectable, signal } from '@angular/core';
 
-/** The stages of the workflow, shown in the side panel. */
-export type SidePanel = 'catalog' | 'pipeline' | 'display' | 'editor';
+/** The stages of the workflow; each one opens its panel on the left. */
+export type SidePanel = 'catalog' | 'relations' | 'filter' | 'layout' | 'display' | 'editor';
+
+export interface WorkflowStep {
+  id: SidePanel;
+  label: string;
+  /** Keyboard shortcut (AZERTY top row). */
+  key: string;
+  hint: string;
+}
+
+/** In the order of the breadcrumb. */
+export const WORKFLOW_STEPS: readonly WorkflowStep[] = [
+  { id: 'catalog', label: 'Catalogue', key: '(', hint: 'Pick a project, or parse a code base' },
+  { id: 'relations', label: 'Relations', key: 'é', hint: 'Choose the relations of the graph: hierarchy, usage, the kinds of objects' },
+  { id: 'filter', label: 'Filter', key: '"', hint: 'Select the nodes and links to keep among the active relations' },
+  { id: 'layout', label: 'Layout', key: "'", hint: 'How the nodes are placed: main algorithm and its parameters' },
+  { id: 'display', label: 'Display', key: '-', hint: 'How nodes, links and labels look' },
+  { id: 'editor', label: 'Editor', key: 'è', hint: 'Read and edit the code of the selected node' },
+];
 
 @Injectable({ providedIn: 'root' })
 export class LayoutService {

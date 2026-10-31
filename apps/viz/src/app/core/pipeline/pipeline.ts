@@ -30,3 +30,20 @@ export function runPipeline(source: CodeGraph, blocks: readonly Block[]): Pipeli
   }
   return { graph, steps };
 }
+
+/**
+ * Moves a block `offset` places among the blocks `inGroup` accepts (negative: earlier), the other
+ * blocks keeping their place. Returns the same array when the block cannot move.
+ */
+export function moveWithin(blocks: readonly Block[], id: string, offset: number, inGroup: (block: Block) => boolean): readonly Block[] {
+  const slots = blocks.flatMap((block, position) => (inGroup(block) ? [position] : []));
+  const from = slots.findIndex((position) => blocks[position].id === id);
+  const to = from + offset;
+  if (from < 0 || to < 0 || to >= slots.length) return blocks;
+
+  const group = slots.map((position) => blocks[position]);
+  group.splice(to, 0, ...group.splice(from, 1));
+  const next = [...blocks];
+  slots.forEach((position, index) => (next[position] = group[index]));
+  return next;
+}

@@ -15,7 +15,7 @@ const options = (values: readonly string[]) => values.map((value) => ({ value, l
 const nodeKinds: BlockDefinition = {
   type: 'node-kinds',
   label: 'Node kinds',
-  group: 'filter',
+  group: 'relations',
   description: 'Keeps the nodes of the chosen kinds (data: field, variable, constant; transformations: function, method).',
   defaults: { kinds: [...NODE_KINDS] },
   fields: [{ key: 'kinds', label: 'Kinds', kind: 'multi', options: options(NODE_KINDS) }],
@@ -28,7 +28,7 @@ const nodeKinds: BlockDefinition = {
 const edgeKinds: BlockDefinition = {
   type: 'edge-kinds',
   label: 'Edge kinds',
-  group: 'filter',
+  group: 'relations',
   description: 'Keeps the links of the chosen kinds; names matched heuristically can be left out.',
   defaults: { kinds: EDGE_KINDS.filter((kind) => kind !== 'contains'), exactOnly: false },
   fields: [
