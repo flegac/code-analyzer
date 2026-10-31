@@ -38,8 +38,8 @@ export class FilterService {
     const output = this.pipeline.output();
     if (!output) return null;
 
-    const { adjacency, kinds } = output.select(defaultSelection(output.graph, { name: 'all' }));
+    const { adjacency, kinds, counts } = output.select(defaultSelection(output.graph, { name: 'all' }));
     const visible = new GraphFilter(null, forbidden).apply(adjacency);
-    return new GraphModel('relation', visible, kinds);
+    return new GraphModel('relation', visible, kinds, counts);
   }
 }

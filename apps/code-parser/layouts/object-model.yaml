@@ -1,0 +1,15 @@
+name: Object model
+description: Classes, interfaces and enums with their inheritance and the types of their data.
+blocks:
+  - type: node-kinds
+    params:
+      kinds: [class, interface, enum]
+  - type: edge-kinds
+    params:
+      kinds: [extends, implements, type_of]
+      exactOnly: false
+visual:
+  mesh: { size: null, color: group }
+physics:
+  layout: tree-up
+  constraints: { spherical: false }

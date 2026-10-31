@@ -16,6 +16,7 @@
     "@codemirror/lang-javascript": "^6.2.4",
     "@codemirror/lang-python": "^6.2.1",
     "@codemirror/lang-rust": "^6.0.2",
+    "@codemirror/lang-yaml": "^6.1.2",
     "@codemirror/language": "^6.12.0",
     "@codemirror/lint": "^6.9.0",
     "@codemirror/state": "^6.5.0",
@@ -35,10 +36,12 @@
     "@angular/build": "^21.0.0",
     "@angular/cli": "^21.0.0",
     "@angular/compiler-cli": "^21.0.0",
+    "@types/node": "^24.0.0",
     "@types/chroma-js": "^3.1.1",
     "@types/stats.js": "^0.17.4",
     "@types/three": "^0.180.0",
     "jsdom": "^27.0.0",
+    "yaml": "^2.8.0",
     "typescript": "~5.9.2",
     "vitest": "^4.0.0"
   }

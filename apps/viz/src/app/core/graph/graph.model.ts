@@ -9,6 +9,8 @@ export interface GraphLink {
   label: LinkLabel;
   /** Edge kind (`reads`, `calls`...) when the graph is typed. */
   kind?: string;
+  /** Occurrences in the code, all kinds together. */
+  count?: number;
 }
 
 export const linkKey = (source: string, target: string) => `${source}\u0000${target}`;
@@ -24,6 +26,7 @@ export class GraphModel {
     readonly label: LinkLabel,
     readonly adjacency: AdjacencyGraph,
     kinds: ReadonlyMap<string, string> = new Map(),
+    counts: ReadonlyMap<string, number> = new Map(),
   ) {
     const nodes = new Set<string>();
     const links: GraphLink[] = [];
@@ -31,7 +34,7 @@ export class GraphModel {
       nodes.add(source);
       for (const target of targets) {
         nodes.add(target);
-        links.push({ source, target, label, kind: kinds.get(linkKey(source, target)) });
+        links.push({ source, target, label, kind: kinds.get(linkKey(source, target)), count: counts.get(linkKey(source, target)) });
       }
     }
     this.nodes = [...nodes];

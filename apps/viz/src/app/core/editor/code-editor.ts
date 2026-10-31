@@ -3,6 +3,7 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirro
 import { javascript } from '@codemirror/lang-javascript';
 import { python } from '@codemirror/lang-python';
 import { rust } from '@codemirror/lang-rust';
+import { yaml } from '@codemirror/lang-yaml';
 import { bracketMatching, defaultHighlightStyle, indentOnInput, syntaxHighlighting } from '@codemirror/language';
 import { type Diagnostic, lintGutter, setDiagnostics } from '@codemirror/lint';
 import { EditorState, type Extension } from '@codemirror/state';
@@ -18,7 +19,7 @@ import {
 
 import { offsetOfByteColumn } from './byte-column';
 
-export type EditorLanguage = 'python' | 'typescript' | 'rust';
+export type EditorLanguage = 'python' | 'typescript' | 'rust' | 'yaml';
 
 /** A problem reported by the server: one-based line of the file, column counted in UTF-8 bytes. */
 export interface EditorProblem {
@@ -41,6 +42,7 @@ const LANGUAGES: Record<EditorLanguage, () => Extension> = {
   python: () => python(),
   typescript: () => javascript({ typescript: true, jsx: true }),
   rust: () => rust(),
+  yaml: () => yaml(),
 };
 
 /** A code editor (CodeMirror 6) for one piece of code: highlighting, undo, problems underlined. */

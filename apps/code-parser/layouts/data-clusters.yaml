@@ -1,0 +1,17 @@
+name: Data clusters
+description: Groups the data and functions that are used together, to spot the types the code asks for.
+blocks:
+  - type: node-kinds
+    params:
+      kinds: [field, variable, constant, function, method]
+  - type: edge-kinds
+    params:
+      kinds: [reads, writes]
+      exactOnly: true
+  - type: communities
+    params: { resolution: 1 }
+visual:
+  mesh: { size: null, color: group }
+physics:
+  layout: force
+  constraints: { spherical: false }

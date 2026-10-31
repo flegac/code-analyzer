@@ -1,0 +1,16 @@
+name: Problems
+description: Shows only the suspect nodes - loops of uses, classes or modules that are too big, code nothing uses.
+blocks:
+  - type: edge-kinds
+    params:
+      kinds: [calls, reads, writes, imports, extends, implements, type_of]
+      exactOnly: true
+  - type: usage-metrics
+    params: { hubFanIn: 8, godMembers: 25, unused: true }
+  - type: with-attribute
+    params: { attribute: problem, value: "" }
+visual:
+  mesh: { size: fanIn, color: group }
+physics:
+  layout: force
+  constraints: { spherical: false }

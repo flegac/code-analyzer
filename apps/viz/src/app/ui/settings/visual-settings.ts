@@ -51,6 +51,7 @@ const METRICS: readonly MetricName[] = ['centrality', 'cycles'];
     <cv-select label="Metrics" [options]="metrics" [value]="config().links.metrics" (valueChange)="update({ links: { metrics: $any($event ?? 'centrality') } })" />
     <cv-slider label="Particles" [max]="10" [step]="1" [value]="config().links.particles" (valueChange)="update({ links: { particles: $event } })" />
     <cv-slider label="Width" [max]="30" [step]="0.1" [value]="config().links.width" (valueChange)="update({ links: { width: $event } })" />
+    <label class="row"><input type="checkbox" [checked]="config().links.widthByCount" (change)="update({ links: { widthByCount: $any($event.target).checked } })" /> Width by number of uses</label>
     <cv-slider label="Opacity" [value]="config().links.opacity" (valueChange)="update({ links: { opacity: $event } })" />
   `,
 })

@@ -15,6 +15,7 @@ use super::Settings;
 use super::browse::{self, Listing, Place};
 use super::catalog::{self, CatalogEntry, CatalogError};
 use super::jobs::{Job, Jobs, ParseRequest, StartError};
+use super::layouts::{LayoutError, LayoutStore, LayoutSummary};
 use super::live::{Live, LiveError, LiveProject};
 use super::ws;
 use crate::incremental::{
@@ -23,6 +24,7 @@ use crate::incremental::{
 
 pub(super) struct Shared {
     pub(super) live: Live,
+    layouts: LayoutStore,
     data_dir: PathBuf,
     repo_root: PathBuf,
     jobs: Jobs,
@@ -68,6 +70,8 @@ impl From<StartError> for ApiError {
 type ApiResult<T> = Result<T, ApiError>;
 
 pub fn router(settings: Settings) -> Router {
+    let layouts =
+        LayoutStore::open(&settings.layouts_dir).expect("the layouts folder cannot be created");
     let live = Live::new(settings.data_dir.clone());
     let state = Arc::new(Shared {
         jobs: Jobs::new(
@@ -76,6 +80,7 @@ pub fn router(settings: Settings) -> Router {
             live.clone(),
         ),
         live,
+        layouts,
         data_dir: settings.data_dir,
         repo_root: settings.repo_root,
     });
@@ -105,6 +110,15 @@ pub fn router(settings: Settings) -> Router {
         .route(
             "/api/live/{name}/files/{*path}",
             patch(live_edit).put(live_replace).post(live_create),
+        )
+        .route("/api/layouts", get(list_layouts))
+        .route(
+            "/api/layouts/{id}",
+            get(get_layout).put(put_layout).delete(delete_layout),
+        )
+        .route(
+            "/api/layouts/{id}/yaml",
+            get(get_layout_yaml).put(put_layout_yaml),
         )
         .route("/api/browse", get(browse_folder))
         .route("/api/places", get(places))
@@ -187,6 +201,9 @@ async fn index() -> Json<Value> {
             "PATCH|PUT|POST /api/live/{name}/files/{path}",
             "GET|PUT /api/live/{name}/node?id=",
             "POST /api/live/{name}/check",
+            "GET /api/layouts",
+            "GET|PUT|DELETE /api/layouts/{id}",
+            "GET|PUT /api/layouts/{id}/yaml",
             "GET /api/browse?path=",
             "GET /api/places",
             "POST /api/parse",
@@ -479,6 +496,81 @@ async fn live_create(
     Ok((StatusCode::CREATED, Json(change)))
 }
 
+impl From<LayoutError> for ApiError {
+    fn from(error: LayoutError) -> Self {
+        let status = match error {
+            LayoutError::InvalidName(_) | LayoutError::Invalid(_) => StatusCode::BAD_REQUEST,
+            LayoutError::NotFound(_) => StatusCode::NOT_FOUND,
+            LayoutError::Io(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        };
+        Self::new(status, error.to_string())
+    }
+}
+
+async fn list_layouts(State(state): State<AppState>) -> Json<Vec<LayoutSummary>> {
+    let layouts = state.layouts.clone();
+    Json(blocking(move || layouts.list()).await)
+}
+
+/// A layout as a json document.
+async fn get_layout(
+    State(state): State<AppState>,
+    UrlPath(id): UrlPath<String>,
+) -> ApiResult<Json<Value>> {
+    let layouts = state.layouts.clone();
+    Ok(Json(blocking(move || layouts.read(&id)).await?))
+}
+
+/// Saves a layout given as a json document.
+async fn put_layout(
+    State(state): State<AppState>,
+    UrlPath(id): UrlPath<String>,
+    Json(document): Json<Value>,
+) -> ApiResult<Json<Value>> {
+    let layouts = state.layouts.clone();
+    blocking(move || layouts.write(&id, &document).map(|()| document))
+        .await
+        .map(Json)
+        .map_err(ApiError::from)
+}
+
+async fn delete_layout(
+    State(state): State<AppState>,
+    UrlPath(id): UrlPath<String>,
+) -> ApiResult<StatusCode> {
+    let layouts = state.layouts.clone();
+    blocking(move || layouts.delete(&id)).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// The yaml file of a layout, as written.
+async fn get_layout_yaml(
+    State(state): State<AppState>,
+    UrlPath(id): UrlPath<String>,
+) -> ApiResult<Response> {
+    let layouts = state.layouts.clone();
+    let text = blocking(move || layouts.read_text(&id)).await?;
+    Ok((
+        [
+            (header::CONTENT_TYPE, "text/yaml; charset=utf-8"),
+            (header::CACHE_CONTROL, "no-store"),
+        ],
+        text,
+    )
+        .into_response())
+}
+
+/// Saves the yaml text of a layout as it is.
+async fn put_layout_yaml(
+    State(state): State<AppState>,
+    UrlPath(id): UrlPath<String>,
+    text: String,
+) -> ApiResult<StatusCode> {
+    let layouts = state.layouts.clone();
+    blocking(move || layouts.write_text(&id, &text)).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 #[derive(Debug, Deserialize)]
 struct BrowseQuery {
     path: Option<String>,
@@ -572,6 +664,7 @@ mod tests {
         fs::create_dir_all(root.join("projects")).unwrap();
         let app = router(Settings {
             data_dir: root.join("projects"),
+            layouts_dir: root.join("layouts"),
             repo_root: root.clone(),
         });
         Workspace {
@@ -709,6 +802,86 @@ mod tests {
         assert_eq!(ok.0, StatusCode::OK);
         assert_eq!(escape.0, StatusCode::NOT_FOUND);
         assert_eq!(invalid.0, StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn lists_saves_and_deletes_layouts() {
+        let space = workspace();
+
+        let (status, listed) = call(&space.app, Method::GET, "/api/layouts", None).await;
+        let (_, seeded) = call(&space.app, Method::GET, "/api/layouts/data-oriented", None).await;
+        let saved = call(
+            &space.app,
+            Method::PUT,
+            "/api/layouts/mine",
+            Some(json!({ "name": "Mine", "physics": { "layout": "radial" } })),
+        )
+        .await;
+        let (_, reread) = call(&space.app, Method::GET, "/api/layouts/mine", None).await;
+        let bad = call(
+            &space.app,
+            Method::PUT,
+            "/api/layouts/bad",
+            Some(json!({ "description": "no name" })),
+        )
+        .await;
+        let invalid = call(&space.app, Method::GET, "/api/layouts/..x", None).await;
+        let deleted = call(&space.app, Method::DELETE, "/api/layouts/mine", None).await;
+        let gone = call(&space.app, Method::GET, "/api/layouts/mine", None).await;
+
+        assert_eq!(status, StatusCode::OK);
+        assert!(
+            listed
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|layout| layout["id"] == "data-oriented")
+        );
+        assert_eq!(seeded["name"], "Data oriented");
+        assert_eq!(saved.0, StatusCode::OK);
+        assert_eq!(reread["physics"]["layout"], "radial");
+        assert_eq!(bad.0, StatusCode::BAD_REQUEST);
+        assert_eq!(invalid.0, StatusCode::BAD_REQUEST);
+        assert_eq!(deleted.0, StatusCode::NO_CONTENT);
+        assert_eq!(gone.0, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn edits_the_yaml_text_of_a_layout() {
+        let space = workspace();
+        let put = |text: &'static str| {
+            let request = axum::http::Request::builder()
+                .method(Method::PUT)
+                .uri("/api/layouts/noted/yaml")
+                .header(header::HOST, "localhost:4201")
+                .header(header::CONTENT_TYPE, "text/plain")
+                .body(Body::from(text))
+                .unwrap();
+            space.app.clone().oneshot(request)
+        };
+
+        let saved = put("# why\nname: Noted\n").await.unwrap();
+        let broken = put("name: [unclosed").await.unwrap();
+        let request = axum::http::Request::builder()
+            .uri("/api/layouts/noted/yaml")
+            .header(header::HOST, "localhost:4201")
+            .body(Body::empty())
+            .unwrap();
+        let text = space
+            .app
+            .clone()
+            .oneshot(request)
+            .await
+            .unwrap()
+            .into_body()
+            .collect()
+            .await
+            .unwrap()
+            .to_bytes();
+
+        assert_eq!(saved.status(), StatusCode::NO_CONTENT);
+        assert_eq!(broken.status(), StatusCode::BAD_REQUEST);
+        assert_eq!(&text[..], b"# why\nname: Noted\n");
     }
 
     #[tokio::test]

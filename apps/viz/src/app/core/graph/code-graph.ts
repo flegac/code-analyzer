@@ -142,6 +142,8 @@ export interface SelectedEdges {
   adjacency: AdjacencyGraph;
   /** `linkKey(source, target)` -> displayed edge kind. */
   kinds: Map<string, EdgeKind>;
+  /** `linkKey(source, target)` -> occurrences in the code, all kinds together. */
+  counts: Map<string, number>;
 }
 
 const betterKind = (current: EdgeKind | undefined, candidate: EdgeKind): EdgeKind =>
@@ -187,6 +189,7 @@ export function selectEdges(graph: CodeGraph, selection: Selection): SelectedEdg
   if (selection.edgeKinds.size === 0) for (const node of graph.nodes) if (visible(node.id)) touch(node.id);
 
   const kinds = new Map<string, EdgeKind>();
+  const counts = new Map<string, number>();
   for (const edge of graph.edges) {
     if (edge.kind === 'contains' || !selection.edgeKinds.has(edge.kind)) continue;
     if (!selection.heuristic && edge.confidence === 'heuristic') continue;
@@ -196,11 +199,12 @@ export function selectEdges(graph: CodeGraph, selection: Selection): SelectedEdg
     touch(edge.target);
     const key = linkKey(edge.source, edge.target);
     kinds.set(key, betterKind(kinds.get(key), edge.kind));
+    counts.set(key, (counts.get(key) ?? 0) + (edge.count ?? 1));
   }
 
   const adjacency: AdjacencyGraph = {};
   for (const [id, targets] of sets) adjacency[id] = [...targets];
-  return { adjacency, kinds };
+  return { adjacency, kinds, counts };
 }
 
 /** Re-keys edge kinds after nodes were merged by `mapping`, dropping self links. */

@@ -18,6 +18,10 @@ struct Cli {
     /// Folder holding the projects
     #[arg(long, default_value = "data/projects")]
     data: PathBuf,
+
+    /// Folder holding the layouts (yaml files); created with the shipped ones when missing
+    #[arg(long, default_value = "data/layouts")]
+    layouts: PathBuf,
 }
 
 #[tokio::main]
@@ -25,6 +29,7 @@ async fn main() -> Result<()> {
     let cli = Cli::parse();
     let settings = Settings {
         data_dir: std::path::absolute(&cli.data).context("resolving the data folder")?,
+        layouts_dir: std::path::absolute(&cli.layouts).context("resolving the layouts folder")?,
         repo_root: std::env::current_dir().context("reading the working directory")?,
     };
 

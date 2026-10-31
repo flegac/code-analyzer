@@ -4,6 +4,7 @@ mod api;
 pub mod browse;
 pub mod catalog;
 pub mod jobs;
+pub mod layouts;
 pub mod live;
 mod ws;
 
@@ -15,6 +16,8 @@ pub use api::router;
 pub struct Settings {
     /// Folder holding one sub-folder per project.
     pub data_dir: PathBuf,
+    /// Folder holding one yaml file per layout (a saved configuration of the view).
+    pub layouts_dir: PathBuf,
     /// Base of the relative folders given to `/api/parse`.
     pub repo_root: PathBuf,
 }

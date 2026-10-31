@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+
+import { createBlock } from '../pipeline/registry';
+import { DEFAULT_LIBRARIES } from '../pipeline/libraries';
+import { DEFAULT_PHYSICS_CONFIG, DEFAULT_VISUAL_CONFIG } from '../visual-config';
+import { applyLayout, captureLayout, layoutId } from './layout-document';
+
+describe('applyLayout', () => {
+  it('builds the blocks and resets the settings it does not mention', () => {
+    const applied = applyLayout(
+      { name: 'x', blocks: [{ type: 'node-kinds', params: { kinds: ['function'] } }], physics: { layout: 'radial' } },
+      [],
+    );
+    expect(applied.blocks.map((block) => block.type)).toEqual(['node-kinds']);
+    expect(applied.blocks[0].params['kinds']).toEqual(['function']);
+    expect(applied.physics.layout).toBe('radial');
+    expect(applied.visual).toEqual(DEFAULT_VISUAL_CONFIG);
+    expect(applied.libraries).toEqual(DEFAULT_LIBRARIES);
+  });
+
+  it('keeps the current filters when the layout has none, and puts them after the relations', () => {
+    const filter = createBlock('min-degree', { minDegree: 3 });
+    const applied = applyLayout({ name: 'x', blocks: [{ type: 'node-kinds' }, { type: 'usage-metrics' }] }, [filter]);
+    expect(applied.blocks.map((block) => block.type)).toEqual(['node-kinds', 'usage-metrics', 'min-degree']);
+  });
+
+  it('replaces the filters when the layout brings its own', () => {
+    const filter = createBlock('min-degree');
+    const applied = applyLayout({ name: 'x', blocks: [{ type: 'with-attribute', params: { attribute: 'hub' } }] }, [filter]);
+    expect(applied.blocks.map((block) => block.type)).toEqual(['with-attribute']);
+  });
+
+  it('honours disabled blocks', () => {
+    const applied = applyLayout({ name: 'x', blocks: [{ type: 'node-kinds', enabled: false }] }, []);
+    expect(applied.blocks[0].enabled).toBe(false);
+  });
+});
+
+describe('captureLayout', () => {
+  it('round-trips through applyLayout', () => {
+    const state = {
+      blocks: [createBlock('edge-kinds', { kinds: ['calls'] })],
+      libraries: { include: true, standard: false },
+      visual: { ...DEFAULT_VISUAL_CONFIG, mesh: { ...DEFAULT_VISUAL_CONFIG.mesh, size: 'uses' } },
+      physics: { ...DEFAULT_PHYSICS_CONFIG, layout: 'layers' as const },
+    };
+    const layout = captureLayout('Mine', 'about', state);
+
+    expect(layout.visual).toEqual({ mesh: { size: 'uses' } });
+    expect(layout.physics).toEqual({ layout: 'layers' });
+    expect(layout.libraries).toEqual({ include: true });
+
+    const applied = applyLayout(layout, []);
+    expect(applied.visual).toEqual(state.visual);
+    expect(applied.physics).toEqual(state.physics);
+    expect(applied.libraries).toEqual(state.libraries);
+    expect(applied.blocks[0].params['kinds']).toEqual(['calls']);
+  });
+
+  it('writes nothing for the settings left at their defaults', () => {
+    const layout = captureLayout('Plain', '', { blocks: [], libraries: DEFAULT_LIBRARIES, visual: DEFAULT_VISUAL_CONFIG, physics: DEFAULT_PHYSICS_CONFIG });
+    expect(layout).toEqual({ name: 'Plain', blocks: [] });
+  });
+});
+
+describe('layoutId', () => {
+  it('makes a file name of words', () => {
+    expect(layoutId('  Données & Fonctions! ')).toBe('donnees-fonctions');
+  });
+});

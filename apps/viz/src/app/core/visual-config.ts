@@ -39,6 +39,8 @@ export interface VisualConfig {
     particles: number;
     particleWidthMultiplier: number;
     width: number;
+    /** Thicker links where the code uses the target more often. */
+    widthByCount: boolean;
     colorLow: string;
     colorHigh: string;
     relation: LinkStyle;
@@ -69,6 +71,7 @@ export const DEFAULT_VISUAL_CONFIG: VisualConfig = {
     particles: 0,
     particleWidthMultiplier: 2,
     width: 2,
+    widthByCount: false,
     colorLow: '#00ff00',
     colorHigh: '#ff0000',
     relation: { isVisible: true, color: '#ff0000' },

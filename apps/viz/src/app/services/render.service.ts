@@ -153,7 +153,7 @@ export class RenderService {
       .linkDirectionalParticles(links.particles)
       .linkDirectionalParticleWidth(links.particleWidthMultiplier * links.width)
       .linkDirectionalParticleSpeed(0.01)
-      .linkWidth((link) => (asLink(link).label === 'hierarchy' ? 10 : links.width))
+      .linkWidth((link) => this.visual.linkWidth(asLink(link)))
       .linkColor((link) => this.visual.linkColor(asLink(link)))
       .linkVisibility((link) => links.width > 0 && links[asLink(link).label].isVisible)
       .linkOpacity(links.opacity);

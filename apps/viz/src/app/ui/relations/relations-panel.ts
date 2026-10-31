@@ -6,21 +6,18 @@ import { VisualService } from '../../services/visual.service';
 import { CheckField } from '../fields/check-field';
 import { type LibraryOptions, summarizeLibraries } from '../../core/pipeline/libraries';
 import { BlockList } from '../pipeline/block-list';
-import { PerspectivePicker } from '../pipeline/perspective-picker';
 
 /** Stage 2 of the workflow: which relations the graph is made of, and which kinds of objects they join. */
 @Component({
   selector: 'cv-relations-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BlockList, CheckField, PerspectivePicker],
+  imports: [BlockList, CheckField],
   template: `
     @if (project(); as current) {
       <p class="muted summary">
         {{ current.graph.nodes.length }} nodes · {{ current.graph.edges.length }} links →
         <strong>{{ outputNodes() }} nodes · {{ outputEdges() }} links</strong>
       </p>
-
-      <cv-perspective-picker />
 
       <section class="card">
         <h3>Active relations</h3>

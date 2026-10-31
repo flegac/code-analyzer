@@ -4,6 +4,7 @@ import { type Observable, firstValueFrom } from 'rxjs';
 
 import type { CatalogEntry } from '../core/catalog/catalog';
 import type { ProjectConfig } from '../core/graph/project';
+import type { LayoutDocument, LayoutSummary } from '../core/layouts/layout-document';
 
 export interface ParseRequest {
   root: string;
@@ -124,6 +125,31 @@ export class ApiService {
 
   job(id: string): Promise<ParseJob> {
     return firstValueFrom(this.http.get<ParseJob>(`api/jobs/${id}`));
+  }
+
+  layouts(): Promise<LayoutSummary[]> {
+    return firstValueFrom(this.http.get<LayoutSummary[]>('api/layouts'));
+  }
+
+  layout(id: string): Promise<LayoutDocument> {
+    return firstValueFrom(this.http.get<LayoutDocument>(`api/layouts/${encodeURIComponent(id)}`));
+  }
+
+  layoutYaml(id: string): Promise<string> {
+    return firstValueFrom(this.http.get(`api/layouts/${encodeURIComponent(id)}/yaml`, { responseType: 'text' }));
+  }
+
+  saveLayout(id: string, layout: LayoutDocument): Promise<LayoutDocument> {
+    return firstValueFrom(this.http.put<LayoutDocument>(`api/layouts/${encodeURIComponent(id)}`, layout));
+  }
+
+  /** Saves the yaml text as it is (comments kept); refused (400) when it is not a valid layout. */
+  async saveLayoutYaml(id: string, text: string): Promise<void> {
+    await firstValueFrom(this.http.put(`api/layouts/${encodeURIComponent(id)}/yaml`, text, { responseType: 'text' }));
+  }
+
+  deleteLayout(id: string): Promise<void> {
+    return firstValueFrom(this.http.delete<void>(`api/layouts/${encodeURIComponent(id)}`));
   }
 
   private orNull<T>(request: Observable<T>): Promise<T | null> {

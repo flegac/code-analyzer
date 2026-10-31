@@ -1,0 +1,17 @@
+name: Hubs
+description: Keeps what many nodes depend on, the places where a change spreads the most.
+blocks:
+  - type: edge-kinds
+    params:
+      kinds: [calls, reads, writes, imports, extends, implements, type_of]
+      exactOnly: false
+  - type: usage-metrics
+    params: { hubFanIn: 8, godMembers: 25, unused: false }
+  - type: with-attribute
+    params: { attribute: hub, value: hub }
+visual:
+  mesh: { size: fanIn, color: group }
+  links: { widthByCount: true }
+physics:
+  layout: force
+  constraints: { spherical: false }

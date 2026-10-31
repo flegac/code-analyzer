@@ -1,0 +1,15 @@
+name: Architecture
+description: Modules and the imports between them, layer by layer.
+blocks:
+  - type: edge-kinds
+    params:
+      kinds: [imports]
+      exactOnly: false
+  - type: contract
+    params: { by: module }
+visual:
+  mesh: { size: null, color: group }
+  links: { widthByCount: true }
+physics:
+  layout: layers
+  constraints: { spherical: false }

@@ -61,6 +61,13 @@ export class VisualService {
     return `${node.id}<br>\n${JSON.stringify(Object.fromEntries(visible), null, 2)}`;
   }
 
+  /** Link thickness; by occurrences in the code when `widthByCount` is on (square root: heavy links stay readable). */
+  linkWidth(link: GraphLink): number {
+    const { links } = this.config();
+    if (link.label === 'hierarchy') return 10;
+    return links.widthByCount ? links.width * Math.sqrt(link.count ?? 1) : links.width;
+  }
+
   linkColor(link: GraphLink): string {
     const { links } = this.config();
     if (link.label === 'hierarchy') return links.hierarchy.color;

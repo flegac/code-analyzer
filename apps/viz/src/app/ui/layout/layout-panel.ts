@@ -8,7 +8,7 @@ import { SelectField } from '../fields/select-field';
 import { SliderField } from '../fields/slider-field';
 import { PhysicsSettings } from '../settings/physics-settings';
 
-/** Stage 4 of the workflow: where the nodes go. The look of the nodes is in the Display stage. */
+/** Stage 4 of the workflow ("Placement" in the breadcrumb): where the nodes go. The look of the nodes is in the Display stage. */
 @Component({
   selector: 'cv-layout-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -18,8 +18,8 @@ import { PhysicsSettings } from '../settings/physics-settings';
       <button type="button" class="grow" title="Back to the settings of the graph, new layout, camera fitted" (click)="scene.resetRender()">↺ Reset render</button>
     </div>
     <section class="card">
-      <h3>Algorithm</h3>
-      <cv-select label="Positioning" [options]="labels" [value]="current()" (valueChange)="select($event)" />
+      <h3>Placement</h3>
+      <cv-select label="Algorithm" [options]="labels" [value]="current()" (valueChange)="select($event)" />
       @if (config().layout === 'force') {
         <cv-physics-settings />
         <cv-slider label="Collapse depth" [min]="1" [max]="5" [step]="1" [value]="clusters.state().collapseDepth" (valueChange)="clusters.collapseByDepth($event)" />

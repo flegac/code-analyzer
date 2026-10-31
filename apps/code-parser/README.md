@@ -43,7 +43,7 @@ The output is deterministic, so graphs diff well in git.
 machine and manages the catalogue of graphs in `data/projects`.
 
 ```bash
-just api                   # http://127.0.0.1:4201 (--port, --host, --data <folder>)
+just api                   # http://127.0.0.1:4201 (--port, --host, --data <folder>, --layouts <folder>)
 ```
 
 | Method | Path | Purpose |
@@ -53,6 +53,9 @@ just api                   # http://127.0.0.1:4201 (--port, --host, --data <fold
 | `GET` | `/api/projects/{name}/graph` | the `code-graph/3` document |
 | `GET` `PUT` | `/api/projects/{name}/config` | project configuration (`config.json`, `{}` when absent) |
 | `DELETE` | `/api/projects/{name}` | remove the project folder |
+| `GET` | `/api/layouts` | layouts of the viewer (`{id, name, description}`), by name |
+| `GET` `PUT` `DELETE` | `/api/layouts/{id}` | one layout as json; `PUT` stores a mapping with a `name` as yaml |
+| `GET` `PUT` | `/api/layouts/{id}/yaml` | the yaml text as written (comments kept); `PUT` takes the raw text and refuses invalid yaml |
 | `GET` | `/api/live/{name}/files`, `/graph` | files of the live project, and its graph with the revision deltas are counted from |
 | `GET` | `/api/live/{name}/source/<path>` | text of a file as the server has it |
 | `GET` | `/api/live/{name}/cst/<path>?depth=` | the concrete syntax tree of a file, kept up to date (default depth 64, max 256) |

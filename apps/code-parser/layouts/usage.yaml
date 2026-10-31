@@ -1,0 +1,17 @@
+name: Usage
+description: Who uses what. Links get thicker, and nodes bigger, with the number of uses.
+blocks:
+  - type: edge-kinds
+    params:
+      kinds: [calls, reads, writes, imports]
+      exactOnly: false
+  - type: usage-metrics
+    params: { hubFanIn: 8, godMembers: 25, unused: true }
+  - type: min-edge-count
+    params: { minCount: 1 }
+visual:
+  mesh: { size: uses, color: group }
+  links: { widthByCount: true }
+physics:
+  layout: force
+  constraints: { spherical: false }

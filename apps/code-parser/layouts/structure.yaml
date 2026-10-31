@@ -1,0 +1,11 @@
+name: Structure
+description: The real structure of the code as a tree - packages, modules, types and what they hold.
+blocks:
+  - type: node-kinds
+    params:
+      kinds: [package, module, class, interface, enum, function, method, field, constant, variable]
+visual:
+  mesh: { size: null, color: group }
+physics:
+  layout: tree-down
+  constraints: { spherical: false }

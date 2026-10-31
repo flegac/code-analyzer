@@ -1,0 +1,23 @@
+name: Data oriented
+description: >-
+  Puts the relations between the data (fields, variables, constants) and the functions that read or write
+  them forward. Data sits on the inner sphere, operations on the outer one; sizes follow the number of uses.
+blocks:
+  - type: node-kinds
+    params:
+      kinds: [field, variable, constant, function, method]
+  - type: edge-kinds
+    params:
+      kinds: [reads, writes]
+      exactOnly: false
+  - type: usage-metrics
+    params: { hubFanIn: 8, godMembers: 25, unused: true }
+visual:
+  mesh: { size: uses, color: group }
+  links: { widthByCount: true }
+physics:
+  layout: force
+  constraints:
+    spherical: true
+    showSpheres: true
+    layerOf: { field: 1, variable: 1, constant: 1, function: 2, method: 2 }

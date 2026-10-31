@@ -2,9 +2,10 @@ import type { CodeGraph } from '../graph/code-graph';
 import { CLUSTER_BLOCKS } from './blocks/clustering';
 import { TRANSFORM_BLOCKS } from './blocks/dop';
 import { FILTER_BLOCKS } from './blocks/filters';
+import { USAGE_BLOCKS } from './blocks/usage';
 import { type Block, type BlockDefinition, type BlockGroup, type BlockStage, type Params, stageOfGroup } from './block';
 
-export const BLOCK_DEFINITIONS: readonly BlockDefinition[] = [...FILTER_BLOCKS, ...CLUSTER_BLOCKS, ...TRANSFORM_BLOCKS];
+export const BLOCK_DEFINITIONS: readonly BlockDefinition[] = [...FILTER_BLOCKS, ...USAGE_BLOCKS, ...CLUSTER_BLOCKS, ...TRANSFORM_BLOCKS];
 
 export const GROUP_LABELS: Readonly<Record<BlockGroup, string>> = {
   relations: 'Relations',
