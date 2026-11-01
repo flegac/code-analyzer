@@ -27,6 +27,24 @@ describe('frontierOf', () => {
     expect(frontierOf(tree, ['organism.core', 'organism.web']).sort()).toEqual(['organism.core.a', 'organism.core.b', 'organism.web.c']);
   });
 
+  it('opens the cluster that holds most of the level, keeping the small ones beside it', () => {
+    const forest = idTree([
+      'organism',
+      'organism.core',
+      'organism.web',
+      ...[0, 1, 2, 3, 4, 5, 6, 7].flatMap((i) => [`organism.core::f${i}`, `organism.web::g${i}`]),
+      'tests',
+      'tests::t0',
+      'tests::t1',
+    ]);
+    expect(frontierOf(forest, []).sort()).toEqual(['organism.core', 'organism.web', 'tests']);
+  });
+
+  it('keeps a level shared among several clusters as it is', () => {
+    const shared = idTree(['a', 'b', 'c', ...['a', 'b', 'c'].flatMap((x) => [0, 1, 2].map((i) => `${x}::n${i}`))]);
+    expect(frontierOf(shared, []).sort()).toEqual(['a', 'b', 'c']);
+  });
+
   it('has no cluster under a leaf', () => {
     expect(frontierOf(tree, ['organism.core.a::f0'])).toEqual([]);
   });

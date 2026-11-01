@@ -1,0 +1,208 @@
+import type { Point } from '../cluster/cluster-bounds';
+import { type NodeLink, pairKey } from '../cluster/cluster-links';
+import { idTree } from '../pipeline/detail-cut';
+import { type SphereSystem, regularIntervals } from './sphere-systems';
+import { layoutOnSphere } from './system-layout';
+
+/** A cluster of the hierarchy, as a sphere holding its nodes on spheres of its own and its sub-clusters around them. */
+export interface SolarCluster {
+  id: string;
+  parent: string | null;
+  /** 0 for the outermost. */
+  depth: number;
+  center: Point;
+  /** Radius of the sphere holding everything in it. */
+  radius: number;
+}
+
+export interface SolarSystem {
+  clusters: SolarCluster[];
+  /** The spheres the nodes sit on, one set per cluster that has nodes of its own. */
+  systems: SphereSystem[];
+  /** The cluster each node sits in. */
+  clusterOf: Map<string, string>;
+}
+
+export interface SolarOptions {
+  /** Number of concentric spheres for the nodes of a cluster. */
+  depth: number;
+  /** Radius of a node. */
+  unit: number;
+  /** Room between two spheres. */
+  gap: number;
+  /** A part with fewer nodes inside than this is not a cluster: its nodes belong to the one around it. */
+  minSize: number;
+  /** Deepest level of clusters; none are made below it. */
+  maxLevels?: number;
+}
+
+interface Built {
+  id: string;
+  direct: string[];
+  subs: Built[];
+  /** Outer radius of the spheres of the direct nodes, 0 without. */
+  own: number;
+  radius: number;
+  /** Where each sub-cluster stands, around the centre. */
+  offsets: Map<string, Point>;
+}
+
+const ROOT = '\u0000root';
+const MAX_LEVELS = 12;
+const ORIGIN: Point = { x: 0, y: 0, z: 0 };
+
+/**
+ * The hierarchy as a solar system: a cluster is a sphere with its own nodes on spheres at the centre, like a sun,
+ * and its sub-clusters, each a sphere in turn, around them on an orbit; and so on down. Sub-clusters that use one
+ * another most (`links`) stand side by side. The size of each sphere comes from what is inside it, so that no sphere
+ * overlaps another and the space is used evenly.
+ */
+export function solarSystem(ids: readonly string[], links: Iterable<NodeLink>, options: SolarOptions): SolarSystem {
+  const tree = idTree(ids);
+  const levels = options.maxLevels ?? MAX_LEVELS;
+  const roots = [...tree.values()].filter((entry) => entry.parent === null).map((entry) => entry.id);
+  const subtree = (id: string): string[] => {
+    const found: string[] = [];
+    const stack = [id];
+    for (let current = stack.pop(); current !== undefined; current = stack.pop()) {
+      const entry = tree.get(current);
+      if (!entry) continue;
+      if (entry.exists) found.push(current);
+      stack.push(...entry.children);
+    }
+    return found;
+  };
+
+  const make = (id: string, level: number): Built => {
+    const entry = tree.get(id);
+    const built: Built = { id, direct: entry?.exists ? [id] : [], subs: [], own: 0, radius: 0, offsets: new Map() };
+    for (const child of entry?.children ?? []) {
+      const childEntry = tree.get(child);
+      if (!childEntry) continue;
+      const inside = childEntry.size - (childEntry.exists ? 1 : 0);
+      if (childEntry.children.length === 0) built.direct.push(...subtree(child));
+      else if (inside >= options.minSize && level + 1 < levels) built.subs.push(descend(child, level + 1));
+      else built.direct.push(...subtree(child));
+    }
+    return built;
+  };
+  /** A folder that only exists as the ancestor of its content, with a single part, is skipped over. */
+  const descend = (id: string, level: number): Built => {
+    let current = id;
+    for (let hops = 0; hops < MAX_LEVELS; hops++) {
+      const entry = tree.get(current);
+      if (!entry || entry.exists || entry.children.length !== 1) break;
+      const only = tree.get(entry.children[0]);
+      if (!only || only.children.length === 0) break;
+      current = entry.children[0];
+    }
+    return make(current, level);
+  };
+
+  const top: Built = roots.length === 1 ? descend(roots[0], 0) : { ...make(ROOT, 0), id: ROOT };
+  if (roots.length !== 1) {
+    top.direct = [];
+    for (const root of roots) {
+      const entry = tree.get(root);
+      if (entry && entry.children.length === 0) top.direct.push(...subtree(root));
+      else if (entry && entry.size - (entry.exists ? 1 : 0) >= options.minSize) top.subs.push(descend(root, 1));
+      else top.direct.push(...subtree(root));
+    }
+  }
+
+  // which cluster each node sits in, and the chain of clusters holding it, for the weights between neighbours
+  const clusterOf = new Map<string, string>();
+  const parentOf = new Map<string, string | null>();
+  const register = (built: Built, parent: string | null) => {
+    parentOf.set(built.id, parent);
+    for (const id of built.direct) clusterOf.set(id, built.id);
+    for (const sub of built.subs) register(sub, built.id);
+  };
+  register(top, null);
+  const weights = neighbourWeights(links, clusterOf, parentOf);
+
+  size(top, options, weights);
+
+  const clusters: SolarCluster[] = [];
+  const systems: SphereSystem[] = [];
+  place(top, null, ORIGIN, 0, options, clusters, systems);
+  return { clusters, systems, clusterOf };
+}
+
+/** Radii from the inside out: the nodes of a cluster, then its sub-clusters around them, then the sphere holding both. */
+function size(built: Built, options: SolarOptions, weights: ReadonlyMap<string, ReadonlyMap<string, number>>): void {
+  built.subs.forEach((sub) => size(sub, options, weights));
+  built.own = built.direct.length > 0 ? ownRadius(built.direct.length, options) : 0;
+  if (built.subs.length === 0) {
+    built.radius = built.own;
+    return;
+  }
+
+  const biggest = Math.max(...built.subs.map((sub) => sub.radius));
+  const clearing = built.own > 0 ? built.own + biggest + options.gap : 0;
+  if (built.subs.length === 1) {
+    const [only] = built.subs;
+    const distance = built.own > 0 ? clearing : 0;
+    built.offsets.set(only.id, { x: distance, y: 0, z: 0 });
+    built.radius = Math.max(built.own, distance + only.radius);
+    return;
+  }
+  const orbit = layoutOnSphere(
+    built.subs.map((sub) => ({ id: sub.id, radius: sub.radius })),
+    weights.get(built.id) ?? new Map(),
+    options.gap,
+    clearing,
+  );
+  built.subs.forEach((sub) => built.offsets.set(sub.id, orbit.centers.get(sub.id) ?? ORIGIN));
+  built.radius = Math.max(built.own, orbit.radius + biggest) + options.gap / 2;
+}
+
+function place(built: Built, parent: string | null, center: Point, depth: number, options: SolarOptions, clusters: SolarCluster[], systems: SphereSystem[]): void {
+  clusters.push({ id: built.id, parent, depth, center, radius: built.radius });
+  if (built.direct.length > 0) {
+    const radius = Math.sqrt(built.direct.length) * options.unit;
+    systems.push({ id: built.id, center, radii: regularIntervals(options.depth, radius, 2 * radius), nodeCount: built.direct.length });
+  }
+  for (const sub of built.subs) {
+    const offset = built.offsets.get(sub.id) ?? ORIGIN;
+    place(sub, built.id, { x: center.x + offset.x, y: center.y + offset.y, z: center.z + offset.z }, depth + 1, options, clusters, systems);
+  }
+}
+
+/** Outer radius of the spheres holding `count` nodes. */
+function ownRadius(count: number, { depth, unit }: SolarOptions): number {
+  const radius = Math.sqrt(Math.max(count, 1)) * unit;
+  return depth > 1 ? 2 * radius : radius;
+}
+
+/** For each cluster, how much its sub-clusters use one another: by the cluster, then the pair of sub-clusters. */
+function neighbourWeights(
+  links: Iterable<NodeLink>,
+  clusterOf: ReadonlyMap<string, string>,
+  parentOf: ReadonlyMap<string, string | null>,
+): Map<string, Map<string, number>> {
+  const chain = (id: string): string[] => {
+    const found: string[] = [];
+    for (let current: string | null = id; current !== null && found.length < MAX_LEVELS * 2; current = parentOf.get(current) ?? null) found.unshift(current);
+    return found;
+  };
+  const chains = new Map<string, string[]>();
+  const chainOf = (id: string) => chains.get(id) ?? chains.set(id, chain(id)).get(id)!;
+
+  const weights = new Map<string, Map<string, number>>();
+  for (const { source, target, weight } of links) {
+    const from = clusterOf.get(source);
+    const to = clusterOf.get(target);
+    if (from === undefined || to === undefined || from === to) continue;
+    const a = chainOf(from);
+    const b = chainOf(to);
+    let k = 0;
+    while (k < a.length && k < b.length && a[k] === b[k]) k++;
+    if (k === 0 || k >= a.length || k >= b.length) continue;
+    const parent = a[k - 1];
+    const pairs = weights.get(parent) ?? weights.set(parent, new Map()).get(parent)!;
+    const key = pairKey(a[k], b[k]);
+    pairs.set(key, (pairs.get(key) ?? 0) + weight);
+  }
+  return weights;
+}

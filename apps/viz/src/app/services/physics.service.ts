@@ -3,6 +3,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { clusterForce } from '../core/forces/cluster-force';
 import { renderTier } from '../core/render/render-tier';
 import { Fixers, sphericalConstraint } from '../core/forces/spherical-constraint-force';
+import { type SolarCluster, solarSystem } from '../core/projects/solar-system';
 import { clusterSystems } from '../core/projects/cluster-systems';
 import { type SphereSystem, type SystemOptions, type SystemsKind, buildSystems, countSystems, projectOf, systemLookup } from '../core/projects/sphere-systems';
 import { endpointId } from '../core/graph/graph.model';
@@ -56,6 +57,8 @@ export class PhysicsService {
   readonly sphereSystems = signal<readonly SphereSystem[]>([]);
   /** What the systems are: `auto` has chosen, and a graph with nothing to tell apart is `whole`. */
   readonly systemsKind = signal<SystemsKind>('whole');
+  /** The nested spheres of the hierarchy, outermost first, when the spheres are laid out as a solar system. */
+  readonly solarClusters = signal<readonly SolarCluster[]>([]);
 
   markStopped(): void {
     this.settled.set(true);
@@ -124,18 +127,28 @@ export class PhysicsService {
       const { sphericalDepth } = config.constraints;
       const gap = PROJECT_GAP * unit;
 
-      const projects = countSystems(nodes, projectOf);
-      const hasProjects = [...projects.keys()].filter((key) => key !== null).length >= 2;
-      let by: SystemsKind = config.constraints.systems === 'auto' ? (hasProjects ? 'project' : 'cluster') : config.constraints.systems;
+      const usage = this.graphs.links().filter((link) => link.label === 'relation').map((link) => ({ source: endpointId(link.source), target: endpointId(link.target), weight: link.count ?? 1 }));
+      const requested = config.constraints.systems;
+      let by: SystemsKind = requested === 'auto' ? 'hierarchy' : requested;
 
       let keyOf: (node: GraphNode) => string | null = () => null;
       let counts = new Map<string | null, number>([[null, nodes.length]]);
       let arrangement: SystemOptions['arrangement'] = 'ring';
-      if (by === 'project') {
+      let systems: SphereSystem[] | null = null;
+      this.solarClusters.set([]);
+      if (by === 'hierarchy') {
+        const solar = solarSystem(nodes.map((node) => node.id), usage, { depth: sphericalDepth, unit, gap, minSize: config.clusterMinSize });
+        if (solar.systems.length >= 2) {
+          systems = solar.systems;
+          keyOf = (node) => solar.clusterOf.get(node.id) ?? null;
+          this.solarClusters.set(solar.clusters);
+        } else {
+          by = 'whole';
+        }
+      } else if (by === 'project') {
         keyOf = projectOf;
-        counts = projects;
+        counts = countSystems(nodes, projectOf);
       } else if (by === 'cluster') {
-        const usage = this.graphs.links().filter((link) => link.label === 'relation').map((link) => ({ source: endpointId(link.source), target: endpointId(link.target), weight: link.count ?? 1 }));
         const clusters = clusterSystems(nodes, usage, config.clusterMinSize);
         // a single cluster is no reason to cut the graph up
         if ([...clusters.counts.keys()].filter((key) => key !== null).length >= 2) {
@@ -147,7 +160,7 @@ export class PhysicsService {
         }
       }
 
-      const systems = buildSystems(counts, { depth: sphericalDepth, unit, gap, arrangement });
+      systems ??= buildSystems(counts, { depth: sphericalDepth, unit, gap, arrangement });
       this.sphereSystems.set(systems);
       this.systemsKind.set(systems.length > 1 ? by : 'whole');
       this.centerNodes(forces, systems.length === 1);
@@ -165,6 +178,7 @@ export class PhysicsService {
     } else {
       forces.d3Force('spherical', null);
       this.sphereSystems.set([]);
+      this.solarClusters.set([]);
       this.centerNodes(forces, true);
     }
   }

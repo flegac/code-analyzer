@@ -114,7 +114,7 @@ export interface PhysicsConfig {
     planar: boolean;
     spherical: boolean;
     sphericalDepth: number;
-    /** What gets spheres of its own: the whole graph, each sub-project (a crate, a web app...) side by side, or each cluster on a global sphere. `auto`: the sub-projects if there are some, else the clusters. */
+    /** What gets spheres of its own: the whole graph, each sub-project (a crate, a web app...) side by side, or each cluster on a global sphere. `hierarchy`: the clusters of the hierarchy nested like a solar system. `auto`: the hierarchy. */
     systems: SystemsBy;
     /** Draw the spheres, to see which one each node is kept on. */
     showSpheres: boolean;

@@ -19,6 +19,8 @@ const GROWTH = 1.12;
 const MAX_GROWTHS = 12;
 /** Share of the global sphere the systems may cover before it is made bigger. */
 const COVERAGE = 0.45;
+/** More systems than this are relaxed in fewer rounds. */
+const CROWD = 120;
 
 /** `count` points spread evenly over the unit sphere (the Fibonacci lattice). */
 export function fibonacciSphere(count: number): Point[] {
@@ -59,9 +61,11 @@ export function layoutOnSphere(
   let points: Point[] = new Array<Point>(discs.length);
   order.forEach((disc, rank) => (points[disc] = spread[rank]));
 
+  // a crowd costs the square of its size per round: fewer rounds for a big one
+  const rounds = discs.length > CROWD ? Math.max(40, Math.round(ITERATIONS * (CROWD / discs.length) ** 2)) : ITERATIONS;
   for (let growth = 0; growth <= MAX_GROWTHS; growth++) {
     points = points.map((point) => onSphere(point, radius));
-    for (let step = 0; step < ITERATIONS + SETTLING; step++) relax(points, sizes, pull, radius, step < ITERATIONS);
+    for (let step = 0; step < rounds + SETTLING; step++) relax(points, sizes, pull, radius, step < rounds);
     if (overlap(points, sizes) < 0.02 * Math.min(...sizes)) break;
     radius *= GROWTH;
   }

@@ -18,10 +18,10 @@ export const outerRadius = (system: SphereSystem): number => system.radii[system
 export const projectOf = (node: GraphNode): string | null => node.read<string>('project');
 
 /** What gets spheres of its own. */
-export type SystemsBy = 'auto' | 'whole' | 'project' | 'cluster';
+export type SystemsBy = 'auto' | 'whole' | 'hierarchy' | 'project' | 'cluster';
 
 /** What really got spheres of its own, `auto` having chosen. */
-export type SystemsKind = 'whole' | 'project' | 'cluster';
+export type SystemsKind = 'whole' | 'hierarchy' | 'project' | 'cluster';
 
 export interface SystemOptions {
   /** Number of concentric spheres of each system. */

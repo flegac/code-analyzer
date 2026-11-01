@@ -54,7 +54,8 @@ export class SphereLayers {
   protected readonly physics = inject(PhysicsService);
 
   protected readonly systemOptions = [
-    { value: 'auto', label: 'automatic (sub-projects, else clusters)' },
+    { value: 'auto', label: 'automatic (the hierarchy, nested)' },
+    { value: 'hierarchy', label: 'the hierarchy, nested like a solar system' },
     { value: 'whole', label: 'the whole graph' },
     { value: 'project', label: 'each sub-project' },
     { value: 'cluster', label: 'each cluster (on a global sphere)' },
@@ -63,6 +64,7 @@ export class SphereLayers {
     const count = this.physics.sphereSystems().filter((system) => system.id !== null).length;
     const kind = this.physics.systemsKind();
     if (kind === 'whole') return 'One set of spheres for the whole graph.';
+    if (kind === 'hierarchy') return `${this.physics.solarClusters().length} nested spheres (folders, files, classes), the nodes at the centre of each.`;
     return `${count} ${kind === 'project' ? 'sub-projects' : 'clusters'}, each with spheres of its own.`;
   });
   protected readonly kinds = NODE_KINDS;

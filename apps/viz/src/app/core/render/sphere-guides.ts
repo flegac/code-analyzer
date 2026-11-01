@@ -7,10 +7,20 @@ const INNER_COLOR = '#4f8cff';
 const OUTER_COLOR = '#ff9f43';
 /** 2·tan(fov/2) of the default camera. */
 const DEFAULT_VIEW_HEIGHT = 0.93;
+const SHELL_OUTER_COLOR = '#9fb6ff';
+const SHELL_INNER_COLOR = '#ffd08a';
 const NAME_FONT_PX = 72;
 /** Height of a name on the screen, as a share of the screen. */
 const NAME_SCREEN_SHARE = 0.065;
 const NAME_RENDER_ORDER = 1000;
+
+/** A sphere holding a cluster of the hierarchy and what is inside it. */
+export interface ShellGuide {
+  center: { x: number; y: number; z: number };
+  radius: number;
+  /** 0 for the outermost. */
+  depth: number;
+}
 
 /** The concentric spheres of one sub-project. */
 export interface SphereGuide {
@@ -34,9 +44,10 @@ export class SphereGuides {
     });
   }
 
-  /** Draws the spheres of every system; none clears them. */
-  show(guides: readonly SphereGuide[]): void {
+  /** Draws the spheres of every system, and the spheres of the clusters around them; none clears them. */
+  show(guides: readonly SphereGuide[], shells: readonly ShellGuide[] = []): void {
     this.clear();
+    for (const shell of shells) this.group.add(shellOutline(shell));
     const inner = new THREE.Color(INNER_COLOR);
     const outer = new THREE.Color(OUTER_COLOR);
     for (const guide of guides) {
@@ -65,6 +76,16 @@ export class SphereGuides {
     });
     this.group.clear();
   }
+}
+
+/** The outline of the sphere of a cluster: fainter and warmer the deeper it is, so that the nesting reads. */
+function shellOutline({ center, radius, depth }: ShellGuide): THREE.Group {
+  const outline = new THREE.Group();
+  outline.position.set(center.x, center.y, center.z);
+  const color = new THREE.Color(SHELL_OUTER_COLOR).lerp(new THREE.Color(SHELL_INNER_COLOR), Math.min(1, depth / 4));
+  const material = new THREE.LineBasicMaterial({ color, transparent: true, opacity: Math.max(0.12, 0.34 - depth * 0.05), depthWrite: false });
+  for (const circle of greatCircles(radius)) outline.add(new THREE.LineLoop(circle, material));
+  return outline;
 }
 
 /** The name of a sub-project in a box, floating over its outer sphere and keeping its size on the screen. */

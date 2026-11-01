@@ -106,7 +106,7 @@ export class RenderService {
     if (previous.group !== next.group) {
       steps.add('colors');
       // clusters with spheres of their own are laid out from the groups
-      if (next.physics.constraints.systems === 'cluster' || next.physics.constraints.systems === 'auto') steps.add('physics');
+      if (next.physics.constraints.systems !== 'whole' && next.physics.constraints.systems !== 'project') steps.add('physics');
     }
     if (previous.collapse !== next.collapse) steps.add('physics');
     this.request(steps);

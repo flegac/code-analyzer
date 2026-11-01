@@ -83,6 +83,14 @@ with the table of the nodes (`&`) and the renderer at the bottom:
      kept on, or leave it free to be shared among the spheres by connectivity. **By role** puts the data inside, the
      operations around it and the containers outside; the *Data oriented* layout does it with two spheres. The
      spheres themselves can be drawn (blue inside, orange outside) to see which one each node sits on.
+     **A solar system of the hierarchy** (the default, "Spheres for: automatic"): the clusters are nested like planets
+     and their satellites. A cluster is a sphere; the nodes that are directly in it sit on spheres of their own at
+     its centre, like a sun, and its sub-clusters, each a sphere in turn, orbit around them on a global sphere, and so
+     on down the folders, files and classes. Sub-clusters that use one another most, among the relations shown, stand
+     side by side; no sphere overlaps another, and each is sized by what is inside it, so that the space is used
+     evenly. The outline of every cluster is drawn (fainter and warmer the deeper), "Fewest nodes in a cluster" decides
+     which parts are clusters and which dissolve into the one around them, and the level of detail and *Open* in the
+     Clusters panel decide how deep the structure goes. The names stay at the level being looked at.
      **A sphere for each cluster**: for a code base with no sub-projects, the default "Spheres for: automatic" (or "each cluster") gives every
      cluster (at least "Fewest nodes in a cluster" nodes inside; the 120 biggest) concentric spheres of its own,
      with the layers of the kinds in each (data inside, operations outside in *Cluster spheres*, which also detects the

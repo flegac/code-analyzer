@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+
+import { outerRadius } from './sphere-systems';
+import { solarSystem } from './solar-system';
+
+const options = { depth: 2, unit: 1, gap: 4, minSize: 3 };
+const distance = (a: { x: number; y: number; z: number }, b: typeof a) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
+/** `organism` with `core` (files a and b, six functions each), `web` (file c, six functions) and a lone `util` function. */
+const ids = [
+  'organism',
+  'organism.core',
+  'organism.core.a',
+  'organism.core.b',
+  'organism.web',
+  'organism.web.c',
+  'organism::util',
+  ...[0, 1, 2, 3, 4, 5].flatMap((i) => ['organism.core.a', 'organism.core.b', 'organism.web.c'].map((file) => `${file}::f${i}`)),
+];
+
+describe('solarSystem', () => {
+  const solar = solarSystem(ids, [], options);
+  const byId = new Map(solar.clusters.map((cluster) => [cluster.id, cluster]));
+
+  it('nests the clusters like the hierarchy', () => {
+    expect(byId.get('organism')?.parent).toBeNull();
+    expect(byId.get('organism.core')?.parent).toBe('organism');
+    expect(byId.get('organism.core.a')?.parent).toBe('organism.core');
+    expect(byId.get('organism.web.c')?.parent).toBe('organism.web');
+  });
+
+  it('puts every node in the cluster that holds it', () => {
+    expect(solar.clusterOf.get('organism.core.a::f3')).toBe('organism.core.a');
+    expect(solar.clusterOf.get('organism.web.c::f0')).toBe('organism.web.c');
+    expect(solar.clusterOf.get('organism::util')).toBe('organism');
+    expect(solar.clusterOf.size).toBe(ids.length);
+  });
+
+  it('puts a sub-cluster inside the sphere of its parent', () => {
+    for (const cluster of solar.clusters) {
+      const parent = cluster.parent ? byId.get(cluster.parent) : undefined;
+      if (parent) expect(distance(cluster.center, parent.center) + cluster.radius).toBeLessThanOrEqual(parent.radius + 1e-6);
+    }
+  });
+
+  it('keeps sister clusters apart', () => {
+    const [a, b] = ['organism.core.a', 'organism.core.b'].map((id) => byId.get(id)!);
+    expect(distance(a.center, b.center)).toBeGreaterThanOrEqual(a.radius + b.radius + options.gap - 0.6);
+    const [core, web] = ['organism.core', 'organism.web'].map((id) => byId.get(id)!);
+    expect(distance(core.center, web.center)).toBeGreaterThanOrEqual(core.radius + web.radius + options.gap - 0.6);
+  });
+
+  it('gives the nodes of a cluster spheres around its centre, clear of its sub-clusters', () => {
+    const sun = solar.systems.find((system) => system.id === 'organism')!;
+    expect(sun.center).toEqual(byId.get('organism')!.center);
+    for (const sub of solar.clusters.filter((cluster) => cluster.parent === 'organism')) {
+      expect(distance(sub.center, sun.center)).toBeGreaterThanOrEqual(outerRadius(sun) + sub.radius - 0.6);
+    }
+  });
+
+  it('makes bigger spheres for bigger clusters', () => {
+    expect(byId.get('organism.core')!.radius).toBeGreaterThan(byId.get('organism.web')!.radius);
+  });
+
+  it('dissolves a part too small to be a cluster into the one around it', () => {
+    const small = solarSystem(['p', 'p.q', 'p.q::x', 'p.q::y', 'p::z'], [], { ...options, minSize: 5 });
+    expect(small.clusters.map((cluster) => cluster.id)).toEqual(['p']);
+    expect(small.clusterOf.get('p.q::x')).toBe('p');
+  });
+
+  it('stops at the deepest level asked', () => {
+    const shallow = solarSystem(ids, [], { ...options, maxLevels: 2 });
+    expect(shallow.clusters.every((cluster) => cluster.depth <= 1)).toBe(true);
+    expect(shallow.clusterOf.get('organism.core.a::f0')).toBe('organism.core');
+  });
+
+  it('brings sister clusters that use one another side by side', () => {
+    const many = Array.from({ length: 10 }, (_, i) => `r.k${i}`);
+    const everything = ['r', ...many, ...many.flatMap((k) => [0, 1, 2, 3].map((i) => `${k}::n${i}`))];
+    const free = solarSystem(everything, [], options);
+    const pulled = solarSystem(everything, [{ source: 'r.k1::n0', target: 'r.k8::n0', weight: 50 }], options);
+    const apart = (layout: typeof free) => {
+      const at = new Map(layout.clusters.map((cluster) => [cluster.id, cluster]));
+      return distance(at.get('r.k1')!.center, at.get('r.k8')!.center);
+    };
+    expect(apart(pulled)).toBeLessThan(apart(free));
+  });
+
+  it('copes with several top-level parts and with nothing', () => {
+    const forest = solarSystem(['a', 'a.x', 'a.y', 'a.z', 'b', 'b.x', 'b.y', 'b.z', 'lone'], [], options);
+    expect(forest.clusters.length).toBeGreaterThanOrEqual(3);
+    expect(forest.clusterOf.get('lone')).toBeDefined();
+    expect(solarSystem([], [], options).clusters.length).toBe(1);
+  });
+
+  it('gives the same layout for the same input', () => {
+    expect(solarSystem(ids, [], options)).toEqual(solarSystem(ids, [], options));
+  });
+});

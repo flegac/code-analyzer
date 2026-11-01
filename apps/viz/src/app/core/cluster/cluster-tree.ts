@@ -19,19 +19,26 @@ function skipImplied(tree: IdTree, id: string): string {
   return current;
 }
 
+/** A cluster holding at least this share of the nodes of its level is opened: the level would otherwise be one big cluster and crumbs. */
+const DOMINANT = 0.85;
+
 /**
  * The clusters of the level under `scope` (the whole graph when it is empty): the parts directly inside each of the
- * scope, or the top-level parts. A level reduced to a single cluster is opened, down to where there are several.
+ * scope, or the top-level parts. A cluster that holds most of the level (a lone top folder, say, with a few small ones
+ * beside it) is opened, down to where the level is shared among several.
  */
 export function frontierOf(tree: IdTree, scope: readonly string[]): string[] {
   const unique = (ids: readonly string[]) => [...new Set(ids)];
   const below = (ids: readonly string[]) => unique(ids.flatMap((id) => tree.get(id)?.children ?? []).map((child) => skipImplied(tree, child)));
 
   let frontier = scope.length === 0 ? unique(roots(tree).map((id) => skipImplied(tree, id))) : below(scope);
-  for (let hops = 0; frontier.length === 1 && hops < MAX_DESCENT; hops++) {
-    const opened = below(frontier);
-    if (opened.length === 0) break;
-    frontier = opened;
+  const sizeOf = (id: string) => tree.get(id)?.size ?? 0;
+  for (let hops = 0; hops < MAX_DESCENT && frontier.length > 0; hops++) {
+    const total = frontier.reduce((sum, id) => sum + sizeOf(id), 0);
+    const biggest = frontier.reduce((best, id) => (sizeOf(id) > sizeOf(best) ? id : best));
+    const opened = below([biggest]);
+    if (opened.length === 0 || (frontier.length > 1 && sizeOf(biggest) < DOMINANT * total)) break;
+    frontier = unique([...frontier.filter((id) => id !== biggest), ...opened]);
   }
   return frontier;
 }

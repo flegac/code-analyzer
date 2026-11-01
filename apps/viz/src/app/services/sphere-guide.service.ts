@@ -16,6 +16,7 @@ export class SphereGuideService {
   constructor() {
     effect(() => {
       this.physics.sphereSystems();
+      this.physics.solarClusters();
       this.physics.config();
       untracked(() => this.draw());
     });
@@ -42,7 +43,9 @@ export class SphereGuideService {
     const systems = this.physics.sphereSystems();
     const visible = this.physics.config().constraints.showSpheres;
     // the clusters carry their own names when they are written over them
-    const named = systems.length > 1 && !(this.physics.systemsKind() === 'cluster' && this.physics.config().showClusterNames);
-    this.guides?.show(visible ? systems.map((system) => ({ center: system.center, radii: system.radii, name: named ? systemLabel(system.id) : undefined })) : []);
+    const kind = this.physics.systemsKind();
+    const named = systems.length > 1 && kind !== 'hierarchy' && !(kind === 'cluster' && this.physics.config().showClusterNames);
+    const shells = visible ? this.physics.solarClusters().map((cluster) => ({ center: cluster.center, radius: cluster.radius, depth: cluster.depth })) : [];
+    this.guides?.show(visible ? systems.map((system) => ({ center: system.center, radii: system.radii, name: named ? systemLabel(system.id) : undefined })) : [], shells);
   }
 }
