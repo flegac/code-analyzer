@@ -1,5 +1,6 @@
 import type { MetricName } from './metrics/node-metrics';
 import { NODE_KINDS } from './graph/code-graph';
+import type { SystemsBy } from './projects/sphere-systems';
 import { DEFAULT_TYPES, type TypesConfig } from './render/node-style';
 
 export interface LinkStyle {
@@ -113,8 +114,8 @@ export interface PhysicsConfig {
     planar: boolean;
     spherical: boolean;
     sphericalDepth: number;
-    /** Each sub-project (a crate, a web app...) gets spheres of its own, side by side. */
-    perProject: boolean;
+    /** What gets spheres of its own: the whole graph, each sub-project (a crate, a web app...) side by side, or each cluster on a global sphere. */
+    systems: SystemsBy;
     /** Draw the spheres, to see which one each node is kept on. */
     showSpheres: boolean;
     /** Concentric sphere (1 = innermost) each kind of node is kept on; 0 shares the kind among all the spheres. */
@@ -140,7 +141,7 @@ export const DEFAULT_PHYSICS_CONFIG: PhysicsConfig = {
   layout: 'force',
   levelDistance: 120,
   friction: 0.25,
-  constraints: { planar: false, spherical: true, sphericalDepth: 1, perProject: true, showSpheres: true, layerOf: freeLayers() },
+  constraints: { planar: false, spherical: true, sphericalDepth: 1, systems: 'project', showSpheres: true, layerOf: freeLayers() },
   repulsionFactor: 0.5,
   attractionFactor: 0.5,
   link: { relationStrengthFactor: 0.1 },

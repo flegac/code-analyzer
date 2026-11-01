@@ -5,7 +5,6 @@ import { type ClusterBounds, clusterBounds, clusterLabel, smallestHit } from '..
 import { type ClusterLink, clusterLinks, showsDetail } from '../core/cluster/cluster-links';
 import { groupColors } from '../core/cluster/group-colors';
 import { endpointId, type GraphLink } from '../core/graph/graph.model';
-import { systemLookup } from '../core/projects/sphere-systems';
 import { ClusterLinkMeshes } from '../core/render/cluster-link-meshes';
 import { ClusterShells } from '../core/render/cluster-shells';
 import { CameraService } from './camera.service';
@@ -173,7 +172,7 @@ export class ClusterShellService {
     }
 
     const nodes = this.graphs.nodes();
-    this.bounds = clusterBounds(nodes, { minSize: clusterMinSize, spheresOf: systemLookup(this.physics.sphereSystems()) });
+    this.bounds = clusterBounds(nodes, { minSize: clusterMinSize, spheresOf: (node) => this.physics.systemOf(node) });
     this.byKey = new Map(this.bounds.map((cluster) => [cluster.key, cluster]));
     this.updateMembership();
 

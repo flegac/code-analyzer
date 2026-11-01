@@ -83,11 +83,18 @@ with the table of the nodes (`&`) and the renderer at the bottom:
      kept on, or leave it free to be shared among the spheres by connectivity. **By role** puts the data inside, the
      operations around it and the containers outside; the *Data oriented* layout does it with two spheres. The
      spheres themselves can be drawn (blue inside, orange outside) to see which one each node sits on.
+     **A sphere for each cluster**: for a code base with no sub-projects, "Spheres for: each cluster" gives every
+     cluster (at least "Fewest nodes in a cluster" nodes inside; the 120 biggest) concentric spheres of its own,
+     with the layers of the kinds in each (data inside, operations outside in *Cluster spheres*, which also detects the
+     communities). The clusters stand on a **global sphere**, spread evenly so that the space is used: they are first
+     set apart over it, then those that use one another most, among the relations shown, are brought side by side,
+     and overlapping ones pushed apart, the global sphere growing until they fit. What belongs to no cluster that
+     counts sits in the middle. The bar over the graph and the arrow keys then move from one cluster to the next.
      **Sub-projects**: a repository often holds several projects (here a Rust crate and an Angular app). The parser
      recognises them by their manifests (`Cargo.toml`, `package.json`, `pyproject.toml`, `setup.py`, `go.mod`) and
      marks every node with its `project` (parse again to get it). With the spherical constraint each sub-project
      then gets concentric spheres of its own, sized by its nodes, side by side on a ring (what belongs to none
-     sits in the middle) and named over their spheres; untick "Spheres of their own for each sub-project" to put
+     sits in the middle) and named over their spheres; choose "Spheres for: the whole graph" to put
      everything on the same spheres. The links between two sub-projects (a call, an import) are the ones that cross
      from one set of spheres to the other, drawn in their own colour (Display, links) that can be hidden. A bar over
      the graph lists the sub-projects: click one, or use the left and right arrows, to move the camera to the next;

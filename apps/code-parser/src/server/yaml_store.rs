@@ -40,6 +40,10 @@ pub const LAYOUT_SEEDS: &[Seed] = &[
         include_str!("../../layouts/object-model.yaml"),
     ),
     ("coupling", include_str!("../../layouts/coupling.yaml")),
+    (
+        "cluster-spheres",
+        include_str!("../../layouts/cluster-spheres.yaml"),
+    ),
 ];
 
 /// The display profiles a fresh installation starts with.

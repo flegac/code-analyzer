@@ -3,7 +3,10 @@ import { Injectable, inject, signal } from '@angular/core';
 import { clusterForce } from '../core/forces/cluster-force';
 import { renderTier } from '../core/render/render-tier';
 import { Fixers, sphericalConstraint } from '../core/forces/spherical-constraint-force';
-import { type SphereSystem, buildSystems, countProjects, systemLookup } from '../core/projects/sphere-systems';
+import { clusterSystems } from '../core/projects/cluster-systems';
+import { type SphereSystem, type SystemOptions, buildSystems, countSystems, projectOf, systemLookup } from '../core/projects/sphere-systems';
+import { endpointId } from '../core/graph/graph.model';
+import type { GraphNode } from '../core/graph/graph-node';
 import type { GraphLink } from '../core/graph/graph.model';
 import { DEFAULT_PHYSICS_CONFIG, LAYOUT_OPTIONS, type PhysicsConfig } from '../core/visual-config';
 import { type DeepPartial, deepMerge } from '../core/util/deep-merge';
@@ -31,9 +34,15 @@ export class PhysicsService {
   readonly config = signal<PhysicsConfig>(DEFAULT_PHYSICS_CONFIG);
   private suspendedForces = new Map<string, unknown>();
   private removedCenter: unknown = null;
+  private lookup: (node: GraphNode) => SphereSystem | undefined = () => undefined;
 
   patch(patch: DeepPartial<PhysicsConfig> | null | undefined): void {
     this.config.update((config) => deepMerge(config, patch));
+  }
+
+  /** The spheres a node is kept on, undefined when it is not kept on any. */
+  systemOf(node: GraphNode): SphereSystem | undefined {
+    return this.sphereSystems().length > 0 ? this.lookup(node) : undefined;
   }
 
   private tier() {
@@ -110,11 +119,28 @@ export class PhysicsService {
     if (config.constraints.spherical) {
       const nodes = this.graphs.nodes();
       const unit = this.visual.expectedRadius();
-      const counts = config.constraints.perProject ? countProjects(nodes) : new Map([[null, nodes.length]]);
-      const systems = buildSystems(counts, { depth: config.constraints.sphericalDepth, unit, gap: PROJECT_GAP * unit });
+      const { systems: by, sphericalDepth } = config.constraints;
+      const gap = PROJECT_GAP * unit;
+
+      let keyOf: (node: GraphNode) => string | null = () => null;
+      let counts = new Map<string | null, number>([[null, nodes.length]]);
+      let arrangement: SystemOptions['arrangement'] = 'ring';
+      if (by === 'project') {
+        keyOf = projectOf;
+        counts = countSystems(nodes, projectOf);
+      } else if (by === 'cluster') {
+        const usage = this.graphs.links().filter((link) => link.label === 'relation').map((link) => ({ source: endpointId(link.source), target: endpointId(link.target), weight: link.count ?? 1 }));
+        const clusters = clusterSystems(nodes, usage, config.clusterMinSize);
+        keyOf = clusters.keyOf;
+        counts = clusters.counts;
+        arrangement = { weights: clusters.weights };
+      }
+
+      const systems = buildSystems(counts, { depth: sphericalDepth, unit, gap, arrangement });
       this.sphereSystems.set(systems);
       this.centerNodes(forces, systems.length === 1);
-      const systemOf = systemLookup(systems);
+      this.lookup = systemLookup(systems, keyOf);
+      const systemOf = this.lookup;
       forces.d3Force(
         'spherical',
         sphericalConstraint({

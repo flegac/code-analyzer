@@ -23,7 +23,14 @@ import { SliderField } from '../fields/slider-field';
   `,
   template: `
     <cv-check label="Show the spheres" [checked]="constraints().showSpheres" (checkedChange)="physics.patch({ constraints: { showSpheres: $event } })" />
-    <cv-check label="Spheres of their own for each sub-project" [checked]="constraints().perProject" (checkedChange)="physics.patch({ constraints: { perProject: $event } })" />
+    <label class="layer-row">
+      <span>Spheres for</span>
+      <select (change)="physics.patch({ constraints: { systems: $any($event.target).value } })">
+        @for (option of systemOptions; track option.value) {
+          <option [value]="option.value" [selected]="constraints().systems === option.value">{{ option.label }}</option>
+        }
+      </select>
+    </label>
     <cv-slider label="Spheres" [min]="1" [max]="8" [step]="1" [value]="constraints().sphericalDepth" (valueChange)="physics.patch({ constraints: { sphericalDepth: $event } })" />
     <div class="row">
       <button type="button" title="Data inside, operations around it, containers outside" (click)="apply(byRole())">By role</button>
@@ -45,6 +52,11 @@ import { SliderField } from '../fields/slider-field';
 export class SphereLayers {
   protected readonly physics = inject(PhysicsService);
 
+  protected readonly systemOptions = [
+    { value: 'whole', label: 'the whole graph' },
+    { value: 'project', label: 'each sub-project' },
+    { value: 'cluster', label: 'each cluster (on a global sphere)' },
+  ] as const;
   protected readonly kinds = NODE_KINDS;
   protected readonly labels = STYLE_LABELS;
   protected readonly constraints = computed(() => this.physics.config().constraints);

@@ -1,6 +1,7 @@
 import { Injectable, effect, inject, untracked } from '@angular/core';
 import * as THREE from 'three';
 
+import { systemLabel } from '../core/projects/sphere-systems';
 import { SphereGuides } from '../core/render/sphere-guides';
 import { GraphService } from './graph.service';
 import { PhysicsService } from './physics.service';
@@ -40,7 +41,9 @@ export class SphereGuideService {
     if (camera) this.guides?.scaleNames(2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     const systems = this.physics.sphereSystems();
     const visible = this.physics.config().constraints.showSpheres;
-    const named = systems.length > 1;
-    this.guides?.show(visible ? systems.map((system) => ({ center: system.center, radii: system.radii, name: named ? (system.id ?? 'shared') : undefined })) : []);
+    const { systems: by } = this.physics.config().constraints;
+    // the clusters carry their own names when they are written over them
+    const named = systems.length > 1 && !(by === 'cluster' && this.physics.config().showClusterNames);
+    this.guides?.show(visible ? systems.map((system) => ({ center: system.center, radii: system.radii, name: named ? systemLabel(system.id) : undefined })) : []);
   }
 }

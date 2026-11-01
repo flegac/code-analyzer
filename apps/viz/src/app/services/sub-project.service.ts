@@ -1,13 +1,12 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
-import { type SphereSystem, outerRadius } from '../core/projects/sphere-systems';
+import { type SphereSystem, outerRadius, systemLabel } from '../core/projects/sphere-systems';
 import { CameraService } from './camera.service';
 import { ClusterShellService } from './cluster-shell.service';
 import { PhysicsService } from './physics.service';
 
 /** Seen from this many outer radii away, a sub-project fills the view. */
 const APPROACH_RADII = 2.6;
-const SHARED_LABEL = 'shared';
 
 export interface SubProject {
   /** Position among the sub-projects, to move to the next or the previous one. */
@@ -31,7 +30,7 @@ export class SubProjectService {
   readonly projects = computed<SubProject[]>(() => {
     const systems = this.physics.sphereSystems();
     if (systems.length < 2) return [];
-    return systems.map((system, index) => ({ index, label: system.id ?? SHARED_LABEL, nodeCount: system.nodeCount, system }));
+    return systems.map((system, index) => ({ index, label: systemLabel(system.id), nodeCount: system.nodeCount, system }));
   });
 
   /** The sub-project the camera was sent to, null for the whole graph. */

@@ -1,0 +1,30 @@
+name: Cluster spheres
+description: >-
+  A sphere of its own for each cluster (the communities of the relations shown), the clusters standing on a global
+  sphere with the related ones side by side, so that the space is used evenly. In each, data inside and operations
+  outside.
+blocks:
+  - type: node-kinds
+    params:
+      kinds: [field, variable, constant, function, method]
+  - type: edge-kinds
+    params:
+      kinds: [calls, reads, writes]
+      exactOnly: false
+  - type: communities
+    params: { resolution: 1 }
+cluster:
+  groupBy: attribute
+  attribute: cluster
+visual:
+  types: { colorBy: group }
+  links: { widthByCount: true }
+physics:
+  layout: force
+  showClusters: true
+  constraints:
+    spherical: true
+    sphericalDepth: 2
+    systems: cluster
+    showSpheres: true
+    layerOf: { field: 1, variable: 1, constant: 1, function: 2, method: 2 }
