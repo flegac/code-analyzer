@@ -461,6 +461,7 @@ fn build_graph(
         },
         generated_at: options.generated_at.clone(),
         revision: source.meta.revision.clone(),
+        format: source.meta.format,
     };
     let mut graph = builder.finish(meta);
     graph.views.sort_by_key(|view| view.name != "data-flow");
