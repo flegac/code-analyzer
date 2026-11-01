@@ -6,6 +6,10 @@ use serde::{Deserialize, Serialize};
 
 pub const SCHEMA: &str = "code-graph/3";
 
+/// Version of what the parser writes inside the schema: bumped whenever a graph made by an older parser would
+/// lack something the viewer relies on (the `project` of a node, say). The server parses such projects again.
+pub const FORMAT_REVISION: u32 = 2;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum NodeKind {
@@ -145,6 +149,9 @@ pub struct Meta {
     pub generated_at: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revision: Option<String>,
+    /// `FORMAT_REVISION` of the parser that made the graph; 0 for graphs made before it was recorded.
+    #[serde(default)]
+    pub format: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -326,6 +333,7 @@ mod tests {
             },
             generated_at: rfc3339_utc(0),
             revision: None,
+            format: 0,
         }
     }
 

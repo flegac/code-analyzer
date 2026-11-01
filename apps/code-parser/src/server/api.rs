@@ -16,6 +16,7 @@ use super::browse::{self, Listing, Place};
 use super::catalog::{self, CatalogEntry, CatalogError};
 use super::jobs::{Job, Jobs, ParseRequest, StartError};
 use super::live::{Live, LiveError, LiveProject};
+use super::refresh::Refresher;
 use super::ws;
 use super::yaml_store::{LAYOUT_SEEDS, PROFILE_SEEDS, YamlError, YamlStore, YamlSummary};
 use crate::incremental::{
@@ -27,6 +28,7 @@ pub(super) struct Shared {
     data_dir: PathBuf,
     repo_root: PathBuf,
     jobs: Jobs,
+    refresher: Refresher,
 }
 
 pub(super) type AppState = Arc<Shared>;
@@ -74,6 +76,7 @@ pub fn router(settings: Settings) -> Router {
     let profiles = YamlStore::open(&settings.profiles_dir, PROFILE_SEEDS)
         .expect("the display profiles folder cannot be created");
     let live = Live::new(settings.data_dir.clone());
+    let refresher = Refresher::new(settings.data_dir.clone(), live.clone());
     let state = Arc::new(Shared {
         jobs: Jobs::new(
             settings.data_dir.clone(),
@@ -81,6 +84,7 @@ pub fn router(settings: Settings) -> Router {
             live.clone(),
         ),
         live,
+        refresher,
         data_dir: settings.data_dir,
         repo_root: settings.repo_root,
     });
@@ -212,9 +216,21 @@ async fn health() -> Json<Value> {
     Json(json!({ "ok": true }))
 }
 
+/// The catalogue. A project made by an older parser is parsed again in the background, and listed as refreshing.
 async fn list_projects(State(state): State<AppState>) -> Json<Vec<CatalogEntry>> {
     let data_dir = state.data_dir.clone();
-    Json(blocking(move || catalog::list_projects(&data_dir)).await)
+    let refresher = state.refresher.clone();
+    Json(
+        blocking(move || {
+            refresher.refresh_stale_in_background();
+            let mut entries = catalog::list_projects(&data_dir);
+            for entry in &mut entries {
+                entry.refreshing = refresher.is_running(&entry.id);
+            }
+            entries
+        })
+        .await,
+    )
 }
 
 async fn get_project(
@@ -228,7 +244,14 @@ async fn get_graph(
     State(state): State<AppState>,
     UrlPath(name): UrlPath<String>,
 ) -> ApiResult<Response> {
+    let id = name.clone();
     let (directory, _) = project(&state, name).await?;
+    // never serve a graph in an old format: wait for the parse if it is needed
+    let refresher = state.refresher.clone();
+    let wanted = id.clone();
+    if let Err(error) = blocking(move || refresher.ensure_fresh(&wanted)).await {
+        eprintln!("could not parse {id} again: {error:#}");
+    }
     read_document(catalog::graph_file(&directory)).await
 }
 

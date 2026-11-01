@@ -16,6 +16,8 @@ export interface ClusterBounds {
   /** The sphere of the layout (1 = innermost) the nodes sit on, when the spheres split the clusters. */
   layer: number | null;
   size: number;
+  /** Ids of the nodes inside. */
+  members: string[];
   center: Point;
   radius: number;
 }
@@ -52,7 +54,7 @@ export function clusterBounds(nodes: readonly GraphNode[], { minSize = DEFAULT_M
     if (members.filter((member) => member.id !== String(group)).length < minSize) continue;
     const center = centroid(members);
     const radius = Math.max(...members.map((node) => Math.hypot(node.x - center.x, node.y - center.y, node.z - center.z) + (node.read<number>('radius') ?? 0)));
-    bounds.push({ key, group, layer, size: members.length, center, radius: radius * MARGIN });
+    bounds.push({ key, group, layer, size: members.length, members: members.map((member) => member.id), center, radius: radius * MARGIN });
   }
   return bounds;
 }

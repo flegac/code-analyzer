@@ -22,6 +22,10 @@ pub struct CatalogEntry {
     pub generated_at: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub revision: Option<String>,
+    /// The graph was made by an older parser: it is parsed again before it is served.
+    pub stale: bool,
+    /// Being parsed again right now.
+    pub refreshing: bool,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -130,6 +134,12 @@ pub fn describe(directory: &Path) -> Option<CatalogEntry> {
             edges: edges.len(),
             generated_at: text("generatedAt"),
             revision: text("revision"),
+            stale: meta
+                .and_then(|meta| meta.get("format"))
+                .and_then(Value::as_u64)
+                .unwrap_or(0)
+                < u64::from(crate::graph::FORMAT_REVISION),
+            refreshing: false,
         });
     }
 

@@ -72,7 +72,7 @@ describe('clusterBounds on spheres', () => {
 
 describe('smallestHit', () => {
   it('picks the most specific cluster', () => {
-    const at = (key: string, radius: number) => ({ key, group: key, layer: null, size: 2, center: { x: 0, y: 0, z: 0 }, radius });
+    const at = (key: string, radius: number) => ({ key, group: key, layer: null, size: 2, members: [], center: { x: 0, y: 0, z: 0 }, radius });
     expect(smallestHit([at('big', 30), at('small', 5), at('mid', 10)])?.key).toBe('small');
     expect(smallestHit([])).toBeNull();
   });

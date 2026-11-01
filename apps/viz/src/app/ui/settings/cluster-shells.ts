@@ -21,9 +21,17 @@ import { SliderField } from '../fields/slider-field';
     }
     .entry {
       display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 0.5rem;
+    }
+    .pick {
+      display: flex;
+      flex: 1;
       justify-content: space-between;
       gap: 6px;
-      padding: 0.25rem 0.5rem;
+      min-width: 0;
+      padding: 0.25rem 0;
       border: 0;
       border-radius: 0;
       text-align: left;
@@ -62,18 +70,25 @@ import { SliderField } from '../fields/slider-field';
       (valueChange)="physics.patch({ clusterMinSize: $event })"
     />
     @if (physics.config().showClusters) {
-      <p class="muted">Click a sphere, or pick one below: the camera follows it and turns around it. Space or Esc to get out.</p>
+      <p class="muted">One link joins two clusters. Check clusters (Ctrl-click a sphere, or the boxes below) to see the links between their nodes. Click a sphere or a name to follow it with the camera; Space or Esc to get out.</p>
       <div class="list">
         @for (cluster of shells.clusters(); track cluster.key) {
-          <button type="button" class="entry" [class.selected]="shells.selected() === cluster.key" (click)="shells.select(cluster.key)">
-            <span class="name" [title]="cluster.label">{{ cluster.label }}</span>
-            <span class="muted">{{ cluster.size }}</span>
-          </button>
+          <div class="entry" [class.selected]="shells.selected() === cluster.key">
+            <input type="checkbox" [checked]="shells.checked().has(cluster.key)" title="Show the links between the nodes of the checked clusters" (change)="shells.toggleChecked(cluster.key)" />
+            <button type="button" class="pick" (click)="shells.select(cluster.key)">
+              <span class="name" [title]="cluster.label">{{ cluster.label }}</span>
+              <span class="muted">{{ cluster.size }}</span>
+            </button>
+          </div>
         } @empty {
           <p class="muted">No cluster yet: group the nodes in the Display settings, or detect communities in the relations.</p>
         }
       </div>
-      <button type="button" [disabled]="shells.selected() === null" (click)="shells.showAll()">Show the whole graph</button>
+      <div class="row">
+        <button type="button" title="Check every cluster: all the links between their nodes are shown" (click)="shells.checkAll()">Check all</button>
+        <button type="button" [disabled]="shells.checked().size === 0" (click)="shells.uncheckAll()">Uncheck all</button>
+        <button type="button" [disabled]="shells.selected() === null" (click)="shells.showAll()">Whole graph</button>
+      </div>
     }
   `,
 })

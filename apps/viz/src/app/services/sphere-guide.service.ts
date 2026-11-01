@@ -1,4 +1,5 @@
 import { Injectable, effect, inject, untracked } from '@angular/core';
+import * as THREE from 'three';
 
 import { SphereGuides } from '../core/render/sphere-guides';
 import { GraphService } from './graph.service';
@@ -35,6 +36,8 @@ export class SphereGuideService {
 
   /** Several sub-projects: each one is named over its spheres. */
   private draw(): void {
+    const camera = this.graphs.ready() ? (this.graphs.graph.camera() as THREE.PerspectiveCamera) : null;
+    if (camera) this.guides?.scaleNames(2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     const systems = this.physics.sphereSystems();
     const visible = this.physics.config().constraints.showSpheres;
     const named = systems.length > 1;

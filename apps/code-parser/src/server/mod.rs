@@ -5,6 +5,7 @@ pub mod browse;
 pub mod catalog;
 pub mod jobs;
 pub mod live;
+pub mod refresh;
 mod ws;
 pub mod yaml_store;
 

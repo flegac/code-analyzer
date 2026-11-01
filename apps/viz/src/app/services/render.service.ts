@@ -10,6 +10,7 @@ import { CameraService } from './camera.service';
 import { ClusterService } from './cluster.service';
 import { GraphService } from './graph.service';
 import { renderTier } from '../core/render/render-tier';
+import { ClusterShellService } from './cluster-shell.service';
 import { LabelService } from './label.service';
 import { NodeAttributesService } from './node-attributes.service';
 import { PhysicsService } from './physics.service';
@@ -43,6 +44,7 @@ export class RenderService {
   private readonly clusters = inject(ClusterService);
   private readonly camera = inject(CameraService);
   private readonly labels = inject(LabelService);
+  private readonly clusterShells = inject(ClusterShellService);
 
   private snapshot: Snapshot | null = null;
   private pending = new Set<RenderStep>();
@@ -57,6 +59,10 @@ export class RenderService {
         collapse: this.clusters.collapseStrategy(),
       };
       untracked(() => this.onChange(next));
+    });
+    effect(() => {
+      this.clusterShells.linkRevision();
+      untracked(() => this.request(new Set<RenderStep>(['links'])));
     });
     effect(() => {
       this.graphs.highlighted();
@@ -165,7 +171,13 @@ export class RenderService {
       .linkDirectionalParticleSpeed(0.01)
       .linkWidth((link) => this.visual.linkWidth(asLink(link)))
       .linkColor((link) => this.visual.linkColor(asLink(link)))
-      .linkVisibility((link) => links.width > 0 && links[asLink(link).label].isVisible && (links.crossProject.isVisible || !this.visual.isCrossProject(asLink(link))))
+      .linkVisibility(
+        (link) =>
+          links.width > 0 &&
+          links[asLink(link).label].isVisible &&
+          (links.crossProject.isVisible || !this.visual.isCrossProject(asLink(link))) &&
+          !this.clusterShells.hidesLink(asLink(link)),
+      )
       .linkOpacity(links.opacity);
   }
 }

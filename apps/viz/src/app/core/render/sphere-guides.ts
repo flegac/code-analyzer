@@ -1,11 +1,15 @@
 import * as THREE from 'three';
 
+import { pillTexture } from './pill-label';
+
 const SEGMENTS = 128;
 const INNER_COLOR = '#4f8cff';
 const OUTER_COLOR = '#ff9f43';
-const NAME_FONT_PX = 48;
-/** Height of a name relative to the outer radius of its spheres. */
-const NAME_HEIGHT_RATIO = 0.12;
+/** 2·tan(fov/2) of the default camera. */
+const DEFAULT_VIEW_HEIGHT = 0.93;
+const NAME_FONT_PX = 72;
+/** Height of a name on the screen, as a share of the screen. */
+const NAME_SCREEN_SHARE = 0.065;
 const NAME_RENDER_ORDER = 1000;
 
 /** The concentric spheres of one sub-project. */
@@ -19,6 +23,16 @@ export interface SphereGuide {
 /** The concentric spheres nodes are kept on, drawn as three great circles each, innermost bluest. */
 export class SphereGuides {
   readonly group = new THREE.Group();
+  private viewHeight = DEFAULT_VIEW_HEIGHT;
+
+  /** Sizes the names for the camera: they keep their height on the screen. `viewHeight` is 2·tan(fov/2). */
+  scaleNames(viewHeight: number): void {
+    this.viewHeight = viewHeight;
+    const height = NAME_SCREEN_SHARE * viewHeight;
+    this.group.traverse((child) => {
+      if (child instanceof THREE.Sprite) child.scale.set(height * (child.userData['aspect'] as number), height, 1);
+    });
+  }
 
   /** Draws the spheres of every system; none clears them. */
   show(guides: readonly SphereGuide[]): void {
@@ -36,6 +50,7 @@ export class SphereGuides {
       if (guide.name) system.add(nameSprite(guide.name, guide.radii[guide.radii.length - 1]));
       this.group.add(system);
     }
+    this.scaleNames(this.viewHeight);
   }
 
   clear(): void {
@@ -52,24 +67,12 @@ export class SphereGuides {
   }
 }
 
-/** The name of a sub-project, floating over its outer sphere. */
+/** The name of a sub-project in a box, floating over its outer sphere and keeping its size on the screen. */
 function nameSprite(name: string, radius: number): THREE.Sprite {
-  const canvas = document.createElement('canvas');
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error('2D canvas context unavailable');
-  const font = `${NAME_FONT_PX}px system-ui, sans-serif`;
-  context.font = font;
-  canvas.width = Math.ceil(context.measureText(name).width) + 8;
-  canvas.height = NAME_FONT_PX + 8;
-  context.font = font;
-  context.fillStyle = '#e6e6e6';
-  context.textBaseline = 'middle';
-  context.fillText(name, 4, canvas.height / 2);
-
-  const material = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthTest: false, depthWrite: false });
+  const { texture, aspect } = pillTexture(name, { fill: '#1b2a4a', stroke: '#4f8cff', text: '#ffffff', fontPx: NAME_FONT_PX });
+  const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false, sizeAttenuation: false });
   const sprite = new THREE.Sprite(material);
-  const height = radius * NAME_HEIGHT_RATIO;
-  sprite.scale.set((height * canvas.width) / canvas.height, height, 1);
+  sprite.userData['aspect'] = aspect;
   sprite.position.set(0, radius * 1.12, 0);
   sprite.renderOrder = NAME_RENDER_ORDER;
   return sprite;

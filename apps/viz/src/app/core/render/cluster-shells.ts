@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 
 import { type ClusterBounds, clusterTitle } from '../cluster/cluster-bounds';
+import { pillTexture, readableOn } from './pill-label';
 
 const IDLE_OPACITY = 0.1;
 const SELECTED_OPACITY = 0.28;
 /** Height of a name on the screen, as a share of the screen: it stays readable at any distance. */
-const NAME_SCREEN_SHARE = 0.032;
-const SELECTED_NAME_FACTOR = 1.35;
-const NAME_FONT_PX = 56;
+const NAME_SCREEN_SHARE = 0.05;
+const SELECTED_NAME_FACTOR = 1.3;
+const NAME_FONT_PX = 64;
 /** More names than this would only hide one another; the biggest clusters keep theirs. */
 const MAX_NAMES = 60;
 const NAME_RENDER_ORDER = 1100;
@@ -28,7 +29,7 @@ export class ClusterShells {
   private readonly names = new Map<string, THREE.Sprite>();
   private readonly raycaster = new THREE.Raycaster();
 
-  update(bounds: readonly ClusterBounds[], colors: ReadonlyMap<unknown, string>, selected: string | null, mode: ShellMode): void {
+  update(bounds: readonly ClusterBounds[], colors: ReadonlyMap<unknown, string>, selected: string | null, checked: ReadonlySet<string>, mode: ShellMode): void {
     const alive = new Set(bounds.map((cluster) => cluster.key));
     for (const [key, mesh] of this.meshes) {
       if (alive.has(key)) continue;
@@ -54,7 +55,7 @@ export class ClusterShells {
       material.opacity = cluster.key === selected ? SELECTED_OPACITY : IDLE_OPACITY;
 
       const showName = mode.names && named.has(cluster.key);
-      const sprite = showName ? this.nameOf(cluster) : this.names.get(cluster.key);
+      const sprite = showName ? this.nameOf(cluster, colors.get(cluster.group) ?? '#cccccc', checked.has(cluster.key)) : this.names.get(cluster.key);
       if (sprite) {
         sprite.visible = showName;
         // at the middle of its nodes, so that it never drifts away from them whatever the size of the sphere
@@ -74,7 +75,7 @@ export class ClusterShells {
   }
 
   clear(): void {
-    this.update([], new Map(), null, { spheres: false, names: false, viewHeight: 1 });
+    this.update([], new Map(), null, new Set(), { spheres: false, names: false, viewHeight: 1 });
   }
 
   dispose(): void {
@@ -96,44 +97,35 @@ export class ClusterShells {
     return undefined;
   }
 
-  /** The sprite writing the title of a cluster, redrawn only when the title changes. */
-  private nameOf(cluster: ClusterBounds): THREE.Sprite {
-    const title = clusterTitle(cluster);
+  /** The sprite writing the title of a cluster, redrawn only when what it shows changes. */
+  private nameOf(cluster: ClusterBounds, color: string, checked: boolean): THREE.Sprite {
+    const title = `${checked ? '☑' : '☐'} ${clusterTitle(cluster)}`;
+    const look = `${title}|${color}|${checked}`;
     const existing = this.names.get(cluster.key);
-    if (existing && existing.userData['title'] === title) return existing;
+    if (existing && existing.userData['look'] === look) return existing;
     if (existing) {
       this.group.remove(existing);
       disposeSprite(existing);
     }
-    const sprite = titleSprite(title);
+    const sprite = titleSprite(title, color, checked, look);
     this.names.set(cluster.key, sprite);
     this.group.add(sprite);
     return sprite;
   }
 }
 
-/** A title on a canvas, shown by a sprite that keeps its size on the screen and is drawn over the nodes. */
-function titleSprite(title: string): THREE.Sprite {
-  const canvas = document.createElement('canvas');
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error('2D canvas context unavailable');
-  const font = `600 ${NAME_FONT_PX}px system-ui, sans-serif`;
-  context.font = font;
-  canvas.width = Math.ceil(context.measureText(title).width) + 24;
-  canvas.height = NAME_FONT_PX + 20;
-  context.font = font;
-  context.textBaseline = 'middle';
-  context.fillStyle = 'rgba(20, 22, 28, 0.72)';
-  context.beginPath();
-  context.roundRect(0, 0, canvas.width, canvas.height, 14);
-  context.fill();
-  context.fillStyle = '#ffffff';
-  context.fillText(title, 12, canvas.height / 2 + 2);
-
-  const material = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthTest: false, depthWrite: false, sizeAttenuation: false });
+/** A title in a pill of the colour of its cluster, as a sprite that keeps its size on the screen and is drawn over the nodes. */
+function titleSprite(title: string, color: string, checked: boolean, look: string): THREE.Sprite {
+  const { texture, aspect } = pillTexture(title, {
+    fill: color,
+    stroke: checked ? '#ffffff' : 'rgba(20, 22, 28, 0.85)',
+    text: readableOn(color),
+    fontPx: NAME_FONT_PX,
+  });
+  const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false, sizeAttenuation: false });
   const sprite = new THREE.Sprite(material);
   sprite.renderOrder = NAME_RENDER_ORDER;
-  sprite.userData = { title, aspect: canvas.width / canvas.height };
+  sprite.userData = { look, aspect };
   return sprite;
 }
 

@@ -7,6 +7,10 @@ export interface CatalogEntry {
   edges: number;
   generatedAt?: string;
   revision?: string;
+  /** Made by an older parser: the server parses it again before serving it. */
+  stale?: boolean;
+  /** Being parsed again right now. */
+  refreshing?: boolean;
 }
 
 export interface Catalog {

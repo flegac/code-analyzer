@@ -39,7 +39,7 @@ import { TabsService } from '../../services/tabs.service';
             <span class="tag">{{ language }}</span>
           }
         </span>
-        <span class="muted">{{ entry.nodes }} nodes · {{ entry.edges }} edges</span>
+        <span class="muted">{{ entry.nodes }} nodes · {{ entry.edges }} edges@if (entry.refreshing || entry.stale) { · <em>updating to the new format…</em> }</span>
         @if (entry.generatedAt) {
           <span class="muted">{{ entry.generatedAt | date: 'short' }}@if (entry.revision) { · {{ entry.revision }} }</span>
         }

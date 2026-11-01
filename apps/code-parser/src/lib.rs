@@ -147,6 +147,7 @@ pub(crate) fn meta_for(
                 .map_or(0, |elapsed| elapsed.as_secs()),
         ),
         revision,
+        format: graph::FORMAT_REVISION,
     }
 }
 

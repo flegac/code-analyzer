@@ -88,7 +88,7 @@ export class SceneService {
     graph.onBackgroundClick((event) => {
       const area = graph.renderer().domElement.getBoundingClientRect();
       const pointer = { x: ((event.clientX - area.left) / area.width) * 2 - 1, y: -((event.clientY - area.top) / area.height) * 2 + 1 };
-      if (!this.clusterShells.pick(pointer)) this.clusterShells.clear();
+      if (!this.clusterShells.pick(pointer, event.ctrlKey || event.metaKey)) this.clusterShells.clear();
     });
 
     const stopOrientation = startBillboardOrientation(

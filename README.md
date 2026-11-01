@@ -47,6 +47,10 @@ with the table of the nodes (`&`) and the renderer at the bottom:
    `PageUp`/`PageDown` to cycle. Each tab keeps its relations, filters, layout and display settings. The graph follows
    the code on disk: the server watches the folder, parses what changed incrementally and pushes the difference, so
    the open graph updates by itself (the tab bar shows `● live`).
+   The graphs record the format of the parser that made them: one made by an older parser (before sub-projects, say)
+   is parsed again from its folder by the server, in the background as soon as the catalogue is listed and, if you
+   open it first, before it is served, so a project is never shown in an outdated format (the catalogue says
+   *updating to the new format* meanwhile). The options of the parse are those recorded with the project.
 2. **Layouts** (`é`): the catalogue of layouts. A layout is a whole configuration of the view (blocks, display,
    placement) kept as a yaml file by the server in `data/layouts` (option `--layouts`), like the catalogue of
    projects. Click one to set the view to it (or use the *Layout* menu). **Save the current view** stores the view as it is under a name; only
@@ -94,7 +98,12 @@ with the table of the nodes (`&`) and the renderer at the bottom:
      cluster is drawn once per sphere it has nodes on, so a data cluster and the operations around it stand apart.
      The name of each cluster is written at the middle of its nodes, always readable at any distance (the 60 biggest; tick it off to
      hide them), whether or not the spheres are drawn. A group with only a few nodes inside it (4 by default,
-     "Fewest nodes in a cluster") is a mere folder, not a cluster: it gets neither sphere nor name. The clusters are things of the scene: click a sphere (the smallest one under the pointer) or pick it from the
+     "Fewest nodes in a cluster") is a mere folder, not a cluster: it gets neither sphere nor name. Clusters are linked by **one link per pair**, drawn between their names (the middle of their nodes) as thick as
+     the links it sums up are many, with an arrow at the end of each way it is used (both, for a cycle); the links
+     between the nodes of two different clusters are not drawn on their own. **Check** clusters (the boxes of
+     the list, or Ctrl-click a sphere) and the precise links between the nodes of every pair of checked clusters
+     appear, their link turning orange. The names are in a box of the colour of the cluster, with a tick when it is
+     checked, and the sub-projects are named in larger boxes over their spheres. The clusters are things of the scene: click a sphere (the smallest one under the pointer) or pick it from the
      list, and the camera moves to it and follows it, so that the rotation keys and the mouse turn around the
      cluster, inside the sphere of the layout. Space shows the whole graph again, `Esc` just lets go.
 3. **Filter** (`"`): which nodes and links to keep among those of the active relations: select by name (`a.b.*`,
