@@ -59,6 +59,7 @@ export class ClusterShells {
       disposeSprite(sprite);
       this.names.delete(key);
     }
+    for (const key of this.shifts.keys()) if (!alive.has(key)) this.shifts.delete(key);
 
     const placed: NamePlace[] = [];
     const named = new Set([...bounds].sort((a, b) => b.size - a.size).slice(0, MAX_NAMES).map((cluster) => cluster.key));

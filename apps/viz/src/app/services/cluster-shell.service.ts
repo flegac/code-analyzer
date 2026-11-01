@@ -1,7 +1,7 @@
 import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 import * as THREE from 'three';
 
-import { type ClusterBounds, clusterBounds, clusterLabel, smallestHit } from '../core/cluster/cluster-bounds';
+import { type ClusterBounds, clusterBounds, clusterLabel } from '../core/cluster/cluster-bounds';
 import { type ClusterLink, clusterLinks, showsDetail } from '../core/cluster/cluster-links';
 import { groupColors } from '../core/cluster/group-colors';
 import { endpointId, type GraphLink } from '../core/graph/graph.model';
@@ -20,6 +20,8 @@ import { PhysicsService } from './physics.service';
 const FIT_PADDING = 1.15;
 const LIST_REFRESH_MS = 250;
 const DOUBLE_CLICK_MS = 400;
+/** How far, in normalised device coordinates, the second click of a double click may be from the first. */
+const DOUBLE_CLICK_REACH = 0.015;
 /** Most links drawn between clusters: the strongest. */
 const MAX_CLUSTER_LINKS = 150;
 
@@ -64,7 +66,7 @@ export class ClusterShellService {
   private subs: { solar: unknown; frontier: unknown; list: readonly SubLabel[] } = { solar: null, frontier: null, list: [] };
   private bounds: readonly ClusterBounds[] = [];
   private colors: ReadonlyMap<unknown, string> = new Map();
-  private lastName: { id: string; at: number } | null = null;
+  private lastName: { id: string; at: number; x: number; y: number } | null = null;
   private byKey = new Map<string, ClusterBounds>();
   private membership = new Map<string, string>();
   private membershipSignature = '';
@@ -263,6 +265,15 @@ export class ClusterShellService {
   pickName(pointer: { x: number; y: number }): boolean {
     const shells = this.shells;
     if (!shells || !this.graphs.ready()) return false;
+
+    // the first click of a double click moved the camera: the second one is judged by where it lands, not by what is there now
+    const previous = this.lastName;
+    this.lastName = null;
+    if (previous && performance.now() - previous.at < DOUBLE_CLICK_MS && Math.hypot(pointer.x - previous.x, pointer.y - previous.y) < DOUBLE_CLICK_REACH) {
+      this.openIds([previous.id]);
+      return true;
+    }
+
     const camera = this.graphs.graph.camera();
     const hit = shells.nameAt(pointer, camera);
     const sub = hit ? null : this.subLabels?.nameAt(pointer, camera);
@@ -272,14 +283,7 @@ export class ClusterShellService {
       this.toggleChecked(found.id);
       return true;
     }
-    // a second click on the same name in a short time goes into the cluster
-    const now = performance.now();
-    if (this.lastName && this.lastName.id === found.id && now - this.lastName.at < DOUBLE_CLICK_MS) {
-      this.lastName = null;
-      this.openIds([found.id]);
-      return true;
-    }
-    this.lastName = { id: found.id, at: now };
+    this.lastName = { id: found.id, at: performance.now(), x: pointer.x, y: pointer.y };
     this.fitCluster(found.id);
     return true;
   }
@@ -293,8 +297,9 @@ export class ClusterShellService {
     camera.getWorldPosition(origin);
     const direction = new THREE.Vector3(pointer.x, pointer.y, 0.5).unproject(camera).sub(origin).normalize();
 
-    const hit = new Set(shells.hits(origin, direction));
-    const cluster = smallestHit(this.bounds.filter((candidate) => hit.has(candidate.key)));
+    // the sphere met first is the one that is seen in front
+    const [nearest] = shells.hits(origin, direction);
+    const cluster = nearest === undefined ? null : (this.byKey.get(nearest) ?? null);
     if (cluster) {
       if (toggle) this.toggleChecked(cluster.key);
       else this.select(cluster.key);
