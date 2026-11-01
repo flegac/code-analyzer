@@ -36,6 +36,30 @@ export class PipelineService {
     return block ? Number(block.params['budget'] ?? 0) : null;
   });
 
+  /** The folders, files or classes the view is narrowed to (none: the whole graph). */
+  readonly focus = computed<readonly string[]>(() => {
+    const block = this.blocks().find((candidate) => candidate.type === 'within-clusters' && candidate.enabled);
+    return block ? listOf(block.params['ids']) : [];
+  });
+
+  /** Narrows the view to what is inside `ids` (none: back to the whole graph), before the level of detail applies. */
+  setFocus(ids: readonly string[]): void {
+    const existing = this.blocks().find((block) => block.type === 'within-clusters');
+    if (ids.length === 0) {
+      if (existing) this.remove(existing.id);
+      return;
+    }
+    if (existing) {
+      this.blocks.update((blocks) => blocks.map((block) => (block === existing ? { ...block, enabled: true, params: { ...block.params, ids: [...ids] } } : block)));
+      return;
+    }
+    const block = createBlock('within-clusters', { ids: [...ids] });
+    this.blocks.update((blocks) => {
+      const detail = blocks.findIndex((candidate) => candidate.type === 'auto-detail');
+      return detail < 0 ? [...blocks, block] : [...blocks.slice(0, detail), block, ...blocks.slice(detail)];
+    });
+  }
+
   /** Shows what the preset says: at most so many nodes and so many links per node, with blocks added when missing. */
   setDetail({ budget, linksPerNode }: DetailPreset): void {
     this.setBlock('auto-detail', { budget }, true);
@@ -101,3 +125,5 @@ export class PipelineService {
     this.blocks.update((blocks) => blocks.map((block) => (block.id === id ? change(block) : block)));
   }
 }
+
+const listOf = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []);

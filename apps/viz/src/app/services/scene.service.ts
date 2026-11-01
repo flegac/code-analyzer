@@ -15,7 +15,7 @@ import { KeyboardService } from './keyboard.service';
 import { ACTIVITIES, LayoutService } from './layout.service';
 import { LabelService } from './label.service';
 import { ClusterShellService } from './cluster-shell.service';
-import { SubProjectService } from './sub-project.service';
+import { ClusterFocusService } from './cluster-focus.service';
 import { SphereGuideService } from './sphere-guide.service';
 import { LiveService } from './live.service';
 import { PhysicsService } from './physics.service';
@@ -41,7 +41,7 @@ export class SceneService {
   private readonly labels = inject(LabelService);
   private readonly sphereGuides = inject(SphereGuideService);
   private readonly clusterShells = inject(ClusterShellService);
-  private readonly subProjects = inject(SubProjectService);
+  private readonly focus = inject(ClusterFocusService);
   private readonly camera = inject(CameraService);
   private readonly keyboard = inject(KeyboardService);
   private readonly layout = inject(LayoutService);
@@ -60,6 +60,11 @@ export class SceneService {
   readonly error = signal<string | null>(null);
 
   constructor() {
+    // opening clusters shows a smaller graph: fit the camera on it once it has settled
+    effect(() => {
+      this.focus.fitRequest();
+      untracked(() => (this.fitWhenSettled = true));
+    });
     effect(() => {
       const relation = this.filter.relation();
       const hierarchy = this.filter.hierarchy();
@@ -80,14 +85,20 @@ export class SceneService {
         this.camera.zoomToFit(400);
       }
     });
-    graph.onNodeClick((node) => {
+    const pointerOf = (event: MouseEvent) => {
+      const area = graph.renderer().domElement.getBoundingClientRect();
+      return { x: ((event.clientX - area.left) / area.width) * 2 - 1, y: -((event.clientY - area.top) / area.height) * 2 + 1 };
+    };
+    graph.onNodeClick((node, event) => {
+      // the names of the clusters are over the nodes: a click on one is meant for it
+      if (this.clusterShells.pickName(pointerOf(event))) return;
       this.clusterShells.clear();
       this.camera.focusOn(asNode(node));
       this.graphs.select(asNode(node));
     });
     graph.onBackgroundClick((event) => {
-      const area = graph.renderer().domElement.getBoundingClientRect();
-      const pointer = { x: ((event.clientX - area.left) / area.width) * 2 - 1, y: -((event.clientY - area.top) / area.height) * 2 + 1 };
+      const pointer = pointerOf(event);
+      if (this.clusterShells.pickName(pointer)) return;
       if (!this.clusterShells.pick(pointer, event.ctrlKey || event.metaKey)) this.clusterShells.clear();
     });
 
@@ -313,9 +324,10 @@ export class SceneService {
         w: () => this.camera.alignFrontToAxis('x'),
         x: () => this.camera.alignFrontToAxis('y'),
         c: () => this.camera.alignFrontToAxis('z'),
-        ' ': () => this.subProjects.showAll(),
-        arrowright: () => this.subProjects.step(1),
-        arrowleft: () => this.subProjects.step(-1),
+        ' ': () => this.clusterShells.showAll(),
+        arrowright: () => this.clusterShells.step(1),
+        arrowleft: () => this.clusterShells.step(-1),
+        backspace: () => this.focus.up(),
         escape: () => this.clusterShells.clear(),
         '&': () => this.layout.toggleTable(),
         ...Object.fromEntries(ACTIVITIES.map((activity) => [activity.key, () => this.layout.toggleSidePanel(activity.id)])),

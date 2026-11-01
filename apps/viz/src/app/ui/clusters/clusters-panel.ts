@@ -1,0 +1,179 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+
+import { shortName } from '../../core/cluster/cluster-bounds';
+import { ClusterFocusService } from '../../services/cluster-focus.service';
+import { ClusterShellService } from '../../services/cluster-shell.service';
+import { ClusterService } from '../../services/cluster.service';
+import { PhysicsService } from '../../services/physics.service';
+import { PipelineService } from '../../services/pipeline.service';
+
+/**
+ * Over the graph: the clusters of the level being looked at, to pick (several at once), go to and open. Opening some
+ * narrows the graph to what is inside them and lists the clusters inside; the path above gets back out.
+ */
+@Component({
+  selector: 'cv-clusters-panel',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: `
+    :host {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 290px;
+      max-height: 72%;
+    }
+    header,
+    .path,
+    .actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    header {
+      justify-content: space-between;
+    }
+    h3 {
+      margin: 0;
+    }
+    .path button {
+      padding: 1px 6px;
+      max-width: 150px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .list {
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0;
+      padding: 0 6px;
+    }
+    .row:hover {
+      background: rgba(255, 255, 255, 0.07);
+    }
+    .row.followed {
+      background: rgba(79, 140, 255, 0.28);
+    }
+    .row.picked {
+      box-shadow: inset 3px 0 var(--accent);
+    }
+    .dot {
+      flex: none;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+    .name {
+      display: flex;
+      flex: 1;
+      justify-content: space-between;
+      gap: 6px;
+      min-width: 0;
+      padding: 3px 0;
+      border: 0;
+      border-radius: 0;
+      text-align: left;
+      background: transparent;
+    }
+    .name span:first-child {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .hint {
+      margin: 0;
+      font-size: 12px;
+    }
+  `,
+  template: `
+    <header>
+      <h3>Clusters</h3>
+      <button type="button" [title]="folded() ? 'Show the list' : 'Fold the list'" (click)="folded.set(!folded())">{{ folded() ? '▸' : '▾' }}</button>
+    </header>
+
+    @if (!folded()) {
+      <nav class="path" aria-label="Where you are in the hierarchy">
+        <button type="button" [disabled]="focus.scope().length === 0" title="The whole graph" (click)="focus.reset()">All</button>
+        @for (step of path(); track step.id) {
+          <span class="muted">›</span>
+          <button type="button" [title]="step.id" (click)="focus.open([step.id])">{{ step.label }}</button>
+        }
+        @if (focus.scope().length > 1) {
+          <span class="muted">› {{ focus.scope().length }} open</span>
+        }
+      </nav>
+
+      <div class="actions">
+        <button type="button" [disabled]="focus.scope().length === 0" title="One level up (Backspace)" (click)="focus.up()">↑ Up</button>
+        <button
+          type="button"
+          class="primary"
+          [disabled]="!canOpen()"
+          title="Keep only what is inside the picked clusters and show the clusters inside them"
+          (click)="shells.openChecked()"
+        >
+          Open {{ shells.checked().size > 0 ? '(' + shells.checked().size + ')' : '' }}
+        </button>
+        <button type="button" [disabled]="shells.checked().size === 0" title="Move the camera to the picked clusters" (click)="shells.fitChecked()">Fit</button>
+        <button type="button" title="Pick every cluster" (click)="shells.checkAll()">All</button>
+        <button type="button" [disabled]="shells.checked().size === 0" title="Pick none" (click)="shells.uncheckAll()">None</button>
+      </div>
+
+      @if (!hierarchical()) {
+        <p class="muted hint">
+          The clusters are not made of the hierarchy, so they cannot be opened.
+          <button type="button" (click)="clusters.groupByHierarchy()">Use the hierarchy</button>
+        </p>
+      }
+
+      <div class="list">
+        @for (cluster of shells.clusters(); track cluster.key) {
+          <div class="row" [class.followed]="shells.selected() === cluster.key" [class.picked]="shells.checked().has(cluster.key)">
+            <input type="checkbox" [checked]="shells.checked().has(cluster.key)" title="Pick this cluster" (change)="shells.toggleChecked(cluster.key)" />
+            <span class="dot" [style.background]="cluster.color"></span>
+            <button type="button" class="name" [title]="cluster.label + ' – click to go there, double-click to open it'" (click)="shells.select(cluster.key)" (dblclick)="open(cluster.key)">
+              <span>{{ cluster.label }}</span>
+              <span class="muted">{{ cluster.size }}</span>
+            </button>
+          </div>
+        } @empty {
+          <p class="muted hint row">{{ empty() }}</p>
+        }
+      </div>
+      <p class="muted hint">← → move between clusters · Space: the whole graph</p>
+    }
+  `,
+})
+export class ClustersPanel {
+  protected readonly shells = inject(ClusterShellService);
+  protected readonly focus = inject(ClusterFocusService);
+  protected readonly clusters = inject(ClusterService);
+  private readonly pipeline = inject(PipelineService);
+  private readonly physics = inject(PhysicsService);
+
+  protected readonly folded = signal(false);
+  protected readonly hierarchical = computed(() => this.clusters.state().groupBy === 'hierarchy');
+
+  protected readonly path = computed(() => this.focus.path().map((id) => ({ id, label: shortName(id, 1) })));
+  protected readonly canOpen = computed(() => this.hierarchical() && (this.shells.checked().size > 0 || this.shells.selected() !== null));
+  protected readonly empty = computed(() => {
+    if (this.pipeline.output() === null) return 'Open a graph first.';
+    const { showClusters, showClusterNames } = this.physics.config();
+    return showClusters || showClusterNames
+      ? 'No cluster at this level: nothing is big enough inside to make one.'
+      : 'Clusters are not drawn: tick their names or their spheres in the layout (Placement).';
+  });
+
+  protected open(key: string): void {
+    if (!this.hierarchical()) return;
+    this.shells.checked.set(new Set([key]));
+    this.shells.openChecked();
+  }
+}

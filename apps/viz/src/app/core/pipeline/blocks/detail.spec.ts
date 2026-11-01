@@ -102,3 +102,28 @@ describe('strongest-links', () => {
     expect(links(kept).filter((e) => e.source === 'h')).toHaveLength(2);
   });
 });
+
+describe('within-clusters', () => {
+  const run = (ids: string[]) => runPipeline(project(), [createBlock('within-clusters', { ids })]).graph;
+
+  it('keeps what is inside the listed parts, the parts themselves included', () => {
+    const { nodes } = run(['app.a', 'lib']);
+    const kept = nodes.map((n) => n.id).sort();
+    expect(kept).toContain('app.a');
+    expect(kept).toContain('app.a::f3');
+    expect(kept).toContain('lib.u::other');
+    expect(kept).not.toContain('app.b');
+    expect(kept).not.toContain('app.b::f0');
+  });
+
+  it('drops the links that leave', () => {
+    const { edges, nodes } = run(['app.a']);
+    const ids = new Set(nodes.map((n) => n.id));
+    expect(edges.every((e) => ids.has(e.source) && ids.has(e.target))).toBe(true);
+    expect(edges).toHaveLength(0);
+  });
+
+  it('keeps everything without a list', () => {
+    expect(run([]).nodes).toHaveLength(project().nodes.length);
+  });
+});

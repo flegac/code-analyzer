@@ -14,7 +14,7 @@ import { SliderField } from '../fields/slider-field';
     @if (colorByCluster()) {
     <section class="card">
     <h3>Cluster colors</h3>
-    <cv-select label="Group by" emptyLabel="Hierarchy depth" [options]="categories()" [value]="state().attribute" (valueChange)="clusters.groupByAttribute($event)" />
+    <cv-select label="Group by" emptyLabel="Hierarchy (opened level by level)" [options]="categories()" [value]="state().attribute" (valueChange)="clusters.groupByAttribute($event)" />
     <cv-slider label="Color depth" [min]="1" [max]="5" [step]="1" [value]="state().colorDepth" (valueChange)="clusters.groupByDepth($event)" />
     <cv-slider label="Color clusters" [min]="1" [max]="20" [step]="1" [value]="state().colorClusters" [live]="false" (valueChange)="clusters.groupByWard($event)" />
     </section>

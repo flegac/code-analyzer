@@ -33,7 +33,7 @@ just editor                 # run the code editor (experimental)
 
 The viewer is laid out like a desktop application. A **menu bar** runs along the top: *File* (open from the
 catalogue, parse a code base, open a local folder, refresh, close the tab), *View* (show or hide the panels, the
-table, the statistics, the navigation and the renderer; fit to the screen; reset the render), and two menus to switch
+table, the statistics, the clusters panel and the renderer; fit to the screen; reset the render), and two menus to switch
 at any time: *Layout* and *Display* list the layouts and the display profiles, one click sets the view to one.
 An **activity bar** of icons along the left edge opens the panels, each also on a key (`(`, `é`, `"`, `'`, `-`),
 with the table of the nodes (`&`) and the renderer at the bottom:
@@ -96,23 +96,30 @@ with the table of the nodes (`&`) and the renderer at the bottom:
      then gets concentric spheres of its own, sized by its nodes, side by side on a ring (what belongs to none
      sits in the middle) and named over their spheres; choose "Spheres for: the whole graph" to put
      everything on the same spheres. The links between two sub-projects (a call, an import) are the ones that cross
-     from one set of spheres to the other, drawn in their own colour (Display, links) that can be hidden. A bar over
-     the graph lists the sub-projects: click one, or use the left and right arrows, to move the camera to the next;
-     the camera then turns around that sub-project, and Space shows the whole graph again. *By project* in the
+     from one set of spheres to the other, drawn in their own colour (Display, links) that can be hidden.
+     *By project* in the
      display profiles colours the nodes by sub-project.
-     **Clusters as spheres**: tick "Draw the clusters as spheres" and each cluster (communities, packages... as chosen
-     in the grouping settings) is drawn as a translucent sphere around its nodes; with the spherical constraint a
-     cluster is drawn once per sphere it has nodes on, so a data cluster and the operations around it stand apart.
-     The name of each cluster is written at the middle of its nodes, always readable at any distance (the 60 biggest; tick it off to
-     hide them), whether or not the spheres are drawn. A group with only a few nodes inside it (4 by default,
-     "Fewest nodes in a cluster") is a mere folder, not a cluster: it gets neither sphere nor name. Clusters are linked by **one link per pair**, drawn between their names (the middle of their nodes) as thick as
-     the links it sums up are many, with an arrow at the end of each way it is used (both, for a cycle); the links
-     between the nodes of two different clusters are not drawn on their own. **Check** clusters (the boxes of
-     the list, or Ctrl-click a sphere) and the precise links between the nodes of every pair of checked clusters
-     appear, their link turning orange. Where names would overlap on the screen they are parted a little, the biggest clusters keeping their place and the others staying near their nodes. The names are in a box of the colour of the cluster, with a tick when it is
-     checked, and the sub-projects are named in larger boxes over their spheres. The clusters are things of the scene: click a sphere (the smallest one under the pointer) or pick it from the
-     list, and the camera moves to it and follows it, so that the rotation keys and the mouse turn around the
-     cluster, inside the sphere of the layout. Space shows the whole graph again, `Esc` just lets go.
+     **Clusters** are the parts of the hierarchy (folders, then files, then classes) at the level being looked at: only
+     those are named, the graph below them stays visible. The **Clusters panel**, over the left of the graph, lists
+     them (colour, name, number of nodes). Click a name to go there, with the camera following it so that the
+     keys and the mouse turn around it; ← → move to the next cluster; Space shows the whole graph. The boxes
+     **pick** several clusters at once (the tick of a name in the graph, and Ctrl-click on a sphere, do too).
+     **Open** keeps only what is inside the picked clusters (the one followed when none is picked), drops the
+     rest, and lists the clusters inside them; the level of detail then applies to what is left, so each step gives a
+     closer look at a part of the application. The path (*All › core › ...*) and **Up** (Backspace) get back out; the
+     filter it makes, *Inside the chosen clusters*, is in the Filter panel. Opening needs the clusters to be made
+     of the hierarchy (the default); communities and other groupings can be picked and followed but not opened.
+     **Clusters as spheres**: tick "Draw the clusters as spheres" and each cluster is drawn as a translucent sphere
+     around its nodes; with the spherical constraint a cluster is drawn once per sphere it has nodes on, so a data
+     cluster and the operations around it stand apart. The name of each cluster is written at the middle of its
+     nodes, always readable at any distance (the 60 biggest; tick it off to hide them), in a box of the colour of the
+     cluster with a tick when it is picked; where names would overlap on the screen they are parted a little, the
+     biggest clusters keeping their place. A group with only a few nodes inside it (4 by default, "Fewest nodes in a
+     cluster") is a mere folder, not a cluster: it gets neither sphere nor name. Clusters are linked by **one link per
+     pair**, drawn between their names, as thick as the links it sums up are many, with an arrow at the end of each
+     way it is used (both, for a cycle); the links between the nodes of two different clusters are not drawn on their
+     own. Pick clusters and the precise links between the nodes of every pair of picked clusters appear, their link
+     turning orange. Sub-projects are named in larger boxes over their spheres.
 3. **Filter** (`"`): which nodes and links to keep among those of the active relations: select by name (`a.b.*`,
    `*.c`, `@group`), minimum degree, minimum link weight, neighbourhood of a node, collapse by
    depth. Nodes can still be unticked by hand ("Pick nodes by hand"). Loading a layout keeps the filters you set.

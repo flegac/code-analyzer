@@ -8,6 +8,7 @@ import { endpointId, type GraphLink } from '../core/graph/graph.model';
 import { ClusterLinkMeshes } from '../core/render/cluster-link-meshes';
 import { ClusterShells } from '../core/render/cluster-shells';
 import { CameraService } from './camera.service';
+import { ClusterFocusService } from './cluster-focus.service';
 import { GraphService } from './graph.service';
 import { PhysicsService } from './physics.service';
 
@@ -19,8 +20,11 @@ const MAX_CLUSTER_LINKS = 150;
 
 export interface ClusterEntry {
   key: string;
+  /** What the cluster is made of: its folder, its community number. */
+  group: string | number;
   label: string;
   size: number;
+  color: string;
 }
 
 /**
@@ -34,6 +38,7 @@ export class ClusterShellService {
   private readonly graphs = inject(GraphService);
   private readonly physics = inject(PhysicsService);
   private readonly camera = inject(CameraService);
+  private readonly focus = inject(ClusterFocusService);
 
   /** The clusters in the scene, biggest first; refreshed a few times a second. */
   readonly clusters = signal<readonly ClusterEntry[]>([]);
@@ -47,6 +52,7 @@ export class ClusterShellService {
   private shells: ClusterShells | null = null;
   private linkMeshes: ClusterLinkMeshes | null = null;
   private bounds: readonly ClusterBounds[] = [];
+  private colors: ReadonlyMap<unknown, string> = new Map();
   private byKey = new Map<string, ClusterBounds>();
   private membership = new Map<string, string>();
   private membershipSignature = '';
@@ -111,6 +117,41 @@ export class ClusterShellService {
     this.camera.zoomToFit();
   }
 
+  /** Moves to the next cluster of the list (the previous one for -1), wrapping round. */
+  step(direction: 1 | -1): void {
+    const entries = this.clusters();
+    if (entries.length === 0) return;
+    const current = entries.findIndex((entry) => entry.key === this.selected());
+    const next = current < 0 ? (direction > 0 ? 0 : entries.length - 1) : (current + direction + entries.length) % entries.length;
+    this.select(entries[next].key);
+  }
+
+  /** Moves the camera to the checked clusters together. */
+  fitChecked(): void {
+    const checked = this.bounds.filter((cluster) => this.checked().has(cluster.key));
+    if (checked.length === 0) return;
+    const center = {
+      x: checked.reduce((sum, cluster) => sum + cluster.center.x, 0) / checked.length,
+      y: checked.reduce((sum, cluster) => sum + cluster.center.y, 0) / checked.length,
+      z: checked.reduce((sum, cluster) => sum + cluster.center.z, 0) / checked.length,
+    };
+    const radius = Math.max(...checked.map((cluster) => Math.hypot(cluster.center.x - center.x, cluster.center.y - center.y, cluster.center.z - center.z) + cluster.radius));
+    this.selected.set(null);
+    this.camera.approach(center, radius * APPROACH_RADII);
+  }
+
+  /**
+   * Narrows the view to the checked clusters (the one followed when none is checked) and shows the clusters inside
+   * them. Only clusters made of the hierarchy can be opened.
+   */
+  openChecked(): void {
+    const keys = this.checked().size > 0 ? this.checked() : new Set(this.selected() ? [this.selected()!] : []);
+    const groups = [...new Set(this.bounds.filter((cluster) => keys.has(cluster.key)).map((cluster) => String(cluster.group)))];
+    this.checked.set(new Set());
+    this.selected.set(null);
+    this.focus.open(groups);
+  }
+
   toggleChecked(key: string): void {
     this.checked.update((checked) => {
       const next = new Set(checked);
@@ -138,6 +179,20 @@ export class ClusterShellService {
     const to = this.membership.get(endpointId(link.target));
     if (from === undefined || to === undefined || from === to) return false;
     return !showsDetail(this.checked(), from, to);
+  }
+
+  /**
+   * Acts on the name under a click (`pointer` in normalised device coordinates): its tick checks the cluster, the rest
+   * of it follows the cluster. True when there is a name there, whatever is behind it.
+   */
+  pickName(pointer: { x: number; y: number }): boolean {
+    const shells = this.shells;
+    if (!shells || !this.graphs.ready()) return false;
+    const hit = shells.nameAt(pointer, this.graphs.graph.camera());
+    if (!hit) return false;
+    if (hit.onTick) this.toggleChecked(hit.key);
+    else this.select(hit.key);
+    return true;
   }
 
   /** Acts on the cluster under a click at `pointer` (in normalised device coordinates): follows it, or checks it; true when there is one. */
@@ -178,7 +233,8 @@ export class ClusterShellService {
 
     const camera = this.graphs.graph.camera() as THREE.PerspectiveCamera;
     const screen = this.graphs.graph.renderer().domElement;
-    shells.update(this.bounds, groupColors(nodes.map((node) => node.read('group'))), this.selected(), this.checked(), {
+    this.colors = groupColors(nodes.map((node) => node.read('group')));
+    shells.update(this.bounds, this.colors, this.selected(), this.checked(), {
       spheres: showClusters,
       names: showClusterNames,
       view: { camera, width: Math.max(1, screen.clientWidth), height: Math.max(1, screen.clientHeight) },
@@ -220,8 +276,8 @@ export class ClusterShellService {
   private publish(): void {
     const entries = [...this.bounds]
       .sort((a, b) => b.size - a.size)
-      .map((cluster): ClusterEntry => ({ key: cluster.key, label: clusterLabel(cluster), size: cluster.size }));
-    const signature = entries.map((entry) => `${entry.key}:${entry.size}`).join('|');
+      .map((cluster): ClusterEntry => ({ key: cluster.key, group: cluster.group, label: clusterLabel(cluster), size: cluster.size, color: this.colors.get(cluster.group) ?? '#cccccc' }));
+    const signature = entries.map((entry) => `${entry.key}:${entry.size}:${entry.color}`).join('|');
     if (signature === this.listSignature) return;
     this.listSignature = signature;
     this.clusters.set(entries);

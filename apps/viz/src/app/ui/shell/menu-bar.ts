@@ -140,7 +140,7 @@ export class MenuBar {
         SEPARATOR,
         { label: 'Table of the nodes', hint: '&', checked: this.layout.tableVisible(), run: () => this.layout.toggleTable() },
         { label: 'Statistics', checked: this.layout.statsVisible(), run: () => this.layout.toggleStats() },
-        { label: 'Navigation', checked: this.layout.navigationVisible(), run: () => this.layout.toggleNavigation() },
+        { label: 'Clusters', checked: this.layout.clustersVisible(), run: () => this.layout.toggleClusters() },
         { label: 'Renderer', checked: this.layout.debugVisible(), run: () => this.layout.toggleDebug() },
         SEPARATOR,
         ...DETAIL_PRESETS.map((preset): MenuItem => ({

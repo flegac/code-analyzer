@@ -29,7 +29,7 @@ export class LayoutService {
   readonly tableVisible = signal(false);
   readonly debugVisible = signal(false);
   readonly statsVisible = signal(true);
-  readonly navigationVisible = signal(true);
+  readonly clustersVisible = signal(true);
   /** The popup to parse a code base. */
   readonly parseOpen = signal(false);
   /** Height of the table dock, in pixels. */
@@ -55,7 +55,7 @@ export class LayoutService {
     this.statsVisible.update((visible) => !visible);
   }
 
-  toggleNavigation(): void {
-    this.navigationVisible.update((visible) => !visible);
+  toggleClusters(): void {
+    this.clustersVisible.update((visible) => !visible);
   }
 }

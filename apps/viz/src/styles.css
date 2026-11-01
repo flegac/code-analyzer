@@ -214,11 +214,9 @@ button.primary {
   padding: 8px;
 }
 
-.switcher {
+.clusters {
   top: 0.5em;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 0;
+  left: 0.5em;
 }
 
 .stats {
@@ -233,13 +231,6 @@ button.primary {
   width: 4cm;
 }
 
-.navigation {
-  right: 0.5em;
-  bottom: 0.5em;
-  width: 16cm;
-  max-height: 5cm;
-  overflow: auto;
-}
 
 .error {
   top: 1em;

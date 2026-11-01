@@ -116,6 +116,20 @@ export class ClusterShells {
     }
   }
 
+  /**
+   * The name under a click (`pointer` in normalised device coordinates), and whether the click is on its tick.
+   * Names are drawn over everything, so they come before the nodes behind them.
+   */
+  nameAt(pointer: { x: number; y: number }, camera: THREE.Camera): { key: string; onTick: boolean } | null {
+    this.raycaster.setFromCamera(new THREE.Vector2(pointer.x, pointer.y), camera);
+    const visible = [...this.names.values()].filter((sprite) => sprite.visible);
+    const [hit] = this.raycaster.intersectObjects(visible, false);
+    if (!hit) return null;
+    const key = [...this.names].find(([, sprite]) => sprite === hit.object)?.[0];
+    if (key === undefined) return null;
+    return { key, onTick: (hit.uv?.x ?? 1) < (hit.object.userData['tickZone'] as number) };
+  }
+
   /** The clusters whose sphere the ray goes through. */
   hits(origin: THREE.Vector3, direction: THREE.Vector3): string[] {
     this.raycaster.set(origin, direction);
@@ -175,7 +189,9 @@ function titleSprite(title: string, color: string, checked: boolean, look: strin
   const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false, sizeAttenuation: false });
   const sprite = new THREE.Sprite(material);
   sprite.renderOrder = NAME_RENDER_ORDER;
-  sprite.userData = { look, aspect };
+  // the left of the box holds the tick: a click there checks the cluster
+  const tickZone = Math.min(0.5, (NAME_FONT_PX * 1.9) / ((texture.image as HTMLCanvasElement).width || 1));
+  sprite.userData = { look, aspect, tickZone };
   return sprite;
 }
 

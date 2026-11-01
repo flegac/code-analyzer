@@ -1,8 +1,8 @@
 import type { CodeNode } from '../../graph/code-graph';
-import { type BlockDefinition, type BlockOutput, numberParam } from '../block';
+import { type BlockDefinition, type BlockOutput, listParam, numberParam } from '../block';
 import { DEFAULT_DETAIL, DETAIL_PRESETS } from '../detail';
-import { detailCut } from '../detail-cut';
-import { keepEdges, mergeNodes } from '../graph-ops';
+import { ancestorIds, detailCut } from '../detail-cut';
+import { keepEdges, keepNodes, mergeNodes } from '../graph-ops';
 
 const autoDetail: BlockDefinition = {
   type: 'auto-detail',
@@ -70,7 +70,24 @@ const strongestLinks: BlockDefinition = {
   },
 };
 
-export const DETAIL_BLOCKS: readonly BlockDefinition[] = [autoDetail, strongestLinks];
+const withinClusters: BlockDefinition = {
+  type: 'within-clusters',
+  label: 'Inside the chosen clusters',
+  group: 'filter',
+  description:
+    'Keeps what is inside the listed folders, files or classes and drops the rest. Made by the clusters panel when you ' +
+    'open clusters; the level of detail then applies to what is left.',
+  defaults: { ids: [] },
+  fields: [{ key: 'ids', label: 'Inside (one per line)', kind: 'patterns' }],
+  apply: (graph, params): BlockOutput => {
+    const inside = new Set(listParam(params, 'ids'));
+    if (inside.size === 0) return { graph, info: 'everything' };
+    const result = keepNodes(graph, (node) => inside.has(node.id) || ancestorIds(node.id).some((id) => inside.has(id)));
+    return { graph: result, info: `${result.nodes.length} of ${graph.nodes.length} nodes` };
+  },
+};
+
+export const DETAIL_BLOCKS: readonly BlockDefinition[] = [autoDetail, strongestLinks, withinClusters];
 
 /** The preset closest to a budget, for showing which one is active. */
 export const presetOf = (budget: number | null) => DETAIL_PRESETS.find((preset) => preset.budget === budget) ?? null;

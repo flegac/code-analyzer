@@ -28,7 +28,7 @@ export interface Cut {
   virtual: ReadonlySet<string>;
 }
 
-interface Entry {
+export interface Entry {
   id: string;
   parent: string | null;
   children: string[];
@@ -46,7 +46,7 @@ export function detailCut(ids: readonly string[], budget: number): Cut {
   const everything: Cut = { coverOf: new Map(ids.map((id) => [id, id])), members: new Map(), virtual: new Set() };
   if (budget <= 0 || ids.length <= budget) return everything;
 
-  const entries = treeOf(ids);
+  const entries = idTree(ids);
   const roots = [...entries.values()].filter((entry) => entry.parent === null);
   const expanded = new Set<string>();
   const queue = new Heap<Entry>((a, b) => a.depth < b.depth || (a.depth === b.depth && a.size > b.size));
@@ -89,7 +89,8 @@ export function detailCut(ids: readonly string[], budget: number): Cut {
   return { coverOf, members, virtual };
 }
 
-function treeOf(ids: readonly string[]): Map<string, Entry> {
+/** The tree the ids make by being inside one another (folder, file, class, member), folders that are only implied included. */
+export function idTree(ids: readonly string[]): Map<string, Entry> {
   const entries = new Map<string, Entry>();
   const exists = new Set(ids);
   const ensure = (id: string): Entry => {
