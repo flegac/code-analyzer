@@ -62,7 +62,7 @@ viz-install:
 
 [private]
 [working-directory: 'apps/viz']
-viz-build:
+viz-build: viz-install
     {{ pm }} run build
 
 [private]
