@@ -11,12 +11,15 @@ import { SubClusterLabels, type SubLabel } from '../core/render/sub-cluster-labe
 import { shortName } from '../core/cluster/cluster-bounds';
 import { CameraService } from './camera.service';
 import { ClusterFocusService } from './cluster-focus.service';
+import { ClusterService } from './cluster.service';
+import { ancestorIds } from '../core/pipeline/detail-cut';
 import { GraphService } from './graph.service';
 import { PhysicsService } from './physics.service';
 
 /** Room left around a cluster that is brought into view. */
 const FIT_PADDING = 1.15;
 const LIST_REFRESH_MS = 250;
+const DOUBLE_CLICK_MS = 400;
 /** Most links drawn between clusters: the strongest. */
 const MAX_CLUSTER_LINKS = 150;
 
@@ -41,6 +44,7 @@ export class ClusterShellService {
   private readonly physics = inject(PhysicsService);
   private readonly camera = inject(CameraService);
   private readonly focus = inject(ClusterFocusService);
+  private readonly grouping = inject(ClusterService);
 
   /** The clusters in the scene, biggest first; refreshed a few times a second. */
   readonly clusters = signal<readonly ClusterEntry[]>([]);
@@ -57,6 +61,7 @@ export class ClusterShellService {
   private subs: { solar: unknown; frontier: unknown; list: readonly SubLabel[] } = { solar: null, frontier: null, list: [] };
   private bounds: readonly ClusterBounds[] = [];
   private colors: ReadonlyMap<unknown, string> = new Map();
+  private lastName: { id: string; at: number } | null = null;
   private byKey = new Map<string, ClusterBounds>();
   private membership = new Map<string, string>();
   private membershipSignature = '';
@@ -65,6 +70,11 @@ export class ClusterShellService {
   private listSignature = '';
 
   constructor() {
+    // the picks belong to the level being looked at: going in or out starts over
+    effect(() => {
+      this.focus.scope();
+      untracked(() => this.checked.set(new Set()));
+    });
     effect(() => {
       this.physics.config().showClusters;
       this.checked();
@@ -166,11 +176,52 @@ export class ClusterShellService {
    * them. Only clusters made of the hierarchy can be opened.
    */
   openChecked(): void {
-    const keys = this.checked().size > 0 ? this.checked() : new Set(this.selected() ? [this.selected()!] : []);
-    const groups = [...new Set(this.bounds.filter((cluster) => keys.has(cluster.key)).map((cluster) => String(cluster.group)))];
+    // made of the hierarchy, the key of a cluster at any level is its id in it
+    const ids = this.checked().size > 0 ? [...this.checked()] : this.selected() ? [this.selected()!] : [];
+    this.openIds(ids);
+  }
+
+  /** Narrows the view to these clusters of the hierarchy, whatever their level. */
+  openIds(ids: readonly string[]): void {
+    if (this.grouping.state().groupBy !== 'hierarchy' || ids.length === 0) return;
     this.checked.set(new Set());
     this.selected.set(null);
-    this.focus.open(groups);
+    this.focus.open(ids);
+  }
+
+  /** The colour of a cluster of the hierarchy at any level: its own when it is one of the level being looked at, else its nearest ancestor's. */
+  colorFor(id: string): string {
+    for (const candidate of [id, ...ancestorIds(id)]) {
+      const color = this.colors.get(candidate);
+      if (color) return color;
+    }
+    return '#6b7a99';
+  }
+
+  /** The sphere holding the displayed nodes inside a cluster of the hierarchy, whatever its level. */
+  regionOf(id: string): { center: { x: number; y: number; z: number }; radius: number } | null {
+    const inside = this.graphs.nodes().filter((node) => (node.id === id || ancestorIds(node.id).includes(id)) && Number.isFinite(node.x + node.y + node.z));
+    if (inside.length === 0) return null;
+    const center = {
+      x: inside.reduce((sum, node) => sum + node.x, 0) / inside.length,
+      y: inside.reduce((sum, node) => sum + node.y, 0) / inside.length,
+      z: inside.reduce((sum, node) => sum + node.z, 0) / inside.length,
+    };
+    const radius = Math.max(...inside.map((node) => Math.hypot(node.x - center.x, node.y - center.y, node.z - center.z) + (node.read<number>('radius') ?? 0)));
+    return { center, radius: Math.max(radius, 1) };
+  }
+
+  /** Brings a cluster of any level into view. */
+  fitCluster(id: string): void {
+    const cluster = this.byKey.get(id);
+    if (cluster) {
+      this.select(id);
+      return;
+    }
+    const region = this.regionOf(id);
+    if (!region) return;
+    this.selected.set(null);
+    this.camera.fitSphere(region.center, region.radius * FIT_PADDING);
   }
 
   toggleChecked(key: string): void {
@@ -209,10 +260,24 @@ export class ClusterShellService {
   pickName(pointer: { x: number; y: number }): boolean {
     const shells = this.shells;
     if (!shells || !this.graphs.ready()) return false;
-    const hit = shells.nameAt(pointer, this.graphs.graph.camera());
-    if (!hit) return false;
-    if (hit.onTick) this.toggleChecked(hit.key);
-    else this.select(hit.key);
+    const camera = this.graphs.graph.camera();
+    const hit = shells.nameAt(pointer, camera);
+    const sub = hit ? null : this.subLabels?.nameAt(pointer, camera);
+    const found = hit ? { id: hit.key, onTick: hit.onTick } : sub;
+    if (!found) return false;
+    if (found.onTick) {
+      this.toggleChecked(found.id);
+      return true;
+    }
+    // a second click on the same name in a short time goes into the cluster
+    const now = performance.now();
+    if (this.lastName && this.lastName.id === found.id && now - this.lastName.at < DOUBLE_CLICK_MS) {
+      this.lastName = null;
+      this.openIds([found.id]);
+      return true;
+    }
+    this.lastName = { id: found.id, at: now };
+    this.fitCluster(found.id);
     return true;
   }
 
@@ -249,7 +314,10 @@ export class ClusterShellService {
     }
 
     const nodes = this.graphs.nodes();
-    this.bounds = clusterBounds(nodes, { minSize: clusterMinSize, spheresOf: (node) => this.physics.systemOf(node) });
+    this.bounds = clusterBounds(nodes, {
+      minSize: clusterMinSize,
+      // nested spheres hold clusters inside clusters: a cluster is not cut by the sphere its nodes sit on
+      spheresOf: this.physics.systemsKind() === 'hierarchy' ? undefined : (node) => this.physics.systemOf(node) });
     this.byKey = new Map(this.bounds.map((cluster) => [cluster.key, cluster]));
     this.updateMembership();
 
@@ -261,7 +329,7 @@ export class ClusterShellService {
       names: showClusterNames,
       view: { camera, width: Math.max(1, screen.clientWidth), height: Math.max(1, screen.clientHeight) },
     });
-    if (showClusterNames) this.subLabels?.update(this.subLabelsOf(), { camera, width: Math.max(1, screen.clientWidth), height: Math.max(1, screen.clientHeight) });
+    if (showClusterNames) this.subLabels?.update(this.subLabelsOf(), { camera, width: Math.max(1, screen.clientWidth), height: Math.max(1, screen.clientHeight) }, this.checked());
     else this.subLabels?.clear();
     if (showClusters) linkMeshes.update(this.linksBetweenClusters(), this.byKey, this.checked());
     else linkMeshes.clear();
@@ -299,10 +367,13 @@ export class ClusterShellService {
     if (signature === this.membershipSignature) return;
     this.membershipSignature = signature;
     this.membership = new Map(this.bounds.flatMap((cluster) => cluster.members.map((id) => [id, cluster.key] as const)));
-    this.checked.update((checked) => {
-      const alive = new Set([...checked].filter((key) => this.byKey.has(key)));
-      return alive.size === checked.size ? checked : alive;
-    });
+    // in the hierarchy a picked cluster may be deeper than the level that is drawn, so it is not among the drawn ones
+    if (this.grouping.state().groupBy !== 'hierarchy') {
+      this.checked.update((checked) => {
+        const alive = new Set([...checked].filter((key) => this.byKey.has(key)));
+        return alive.size === checked.size ? checked : alive;
+      });
+    }
     this.linkRevision.update((revision) => revision + 1);
   }
 

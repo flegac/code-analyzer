@@ -7,6 +7,15 @@ import { ClusterService } from '../../services/cluster.service';
 import { PhysicsService } from '../../services/physics.service';
 import { PipelineService } from '../../services/pipeline.service';
 
+interface ClusterRow {
+  id: string;
+  label: string;
+  size: number;
+  depth: number;
+  hasChildren: boolean;
+  expanded: boolean;
+}
+
 /**
  * Over the graph: the clusters of the level being looked at, to pick (several at once), go to and open. Opening some
  * narrows the graph to what is inside them and lists the clusters inside; the path above gets back out.
@@ -69,6 +78,14 @@ import { PipelineService } from '../../services/pipeline.service';
       width: 10px;
       height: 10px;
       border-radius: 50%;
+    }
+    .fold,
+    .enter {
+      flex: none;
+      width: 20px;
+      padding: 0;
+      border: 0;
+      background: transparent;
     }
     .name {
       display: flex;
@@ -134,17 +151,36 @@ import { PipelineService } from '../../services/pipeline.service';
       }
 
       <div class="list">
-        @for (cluster of shells.clusters(); track cluster.key) {
-          <div class="row" [class.followed]="shells.selected() === cluster.key" [class.picked]="shells.checked().has(cluster.key)">
-            <input type="checkbox" [checked]="shells.checked().has(cluster.key)" title="Pick this cluster" (change)="shells.toggleChecked(cluster.key)" />
-            <span class="dot" [style.background]="cluster.color"></span>
-            <button type="button" class="name" [title]="cluster.label + ' – click to go there, double-click to open it'" (click)="shells.select(cluster.key)" (dblclick)="open(cluster.key)">
-              <span>{{ cluster.label }}</span>
-              <span class="muted">{{ cluster.size }}</span>
-            </button>
-          </div>
-        } @empty {
-          <p class="muted hint row">{{ empty() }}</p>
+        @if (hierarchical()) {
+          @for (row of rows(); track row.id) {
+            <div class="row" [class.followed]="shells.selected() === row.id" [class.picked]="shells.checked().has(row.id)" [style.padding-left.px]="6 + row.depth * 14">
+              <button type="button" class="fold" [disabled]="!row.hasChildren" [title]="row.expanded ? 'Fold' : 'Show the clusters inside'" (click)="toggle(row.id)">
+                {{ row.hasChildren ? (row.expanded ? '▾' : '▸') : '' }}
+              </button>
+              <input type="checkbox" [checked]="shells.checked().has(row.id)" title="Pick this cluster" (change)="shells.toggleChecked(row.id)" />
+              <span class="dot" [style.background]="shells.colorFor(row.id)"></span>
+              <button type="button" class="name" [title]="row.id + ' – click to bring it into view, double-click to go into it'" (click)="shells.fitCluster(row.id)" (dblclick)="shells.openIds([row.id])">
+                <span>{{ row.label }}</span>
+                <span class="muted">{{ row.size }}</span>
+              </button>
+              <button type="button" class="enter" [disabled]="!row.hasChildren" title="Go into it: keep only what is inside and show the clusters inside" (click)="shells.openIds([row.id])">⏎</button>
+            </div>
+          } @empty {
+            <p class="muted hint row">{{ empty() }}</p>
+          }
+        } @else {
+          @for (cluster of shells.clusters(); track cluster.key) {
+            <div class="row" [class.followed]="shells.selected() === cluster.key" [class.picked]="shells.checked().has(cluster.key)">
+              <input type="checkbox" [checked]="shells.checked().has(cluster.key)" title="Pick this cluster" (change)="shells.toggleChecked(cluster.key)" />
+              <span class="dot" [style.background]="cluster.color"></span>
+              <button type="button" class="name" [title]="cluster.label" (click)="shells.select(cluster.key)">
+                <span>{{ cluster.label }}</span>
+                <span class="muted">{{ cluster.size }}</span>
+              </button>
+            </div>
+          } @empty {
+            <p class="muted hint row">{{ empty() }}</p>
+          }
         }
       </div>
       <p class="muted hint">← → move between clusters · Space: the whole graph</p>
@@ -159,6 +195,24 @@ export class ClustersPanel {
   private readonly physics = inject(PhysicsService);
 
   protected readonly folded = signal(false);
+  /** The clusters opened in the list to show the ones inside them. */
+  protected readonly expanded = signal<ReadonlySet<string>>(new Set());
+
+  /** The clusters of the level being looked at, and those inside the ones opened in the list, indented: the same at every depth. */
+  protected readonly rows = computed<ClusterRow[]>(() => {
+    const expanded = this.expanded();
+    const rows: ClusterRow[] = [];
+    const walk = (items: readonly { id: string; size: number }[], depth: number) => {
+      for (const { id, size } of items) {
+        const children = this.focus.childrenOf(id);
+        const open = expanded.has(id) && children.length > 0;
+        rows.push({ id, label: shortName(id), size, depth, hasChildren: children.length > 0, expanded: open });
+        if (open) walk(children, depth + 1);
+      }
+    };
+    walk(this.focus.topLevel(), 0);
+    return rows;
+  });
   protected readonly hierarchical = computed(() => this.clusters.state().groupBy === 'hierarchy');
 
   protected readonly path = computed(() => this.focus.path().map((id) => ({ id, label: shortName(id, 1) })));
@@ -171,9 +225,12 @@ export class ClustersPanel {
       : 'Clusters are not drawn: tick their names or their spheres in the layout (Placement).';
   });
 
-  protected open(key: string): void {
-    if (!this.hierarchical()) return;
-    this.shells.checked.set(new Set([key]));
-    this.shells.openChecked();
+  protected toggle(id: string): void {
+    this.expanded.update((open) => {
+      const next = new Set(open);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   }
 }

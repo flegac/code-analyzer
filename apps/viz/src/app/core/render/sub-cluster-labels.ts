@@ -41,7 +41,10 @@ export class SubClusterLabels {
 
   private readonly sprites = new Map<string, THREE.Sprite>();
 
-  update(labels: readonly SubLabel[], { camera, width, height }: LabelView): void {
+  private readonly raycaster = new THREE.Raycaster();
+
+  /** `checked`: the ids of the labels drawn with a ticked box. */
+  update(labels: readonly SubLabel[], { camera, width, height }: LabelView, checked: ReadonlySet<string> = new Set()): void {
     const viewHeight = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     camera.updateMatrixWorld();
 
@@ -65,7 +68,7 @@ export class SubClusterLabels {
       const onScreen = ndc.z <= 1 && Math.abs(ndc.x) <= 1.1 && Math.abs(ndc.y) <= 1.1;
       if (!onScreen || radiusPx < MIN_RADIUS_PX) continue;
       const share = Math.max(MIN_SHARE, BASE_SHARE * SHRINK_PER_LEVEL ** label.depth);
-      candidates.push({ label, sprite: this.spriteOf(label), share, radiusPx, depth: ndc.z, x: (ndc.x * 0.5 + 0.5) * width, y: (-ndc.y * 0.5 + 0.5) * height });
+      candidates.push({ label, sprite: this.spriteOf(label, checked.has(label.id)), share, radiusPx, depth: ndc.z, x: (ndc.x * 0.5 + 0.5) * width, y: (-ndc.y * 0.5 + 0.5) * height });
     }
     candidates.sort((a, b) => b.radiusPx - a.radiusPx);
     const shown = candidates.slice(0, MAX_LABELS);
@@ -105,8 +108,18 @@ export class SubClusterLabels {
     this.clear();
   }
 
-  private spriteOf(label: SubLabel): THREE.Sprite {
-    const look = `${label.text}|${label.color}`;
+  /** The name under a click (`pointer` in normalised device coordinates), and whether the click is on its tick. */
+  nameAt(pointer: { x: number; y: number }, camera: THREE.Camera): { id: string; onTick: boolean } | null {
+    this.raycaster.setFromCamera(new THREE.Vector2(pointer.x, pointer.y), camera);
+    const [hit] = this.raycaster.intersectObjects([...this.sprites.values()].filter((sprite) => sprite.visible), false);
+    if (!hit) return null;
+    const id = [...this.sprites].find(([, sprite]) => sprite === hit.object)?.[0];
+    return id === undefined ? null : { id, onTick: (hit.uv?.x ?? 1) < (hit.object.userData['tickZone'] as number) };
+  }
+
+  private spriteOf(label: SubLabel, checked: boolean): THREE.Sprite {
+    const text = `${checked ? '☑' : '☐'} ${label.text}`;
+    const look = `${text}|${label.color}`;
     const existing = this.sprites.get(label.id);
     if (existing && existing.userData['look'] === look) return existing;
     if (existing) {
@@ -114,11 +127,11 @@ export class SubClusterLabels {
       dispose(existing);
     }
     const fill = `#${new THREE.Color(label.color).multiplyScalar(0.72).getHexString()}`;
-    const { texture, aspect } = pillTexture(label.text, { fill, stroke: 'rgba(255, 255, 255, 0.35)', text: readableOn(fill), fontPx: FONT_PX });
+    const { texture, aspect } = pillTexture(text, { fill, stroke: checked ? '#ffffff' : 'rgba(255, 255, 255, 0.35)', text: readableOn(fill), fontPx: FONT_PX });
     const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false, sizeAttenuation: false });
     const sprite = new THREE.Sprite(material);
     sprite.renderOrder = RENDER_ORDER;
-    sprite.userData = { look, aspect };
+    sprite.userData = { look, aspect, tickZone: Math.min(0.5, (FONT_PX * 1.9) / ((texture.image as HTMLCanvasElement).width || 1)) };
     this.group.add(sprite);
     this.sprites.set(label.id, sprite);
     return sprite;

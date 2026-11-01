@@ -115,6 +115,11 @@ with the table of the nodes (`&`) and the renderer at the bottom:
      them (colour, name, number of nodes). Click a name to go there, with the camera following it so that the
      keys and the mouse turn around it; ← → move to the next cluster; Space shows the whole graph. The boxes
      **pick** several clusters at once (the tick of a name in the graph, and Ctrl-click on a sphere, do too).
+     The list is a tree: ▸ shows the clusters inside one, and every row, at every depth, works the same: the box picks it,
+     a click brings it into view, a double-click or ⏎ goes into it. The names in the graph work the same at every level,
+     the clusters inside the ones being looked at included: the tick picks, a click brings the cluster into view, a
+     second click goes into it. Going into a cluster makes it the whole scene, with its own nested spheres and its own
+     names, and the same again for the clusters inside it, down to the files and classes.
      **Open** keeps only what is inside the picked clusters (the one followed when none is picked), drops the
      rest, and lists the clusters inside them; the level of detail then applies to what is left, so each step gives a
      closer look at a part of the application. The path (*All › core › ...*) and **Up** (Backspace) get back out; the

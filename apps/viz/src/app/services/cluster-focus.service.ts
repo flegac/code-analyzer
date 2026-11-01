@@ -44,6 +44,23 @@ export class ClusterFocusService {
     effect(() => this.clusters.frontier.set(this.frontier()));
   }
 
+  /** The clusters directly inside `id`, biggest first: the same list at every level, so that the hierarchy can be walked down. */
+  childrenOf(id: string): { id: string; size: number }[] {
+    const tree = this.tree();
+    if (!tree) return [];
+    return frontierOf(tree, [id])
+      .map((child) => ({ id: child, size: tree.get(child)?.size ?? 0 }))
+      .sort((a, b) => b.size - a.size || a.id.localeCompare(b.id));
+  }
+
+  /** The clusters of the level being looked at, biggest first. */
+  readonly topLevel = computed(() => {
+    const tree = this.tree();
+    return [...this.frontier()]
+      .map((id) => ({ id, size: tree?.get(id)?.size ?? 0 }))
+      .sort((a, b) => b.size - a.size || a.id.localeCompare(b.id));
+  });
+
   /** Narrows the view to these clusters, and shows the ones inside them. */
   open(groups: readonly string[]): void {
     if (groups.length === 0) return;
