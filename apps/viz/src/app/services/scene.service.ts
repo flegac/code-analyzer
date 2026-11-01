@@ -79,6 +79,8 @@ export class SceneService {
     const graph = this.graphs.graph;
 
     graph.onEngineStop(() => {
+      // a step of a graph still appearing is not the end of the layout
+      if (this.graphs.revealing()) return;
       this.physics.markStopped();
       if (this.fitWhenSettled) {
         this.fitWhenSettled = false;

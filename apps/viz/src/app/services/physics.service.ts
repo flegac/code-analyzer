@@ -2,6 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 
 import { clusterForce } from '../core/forces/cluster-force';
 import { renderTier } from '../core/render/render-tier';
+import { seedPositions } from '../core/forces/seed-positions';
 import { Fixers, sphericalConstraint } from '../core/forces/spherical-constraint-force';
 import { type SolarCluster, type SolarSystem, solarSystem } from '../core/projects/solar-system';
 import { clusterSystems } from '../core/projects/cluster-systems';
@@ -17,6 +18,8 @@ import { VisualService } from './visual.service';
 
 /** Room between the spheres of two sub-projects, in node radii. */
 const PROJECT_GAP = 12;
+/** Share of the usual simulation length kept when the nodes start on their spheres. */
+const SEEDED_COOLDOWN_SHARE = 0.5;
 
 /** Cheap fingerprint of the node ids, to tell a graph that changed from one applied again. */
 function hashOf(ids: readonly string[]): number {
@@ -47,6 +50,8 @@ export class PhysicsService {
   readonly config = signal<PhysicsConfig>(DEFAULT_PHYSICS_CONFIG);
   private suspendedForces = new Map<string, unknown>();
   private removedCenter: unknown = null;
+  /** True when the last layout put new nodes on their spheres. */
+  private seeded = false;
   private lookup: (node: GraphNode) => SphereSystem | undefined = () => undefined;
 
   patch(patch: DeepPartial<PhysicsConfig> | null | undefined): void {
@@ -104,7 +109,10 @@ export class PhysicsService {
 
     for (const node of this.graphs.nodes()) node.fz = config.constraints.planar ? 0 : undefined;
 
-    graph.cooldownTicks(simulating ? this.tier().cooldownTicks : 0);
+    // nodes laid out on their spheres beforehand only need a short refinement
+    const ticks = this.tier().cooldownTicks * (this.seeded ? SEEDED_COOLDOWN_SHARE : 1);
+    this.seeded = false;
+    graph.cooldownTicks(simulating ? Math.ceil(ticks) : 0);
     if (simulating) graph.d3ReheatSimulation();
   }
 
@@ -183,13 +191,20 @@ export class PhysicsService {
       this.centerNodes(forces, systems.length === 1);
       this.lookup = systemLookup(systems, keyOf);
       const systemOf = this.lookup;
+      const layerOf = (node: GraphNode) => config.constraints.layerOf[node.read<string>('kind') ?? ''] ?? 0;
+      const fresh = nodes.filter((node) => !node.placed);
+      if (fresh.length > 0) {
+        seedPositions(fresh, (node) => systemOf(node) ?? systems[0], layerOf);
+        for (const node of fresh) node.placed = true;
+        this.seeded = true;
+      }
       forces.d3Force(
         'spherical',
         sphericalConstraint({
           systemOf: (node) => systemOf(node) ?? systems[0],
           power: config.repulsionFactor,
           fixer: Fixers.hard,
-          layerOf: (node) => config.constraints.layerOf[node.read<string>('kind') ?? ''] ?? 0,
+          layerOf,
         }),
       );
     } else {

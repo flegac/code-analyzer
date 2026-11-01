@@ -323,7 +323,7 @@ export class ClusterShellService {
       return;
     }
 
-    const nodes = this.graphs.nodes();
+    const nodes = this.graphs.revealing() ? this.graphs.nodes().filter((node) => Number.isFinite(node.x + node.y + node.z)) : this.graphs.nodes();
     const now = performance.now();
     if (now - this.measuredAt >= BOUNDS_EVERY_MS || this.bounds.length === 0) {
       this.measuredAt = now;

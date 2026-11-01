@@ -12,6 +12,8 @@ export class GraphNode {
   vy?: number | undefined;
   vz?: number | undefined;
   meshes: NodeMeshModel | null = null;
+  /** False until the node has a position of its own (kept from before, or laid out). */
+  placed = false;
 
   private readonly data = new Map<string, unknown>();
 
@@ -23,6 +25,7 @@ export class GraphNode {
       this.x = previous.x;
       this.y = previous.y;
       this.z = previous.z;
+      this.placed = Number.isFinite(previous.x + previous.y + previous.z);
     }
   }
 
