@@ -114,7 +114,7 @@ export interface PhysicsConfig {
     planar: boolean;
     spherical: boolean;
     sphericalDepth: number;
-    /** What gets spheres of its own: the whole graph, each sub-project (a crate, a web app...) side by side, or each cluster on a global sphere. */
+    /** What gets spheres of its own: the whole graph, each sub-project (a crate, a web app...) side by side, or each cluster on a global sphere. `auto`: the sub-projects if there are some, else the clusters. */
     systems: SystemsBy;
     /** Draw the spheres, to see which one each node is kept on. */
     showSpheres: boolean;
@@ -141,7 +141,7 @@ export const DEFAULT_PHYSICS_CONFIG: PhysicsConfig = {
   layout: 'force',
   levelDistance: 120,
   friction: 0.25,
-  constraints: { planar: false, spherical: true, sphericalDepth: 1, systems: 'project', showSpheres: true, layerOf: freeLayers() },
+  constraints: { planar: false, spherical: true, sphericalDepth: 1, systems: 'auto', showSpheres: true, layerOf: freeLayers() },
   repulsionFactor: 0.5,
   attractionFactor: 0.5,
   link: { relationStrengthFactor: 0.1 },

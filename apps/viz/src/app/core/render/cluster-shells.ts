@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 
 import { type ClusterBounds, clusterTitle } from '../cluster/cluster-bounds';
+import { type LabelBox, separateLabels } from './label-separation';
 import { pillTexture, readableOn } from './pill-label';
 
 const IDLE_OPACITY = 0.1;
 const SELECTED_OPACITY = 0.28;
 /** Height of a name on the screen, as a share of the screen: it stays readable at any distance. */
-const NAME_SCREEN_SHARE = 0.05;
+const NAME_SCREEN_SHARE = 0.04;
 const SELECTED_NAME_FACTOR = 1.3;
 const NAME_FONT_PX = 64;
 /** More names than this would only hide one another; the biggest clusters keep theirs. */
@@ -16,8 +17,19 @@ const NAME_RENDER_ORDER = 1100;
 export interface ShellMode {
   spheres: boolean;
   names: boolean;
-  /** 2·tan(fov/2) of the camera: the height of the view at a distance of one. */
-  viewHeight: number;
+  /** The camera and the size of the view in pixels, to keep the names from overlapping on the screen. */
+  view: { camera: THREE.PerspectiveCamera; width: number; height: number };
+}
+
+/** How far, in label heights, a name may be pushed from the middle of its cluster to clear the others. */
+const MAX_SHIFT_HEIGHTS = 3;
+
+interface NamePlace {
+  key: string;
+  sprite: THREE.Sprite;
+  /** Height of the name as a share of the screen. */
+  share: number;
+  weight: number;
 }
 
 /** Translucent spheres around the clusters: one mesh per cluster, moved and scaled to its bounds. */
@@ -30,6 +42,7 @@ export class ClusterShells {
   private readonly raycaster = new THREE.Raycaster();
 
   update(bounds: readonly ClusterBounds[], colors: ReadonlyMap<unknown, string>, selected: string | null, checked: ReadonlySet<string>, mode: ShellMode): void {
+    const viewHeight = 2 * Math.tan(THREE.MathUtils.degToRad(mode.view.camera.fov / 2));
     const alive = new Set(bounds.map((cluster) => cluster.key));
     for (const [key, mesh] of this.meshes) {
       if (alive.has(key)) continue;
@@ -44,6 +57,7 @@ export class ClusterShells {
       this.names.delete(key);
     }
 
+    const placed: NamePlace[] = [];
     const named = new Set([...bounds].sort((a, b) => b.size - a.size).slice(0, MAX_NAMES).map((cluster) => cluster.key));
     for (const cluster of bounds) {
       const mesh = this.meshes.get(cluster.key) ?? this.create(cluster.key);
@@ -60,9 +74,45 @@ export class ClusterShells {
         sprite.visible = showName;
         // at the middle of its nodes, so that it never drifts away from them whatever the size of the sphere
         sprite.position.set(cluster.center.x, cluster.center.y, cluster.center.z);
-        const height = NAME_SCREEN_SHARE * mode.viewHeight * (cluster.key === selected ? SELECTED_NAME_FACTOR : 1);
-        sprite.scale.set(height * (sprite.userData['aspect'] as number), height, 1);
+        const share = NAME_SCREEN_SHARE * (cluster.key === selected ? SELECTED_NAME_FACTOR : 1);
+        sprite.scale.set(share * viewHeight * (sprite.userData['aspect'] as number), share * viewHeight, 1);
+        if (showName) placed.push({ key: cluster.key, sprite, share, weight: cluster.size });
       }
+    }
+    this.keepApart(placed, mode.view);
+  }
+
+  /**
+   * Names are as big on the screen whatever the distance, so those of clusters that look close overlap. In the screen
+   * plane they are parted a little, the bigger clusters keeping their place, then put back in the scene.
+   */
+  private keepApart(names: readonly NamePlace[], { camera, width, height }: ShellMode['view']): void {
+    const projected: { place: NamePlace; depth: number }[] = [];
+    const boxes: LabelBox[] = [];
+    for (const place of names) {
+      const ndc = place.sprite.position.clone().project(camera);
+      if (ndc.z > 1) {
+        place.sprite.visible = false;
+        continue;
+      }
+      const boxHeight = place.share * height;
+      boxes.push({
+        id: place.key,
+        x: (ndc.x * 0.5 + 0.5) * width,
+        y: (-ndc.y * 0.5 + 0.5) * height,
+        width: boxHeight * (place.sprite.userData['aspect'] as number),
+        height: boxHeight,
+        weight: place.weight,
+      });
+      projected.push({ place, depth: ndc.z });
+    }
+
+    const maxShift = MAX_SHIFT_HEIGHTS * NAME_SCREEN_SHARE * height;
+    const moved = separateLabels(boxes, { maxShift });
+    for (const { place, depth } of projected) {
+      const at = moved.get(place.key);
+      if (!at) continue;
+      place.sprite.position.set((at.x / width) * 2 - 1, -(at.y / height) * 2 + 1, depth).unproject(camera);
     }
   }
 
@@ -75,7 +125,7 @@ export class ClusterShells {
   }
 
   clear(): void {
-    this.update([], new Map(), null, new Set(), { spheres: false, names: false, viewHeight: 1 });
+    this.update([], new Map(), null, new Set(), { spheres: false, names: false, view: { camera: new THREE.PerspectiveCamera(), width: 1, height: 1 } });
   }
 
   dispose(): void {

@@ -31,6 +31,7 @@ import { SliderField } from '../fields/slider-field';
         }
       </select>
     </label>
+    <p class="muted">{{ summary() }}</p>
     <cv-slider label="Spheres" [min]="1" [max]="8" [step]="1" [value]="constraints().sphericalDepth" (valueChange)="physics.patch({ constraints: { sphericalDepth: $event } })" />
     <div class="row">
       <button type="button" title="Data inside, operations around it, containers outside" (click)="apply(byRole())">By role</button>
@@ -53,10 +54,17 @@ export class SphereLayers {
   protected readonly physics = inject(PhysicsService);
 
   protected readonly systemOptions = [
+    { value: 'auto', label: 'automatic (sub-projects, else clusters)' },
     { value: 'whole', label: 'the whole graph' },
     { value: 'project', label: 'each sub-project' },
     { value: 'cluster', label: 'each cluster (on a global sphere)' },
   ] as const;
+  protected readonly summary = computed(() => {
+    const count = this.physics.sphereSystems().filter((system) => system.id !== null).length;
+    const kind = this.physics.systemsKind();
+    if (kind === 'whole') return 'One set of spheres for the whole graph.';
+    return `${count} ${kind === 'project' ? 'sub-projects' : 'clusters'}, each with spheres of its own.`;
+  });
   protected readonly kinds = NODE_KINDS;
   protected readonly labels = STYLE_LABELS;
   protected readonly constraints = computed(() => this.physics.config().constraints);

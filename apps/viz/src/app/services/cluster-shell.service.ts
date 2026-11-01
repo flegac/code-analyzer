@@ -177,11 +177,11 @@ export class ClusterShellService {
     this.updateMembership();
 
     const camera = this.graphs.graph.camera() as THREE.PerspectiveCamera;
-    const viewHeight = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const screen = this.graphs.graph.renderer().domElement;
     shells.update(this.bounds, groupColors(nodes.map((node) => node.read('group'))), this.selected(), this.checked(), {
       spheres: showClusters,
       names: showClusterNames,
-      viewHeight,
+      view: { camera, width: Math.max(1, screen.clientWidth), height: Math.max(1, screen.clientHeight) },
     });
     if (showClusters) linkMeshes.update(this.linksBetweenClusters(), this.byKey, this.checked());
     else linkMeshes.clear();
