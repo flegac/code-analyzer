@@ -4,7 +4,6 @@ import { frontierOf, pathTo, upScope } from '../core/cluster/cluster-tree';
 import { idTree } from '../core/pipeline/detail-cut';
 import { ClusterService } from './cluster.service';
 import { PipelineService } from './pipeline.service';
-import { ProjectService } from './project.service';
 
 /**
  * Looks at the clusters level by level. The clusters of a level are the parts of the hierarchy (folders, then files,
@@ -14,7 +13,6 @@ import { ProjectService } from './project.service';
 @Injectable({ providedIn: 'root' })
 export class ClusterFocusService {
   private readonly pipeline = inject(PipelineService);
-  private readonly projects = inject(ProjectService);
   private readonly clusters = inject(ClusterService);
 
   /** What is open: folders, files or classes; none for the whole graph. */
@@ -23,8 +21,8 @@ export class ClusterFocusService {
   readonly fitRequest = signal(0);
 
   private readonly tree = computed(() => {
-    const project = this.projects.project();
-    return project ? idTree(project.graph.nodes.map((node) => node.id)) : null;
+    const graph = this.pipeline.scoped();
+    return graph ? idTree(graph.nodes.map((node) => node.id)) : null;
   });
 
   /** The clusters of the level being looked at. */

@@ -10,7 +10,7 @@ use ignore::overrides::OverrideBuilder;
 use crate::lang::Lang;
 
 /// Folders never worth parsing, even outside a git repository.
-const SKIPPED_DIRECTORIES: [&str; 9] = [
+const SKIPPED_DIRECTORIES: [&str; 14] = [
     "node_modules",
     "target",
     "dist",
@@ -20,6 +20,11 @@ const SKIPPED_DIRECTORIES: [&str; 9] = [
     ".venv",
     "venv",
     ".angular",
+    "site-packages",
+    "vendor",
+    "third_party",
+    "bower_components",
+    ".tox",
 ];
 
 #[derive(Debug, Clone)]
