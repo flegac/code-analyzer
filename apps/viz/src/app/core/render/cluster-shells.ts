@@ -3,12 +3,12 @@ import * as THREE from 'three';
 import { type ClusterBounds, clusterTitle } from '../cluster/cluster-bounds';
 import { type LabelBox, separateLabels } from './label-separation';
 import { pillTexture, readableOn } from './pill-label';
+import { TIER_SHARE } from './sub-cluster-labels';
 
 const IDLE_OPACITY = 0.1;
 const SELECTED_OPACITY = 0.28;
 /** Height of a name on the screen, as a share of the screen: it stays readable at any distance. */
-const NAME_SCREEN_SHARE = 0.04;
-const SELECTED_NAME_FACTOR = 1.3;
+const NAME_SCREEN_SHARE = TIER_SHARE[1];
 const NAME_FONT_PX = 64;
 /** More names than this would only hide one another; the biggest clusters keep theirs. */
 const MAX_NAMES = 60;
@@ -77,7 +77,7 @@ export class ClusterShells {
         sprite.visible = showName;
         // at the middle of its nodes, so that it never drifts away from them whatever the size of the sphere
         sprite.position.set(cluster.center.x, cluster.center.y, cluster.center.z);
-        const share = NAME_SCREEN_SHARE * (cluster.key === selected ? SELECTED_NAME_FACTOR : 1);
+        const share = NAME_SCREEN_SHARE;
         sprite.scale.set(share * viewHeight * (sprite.userData['aspect'] as number), share * viewHeight, 1);
         if (showName) placed.push({ key: cluster.key, sprite, share, weight: cluster.size });
       }

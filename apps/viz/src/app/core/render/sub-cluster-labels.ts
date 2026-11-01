@@ -4,13 +4,16 @@ import type { Point } from '../cluster/cluster-bounds';
 import { separateLabels } from './label-separation';
 import { pillTexture, readableOn } from './pill-label';
 
+/** Tier 1 is the cluster looked at (named by the shells); each tier has its own fixed name size. */
+export type LabelTier = 2 | 3;
+
 export interface SubLabel {
   id: string;
   text: string;
   center: Point;
   radius: number;
-  /** 0 for the outermost cluster: deeper ones get smaller names. */
-  depth: number;
+  /** 2 for the clusters right inside the ones looked at, 3 for all those further down: one name size per tier. */
+  tier: LabelTier;
   color: string;
 }
 
@@ -24,16 +27,15 @@ export interface LabelView {
 const MIN_RADIUS_PX = 46;
 /** More names than this would only hide one another; the biggest on the screen keep theirs. */
 const MAX_LABELS = 70;
-const BASE_SHARE = 0.03;
-const SHRINK_PER_LEVEL = 0.9;
-const MIN_SHARE = 0.017;
+/** Height of a name on the screen, as a share of the screen, for each tier. */
+export const TIER_SHARE = { 1: 0.042, 2: 0.03, 3: 0.02 } as const;
 const FONT_PX = 56;
 const RENDER_ORDER = 1050;
 const MAX_SHIFT_HEIGHTS = 3;
 
 /**
- * Names for the clusters inside the clusters, in the scene: a cluster is named once it is big enough on the screen, so
- * that zooming in towards a part shows the parts inside it. The names keep their size on the screen, are parted where
+ * Names for the clusters inside the clusters, in the scene: those right inside the ones looked at are always named, the
+ * deeper ones once they are big enough on the screen, so that zooming in towards a part shows the parts inside it. The names keep their size on the screen, are parted where
  * they overlap and are drawn over the nodes.
  */
 export class SubClusterLabels {
@@ -66,11 +68,11 @@ export class SubClusterLabels {
       const distance = Math.max(eye.distanceTo(centre), 1e-6);
       const radiusPx = (label.radius * height) / (distance * viewHeight);
       const onScreen = ndc.z <= 1 && Math.abs(ndc.x) <= 1.1 && Math.abs(ndc.y) <= 1.1;
-      if (!onScreen || radiusPx < MIN_RADIUS_PX) continue;
-      const share = Math.max(MIN_SHARE, BASE_SHARE * SHRINK_PER_LEVEL ** label.depth);
+      if (!onScreen || (label.tier === 3 && radiusPx < MIN_RADIUS_PX)) continue;
+      const share = TIER_SHARE[label.tier];
       candidates.push({ label, sprite: this.spriteOf(label, checked.has(label.id)), share, radiusPx, depth: ndc.z, x: (ndc.x * 0.5 + 0.5) * width, y: (-ndc.y * 0.5 + 0.5) * height });
     }
-    candidates.sort((a, b) => b.radiusPx - a.radiusPx);
+    candidates.sort((a, b) => a.label.tier - b.label.tier || b.radiusPx - a.radiusPx);
     const shown = candidates.slice(0, MAX_LABELS);
     const shownIds = new Set(shown.map((candidate) => candidate.label.id));
     for (const [id, sprite] of this.sprites) sprite.visible = shownIds.has(id);
@@ -83,10 +85,10 @@ export class SubClusterLabels {
         y: candidate.y,
         width: boxHeight * (candidate.sprite.userData['aspect'] as number),
         height: boxHeight,
-        weight: candidate.radiusPx,
+        weight: candidate.radiusPx * (4 - candidate.label.tier),
       };
     });
-    const placed = separateLabels(boxes, { maxShift: MAX_SHIFT_HEIGHTS * BASE_SHARE * height });
+    const placed = separateLabels(boxes, { maxShift: MAX_SHIFT_HEIGHTS * TIER_SHARE[2] * height });
     for (const candidate of shown) {
       const at = placed.get(candidate.label.id);
       if (!at) continue;

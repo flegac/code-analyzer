@@ -91,6 +91,8 @@ with the table of the nodes (`&`) and the renderer at the bottom:
      side by side; no sphere overlaps another, and each is sized by what is inside it, so that the space is used
      evenly. The outline of every cluster is drawn (fainter and warmer the deeper), "Fewest nodes in a cluster" decides
      which parts are clusters and which dissolve into the one around them, and the level of detail and *Open* in the
+     Names come in three fixed sizes, so that the level of each is readable at a glance: the clusters looked at (largest),
+     the clusters right inside them (always named), and everything further down (named once big enough on the screen).
      Clusters panel decide how deep the structure goes. The clusters of the level being looked at are named with their
      tick; the clusters inside them are named too, once they are big enough on the screen, so zooming in towards a part
      shows the parts inside it (their names are smaller the deeper they are). **⤢ Fit** brings the picked clusters, or

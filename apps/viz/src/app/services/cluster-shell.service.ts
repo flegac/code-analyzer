@@ -362,9 +362,13 @@ export class ClusterShellService {
     for (const cluster of solar) {
       if (frontier.has(cluster.id) || cluster.id.startsWith('\u0000')) continue;
       let above = cluster.parent;
-      while (above !== null && !frontier.has(above)) above = byId.get(above)?.parent ?? null;
+      let hops = 1;
+      while (above !== null && !frontier.has(above)) {
+        above = byId.get(above)?.parent ?? null;
+        hops++;
+      }
       if (above === null) continue;
-      list.push({ id: cluster.id, text: shortName(cluster.id), center: cluster.center, radius: cluster.radius, depth: cluster.depth, color: this.colors.get(above) ?? '#6b7a99' });
+      list.push({ id: cluster.id, text: shortName(cluster.id), center: cluster.center, radius: cluster.radius, tier: hops === 1 ? 2 : 3, color: this.colors.get(above) ?? '#6b7a99' });
     }
     this.subs = { solar, frontier, list };
     return list;
