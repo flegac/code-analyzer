@@ -5,7 +5,7 @@ variables) *and* the **transformations** (functions, methods) of the code, and h
 (`reads`, `writes`, `calls`, `imports`, `extends`...). The 3D viewer in `apps/viz` shows the result.
 
 ```bash
-code-parser <ROOT> [--name NAME] [--out data/projects] [--lang python,rust,typescript]
+code-parser <ROOT> [--name NAME] [--out data/projects] [--lang python,rust,typescript,java,cpp,glsl,slang]
             [--exclude GLOB]... [--scip index.scip]... [--no-ignore] [--dry-run]
 ```
 
@@ -18,6 +18,14 @@ From the repository root, `just parse path/to/code` builds and runs it.
    collects definitions (types, fields, variables, functions, methods), imports, and every *access* inside a
    function body: a name chain such as `self.items.append` with its kind (read, write, call).
    Python, TypeScript/JavaScript (`.ts .tsx .js .jsx .mjs .cjs`) and Rust are supported.
+   Java (`.java`), C/C++ (`.c .h .cc .cpp .cxx .hh .hpp .hxx .ipp .inl .tpp`), GLSL (`.glsl .vert .frag .geom .comp
+   .tesc .tese`) and Slang (`.slang .hlsl .hlsli`) are supported too. Java files are modules named after their path
+   (`src.main.java.com.x.Foo`), imports are matched by package suffix and the standard library is `java.*`/`javax.*`.
+   C-like files keep their extension in the module id (`src.foo.h`, `src.foo.cpp`); `#include`s are looked up beside
+   the file, then anywhere in the project; namespaces are flattened; a method defined outside its class
+   (`void Foo::bar() {}`) joins the class declared in the header; names not imported (a function of a header, a class
+   of the same package) are resolved when one definition carries the name. GLSL interface blocks are types with an
+   instance, Slang `extension`s add members to their type and `import a.b;` loads `a/b.slang`.
 3. **Resolution**: the facts of all files are linked. A chain is followed through `self`/`this`, module-level
    names, import bindings (relative imports, `crate::`/`super::` paths, re-exports), type members (through base
    types and declared field types). Calls of mutating methods (`append`, `push`, `insert`...) count as writes.

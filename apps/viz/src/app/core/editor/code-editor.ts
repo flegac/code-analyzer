@@ -1,6 +1,8 @@
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { javascript } from '@codemirror/lang-javascript';
+import { cpp } from '@codemirror/lang-cpp';
+import { java } from '@codemirror/lang-java';
 import { python } from '@codemirror/lang-python';
 import { rust } from '@codemirror/lang-rust';
 import { yaml } from '@codemirror/lang-yaml';
@@ -19,7 +21,7 @@ import {
 
 import { offsetOfByteColumn } from './byte-column';
 
-export type EditorLanguage = 'python' | 'typescript' | 'rust' | 'yaml';
+export type EditorLanguage = 'python' | 'typescript' | 'rust' | 'java' | 'cpp' | 'glsl' | 'slang' | 'yaml';
 
 /** A problem reported by the server: one-based line of the file, column counted in UTF-8 bytes. */
 export interface EditorProblem {
@@ -42,6 +44,10 @@ const LANGUAGES: Record<EditorLanguage, () => Extension> = {
   python: () => python(),
   typescript: () => javascript({ typescript: true, jsx: true }),
   rust: () => rust(),
+  java: () => java(),
+  cpp: () => cpp(),
+  glsl: () => cpp(),
+  slang: () => cpp(),
   yaml: () => yaml(),
 };
 

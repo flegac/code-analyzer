@@ -12,6 +12,12 @@ use crate::library::library_of;
 use crate::scip::{ScipIndex, ScipLookup};
 
 const MAX_HOPS: usize = 6;
+/// How many leading qualifiers of a name are skipped to find a global definition (`ns::Foo::bar`).
+const MAX_QUALIFIERS: usize = 4;
+const C_LIKE_EXTENSIONS: [&str; 22] = [
+    "h", "hh", "hpp", "hxx", "inl", "ipp", "tpp", "c", "cc", "cpp", "cxx", "slang", "hlsl",
+    "hlsli", "glsl", "vert", "frag", "geom", "comp", "tesc", "tese", "slangh",
+];
 
 /// What an imported local name stands for.
 #[derive(Debug, Clone)]
@@ -75,6 +81,8 @@ struct Index<'a> {
     bases: HashMap<String, Vec<String>>,
     field_types: HashMap<String, String>,
     def_at: HashMap<(&'a str, u32, u32), String>,
+    /// Top-level definitions by name, for the languages where a name need not be imported (headers, same package).
+    globals: HashMap<String, Vec<String>>,
 }
 
 /// Builds the graph of a set of parsed files, optionally refined with SCIP indexes.
@@ -109,6 +117,7 @@ impl<'a> Index<'a> {
             bases: HashMap::new(),
             field_types: HashMap::new(),
             def_at: HashMap::new(),
+            globals: HashMap::new(),
         };
         index.index_modules();
         index.index_definitions();
@@ -168,6 +177,12 @@ impl<'a> Index<'a> {
 
                 match &def.parent {
                     None => {
+                        if file.lang.has_global_scope() {
+                            self.globals
+                                .entry(def.name.clone())
+                                .or_default()
+                                .push(id.clone());
+                        }
                         self.top_level
                             .entry(file.module.clone())
                             .or_default()
@@ -312,6 +327,8 @@ impl<'a> Index<'a> {
             Lang::Python => (self.resolve_python(file, raw), Vec::new()),
             Lang::TypeScript => (self.resolve_typescript(file, raw), Vec::new()),
             Lang::Rust => self.resolve_rust(file, raw),
+            Lang::Java => (self.resolve_java(raw), Vec::new()),
+            Lang::Cpp | Lang::Glsl | Lang::Slang => (self.resolve_include(file, raw), Vec::new()),
         }
     }
 
@@ -386,6 +403,69 @@ impl<'a> Index<'a> {
         if raw.contains('/') {
             let dotted = strip_script_extension(raw).replace('/', ".");
             if let Some(id) = self.unique_suffix(&dotted).and_then(found) {
+                return ModuleRef::Internal(id);
+            }
+        }
+        ModuleRef::External(raw.to_owned())
+    }
+
+    /// `com.x.Foo` is the file of the class `Foo`, `com.x` a folder; a nested class (`com.x.Foo.Bar`) is found in its outer file.
+    fn resolve_java(&self, raw: &str) -> ModuleRef {
+        let mut segments: Vec<&str> = raw.split('.').collect();
+        let found = |dotted: &str| {
+            self.unique_suffix(dotted)
+                .filter(|id| self.module_exists(id))
+        };
+        if let Some(id) = found(raw) {
+            return ModuleRef::Internal(id);
+        }
+        while segments.len() > 1 && segments.last().is_some_and(|last| starts_upper(last)) {
+            segments.pop();
+            let outer = segments.join(".");
+            if segments.last().is_some_and(|last| starts_upper(last))
+                && let Some(id) = found(&outer)
+            {
+                return ModuleRef::Internal(id);
+            }
+        }
+        ModuleRef::External(raw.to_owned())
+    }
+
+    /// An `#include` or Slang `import`, looked for beside the including file first, then anywhere in the project.
+    fn resolve_include(&self, file: &FileFacts, raw: &str) -> ModuleRef {
+        let module_named = |dotted: &str| -> Option<String> {
+            if self.module_files.contains_key(dotted) {
+                return Some(dotted.to_owned());
+            }
+            self.unique_suffix(dotted)
+                .filter(|id| self.module_files.contains_key(id.as_str()))
+        };
+        let has_extension = raw
+            .rsplit_once('.')
+            .is_some_and(|(_, extension)| C_LIKE_EXTENSIONS.contains(&extension));
+        let paths: Vec<String> = if has_extension || file.lang != Lang::Slang {
+            vec![raw.to_owned()]
+        } else {
+            let path = raw.replace('.', "/");
+            vec![format!("{path}.slang"), format!("{path}.hlsl")]
+        };
+
+        let mut folder: Vec<&str> = file.file.split('/').collect();
+        folder.pop();
+        for path in &paths {
+            let mut beside = folder.clone();
+            for part in path.split('/') {
+                match part {
+                    "." | "" => {}
+                    ".." => {
+                        beside.pop();
+                    }
+                    other => beside.push(other),
+                }
+            }
+            if let Some(id) =
+                module_named(&beside.join(".")).or_else(|| module_named(&path.replace('/', ".")))
+            {
                 return ModuleRef::Internal(id);
             }
         }
@@ -507,6 +587,13 @@ impl<'a> Index<'a> {
         {
             return Some(cur);
         }
+        // Java: the file `Foo` holds the class `Foo`, whose members are the ones the file exports
+        if let Some(stem) = module.rsplit('.').next()
+            && let Some(primary) = self.top_level.get(module).and_then(|names| names.get(stem))
+            && let Some(cur) = self.type_member(primary, name, hops + 1)
+        {
+            return Some(cur);
+        }
         let submodule = format!("{module}.{name}");
         self.module_exists(&submodule)
             .then(|| Cur::module(&submodule))
@@ -586,25 +673,30 @@ impl<'a> Index<'a> {
         let chain = &access.chain;
         let first = chain[0].as_str();
 
-        let mut cur = if file.lang.self_names().contains(&first) {
+        let (mut cur, mut taken) = if file.lang.self_names().contains(&first) {
             let type_id = self.enclosing_type(&file.module, &access.owner)?;
-            self.cur_of(&type_id)?
+            (self.cur_of(&type_id)?, 1)
         } else if Self::is_local(file, &access.owner, first) {
             return self.heuristic(chain, access.kind);
+        } else if let Some(cur) = self.implicit_member(file, access, first) {
+            (cur, 1)
         } else if let Some(cur) = self
             .top_level
             .get(&file.module)
             .and_then(|names| names.get(first))
             .and_then(|id| self.cur_of(id))
         {
-            cur
+            (cur, 1)
+        } else if let Some(cur) = self.bindings[position]
+            .get(first)
+            .and_then(|binding| self.binding_cur(binding, 0))
+        {
+            (cur, 1)
         } else {
-            let binding = self.bindings[position].get(first)?;
-            self.binding_cur(binding, 0)?
+            self.global_head(file, chain)?
         };
 
         let mut path = Vec::new();
-        let mut taken = 1;
         while taken < chain.len() {
             if !cur.is_module && !cur.kind.is_type() {
                 path.push(cur.clone());
@@ -637,6 +729,38 @@ impl<'a> Index<'a> {
             rest,
             heuristic: false,
         })
+    }
+
+    /// A bare name inside a method that is a member of the enclosing type (`helper()` for `this.helper()`).
+    fn implicit_member(&self, file: &FileFacts, access: &Access, name: &str) -> Option<Cur> {
+        if !file.lang.has_implicit_this() {
+            return None;
+        }
+        let type_id = self.enclosing_type(&file.module, &access.owner)?;
+        self.type_member(&type_id, name, 0)
+    }
+
+    /// A name defined at the top level of another file, with no import to say so: a function of a header,
+    /// a class of the same package. Qualifiers that are no definition (`std::`, `ns::`) are skipped.
+    fn global_head(&self, file: &FileFacts, chain: &[String]) -> Option<(Cur, usize)> {
+        if !file.lang.has_global_scope() {
+            return None;
+        }
+        let own = format!("{}::", file.module);
+        for (position, segment) in chain.iter().enumerate().take(MAX_QUALIFIERS) {
+            let Some(ids) = self.globals.get(segment) else {
+                continue;
+            };
+            let candidates: Vec<&String> = match ids.as_slice() {
+                [_] => ids.iter().collect(),
+                _ => ids.iter().filter(|id| id.starts_with(&own)).collect(),
+            };
+            return match candidates.as_slice() {
+                [only] => self.cur_of(only).map(|cur| (cur, position + 1)),
+                _ => None,
+            };
+        }
+        None
     }
 
     /// `obj.name` where the type of `obj` is unknown: a member name defined exactly once.
@@ -920,7 +1044,7 @@ impl<'a> Index<'a> {
                     }
                 }
                 ModuleRef::External(name) => {
-                    let external = external_module_id(&name);
+                    let external = external_module_id(file.lang, &name);
                     add_external(builder, file.lang, &external, None);
                     builder.add_edge(
                         &file.module,
@@ -980,12 +1104,27 @@ fn default_local_name(lang: Lang, raw: &str) -> Option<String> {
             .map(str::to_owned),
         Lang::TypeScript => None,
         Lang::Rust => raw.rsplit("::").next().map(str::to_owned),
+        Lang::Java | Lang::Cpp | Lang::Glsl | Lang::Slang => None,
     }
 }
 
 /// Ids of external modules use dots between Rust/Python segments and keep npm paths as written.
-fn external_module_id(name: &str) -> String {
+fn external_module_id(lang: Lang, name: &str) -> String {
+    if lang == Lang::Java {
+        // the package: `java.util.Map.Entry` is in `java.util`
+        let package: Vec<&str> = name
+            .split('.')
+            .take_while(|part| !starts_upper(part))
+            .collect();
+        if !package.is_empty() {
+            return package.join(".");
+        }
+    }
     name.replace("::", ".")
+}
+
+fn starts_upper(segment: &str) -> bool {
+    segment.chars().next().is_some_and(char::is_uppercase)
 }
 
 /// Registers an external module (`symbol` = None) or one of its symbols; returns the node id.

@@ -1,7 +1,9 @@
 //! Supported languages: file detection, module naming and the per-language conventions
 //! the resolver needs. Syntax-tree walking lives in the sub-modules.
 
+mod c_family;
 mod common;
+mod java;
 mod python;
 mod rust;
 mod typescript;
@@ -19,17 +21,51 @@ pub enum Lang {
     #[value(name = "typescript", aliases = ["ts", "javascript", "js"])]
     TypeScript,
     Rust,
+    Java,
+    /// C and C++ (headers included).
+    #[value(name = "cpp", aliases = ["c", "c++", "cc"])]
+    Cpp,
+    Glsl,
+    #[value(name = "slang", aliases = ["hlsl"])]
+    Slang,
 }
 
 impl Lang {
-    pub const ALL: [Lang; 3] = [Lang::Python, Lang::TypeScript, Lang::Rust];
+    pub const ALL: [Lang; 7] = [
+        Lang::Python,
+        Lang::TypeScript,
+        Lang::Rust,
+        Lang::Java,
+        Lang::Cpp,
+        Lang::Glsl,
+        Lang::Slang,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
             Self::Python => "python",
             Self::TypeScript => "typescript",
             Self::Rust => "rust",
+            Self::Java => "java",
+            Self::Cpp => "cpp",
+            Self::Glsl => "glsl",
+            Self::Slang => "slang",
         }
+    }
+
+    /// C-like languages share their syntax tree vocabulary, their `#include` and their global scope.
+    pub fn is_c_like(self) -> bool {
+        matches!(self, Self::Cpp | Self::Glsl | Self::Slang)
+    }
+
+    /// Languages where a bare name inside a method may be a member of the enclosing type.
+    pub fn has_implicit_this(self) -> bool {
+        matches!(self, Self::Java | Self::Cpp | Self::Slang)
+    }
+
+    /// Languages where a name not imported can still be a definition of another file (same package, header).
+    pub fn has_global_scope(self) -> bool {
+        self.is_c_like() || self == Self::Java
     }
 
     /// Language of a file, from its extension. Declaration files and minified bundles are skipped.
@@ -42,6 +78,12 @@ impl Lang {
             "py" => Some(Self::Python),
             "ts" | "tsx" | "mts" | "cts" | "js" | "jsx" | "mjs" | "cjs" => Some(Self::TypeScript),
             "rs" => Some(Self::Rust),
+            "java" => Some(Self::Java),
+            "c" | "h" | "cc" | "cpp" | "cxx" | "hh" | "hpp" | "hxx" | "ipp" | "inl" | "tpp" => {
+                Some(Self::Cpp)
+            }
+            "glsl" | "vert" | "frag" | "geom" | "comp" | "tesc" | "tese" => Some(Self::Glsl),
+            "slang" | "hlsl" | "hlsli" => Some(Self::Slang),
             _ => None,
         }
     }
@@ -52,6 +94,9 @@ impl Lang {
             Self::Python => &["self", "cls"],
             Self::TypeScript => &["this"],
             Self::Rust => &["self", "Self"],
+            Self::Java => &["this", "super"],
+            Self::Cpp | Self::Slang => &["this"],
+            Self::Glsl => &[],
         }
     }
 
@@ -121,6 +166,52 @@ impl Lang {
                 "take",
                 "replace",
             ],
+            Self::Java => &[
+                "add",
+                "addAll",
+                "addFirst",
+                "addLast",
+                "put",
+                "putAll",
+                "putIfAbsent",
+                "remove",
+                "removeAll",
+                "removeIf",
+                "clear",
+                "set",
+                "push",
+                "pop",
+                "poll",
+                "offer",
+                "sort",
+                "append",
+                "insert",
+                "setLength",
+                "retainAll",
+                "replaceAll",
+            ],
+            Self::Cpp => &[
+                "push_back",
+                "push_front",
+                "pop_back",
+                "pop_front",
+                "emplace",
+                "emplace_back",
+                "emplace_front",
+                "insert",
+                "erase",
+                "clear",
+                "resize",
+                "reserve",
+                "assign",
+                "append",
+                "swap",
+                "fill",
+                "reset",
+                "push",
+                "pop",
+            ],
+            Self::Glsl | Self::Slang => &[],
         };
         names.contains(&method)
     }
@@ -138,6 +229,16 @@ pub fn python_module(rel: &str) -> (String, bool) {
         return ("__init__".to_owned(), true);
     }
     (parts.join("."), is_package)
+}
+
+/// Dotted module id of a Java file: `src/main/java/com/x/Foo.java` -> `src.main.java.com.x.Foo`.
+pub fn java_module(rel: &str) -> String {
+    rel.strip_suffix(".java").unwrap_or(rel).replace('/', ".")
+}
+
+/// Module id of a C-like file: the path with dots, extension kept so `foo.h` and `foo.cpp` stay apart.
+pub fn c_like_module(rel: &str) -> String {
+    rel.replace('/', ".")
 }
 
 const TYPESCRIPT_EXTENSIONS: [&str; 8] =
@@ -209,6 +310,10 @@ fn grammar(lang: Lang, rel: &str) -> Language {
     match lang {
         Lang::Python => tree_sitter_python::LANGUAGE.into(),
         Lang::Rust => tree_sitter_rust::LANGUAGE.into(),
+        Lang::Java => tree_sitter_java::LANGUAGE.into(),
+        Lang::Cpp => tree_sitter_cpp::LANGUAGE.into(),
+        Lang::Glsl => tree_sitter_glsl::LANGUAGE_GLSL.into(),
+        Lang::Slang => tree_sitter_slang::LANGUAGE_SLANG.into(),
         Lang::TypeScript
             if rel.ends_with(".ts") || rel.ends_with(".mts") || rel.ends_with(".cts") =>
         {
@@ -248,6 +353,10 @@ pub fn facts_of(lang: Lang, rel: &str, source: &[u8], root: &Path, tree: &Tree) 
             facts.crate_prefix = prefix;
             facts
         }
+        Lang::Java => FileFacts::new(rel.to_owned(), java_module(rel), lang, lines),
+        Lang::Cpp | Lang::Glsl | Lang::Slang => {
+            FileFacts::new(rel.to_owned(), c_like_module(rel), lang, lines)
+        }
     };
 
     let mut cx = common::Cx::new(source, &mut facts);
@@ -255,6 +364,8 @@ pub fn facts_of(lang: Lang, rel: &str, source: &[u8], root: &Path, tree: &Tree) 
         Lang::Python => python::extract(tree.root_node(), &mut cx),
         Lang::TypeScript => typescript::extract(tree.root_node(), &mut cx),
         Lang::Rust => rust::extract(tree.root_node(), &mut cx),
+        Lang::Java => java::extract(tree.root_node(), &mut cx),
+        Lang::Cpp | Lang::Glsl | Lang::Slang => c_family::extract(tree.root_node(), &mut cx),
     }
     facts
 }
@@ -299,5 +410,397 @@ mod tests {
         assert!(Lang::Python.is_mutator("append"));
         assert!(Lang::Rust.is_mutator("push"));
         assert!(!Lang::TypeScript.is_mutator("map"));
+    }
+
+    mod languages {
+        use super::*;
+        use crate::facts::AccessKind;
+        use crate::graph::{CodeGraph, EdgeKind, Generator, Meta, NodeKind};
+
+        fn facts(lang: Lang, rel: &str, source: &str) -> FileFacts {
+            extract(
+                lang,
+                rel,
+                source.as_bytes(),
+                Path::new("/definitely/not/there"),
+            )
+            .expect("parsed")
+        }
+
+        fn graph(files: &[(Lang, &str, &str)]) -> CodeGraph {
+            let facts: Vec<FileFacts> = files
+                .iter()
+                .map(|(lang, rel, source)| facts(*lang, rel, source))
+                .collect();
+            crate::resolve::build_graph(
+                &facts,
+                None,
+                Meta {
+                    name: "t".into(),
+                    languages: vec![],
+                    root: ".".into(),
+                    generator: Generator {
+                        name: "code-parser".into(),
+                        version: "0".into(),
+                    },
+                    generated_at: String::new(),
+                    revision: None,
+                    format: 0,
+                },
+            )
+        }
+
+        fn has_edge(graph: &CodeGraph, source: &str, target: &str, kind: EdgeKind) -> bool {
+            graph
+                .edges
+                .iter()
+                .any(|e| e.source == source && e.target == target && e.kind == kind)
+        }
+
+        const JAVA: &str = r#"
+package com.x;
+import java.util.List;
+import com.x.model.Item;
+public class Shop extends Base implements Open {
+    private int count = 0;
+    private List<Item> items;
+    public Shop(int c) { this.count = c; }
+    public void add(Item i) { items.add(i); count++; refresh(); Util.run(this); new Item(1).go(); }
+    void refresh() { int local = count; }
+    enum Mode { A, B }
+}
+"#;
+
+        #[test]
+        fn java_defines_types_members_and_imports() {
+            let facts = facts(Lang::Java, "src/com/x/Shop.java", JAVA);
+            assert_eq!(facts.module, "src.com.x.Shop");
+            let kinds: Vec<_> = facts
+                .defs
+                .iter()
+                .map(|d| (d.path.as_str(), d.kind))
+                .collect();
+            assert!(kinds.contains(&("Shop", NodeKind::Class)));
+            assert!(kinds.contains(&("Shop/count", NodeKind::Field)));
+            assert!(kinds.contains(&("Shop/add", NodeKind::Method)));
+            assert!(kinds.contains(&("Shop/Mode", NodeKind::Enum)));
+            assert!(kinds.contains(&("Shop/Mode/A", NodeKind::Constant)));
+            assert!(facts.imports.iter().any(|i| i.module == "java.util.List"));
+            assert_eq!(facts.inherits.len(), 2);
+            assert_eq!(facts.inherits[0].kind, EdgeKind::Extends);
+            assert_eq!(facts.inherits[1].kind, EdgeKind::Implements);
+        }
+
+        #[test]
+        fn java_records_accesses() {
+            let facts = facts(Lang::Java, "Shop.java", JAVA);
+            let has = |owner: &str, chain: &[&str], kind: AccessKind| {
+                facts
+                    .accesses
+                    .iter()
+                    .any(|a| a.owner == owner && a.kind == kind && a.chain == chain)
+            };
+            assert!(has("Shop/Shop", &["this", "count"], AccessKind::Write));
+            assert!(has("Shop/add", &["items", "add"], AccessKind::Call));
+            assert!(has("Shop/add", &["count"], AccessKind::Write));
+            assert!(has("Shop/add", &["refresh"], AccessKind::Call));
+            assert!(has("Shop/add", &["Util", "run"], AccessKind::Call));
+            assert!(has("Shop/add", &["Item"], AccessKind::Call));
+            assert!(has("Shop/add", &["Item", "go"], AccessKind::Call));
+        }
+
+        #[test]
+        fn java_links_files_through_imports_and_packages() {
+            let graph = graph(&[
+                (
+                    Lang::Java,
+                    "src/com/x/Shop.java",
+                    "package com.x;\nimport com.x.model.Item;\nimport java.util.List;\nclass Shop extends Base {\n void add(Item i) { i.price(); helper(); }\n void helper() {}\n}",
+                ),
+                (
+                    Lang::Java,
+                    "src/com/x/Base.java",
+                    "package com.x;\nclass Base {}",
+                ),
+                (
+                    Lang::Java,
+                    "src/com/x/model/Item.java",
+                    "package com.x.model;\npublic class Item { public int price() { return 1; } }",
+                ),
+            ]);
+            assert!(has_edge(
+                &graph,
+                "src.com.x.Shop",
+                "src.com.x.model.Item",
+                EdgeKind::Imports
+            ));
+            assert!(has_edge(
+                &graph,
+                "src.com.x.Shop::Shop",
+                "src.com.x.Base::Base",
+                EdgeKind::Extends
+            ));
+            assert!(has_edge(
+                &graph,
+                "src.com.x.Shop::Shop/add",
+                "src.com.x.Shop::Shop/helper",
+                EdgeKind::Calls
+            ));
+            let external = graph
+                .nodes
+                .iter()
+                .find(|n| n.id == "java.util")
+                .expect("external package");
+            assert_eq!(external.origin, crate::graph::Origin::External);
+        }
+
+        const CPP: &str = r#"
+#include <vector>
+#include "shop.h"
+namespace ns {
+class Shop : public Base {
+public:
+  int count;
+  void add(int x);
+  int total() { return count; }
+};
+}
+void ns::Shop::add(int x) { count += x; helper(x); this->count = 1; items.push_back(x); }
+int helper(int a) { return a; }
+enum class Color { Red };
+const int LIMIT = 3;
+"#;
+
+        #[test]
+        fn cpp_defines_classes_methods_and_functions() {
+            let facts = facts(Lang::Cpp, "src/shop.cpp", CPP);
+            assert_eq!(facts.module, "src.shop.cpp");
+            let kinds: Vec<_> = facts
+                .defs
+                .iter()
+                .map(|d| (d.path.as_str(), d.kind))
+                .collect();
+            assert!(kinds.contains(&("Shop", NodeKind::Class)));
+            assert!(kinds.contains(&("Shop/count", NodeKind::Field)));
+            assert!(kinds.contains(&("Shop/total", NodeKind::Method)));
+            assert!(
+                kinds.contains(&("Shop/add", NodeKind::Method)),
+                "out-of-class definition"
+            );
+            assert!(kinds.contains(&("helper", NodeKind::Function)));
+            assert!(kinds.contains(&("Color/Red", NodeKind::Constant)));
+            assert!(kinds.contains(&("LIMIT", NodeKind::Constant)));
+            assert!(
+                !kinds.iter().any(|(path, _)| path.contains("ns")),
+                "namespaces are flattened"
+            );
+            assert_eq!(facts.inherits[0].target, ["Base"]);
+            let modules: Vec<_> = facts.imports.iter().map(|i| i.module.as_str()).collect();
+            assert_eq!(modules, ["vector", "shop.h"]);
+        }
+
+        #[test]
+        fn cpp_records_accesses() {
+            let facts = facts(Lang::Cpp, "shop.cpp", CPP);
+            let has = |chain: &[&str], kind: AccessKind| {
+                facts
+                    .accesses
+                    .iter()
+                    .any(|a| a.owner == "Shop/add" && a.kind == kind && a.chain == chain)
+            };
+            assert!(has(&["count"], AccessKind::Write));
+            assert!(has(&["helper"], AccessKind::Call));
+            assert!(has(&["this", "count"], AccessKind::Write));
+            assert!(has(&["items", "push_back"], AccessKind::Call));
+        }
+
+        #[test]
+        fn cpp_resolves_names_through_headers_and_out_of_class_methods() {
+            let graph = graph(&[
+                (
+                    Lang::Cpp,
+                    "src/shop.h",
+                    "class Shop { public: int count; void add(int x); };",
+                ),
+                (
+                    Lang::Cpp,
+                    "src/shop.cpp",
+                    "#include \"shop.h\"\n#include <vector>\nvoid Shop::add(int x) { count = x; helper(); }\nvoid helper() {}",
+                ),
+                (
+                    Lang::Cpp,
+                    "src/main.cpp",
+                    "#include \"shop.h\"\nint main() { Shop s; s.add(1); helper(); }",
+                ),
+            ]);
+            assert!(has_edge(
+                &graph,
+                "src.shop.cpp",
+                "src.shop.h",
+                EdgeKind::Imports
+            ));
+            assert!(has_edge(
+                &graph,
+                "src.shop.cpp::Shop/add",
+                "src.shop.h::Shop/count",
+                EdgeKind::Writes
+            ));
+            assert!(has_edge(
+                &graph,
+                "src.shop.cpp::Shop/add",
+                "src.shop.cpp::helper",
+                EdgeKind::Calls
+            ));
+            assert!(has_edge(
+                &graph,
+                "src.main.cpp::main",
+                "src.shop.cpp::helper",
+                EdgeKind::Calls
+            ));
+            let vector = graph
+                .nodes
+                .iter()
+                .find(|n| n.id == "vector")
+                .expect("external header");
+            assert_eq!(
+                vector.attrs.get("libraryKind"),
+                Some(&crate::graph::AttrValue::Text("standard".into()))
+            );
+        }
+
+        #[test]
+        fn glsl_defines_structs_functions_and_globals() {
+            let facts = facts(
+                Lang::Glsl,
+                "shaders/a.frag",
+                "#version 450\nuniform sampler2D tex;\nin vec2 uv;\nstruct Light { vec3 pos; float k; };\nconst float PI = 3.14;\nfloat sq(float x) { return x * x; }\nvoid main() { Light l; l.k = sq(uv.x); }",
+            );
+            assert_eq!(facts.module, "shaders.a.frag");
+            let kinds: Vec<_> = facts
+                .defs
+                .iter()
+                .map(|d| (d.path.as_str(), d.kind))
+                .collect();
+            assert!(kinds.contains(&("tex", NodeKind::Variable)));
+            assert!(kinds.contains(&("Light", NodeKind::Class)));
+            assert!(kinds.contains(&("Light/k", NodeKind::Field)));
+            assert!(kinds.contains(&("PI", NodeKind::Constant)));
+            assert!(kinds.contains(&("sq", NodeKind::Function)));
+            assert!(kinds.contains(&("main", NodeKind::Function)));
+            assert!(
+                facts
+                    .accesses
+                    .iter()
+                    .any(|a| a.owner == "main" && a.chain == ["sq"] && a.kind == AccessKind::Call)
+            );
+        }
+
+        #[test]
+        fn slang_defines_interfaces_and_resolves_imports() {
+            let graph = graph(&[
+                (
+                    Lang::Slang,
+                    "shaders/main.slang",
+                    "import lighting;\nstruct Light : ILight { float k; float get() { return k; } };\n[shader(\"compute\")] void main(uint3 tid : SV_DispatchThreadID) { Light l; float v = shade(l.k); }",
+                ),
+                (
+                    Lang::Slang,
+                    "shaders/lighting.slang",
+                    "interface ILight { float get(); }\nfloat shade(float k) { return k; }",
+                ),
+            ]);
+            let interface = graph
+                .nodes
+                .iter()
+                .find(|n| n.id == "shaders.lighting.slang::ILight")
+                .expect("interface");
+            assert_eq!(interface.kind, NodeKind::Interface);
+            assert!(has_edge(
+                &graph,
+                "shaders.main.slang",
+                "shaders.lighting.slang",
+                EdgeKind::Imports
+            ));
+            assert!(has_edge(
+                &graph,
+                "shaders.main.slang::Light",
+                "shaders.lighting.slang::ILight",
+                EdgeKind::Extends
+            ));
+            assert!(has_edge(
+                &graph,
+                "shaders.main.slang::main",
+                "shaders.lighting.slang::shade",
+                EdgeKind::Calls
+            ));
+        }
+
+        #[test]
+        fn glsl_interface_blocks_are_types_with_an_instance() {
+            let facts = facts(
+                Lang::Glsl,
+                "a.glsl",
+                "uniform Ubo { mat4 viewProj; } ubo;\nbuffer Data { float vals[]; };\nvoid main() { mat4 m = ubo.viewProj; }",
+            );
+            let kinds: Vec<_> = facts
+                .defs
+                .iter()
+                .map(|d| (d.path.as_str(), d.kind))
+                .collect();
+            assert!(kinds.contains(&("Ubo", NodeKind::Class)));
+            assert!(kinds.contains(&("Ubo/viewProj", NodeKind::Field)));
+            assert!(kinds.contains(&("ubo", NodeKind::Variable)));
+            assert!(
+                kinds.contains(&("vals", NodeKind::Variable)),
+                "an anonymous block declares globals"
+            );
+            assert!(
+                facts
+                    .type_refs
+                    .iter()
+                    .any(|t| t.owner == "ubo" && t.target == ["Ubo"])
+            );
+        }
+
+        #[test]
+        fn slang_extensions_and_buffers() {
+            let graph = graph(&[(
+                Lang::Slang,
+                "a.slang",
+                "struct Light { float k; }\nextension Light { float twice() { return k * 2; } }\nConstantBuffer<Light> gLight;\nfloat use() { return gLight.twice(); }",
+            )]);
+            let ids: Vec<&str> = graph.nodes.iter().map(|n| n.id.as_str()).collect();
+            assert!(ids.contains(&"a.slang::Light/twice"));
+            assert!(ids.contains(&"a.slang::gLight"));
+            assert!(has_edge(
+                &graph,
+                "a.slang::gLight",
+                "a.slang::Light",
+                EdgeKind::TypeOf
+            ));
+            assert!(has_edge(
+                &graph,
+                "a.slang::use",
+                "a.slang::Light/twice",
+                EdgeKind::Calls
+            ));
+        }
+
+        #[test]
+        fn detects_the_new_languages() {
+            for (path, lang) in [
+                ("a/B.java", Lang::Java),
+                ("a/b.cpp", Lang::Cpp),
+                ("a/b.h", Lang::Cpp),
+                ("a/b.hpp", Lang::Cpp),
+                ("a/b.c", Lang::Cpp),
+                ("a/b.frag", Lang::Glsl),
+                ("a/b.glsl", Lang::Glsl),
+                ("a/b.slang", Lang::Slang),
+                ("a/b.hlsl", Lang::Slang),
+            ] {
+                assert_eq!(Lang::from_path(Path::new(path)), Some(lang), "{path}");
+            }
+        }
     }
 }

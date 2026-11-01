@@ -5,7 +5,7 @@ methods) and explores it in 3D.
 
 | Path | Role |
 | --- | --- |
-| `apps/code-parser` | Rust executable: parses a folder (Python, TypeScript/JavaScript, Rust) into `graph.json` |
+| `apps/code-parser` | Rust executable: parses a folder (Python, TypeScript/JavaScript, Rust, Java, C/C++, GLSL, Slang) into `graph.json` |
 | `apps/code-transform` | Rust executable: proposes a data-oriented regrouping of a parsed graph (`<name>-dop`) |
 | `apps/viz` | Angular 3D viewer: catalogue of graphs, one tab per open graph |
 | `apps/editor` | Electron + WebGL code editor (experimental) |

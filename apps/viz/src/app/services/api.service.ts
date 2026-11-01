@@ -48,7 +48,7 @@ export interface NodeSource {
   id: string;
   kind: string;
   path: string;
-  lang: 'python' | 'typescript' | 'rust';
+  lang: 'python' | 'typescript' | 'rust' | 'java' | 'cpp' | 'glsl' | 'slang';
   /** UTF-8 byte range of the lines in the file. */
   start: number;
   end: number;

@@ -5,7 +5,7 @@ import { AnalysisService } from '../../services/analysis.service';
 import { CatalogService } from '../../services/catalog.service';
 import { CheckField } from '../fields/check-field';
 
-const LANGUAGES = ['python', 'typescript', 'rust'] as const;
+const LANGUAGES = ['python', 'typescript', 'rust', 'java', 'cpp', 'glsl', 'slang'] as const;
 
 const SKIPPABLE = [
   { id: 'tests', label: 'Skip tests', globs: ['tests/', 'test/', '__tests__/', '*.test.*', '*.spec.*'] },
