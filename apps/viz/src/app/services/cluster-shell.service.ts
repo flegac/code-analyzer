@@ -7,13 +7,15 @@ import { groupColors } from '../core/cluster/group-colors';
 import { endpointId, type GraphLink } from '../core/graph/graph.model';
 import { ClusterLinkMeshes } from '../core/render/cluster-link-meshes';
 import { ClusterShells } from '../core/render/cluster-shells';
+import { SubClusterLabels, type SubLabel } from '../core/render/sub-cluster-labels';
+import { shortName } from '../core/cluster/cluster-bounds';
 import { CameraService } from './camera.service';
 import { ClusterFocusService } from './cluster-focus.service';
 import { GraphService } from './graph.service';
 import { PhysicsService } from './physics.service';
 
-/** Seen from this many radii away, a selected cluster fills the view. */
-const APPROACH_RADII = 3;
+/** Room left around a cluster that is brought into view. */
+const FIT_PADDING = 1.15;
 const LIST_REFRESH_MS = 250;
 /** Most links drawn between clusters: the strongest. */
 const MAX_CLUSTER_LINKS = 150;
@@ -51,6 +53,8 @@ export class ClusterShellService {
 
   private shells: ClusterShells | null = null;
   private linkMeshes: ClusterLinkMeshes | null = null;
+  private subLabels: SubClusterLabels | null = null;
+  private subs: { solar: unknown; frontier: unknown; list: readonly SubLabel[] } = { solar: null, frontier: null, list: [] };
   private bounds: readonly ClusterBounds[] = [];
   private colors: ReadonlyMap<unknown, string> = new Map();
   private byKey = new Map<string, ClusterBounds>();
@@ -72,10 +76,12 @@ export class ClusterShellService {
   start(): () => void {
     const shells = new ClusterShells();
     const linkMeshes = new ClusterLinkMeshes();
+    const subLabels = new SubClusterLabels();
+    this.subLabels = subLabels;
     this.shells = shells;
     this.linkMeshes = linkMeshes;
     const graph = this.graphs.graph;
-    graph.scene().add(shells.group, linkMeshes.group);
+    graph.scene().add(shells.group, linkMeshes.group, subLabels.group);
 
     let frame = requestAnimationFrame(function loop() {
       tick();
@@ -87,9 +93,11 @@ export class ClusterShellService {
     return () => {
       cancelAnimationFrame(frame);
       clearInterval(listTimer);
-      graph.scene().remove(shells.group, linkMeshes.group);
+      graph.scene().remove(shells.group, linkMeshes.group, subLabels.group);
       shells.dispose();
       linkMeshes.dispose();
+      subLabels.dispose();
+      this.subLabels = null;
       this.shells = null;
       this.linkMeshes = null;
       this.bounds = [];
@@ -103,7 +111,7 @@ export class ClusterShellService {
     const cluster = this.byKey.get(key);
     if (!cluster) return;
     this.selected.set(key);
-    this.camera.approach(cluster.center, cluster.radius * APPROACH_RADII);
+    this.camera.fitSphere(cluster.center, cluster.radius * FIT_PADDING);
   }
 
   /** Drops the selection; the camera stays where it is. */
@@ -114,7 +122,20 @@ export class ClusterShellService {
   /** Back to the whole graph. */
   showAll(): void {
     this.selected.set(null);
-    this.camera.zoomToFit();
+    this.fitScene();
+  }
+
+  /** Brings the whole scene into view: the sphere holding every cluster when there are some, else the nodes. */
+  fitScene(durationMs = 25): void {
+    const root = this.physics.solarClusters().find((cluster) => cluster.parent === null);
+    if (root) this.camera.fitSphere(root.center, root.radius);
+    else this.camera.zoomToFit(durationMs);
+  }
+
+  /** The checked clusters in view, or the whole scene when none is checked. */
+  fit(): void {
+    if (this.checked().size > 0) this.fitChecked();
+    else this.showAll();
   }
 
   /** Moves to the next cluster of the list (the previous one for -1), wrapping round. */
@@ -137,7 +158,7 @@ export class ClusterShellService {
     };
     const radius = Math.max(...checked.map((cluster) => Math.hypot(cluster.center.x - center.x, cluster.center.y - center.y, cluster.center.z - center.z) + cluster.radius));
     this.selected.set(null);
-    this.camera.approach(center, radius * APPROACH_RADII);
+    this.camera.fitSphere(center, radius * FIT_PADDING);
   }
 
   /**
@@ -222,6 +243,7 @@ export class ClusterShellService {
         this.updateMembership();
         shells.clear();
         linkMeshes.clear();
+        this.subLabels?.clear();
       }
       return;
     }
@@ -239,12 +261,36 @@ export class ClusterShellService {
       names: showClusterNames,
       view: { camera, width: Math.max(1, screen.clientWidth), height: Math.max(1, screen.clientHeight) },
     });
+    if (showClusterNames) this.subLabels?.update(this.subLabelsOf(), { camera, width: Math.max(1, screen.clientWidth), height: Math.max(1, screen.clientHeight) });
+    else this.subLabels?.clear();
     if (showClusters) linkMeshes.update(this.linksBetweenClusters(), this.byKey, this.checked());
     else linkMeshes.clear();
 
     const selected = this.byKey.get(this.selected() ?? '');
     if (selected) this.camera.follow(selected.center);
     else if (this.selected() !== null) this.selected.set(null);
+  }
+
+  /**
+   * The names of the clusters inside the ones being looked at, for the nested spheres: their centre, and the colour of the
+   * cluster around them. Worked out again only when the spheres or the level change.
+   */
+  private subLabelsOf(): readonly SubLabel[] {
+    const solar = this.physics.solarClusters();
+    const frontier = this.focus.frontier();
+    if (this.subs.solar === solar && this.subs.frontier === frontier) return this.subs.list;
+
+    const byId = new Map(solar.map((cluster) => [cluster.id, cluster]));
+    const list: SubLabel[] = [];
+    for (const cluster of solar) {
+      if (frontier.has(cluster.id) || cluster.id.startsWith('\u0000')) continue;
+      let above = cluster.parent;
+      while (above !== null && !frontier.has(above)) above = byId.get(above)?.parent ?? null;
+      if (above === null) continue;
+      list.push({ id: cluster.id, text: shortName(cluster.id), center: cluster.center, radius: cluster.radius, depth: cluster.depth, color: this.colors.get(above) ?? '#6b7a99' });
+    }
+    this.subs = { solar, frontier, list };
+    return list;
   }
 
   /** Which cluster each node is in; the links are restyled when it changes. */

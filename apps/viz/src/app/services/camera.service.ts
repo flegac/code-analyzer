@@ -1,7 +1,9 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, effect, inject } from '@angular/core';
 import * as THREE from 'three';
 
+import { outerRadius } from '../core/projects/sphere-systems';
 import { GraphService } from './graph.service';
+import { PhysicsService } from './physics.service';
 
 const DEG_TO_RAD = Math.PI / 180;
 
@@ -21,9 +23,25 @@ const AXIS_VIEWS: Record<Axis, { direction: THREE.Vector3; up: THREE.Vector3 }> 
 @Injectable({ providedIn: 'root' })
 export class CameraService {
   private readonly graphs = inject(GraphService);
+  private readonly physics = inject(PhysicsService);
 
   readonly rotationSpeed = 3.5 * DEG_TO_RAD;
   private readonly target = new THREE.Vector3();
+
+  constructor() {
+    // the scene can be far bigger than the view the graph library allows for: let the camera back out as far as it takes
+    effect(() => {
+      const clusters = this.physics.solarClusters();
+      const systems = this.physics.sphereSystems();
+      if (!this.graphs.ready()) return;
+      const reach = Math.max(
+        0,
+        ...clusters.map((cluster) => Math.hypot(cluster.center.x, cluster.center.y, cluster.center.z) + cluster.radius),
+        ...systems.map((system) => Math.hypot(system.center.x, system.center.y, system.center.z) + outerRadius(system)),
+      );
+      this.reach(reach);
+    });
+  }
 
   get position(): THREE.Vector3 {
     return this.camera.position;
@@ -53,6 +71,26 @@ export class CameraService {
 
     this.controls.target.copy(this.target);
     this.controls.update();
+  }
+
+  /** Lets the camera see, and back away to, a scene reaching `radius` from the origin. */
+  reach(radius: number): void {
+    const camera = this.camera as THREE.PerspectiveCamera;
+    const far = Math.max(camera.far, radius * 20);
+    if (far !== camera.far) {
+      camera.far = far;
+      camera.updateProjectionMatrix();
+    }
+    const controls = this.controls as OrbitControlsLike & { maxDistance?: number };
+    if (typeof controls.maxDistance === 'number') controls.maxDistance = Math.max(controls.maxDistance, radius * 12);
+  }
+
+  /** Backs the camera away, or brings it closer, along the way it looks, until the sphere just fits in the view. */
+  fitSphere({ x, y, z }: { x: number; y: number; z: number }, radius: number, padding = 1.08): void {
+    const camera = this.camera as THREE.PerspectiveCamera;
+    const vertical = THREE.MathUtils.degToRad(camera.fov / 2);
+    const horizontal = Math.atan(Math.tan(vertical) * camera.aspect);
+    this.approach({ x, y, z }, (radius * padding) / Math.sin(Math.min(vertical, horizontal)));
   }
 
   /** Moves the target to `point` and the camera with it, keeping the view as it is: rotating then goes around `point`. */

@@ -121,8 +121,8 @@ import { PipelineService } from '../../services/pipeline.service';
         >
           Open {{ shells.checked().size > 0 ? '(' + shells.checked().size + ')' : '' }}
         </button>
-        <button type="button" [disabled]="shells.checked().size === 0" title="Move the camera to the picked clusters" (click)="shells.fitChecked()">Fit</button>
-        <button type="button" title="Pick every cluster" (click)="shells.checkAll()">All</button>
+        <button type="button" [title]="shells.checked().size > 0 ? 'Bring the picked clusters into view' : 'Bring everything shown into view'" (click)="shells.fit()">⤢ Fit</button>
+        <button type="button" title="Pick every cluster" (click)="shells.checkAll()">Pick all</button>
         <button type="button" [disabled]="shells.checked().size === 0" title="Pick none" (click)="shells.uncheckAll()">None</button>
       </div>
 

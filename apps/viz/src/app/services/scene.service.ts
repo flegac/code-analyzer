@@ -82,7 +82,7 @@ export class SceneService {
       this.physics.markStopped();
       if (this.fitWhenSettled) {
         this.fitWhenSettled = false;
-        this.camera.zoomToFit(400);
+        this.clusterShells.fitScene(400);
       }
     });
     const pointerOf = (event: MouseEvent) => {

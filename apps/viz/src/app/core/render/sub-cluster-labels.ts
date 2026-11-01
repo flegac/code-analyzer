@@ -1,0 +1,131 @@
+import * as THREE from 'three';
+
+import type { Point } from '../cluster/cluster-bounds';
+import { separateLabels } from './label-separation';
+import { pillTexture, readableOn } from './pill-label';
+
+export interface SubLabel {
+  id: string;
+  text: string;
+  center: Point;
+  radius: number;
+  /** 0 for the outermost cluster: deeper ones get smaller names. */
+  depth: number;
+  color: string;
+}
+
+export interface LabelView {
+  camera: THREE.PerspectiveCamera;
+  width: number;
+  height: number;
+}
+
+/** A cluster smaller than this on the screen (its radius, in pixels) is not named yet: zoom in and its name appears. */
+const MIN_RADIUS_PX = 46;
+/** More names than this would only hide one another; the biggest on the screen keep theirs. */
+const MAX_LABELS = 70;
+const BASE_SHARE = 0.03;
+const SHRINK_PER_LEVEL = 0.9;
+const MIN_SHARE = 0.017;
+const FONT_PX = 56;
+const RENDER_ORDER = 1050;
+const MAX_SHIFT_HEIGHTS = 3;
+
+/**
+ * Names for the clusters inside the clusters, in the scene: a cluster is named once it is big enough on the screen, so
+ * that zooming in towards a part shows the parts inside it. The names keep their size on the screen, are parted where
+ * they overlap and are drawn over the nodes.
+ */
+export class SubClusterLabels {
+  readonly group = new THREE.Group();
+
+  private readonly sprites = new Map<string, THREE.Sprite>();
+
+  update(labels: readonly SubLabel[], { camera, width, height }: LabelView): void {
+    const viewHeight = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    camera.updateMatrixWorld();
+
+    const alive = new Set(labels.map((label) => label.id));
+    for (const [id, sprite] of this.sprites) {
+      if (alive.has(id)) continue;
+      this.group.remove(sprite);
+      dispose(sprite);
+      this.sprites.delete(id);
+    }
+
+    const candidates: { label: SubLabel; sprite: THREE.Sprite; share: number; radiusPx: number; x: number; y: number; depth: number }[] = [];
+    const eye = new THREE.Vector3();
+    camera.getWorldPosition(eye);
+    const centre = new THREE.Vector3();
+    for (const label of labels) {
+      centre.set(label.center.x, label.center.y, label.center.z);
+      const ndc = centre.clone().project(camera);
+      const distance = Math.max(eye.distanceTo(centre), 1e-6);
+      const radiusPx = (label.radius * height) / (distance * viewHeight);
+      const onScreen = ndc.z <= 1 && Math.abs(ndc.x) <= 1.1 && Math.abs(ndc.y) <= 1.1;
+      if (!onScreen || radiusPx < MIN_RADIUS_PX) continue;
+      const share = Math.max(MIN_SHARE, BASE_SHARE * SHRINK_PER_LEVEL ** label.depth);
+      candidates.push({ label, sprite: this.spriteOf(label), share, radiusPx, depth: ndc.z, x: (ndc.x * 0.5 + 0.5) * width, y: (-ndc.y * 0.5 + 0.5) * height });
+    }
+    candidates.sort((a, b) => b.radiusPx - a.radiusPx);
+    const shown = candidates.slice(0, MAX_LABELS);
+    const shownIds = new Set(shown.map((candidate) => candidate.label.id));
+    for (const [id, sprite] of this.sprites) sprite.visible = shownIds.has(id);
+
+    const boxes = shown.map((candidate) => {
+      const boxHeight = candidate.share * height;
+      return {
+        id: candidate.label.id,
+        x: candidate.x,
+        y: candidate.y,
+        width: boxHeight * (candidate.sprite.userData['aspect'] as number),
+        height: boxHeight,
+        weight: candidate.radiusPx,
+      };
+    });
+    const placed = separateLabels(boxes, { maxShift: MAX_SHIFT_HEIGHTS * BASE_SHARE * height });
+    for (const candidate of shown) {
+      const at = placed.get(candidate.label.id);
+      if (!at) continue;
+      const scaleHeight = candidate.share * viewHeight;
+      candidate.sprite.scale.set(scaleHeight * (candidate.sprite.userData['aspect'] as number), scaleHeight, 1);
+      candidate.sprite.position.set((at.x / width) * 2 - 1, -(at.y / height) * 2 + 1, candidate.depth).unproject(camera);
+    }
+  }
+
+  clear(): void {
+    for (const sprite of this.sprites.values()) {
+      this.group.remove(sprite);
+      dispose(sprite);
+    }
+    this.sprites.clear();
+  }
+
+  dispose(): void {
+    this.clear();
+  }
+
+  private spriteOf(label: SubLabel): THREE.Sprite {
+    const look = `${label.text}|${label.color}`;
+    const existing = this.sprites.get(label.id);
+    if (existing && existing.userData['look'] === look) return existing;
+    if (existing) {
+      this.group.remove(existing);
+      dispose(existing);
+    }
+    const fill = `#${new THREE.Color(label.color).multiplyScalar(0.72).getHexString()}`;
+    const { texture, aspect } = pillTexture(label.text, { fill, stroke: 'rgba(255, 255, 255, 0.35)', text: readableOn(fill), fontPx: FONT_PX });
+    const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false, sizeAttenuation: false });
+    const sprite = new THREE.Sprite(material);
+    sprite.renderOrder = RENDER_ORDER;
+    sprite.userData = { look, aspect };
+    this.group.add(sprite);
+    this.sprites.set(label.id, sprite);
+    return sprite;
+  }
+}
+
+function dispose(sprite: THREE.Sprite): void {
+  sprite.material.map?.dispose();
+  sprite.material.dispose();
+}
