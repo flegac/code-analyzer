@@ -6,6 +6,7 @@ import type { GraphLink, GraphModel } from '../core/graph/graph.model';
 import { type RenderStep, physicsSteps, visualSteps } from '../core/render/config-diff';
 import { NodeMeshModel } from '../core/render/node-mesh';
 import type { PhysicsConfig, VisualConfig } from '../core/visual-config';
+import { BatchedLinkService } from './batched-link.service';
 import { CameraService } from './camera.service';
 import { ClusterService } from './cluster.service';
 import { GraphService } from './graph.service';
@@ -43,6 +44,7 @@ export class RenderService {
   private readonly physics = inject(PhysicsService);
   private readonly clusters = inject(ClusterService);
   private readonly camera = inject(CameraService);
+  private readonly batchedLinks = inject(BatchedLinkService);
   private readonly labels = inject(LabelService);
   private readonly clusterShells = inject(ClusterShellService);
 
@@ -167,6 +169,12 @@ export class RenderService {
 
   private styleGraph(): void {
     const { links } = this.visual.config();
+    const batched = this.tier().batchedLinks;
+    const isShown = (link: GraphLink) =>
+      links.width > 0 &&
+      links[link.label].isVisible &&
+      (links.crossProject.isVisible || !this.visual.isCrossProject(link)) &&
+      !this.clusterShells.hidesLink(link);
     this.graphs.graph
       .nodeLabel((node) => this.visual.nodeTooltip(asNode(node)))
       .linkCurvature(0)
@@ -175,13 +183,9 @@ export class RenderService {
       .linkDirectionalParticleSpeed(0.01)
       .linkWidth((link) => this.visual.linkWidth(asLink(link)))
       .linkColor((link) => this.visual.linkColor(asLink(link)))
-      .linkVisibility(
-        (link) =>
-          links.width > 0 &&
-          links[asLink(link).label].isVisible &&
-          (links.crossProject.isVisible || !this.visual.isCrossProject(asLink(link))) &&
-          !this.clusterShells.hidesLink(asLink(link)),
-      )
+      .linkVisibility((link) => !batched && isShown(asLink(link)))
       .linkOpacity(links.opacity);
+    if (batched) this.batchedLinks.show(this.graphs.links().filter(isShown), (link) => this.visual.linkColor(link), links.opacity);
+    else this.batchedLinks.clear();
   }
 }

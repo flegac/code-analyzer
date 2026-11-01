@@ -17,6 +17,7 @@ const REVEAL_STEP_TICKS = 24;
 export class GraphService {
   private readonly instance = signal<ForceGraph3DInstance | null>(null);
   private nodeById = new Map<string, GraphNode>();
+  private readonly tickHooks = new Set<() => void>();
   private revealTimer: ReturnType<typeof setTimeout> | null = null;
   private fullTicks = Infinity;
 
@@ -40,6 +41,7 @@ export class GraphService {
     const graph = new ForceGraph3D(container);
 
     graph.onEngineTick(() => {
+      for (const hook of this.tickHooks) hook();
       for (const node of this.nodes()) {
         if (Number.isNaN(node.x)) node.x = NAN_REPAIR_RADIUS * (Math.random() - 0.5);
         if (Number.isNaN(node.y)) node.y = NAN_REPAIR_RADIUS * (Math.random() - 0.5);
@@ -59,6 +61,12 @@ export class GraphService {
       graph._destructor();
       this.instance.set(null);
     };
+  }
+
+  /** Calls `hook` at every tick of the simulation; returns a function removing it. */
+  onTick(hook: () => void): () => void {
+    this.tickHooks.add(hook);
+    return () => this.tickHooks.delete(hook);
   }
 
   findNode(id: string): GraphNode | undefined {

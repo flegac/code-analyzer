@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ancestorIds, detailCut } from './detail-cut';
+import { ancestorIds, detailCut, idTree } from './detail-cut';
 
 describe('ancestorIds', () => {
   it('goes up from a member to its class, its file and its folders', () => {
@@ -83,5 +83,27 @@ describe('detailCut', () => {
   it('is repeatable and copes with an empty graph', () => {
     expect(detailCut(ids, 7)).toEqual(detailCut(ids, 7));
     expect(detailCut([], 5).coverOf.size).toBe(0);
+  });
+});
+
+describe('idTree', () => {
+  it('links a part once even when a member comes before it', () => {
+    const tree = idTree(['m::Klass/method', 'm::Klass', 'm::Klass/other', 'm']);
+
+    expect(tree.get('m')?.children).toEqual(['m::Klass']);
+    expect(tree.get('m::Klass')?.children).toEqual(['m::Klass/method', 'm::Klass/other']);
+    expect(tree.get('m')?.size).toBe(4);
+  });
+
+  it('does not multiply the parts of a deep hierarchy', () => {
+    const ids = [];
+    for (let leaf = 0; leaf < 4; leaf++) ids.push(`a.b.c.d.e.f::K${leaf}/m`);
+    for (let leaf = 0; leaf < 4; leaf++) ids.push(`a.b.c.d.e.f::K${leaf}`);
+    ids.push('a.b.c.d.e.f', 'a.b.c.d.e', 'a.b.c.d', 'a.b.c', 'a.b', 'a');
+
+    const tree = idTree(ids);
+
+    expect([...tree.values()].reduce((sum, entry) => sum + entry.children.length, 0)).toBe(tree.size - 1);
+    expect(tree.get('a')?.size).toBe(ids.length);
   });
 });

@@ -47,26 +47,46 @@ export class SphereGuides {
   /** Draws the spheres of every system, and the spheres of the clusters around them; none clears them. */
   show(guides: readonly SphereGuide[], shells: readonly ShellGuide[] = []): void {
     this.clear();
-    for (const shell of shells) this.group.add(shellOutline(shell));
+    // circles of one colour are drawn together: a call each would be thousands of them
+    const batches = new Map<string, { color: THREE.Color; opacity: number; segments: number[] }>();
+    const add = (color: THREE.Color, opacity: number, center: ShellGuide['center'], radius: number) => {
+      const key = `${color.getHexString()}|${opacity.toFixed(3)}`;
+      const batch = batches.get(key) ?? { color, opacity, segments: [] };
+      batches.set(key, batch);
+      for (const circle of greatCircles(radius)) circleSegments(circle, center, batch.segments);
+    };
+
+    for (const shell of shells) {
+      const color = new THREE.Color(SHELL_OUTER_COLOR).lerp(new THREE.Color(SHELL_INNER_COLOR), Math.min(1, shell.depth / 4));
+      add(color, Math.max(0.12, 0.34 - shell.depth * 0.05), shell.center, shell.radius);
+    }
     const inner = new THREE.Color(INNER_COLOR);
     const outer = new THREE.Color(OUTER_COLOR);
     for (const guide of guides) {
-      const system = new THREE.Group();
-      system.position.set(guide.center.x, guide.center.y, guide.center.z);
       guide.radii.forEach((radius, index) => {
         const color = inner.clone().lerp(outer, guide.radii.length > 1 ? index / (guide.radii.length - 1) : 0);
-        const material = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.35, depthWrite: false });
-        for (const circle of greatCircles(radius)) system.add(new THREE.LineLoop(circle, material));
+        add(color, 0.35, guide.center, radius);
       });
-      if (guide.name) system.add(nameSprite(guide.name, guide.radii[guide.radii.length - 1]));
-      this.group.add(system);
+      if (guide.name) {
+        const label = nameSprite(guide.name, guide.radii[guide.radii.length - 1]);
+        label.position.add(new THREE.Vector3(guide.center.x, guide.center.y, guide.center.z));
+        this.group.add(label);
+      }
+    }
+
+    for (const { color, opacity, segments } of batches.values()) {
+      const geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(segments, 3));
+      const material = new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
+      const lines = new THREE.LineSegments(geometry, material);
+      lines.frustumCulled = false;
+      this.group.add(lines);
     }
     this.scaleNames(this.viewHeight);
   }
 
   clear(): void {
     this.group.traverse((child) => {
-      if (child instanceof THREE.LineLoop) {
+      if (child instanceof THREE.LineSegments) {
         child.geometry.dispose();
         (child.material as THREE.Material).dispose();
       } else if (child instanceof THREE.Sprite) {
@@ -78,14 +98,15 @@ export class SphereGuides {
   }
 }
 
-/** The outline of the sphere of a cluster: fainter and warmer the deeper it is, so that the nesting reads. */
-function shellOutline({ center, radius, depth }: ShellGuide): THREE.Group {
-  const outline = new THREE.Group();
-  outline.position.set(center.x, center.y, center.z);
-  const color = new THREE.Color(SHELL_OUTER_COLOR).lerp(new THREE.Color(SHELL_INNER_COLOR), Math.min(1, depth / 4));
-  const material = new THREE.LineBasicMaterial({ color, transparent: true, opacity: Math.max(0.12, 0.34 - depth * 0.05), depthWrite: false });
-  for (const circle of greatCircles(radius)) outline.add(new THREE.LineLoop(circle, material));
-  return outline;
+/** The segments of a closed circle, translated to `center`, appended to `out`. */
+function circleSegments(circle: THREE.BufferGeometry, center: ShellGuide['center'], out: number[]): void {
+  const points = circle.getAttribute('position');
+  for (let i = 0; i < points.count; i++) {
+    const next = (i + 1) % points.count;
+    out.push(points.getX(i) + center.x, points.getY(i) + center.y, points.getZ(i) + center.z);
+    out.push(points.getX(next) + center.x, points.getY(next) + center.y, points.getZ(next) + center.z);
+  }
+  circle.dispose();
 }
 
 /** The name of a sub-project in a box, floating over its outer sphere and keeping its size on the screen. */

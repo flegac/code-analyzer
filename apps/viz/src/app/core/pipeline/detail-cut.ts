@@ -102,13 +102,18 @@ export function idTree(ids: readonly string[]): Map<string, Entry> {
     return entry;
   };
 
+  // a part met first as the ancestor of another is already linked to what holds it when its own id comes
+  const linked = new Set<string>();
   for (const id of ids) {
     let current = ensure(id);
     for (const ancestor of ancestorIds(id)) {
       const known = entries.has(ancestor);
       const above = ensure(ancestor);
-      current.parent = ancestor;
-      above.children.push(current.id);
+      if (!linked.has(current.id)) {
+        linked.add(current.id);
+        current.parent = ancestor;
+        above.children.push(current.id);
+      }
       if (known) break;
       current = above;
     }

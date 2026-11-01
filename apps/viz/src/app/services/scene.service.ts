@@ -16,6 +16,7 @@ import { ACTIVITIES, LayoutService } from './layout.service';
 import { LabelService } from './label.service';
 import { ClusterShellService } from './cluster-shell.service';
 import { ClusterFocusService } from './cluster-focus.service';
+import { BatchedLinkService } from './batched-link.service';
 import { SphereGuideService } from './sphere-guide.service';
 import { LiveService } from './live.service';
 import { PhysicsService } from './physics.service';
@@ -40,6 +41,7 @@ export class SceneService {
   private readonly live = inject(LiveService);
   private readonly labels = inject(LabelService);
   private readonly sphereGuides = inject(SphereGuideService);
+  private readonly batchedLinks = inject(BatchedLinkService);
   private readonly clusterShells = inject(ClusterShellService);
   private readonly focus = inject(ClusterFocusService);
   private readonly camera = inject(CameraService);
@@ -112,8 +114,10 @@ export class SceneService {
     const stopLabels = this.labels.start();
     const stopSphereGuides = this.sphereGuides.start();
     const stopClusterShells = this.clusterShells.start();
+    const stopBatchedLinks = this.batchedLinks.start();
 
     return () => {
+      stopBatchedLinks();
       stopClusterShells();
       stopSphereGuides();
       stopLabels();
