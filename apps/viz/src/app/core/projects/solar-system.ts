@@ -2,7 +2,7 @@ import type { Point } from '../cluster/cluster-bounds';
 import { type NodeLink, pairKey } from '../cluster/cluster-links';
 import { idTree } from '../pipeline/detail-cut';
 import { type SphereSystem, regularIntervals } from './sphere-systems';
-import { layoutOnSphere } from './system-layout';
+import { packSpheres } from './system-pack';
 
 /** A cluster of the hierarchy, as a sphere holding its nodes on spheres of its own and its sub-clusters around them. */
 export interface SolarCluster {
@@ -49,6 +49,8 @@ interface Built {
 
 const ROOT = '\u0000root';
 const MAX_LEVELS = 12;
+/** Outer radius of the node spheres, in inner radii: tight enough for a big cluster not to be mostly empty. */
+const OUTER = 1.6;
 const ORIGIN: Point = { x: 0, y: 0, z: 0 };
 
 /**
@@ -147,21 +149,21 @@ function size(built: Built, options: SolarOptions, weights: ReadonlyMap<string, 
     built.radius = Math.max(built.own, distance + only.radius);
     return;
   }
-  const orbit = layoutOnSphere(
+  const packed = packSpheres(
     built.subs.map((sub) => ({ id: sub.id, radius: sub.radius })),
     weights.get(built.id) ?? new Map(),
     options.gap,
-    clearing,
+    built.own,
   );
-  built.subs.forEach((sub) => built.offsets.set(sub.id, orbit.centers.get(sub.id) ?? ORIGIN));
-  built.radius = Math.max(built.own, orbit.radius + biggest) + options.gap / 2;
+  built.subs.forEach((sub) => built.offsets.set(sub.id, packed.centers.get(sub.id) ?? ORIGIN));
+  built.radius = Math.max(built.own, packed.radius) + options.gap / 2;
 }
 
 function place(built: Built, parent: string | null, center: Point, depth: number, options: SolarOptions, clusters: SolarCluster[], systems: SphereSystem[]): void {
   clusters.push({ id: built.id, parent, depth, center, radius: built.radius });
   if (built.direct.length > 0) {
     const radius = Math.sqrt(built.direct.length) * options.unit;
-    systems.push({ id: built.id, center, radii: regularIntervals(options.depth, radius, 2 * radius), nodeCount: built.direct.length });
+    systems.push({ id: built.id, center, radii: regularIntervals(options.depth, radius, OUTER * radius), nodeCount: built.direct.length });
   }
   for (const sub of built.subs) {
     const offset = built.offsets.get(sub.id) ?? ORIGIN;
@@ -172,7 +174,7 @@ function place(built: Built, parent: string | null, center: Point, depth: number
 /** Outer radius of the spheres holding `count` nodes. */
 function ownRadius(count: number, { depth, unit }: SolarOptions): number {
   const radius = Math.sqrt(Math.max(count, 1)) * unit;
-  return depth > 1 ? 2 * radius : radius;
+  return depth > 1 ? OUTER * radius : radius;
 }
 
 /** For each cluster, how much its sub-clusters use one another: by the cluster, then the pair of sub-clusters. */

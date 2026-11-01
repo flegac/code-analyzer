@@ -38,6 +38,9 @@ export interface ClusterEntry {
  * rotating goes around it. The clusters that are checked show the precise links between their nodes; those of the
  * others are left out, the link between two clusters standing for them.
  */
+/** Cluster bounds and colours are measured at this pace: the camera and labels still follow every frame. */
+const BOUNDS_EVERY_MS = 66;
+
 @Injectable({ providedIn: 'root' })
 export class ClusterShellService {
   private readonly graphs = inject(GraphService);
@@ -299,6 +302,8 @@ export class ClusterShellService {
     return cluster !== null;
   }
 
+  private measuredAt = 0;
+
   private tick(shells: ClusterShells, linkMeshes: ClusterLinkMeshes): void {
     const { showClusters, showClusterNames, clusterMinSize } = this.physics.config();
     if (!this.graphs.ready() || !(showClusters || showClusterNames)) {
@@ -314,16 +319,20 @@ export class ClusterShellService {
     }
 
     const nodes = this.graphs.nodes();
-    this.bounds = clusterBounds(nodes, {
-      minSize: clusterMinSize,
-      // nested spheres hold clusters inside clusters: a cluster is not cut by the sphere its nodes sit on
-      spheresOf: this.physics.systemsKind() === 'hierarchy' ? undefined : (node) => this.physics.systemOf(node) });
-    this.byKey = new Map(this.bounds.map((cluster) => [cluster.key, cluster]));
-    this.updateMembership();
+    const now = performance.now();
+    if (now - this.measuredAt >= BOUNDS_EVERY_MS || this.bounds.length === 0) {
+      this.measuredAt = now;
+      this.bounds = clusterBounds(nodes, {
+        minSize: clusterMinSize,
+        // nested spheres hold clusters inside clusters: a cluster is not cut by the sphere its nodes sit on
+        spheresOf: this.physics.systemsKind() === 'hierarchy' ? undefined : (node) => this.physics.systemOf(node) });
+      this.byKey = new Map(this.bounds.map((cluster) => [cluster.key, cluster]));
+      this.updateMembership();
+      this.colors = groupColors(nodes.map((node) => node.read('group')));
+    }
 
     const camera = this.graphs.graph.camera() as THREE.PerspectiveCamera;
     const screen = this.graphs.graph.renderer().domElement;
-    this.colors = groupColors(nodes.map((node) => node.read('group')));
     shells.update(this.bounds, this.colors, this.selected(), this.checked(), {
       spheres: showClusters,
       names: showClusterNames,

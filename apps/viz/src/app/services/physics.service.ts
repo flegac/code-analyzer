@@ -3,7 +3,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { clusterForce } from '../core/forces/cluster-force';
 import { renderTier } from '../core/render/render-tier';
 import { Fixers, sphericalConstraint } from '../core/forces/spherical-constraint-force';
-import { type SolarCluster, solarSystem } from '../core/projects/solar-system';
+import { type SolarCluster, type SolarSystem, solarSystem } from '../core/projects/solar-system';
 import { clusterSystems } from '../core/projects/cluster-systems';
 import { type SphereSystem, type SystemOptions, type SystemsKind, buildSystems, countSystems, projectOf, systemLookup } from '../core/projects/sphere-systems';
 import { endpointId } from '../core/graph/graph.model';
@@ -17,6 +17,16 @@ import { VisualService } from './visual.service';
 
 /** Room between the spheres of two sub-projects, in node radii. */
 const PROJECT_GAP = 12;
+
+/** Cheap fingerprint of the node ids, to tell a graph that changed from one applied again. */
+function hashOf(ids: readonly string[]): number {
+  let hash = 2166136261;
+  for (const id of ids) {
+    for (let i = 0; i < id.length; i++) hash = Math.imul(hash ^ id.charCodeAt(i), 16777619);
+    hash = Math.imul(hash ^ 31, 16777619);
+  }
+  return hash >>> 0;
+}
 const ATTRACTION_CURVE_POWER = 4;
 const SIMULATED_FORCES = ['charge', 'link', 'spherical', 'cluster'] as const;
 
@@ -28,6 +38,8 @@ interface ForceApi {
 
 @Injectable({ providedIn: 'root' })
 export class PhysicsService {
+  private solarMemo: { signature: string; solar: SolarSystem } | null = null;
+
   private readonly graphs = inject(GraphService);
   private readonly visual = inject(VisualService);
   private readonly clusters = inject(ClusterService);
@@ -137,7 +149,12 @@ export class PhysicsService {
       let systems: SphereSystem[] | null = null;
       this.solarClusters.set([]);
       if (by === 'hierarchy') {
-        const solar = solarSystem(nodes.map((node) => node.id), usage, { depth: sphericalDepth, unit, gap, minSize: config.clusterMinSize });
+        const ids = nodes.map((node) => node.id);
+        const signature = `${ids.length}|${hashOf(ids)}|${usage.length}|${sphericalDepth}|${unit}|${gap}|${config.clusterMinSize}`;
+        if (this.solarMemo?.signature !== signature) {
+          this.solarMemo = { signature, solar: solarSystem(ids, usage, { depth: sphericalDepth, unit, gap, minSize: config.clusterMinSize }) };
+        }
+        const { solar } = this.solarMemo;
         if (solar.systems.length >= 2) {
           systems = solar.systems;
           keyOf = (node) => solar.clusterOf.get(node.id) ?? null;

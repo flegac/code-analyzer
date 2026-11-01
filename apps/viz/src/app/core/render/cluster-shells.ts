@@ -33,6 +33,9 @@ interface NamePlace {
 }
 
 /** Translucent spheres around the clusters: one mesh per cluster, moved and scaled to its bounds. */
+/** Share of the way a name goes towards its target place at each frame. */
+const EASING = 0.25;
+
 export class ClusterShells {
   readonly group = new THREE.Group();
 
@@ -109,12 +112,20 @@ export class ClusterShells {
 
     const maxShift = MAX_SHIFT_HEIGHTS * NAME_SCREEN_SHARE * height;
     const moved = separateLabels(boxes, { maxShift });
+    const anchors = new Map(boxes.map((box) => [box.id, box]));
     for (const { place, depth } of projected) {
       const at = moved.get(place.key);
-      if (!at) continue;
-      place.sprite.position.set((at.x / width) * 2 - 1, -(at.y / height) * 2 + 1, depth).unproject(camera);
+      const anchor = anchors.get(place.key);
+      if (!at || !anchor) continue;
+      // the shift eases towards its target, so that names do not jump when the neighbours change
+      const before = this.shifts.get(place.key) ?? { x: 0, y: 0 };
+      const shift = { x: before.x + (at.x - anchor.x - before.x) * EASING, y: before.y + (at.y - anchor.y - before.y) * EASING };
+      this.shifts.set(place.key, shift);
+      place.sprite.position.set(((anchor.x + shift.x) / width) * 2 - 1, -((anchor.y + shift.y) / height) * 2 + 1, depth).unproject(camera);
     }
   }
+
+  private readonly shifts = new Map<string, { x: number; y: number }>();
 
   /**
    * The name under a click (`pointer` in normalised device coordinates), and whether the click is on its tick.

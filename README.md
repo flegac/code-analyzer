@@ -85,7 +85,8 @@ with the table of the nodes (`&`) and the renderer at the bottom:
      spheres themselves can be drawn (blue inside, orange outside) to see which one each node sits on.
      **A solar system of the hierarchy** (the default, "Spheres for: automatic"): the clusters are nested like planets
      and their satellites. A cluster is a sphere; the nodes that are directly in it sit on spheres of their own at
-     its centre, like a sun, and its sub-clusters, each a sphere in turn, orbit around them on a global sphere, and so
+     its centre, like a sun, and its sub-clusters, each a sphere in turn, are packed tightly around them (their centres
+     in one plane when that costs little, on a shell otherwise), and so
      on down the folders, files and classes. Sub-clusters that use one another most, among the relations shown, stand
      side by side; no sphere overlaps another, and each is sized by what is inside it, so that the space is used
      evenly. The outline of every cluster is drawn (fainter and warmer the deeper), "Fewest nodes in a cluster" decides
