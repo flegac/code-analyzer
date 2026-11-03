@@ -117,7 +117,7 @@ export interface PhysicsConfig {
     systems: SystemsBy;
     /** Draw the spheres, to see which one each node is kept on. */
     showSpheres: boolean;
-    /** Room left between the clusters, as a multiple of the usual one: more makes the drawing airier. */
+    /** Room left between the clusters, as a multiple of the tightest one: more makes the drawing airier. */
     clusterSpacing: number;
     /** The centres of the clusters are kept in one plane (the clusters stay 3D spheres). */
     flatClusters: boolean;
@@ -144,7 +144,7 @@ export const DEFAULT_PHYSICS_CONFIG: PhysicsConfig = {
   layout: 'force',
   levelDistance: 120,
   friction: 0.25,
-  constraints: { planar: false, spherical: true, sphericalDepth: 1, systems: 'auto', showSpheres: true, clusterSpacing: 1, flatClusters: false, layerOf: freeLayers() },
+  constraints: { planar: false, spherical: true, sphericalDepth: 1, systems: 'auto', showSpheres: true, clusterSpacing: 3, flatClusters: true, layerOf: freeLayers() },
   repulsionFactor: 0.5,
   attractionFactor: 0.5,
   link: { relationStrengthFactor: 0.1 },

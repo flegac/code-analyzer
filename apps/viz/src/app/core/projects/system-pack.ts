@@ -6,7 +6,7 @@ export interface Packed {
   centers: Map<string, Point>;
   /** Radius of the sphere around the origin holding all of them (and the sun). */
   radius: number;
-  /** All the centres lie in one plane. */
+  /** All the centres lie in one plane, the one facing the default camera (z = 0). */
   planar: boolean;
 }
 
@@ -89,7 +89,7 @@ function pack(discs: readonly Disc[], weights: ReadonlyMap<string, number>, gap:
     if (flat) {
       const spread = sunSize + mean * spreadFactor * 0.95 * Math.sqrt(rank + 1);
       position[disc * 3] = spread * Math.cos(rank * GOLDEN + phase);
-      position[disc * 3 + 2] = spread * Math.sin(rank * GOLDEN + phase);
+      position[disc * 3 + 1] = spread * Math.sin(rank * GOLDEN + phase);
     } else {
       const spread = sunSize + mean * spreadFactor * Math.cbrt(rank + 1);
       position[disc * 3] = spread * directions[rank].x;
@@ -121,7 +121,7 @@ function pack(discs: readonly Disc[], weights: ReadonlyMap<string, number>, gap:
   const centers = new Map<string, Point>();
   let radius = sun;
   discs.forEach((disc, index) => {
-    const point = { x: position[index * 3] - middle.x, y: flat ? 0 : position[index * 3 + 1] - middle.y, z: position[index * 3 + 2] - middle.z };
+    const point = { x: position[index * 3] - middle.x, y: position[index * 3 + 1] - middle.y, z: flat ? 0 : position[index * 3 + 2] - middle.z };
     centers.set(disc.id, point);
     radius = Math.max(radius, Math.hypot(point.x, point.y, point.z) + disc.radius);
   });
@@ -177,7 +177,7 @@ function separate(
       position[j * 3 + 1] += uy * move;
       position[j * 3 + 2] += uz * move;
     }
-    if (flat) position[i * 3 + 1] = 0;
+    if (flat) position[i * 3 + 2] = 0;
   }
 }
 
@@ -208,8 +208,8 @@ function enclosingMiddle(position: Float64Array, discs: readonly Disc[], flat: b
       }
     });
     middle.x += (position[farthest * 3] - middle.x) / (step + 1);
-    middle.y += flat ? 0 : (position[farthest * 3 + 1] - middle.y) / (step + 1);
-    middle.z += (position[farthest * 3 + 2] - middle.z) / (step + 1);
+    middle.y += (position[farthest * 3 + 1] - middle.y) / (step + 1);
+    middle.z += flat ? 0 : (position[farthest * 3 + 2] - middle.z) / (step + 1);
   }
   return middle;
 }

@@ -80,7 +80,7 @@ export function buildSystems(counts: ReadonlyMap<string | null, number>, { depth
 
   const ringed = named.map(([id, count], index) => {
     const angle = (2 * Math.PI * index) / named.length;
-    return make(id, count, { x: ring * Math.cos(angle), y: 0, z: ring * Math.sin(angle) });
+    return make(id, count, { x: ring * Math.cos(angle), y: ring * Math.sin(angle), z: 0 });
   });
   return centre ? [centre, ...ringed] : ringed;
 }

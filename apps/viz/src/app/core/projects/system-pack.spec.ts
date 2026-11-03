@@ -42,7 +42,7 @@ describe('packSpheres', () => {
     for (const count of [2, 3]) {
       const packed = packSpheres(discs(count), new Map(), GAP);
       expect(packed.planar).toBe(true);
-      for (const at of packed.centers.values()) expect(at.y).toBe(0);
+      for (const at of packed.centers.values()) expect(at.z).toBe(0);
     }
   });
 
@@ -96,6 +96,6 @@ describe('packSpheres in a plane', () => {
     const packed = packSpheres(discs, new Map(), 2, 0, true);
 
     expect(packed.planar).toBe(true);
-    for (const centre of packed.centers.values()) expect(centre.y).toBe(0);
+    for (const centre of packed.centers.values()) expect(centre.z).toBe(0);
   });
 });

@@ -22,6 +22,7 @@
       @if (layout.clustersVisible()) {
         <cv-clusters-panel class="overlay clusters panel" />
       }
+      <cv-placement-bar class="overlay placement panel" />
       <cv-legend class="overlay legend panel" />
       @if (scene.error(); as error) {
         <div class="overlay error panel">{{ error }}</div>

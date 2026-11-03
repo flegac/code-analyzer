@@ -230,6 +230,11 @@ button.primary {
   right: 1em;
 }
 
+.placement {
+  bottom: 1em;
+  left: 1em;
+}
+
 .debug {
   top: 3cm;
   right: 1em;

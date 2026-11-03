@@ -95,6 +95,6 @@ describe('placeGraph', () => {
     const { systems } = placeGraph(graphOf(ids.map((id) => node(id))), { ...options, flat: true });
 
     expect(systems.length).toBeGreaterThan(2);
-    for (const system of systems) expect(system.center.y).toBeCloseTo(0);
+    for (const system of systems) expect(system.center.z).toBeCloseTo(0);
   });
 });

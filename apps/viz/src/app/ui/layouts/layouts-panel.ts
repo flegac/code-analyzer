@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 
 import { LayoutCatalogService } from '../../services/layout-catalog.service';
 import { Dialog } from '../dialog/dialog';
-import { GeneralPlacement } from './general-placement';
 import { LayoutPanel } from '../layout/layout-panel';
 import { RelationsPanel } from '../relations/relations-panel';
 import { YamlPane } from '../yaml/yaml-pane';
@@ -16,7 +15,7 @@ type DialogTab = 'relations' | 'placement' | 'yaml';
 @Component({
   selector: 'cv-layouts-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Dialog, GeneralPlacement, LayoutPanel, RelationsPanel, YamlPane],
+  imports: [Dialog, LayoutPanel, RelationsPanel, YamlPane],
   styles: `
     .layout-entry {
       display: flex;
@@ -62,8 +61,6 @@ type DialogTab = 'relations' | 'placement' | 'yaml';
     }
   `,
   template: `
-    <cv-general-placement />
-
     <div class="catalog-search">
       <h3>Placements</h3>
       <button type="button" title="Reload the list" (click)="layouts.refresh()">🔄</button>
