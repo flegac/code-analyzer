@@ -89,7 +89,7 @@ function nodesSection({ visual, clusters }: LegendInput): LegendSection {
   if (byCluster) {
     const swatches = clusters.slice(0, MAX_CLUSTERS).map(({ label, color }): LegendSwatch => ({ label, color, shape: 'sphere' }));
     if (clusters.length > MAX_CLUSTERS) swatches.push({ label: `${clusters.length - MAX_CLUSTERS} more`, color: '#6b7a99', shape: 'sphere' });
-    return { title: 'Colour: cluster', swatches, gradient: null, notes };
+    return { title: 'Colour: cluster', swatches, gradient: null, notes: ['Tone: kind (data lighter, operations darker)', ...notes] };
   }
 
   return { title: 'Colour and shape: type', swatches: [], gradient: null, notes: ['One colour and one shape per kind (see Show)', ...notes] };

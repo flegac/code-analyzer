@@ -8,7 +8,7 @@ import { groupColors } from '../core/cluster/group-colors';
 import { colorsByValue } from '../core/render/attribute-colors';
 import { labelPriority, labelled } from '../core/render/label-priority';
 import { renderTier } from '../core/render/render-tier';
-import { styleOf } from '../core/render/node-style';
+import { shadeOf, styleKey, styleOf } from '../core/render/node-style';
 import { ClosenessCentrality } from '../core/metrics/closeness-centrality';
 import { CycleCounter } from '../core/metrics/cycle-counter';
 import type { NodeMetrics } from '../core/metrics/node-metrics';
@@ -98,7 +98,10 @@ export class NodeAttributesService {
     if (nodes.length === 0) return;
 
     const colorByGroup = groupColors(nodes.map((node) => node.read('group')));
-    for (const node of nodes) node.write('color', colorByGroup.get(node.read('group')) ?? FALLBACK_COLOR);
+    for (const node of nodes) {
+      const base = colorByGroup.get(node.read('group')) ?? FALLBACK_COLOR;
+      node.write('color', shadeOf(base, styleKey(node.read<NodeKind>('kind') ?? 'symbol', types.merge)));
+    }
   }
 
   updateNavigation(): void {

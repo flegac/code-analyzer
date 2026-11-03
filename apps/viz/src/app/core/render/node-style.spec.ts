@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_TYPES, styleKey, styleKeys, styleOf } from './node-style';
+import chroma from 'chroma-js';
+
+import { DEFAULT_TYPES, shadeOf, styleKey, styleKeys, styleOf } from './node-style';
 
 const apart = { data: false, transformations: false, types: false };
 
@@ -34,5 +36,23 @@ describe('node styles', () => {
 
     expect(styleOf(merged, 'variable')).toEqual(DEFAULT_TYPES.styles['data']);
     expect(styleOf({ ...merged, styles: {} }, 'method')).toEqual(DEFAULT_TYPES.styles['method']);
+  });
+});
+
+describe('shadeOf', () => {
+  const base = '#4f8cff';
+
+  it('keeps the hue of the cluster and gives each kind a lightness of its own', () => {
+    const lightness = (key: string) => chroma(shadeOf(base, key)).get('oklch.l');
+    expect(lightness('field')).toBeGreaterThan(lightness('method'));
+    expect(Math.abs(chroma(shadeOf(base, 'field')).get('oklch.h') - chroma(base).get('oklch.h'))).toBeLessThan(25);
+  });
+
+  it('keeps any cluster colour readable', () => {
+    for (const colour of ['#ffffff', '#000000', '#ffd54f']) {
+      const lightness = chroma(shadeOf(colour, 'field')).get('oklch.l');
+      expect(lightness).toBeGreaterThanOrEqual(0.29);
+      expect(lightness).toBeLessThanOrEqual(0.91);
+    }
   });
 });

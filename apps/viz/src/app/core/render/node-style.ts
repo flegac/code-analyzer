@@ -1,3 +1,5 @@
+import chroma from 'chroma-js';
+
 import type { NodeKind } from '../graph/code-graph';
 
 export const NODE_SHAPES = ['sphere', 'square', 'diamond', 'triangle', 'hexagon', 'ring'] as const;
@@ -100,4 +102,32 @@ export const DEFAULT_TYPES: TypesConfig = {
 export function styleOf(types: TypesConfig, kind: NodeKind): NodeStyle {
   const key = styleKey(kind, types.merge);
   return types.styles[key] ?? DEFAULT_TYPES.styles[key] ?? DEFAULT_TYPES.styles['symbol'];
+}
+
+/** How much lighter (+) or darker (-) a style is drawn than the colour of its cluster, so that kinds read apart inside it. */
+const SHADE: Record<string, number> = {
+  field: 0.2,
+  variable: 0.12,
+  constant: 0.04,
+  data: 0.14,
+  function: -0.06,
+  method: -0.14,
+  transformation: -0.1,
+  class: 0.06,
+  interface: 0.1,
+  enum: 0.02,
+  type: 0.06,
+  package: -0.24,
+  module: -0.18,
+  symbol: 0,
+};
+const MIN_LIGHTNESS = 0.3;
+const MAX_LIGHTNESS = 0.9;
+
+/** The colour of a node of style `key` in a cluster of colour `base`: the same hue, a lightness of its own. */
+export function shadeOf(base: string, key: string): string {
+  const color = chroma(base);
+  const lightness = color.get('oklch.l') as number;
+  const shifted = Math.min(MAX_LIGHTNESS, Math.max(MIN_LIGHTNESS, lightness + (SHADE[key] ?? 0)));
+  return color.set('oklch.l', shifted).hex();
 }

@@ -4,6 +4,9 @@ import chroma from 'chroma-js';
 import type { GraphNode } from '../core/graph/graph-node';
 import { type GraphLink, endpointId } from '../core/graph/graph.model';
 import { EDGE_COLORS } from '../core/render/edge-colors';
+import { styleOf } from '../core/render/node-style';
+import { nodeTooltipHtml } from '../core/render/node-tooltip';
+import type { NodeKind } from '../core/graph/code-graph';
 import { DEFAULT_VISUAL_CONFIG, type VisualConfig } from '../core/visual-config';
 import { type DeepPartial, deepMerge } from '../core/util/deep-merge';
 import { GraphService } from './graph.service';
@@ -53,12 +56,14 @@ export class VisualService {
   }
 
   nodeTooltip(node: GraphNode): string {
-    const info = node.readAll();
-    for (const key of ['relation.in', 'relation.out', 'hierarchy.in', 'hierarchy.out']) {
-      info[key] = node.readList(key).length;
-    }
-    const visible = Object.entries(info).filter(([key, value]) => value !== null && !key.startsWith('_'));
-    return `${node.id}<br>\n${JSON.stringify(Object.fromEntries(visible), null, 2)}`;
+    const kind = node.read<string>('kind');
+    return nodeTooltipHtml({
+      id: node.id,
+      info: node.readAll(),
+      users: node.readList('relation.in').length,
+      used: node.readList('relation.out').length,
+      accent: kind === null ? '#8a94a6' : styleOf(this.config().types, kind as NodeKind).color,
+    });
   }
 
   /** Link thickness; by occurrences in the code when `widthByCount` is on (square root: heavy links stay readable). */
