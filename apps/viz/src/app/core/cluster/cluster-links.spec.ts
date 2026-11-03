@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { clusterLinks, pairKey, showsDetail } from './cluster-links';
+import { clusterLinks, pairKey, showsDetail, substantialLinks } from './cluster-links';
 
 const clusterOf = new Map([['a1', 'A'], ['a2', 'A'], ['b1', 'B'], ['b2', 'B'], ['c1', 'C']]);
 const link = (source: string, target: string, weight = 1) => ({ source, target, weight });
@@ -33,6 +33,29 @@ describe('clusterLinks', () => {
   it('keeps a pair it is told to keep, whatever its weight', () => {
     const result = clusterLinks([link('a1', 'b1', 1), link('a1', 'c1', 9)], clusterOf, 1, (a, b) => pairKey(a, b) === pairKey('A', 'B'));
     expect(result.map((pair) => `${pair.from}${pair.to}`).sort()).toEqual(['AB', 'AC']);
+  });
+});
+
+describe('substantialLinks', () => {
+  const pair = (from: string, to: string, forward: number, backward = 0) => ({ from, to, forward, backward });
+  const names = (pairs: readonly { from: string; to: string }[]) => pairs.map((p) => `${p.from}${p.to}`);
+
+  it('drops a link with too few uses', () => {
+    expect(names(substantialLinks([pair('A', 'B', 4)]))).toEqual([]);
+    expect(names(substantialLinks([pair('A', 'B', 3, 2)]))).toEqual(['AB']);
+  });
+
+  it('drops a link that is a small part of what both its clusters exchange', () => {
+    const pairs = [pair('A', 'B', 5), pair('A', 'C', 100), pair('B', 'D', 100)];
+    expect(names(substantialLinks(pairs)).sort()).toEqual(['AC', 'BD']);
+  });
+
+  it('keeps a link that matters to the smaller of its two clusters', () => {
+    expect(names(substantialLinks([pair('A', 'B', 20), pair('B', 'C', 200)]))).toEqual(['AB', 'BC']);
+  });
+
+  it('keeps a pair it is told to keep, whatever its weight', () => {
+    expect(names(substantialLinks([pair('A', 'B', 1)], (a, b) => a === 'A' && b === 'B'))).toEqual(['AB']);
   });
 });
 

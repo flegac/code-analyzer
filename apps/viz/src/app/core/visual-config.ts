@@ -39,7 +39,7 @@ export interface VisualConfig {
     metrics: MetricName;
     /** Dots running along each link, from the user to what it uses (none: 0). */
     particles: number;
-    /** Big arrows between clusters: the uses of one by the other, the strongest only (those of a picked cluster too). */
+    /** Arrows between clusters: the uses of one by the other, those that carry a substantial share only (those of a picked cluster too). */
     betweenClusters: boolean;
     width: number;
     /** Thicker links where the code uses the target more often. */

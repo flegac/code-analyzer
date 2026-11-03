@@ -4,7 +4,7 @@ import * as THREE from 'three';
 
 import { type ClusterBounds, clusterBounds, clusterLabel, isAnonymous } from '../core/cluster/cluster-bounds';
 import { ClusterNamer } from '../core/cluster/cluster-namer';
-import { type ClusterLink, clusterLinks, showsDetail } from '../core/cluster/cluster-links';
+import { type ClusterLink, clusterLinks, showsDetail, substantialLinks } from '../core/cluster/cluster-links';
 import type { GraphNode } from '../core/graph/graph-node';
 import { groupColors } from '../core/cluster/group-colors';
 import { endpointId, type GraphLink } from '../core/graph/graph.model';
@@ -26,8 +26,6 @@ const LIST_REFRESH_MS = 250;
 const DOUBLE_CLICK_MS = 400;
 /** How far, in normalised device coordinates, the second click of a double click may be from the first. */
 const DOUBLE_CLICK_REACH = 0.015;
-/** Links drawn between clusters: the strongest, about as many as there are clusters, and always those of a picked one. */
-const clusterLinkLimit = (clusters: number): number => Math.min(40, Math.max(8, Math.round(clusters * 0.75)));
 
 export interface ClusterEntry {
   key: string;
@@ -458,7 +456,7 @@ export class ClusterShellService {
     if (known && known.signature === this.membershipSignature && known.links === links && known.checked === checked && known.selected === selected) return this.pairs;
 
     const usage = links.filter((link) => link.label === 'relation').map((link) => ({ source: endpointId(link.source), target: endpointId(link.target), weight: link.count ?? 1 }));
-    this.pairs = clusterLinks(usage, this.membership, clusterLinkLimit(this.bounds.length), (a, b) => showsDetail(checked, a, b) || a === selected || b === selected);
+    this.pairs = substantialLinks(clusterLinks(usage, this.membership, Infinity), (a, b) => showsDetail(checked, a, b) || a === selected || b === selected);
     this.pairsFor = { signature: this.membershipSignature, links, checked, selected };
     return this.pairs;
   }

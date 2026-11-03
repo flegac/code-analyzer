@@ -87,10 +87,10 @@ const NEUTRAL = '#8a94a6';
           <span>Particles (user to used)</span>
           <cv-info topic="particles" />
         </label>
-        <label class="entry check" title="The big arrows between clusters: all the links from the nodes of one cluster to the nodes of another, added up. The arrowhead shows who uses whom, the thickness how many links. Only the strongest are drawn, and those of a picked cluster.">
+        <label class="entry check" title="The arrows between clusters: all the links from the nodes of one cluster to the nodes of another, added up. The arrowhead shows who uses whom, the thickness how many links. Drawn only when they carry a substantial part of the exchanges, and always for a picked cluster.">
           <input type="checkbox" [checked]="betweenClustersShown()" (change)="toggleBetweenClusters()" />
           <span class="glyph big"></span>
-          <span>Big arrows between clusters</span>
+          <span>Arrows between clusters</span>
           <cv-info topic="betweenClusters" />
         </label>
         <label class="entry check">
@@ -103,12 +103,12 @@ const NEUTRAL = '#8a94a6';
       <div class="look">
       @if (betweenClustersShown()) {
         <section>
-          <h4>Big arrows (between clusters) <cv-info topic="betweenClusters" /></h4>
+          <h4>Arrows between clusters <cv-info topic="betweenClusters" /></h4>
           <div class="entry"><span class="glyph big"></span><span>A → B: nodes of A use nodes of B</span></div>
           <div class="entry"><span class="glyph big" style="--color: #ff9f43"></span><span>Both clusters are ticked</span></div>
           <div class="note">An arrowhead at each end that is used: both heads mean A uses B and B uses A.</div>
           <div class="note">Thickness: the number of uses (calls, reads, writes) from one cluster to the other, added up.</div>
-          <div class="note">From the centre of a cluster to the centre of the other. Only the strongest are drawn, plus those of the picked cluster.</div>
+          <div class="note">From the centre of a cluster to the centre of the other. Drawn only when substantial (5 uses or more, and a fifth of a cluster's exchanges); those of the picked cluster always.</div>
         </section>
       }
       @for (section of sections(); track section.title) {

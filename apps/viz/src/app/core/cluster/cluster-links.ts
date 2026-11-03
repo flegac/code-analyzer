@@ -50,5 +50,31 @@ export function clusterLinks(
   return strongest.filter((pair) => kept.has(pair));
 }
 
+/** What makes a link between two clusters worth drawing: enough uses, and a real share of what one of the two uses outside itself. */
+export const SUBSTANTIAL = { minUses: 5, minShare: 0.2 } as const;
+
+/**
+ * The links that carry a substantial part of the traffic between clusters. A link with few uses saturates the drawing
+ * and says nothing, so it is left out: it must have at least `minUses` uses and make up at least `minShare` of all the
+ * uses that go out of, or into, one of its two clusters. The pairs `keep` says so stay whatever their weight.
+ */
+export function substantialLinks(
+  pairs: readonly ClusterLink[],
+  keep: (a: string, b: string) => boolean = () => false,
+  { minUses, minShare }: { minUses: number; minShare: number } = SUBSTANTIAL,
+): ClusterLink[] {
+  const traffic = new Map<string, number>();
+  for (const { from, to, forward, backward } of pairs) {
+    const weight = forward + backward;
+    traffic.set(from, (traffic.get(from) ?? 0) + weight);
+    traffic.set(to, (traffic.get(to) ?? 0) + weight);
+  }
+  const substantial = ({ from, to, forward, backward }: ClusterLink): boolean => {
+    const weight = forward + backward;
+    return weight >= minUses && weight >= minShare * Math.min(traffic.get(from) ?? 0, traffic.get(to) ?? 0);
+  };
+  return pairs.filter((pair) => substantial(pair) || keep(pair.from, pair.to));
+}
+
 /** Whether a link between two clusters shows its detail: both are among the checked ones. */
 export const showsDetail = (checked: ReadonlySet<string>, a: string, b: string): boolean => checked.has(a) && checked.has(b);
