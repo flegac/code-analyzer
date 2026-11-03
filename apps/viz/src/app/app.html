@@ -13,9 +13,14 @@
   <main class="view">
     <div class="stage">
       <cv-graph-canvas />
-      @if (layout.clustersVisible()) {
-        <cv-clusters-panel class="overlay clusters panel" />
-      }
+      <div class="overlay leftdock">
+        @if (layout.clustersVisible()) {
+          <cv-clusters-panel class="panel" />
+        }
+        @if (graphs.selected()) {
+          <cv-node-details class="panel" />
+        }
+      </div>
       <cv-view-settings class="overlay view-settings panel" />
       <aside class="overlay dock panel">
         <cv-config />

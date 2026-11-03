@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, outpu
 
 import { NOTION_IDS, NOTION_LABELS, type NotionId, type ShownFinding } from '../../core/problems/report';
 import { PROBLEM_GRADIENT, problemColor } from '../../core/problems/problem-color';
-import { CameraService } from '../../services/camera.service';
+import { ProblemFocusService } from '../../services/problem-focus.service';
 import { GraphService } from '../../services/graph.service';
 import { LayoutService } from '../../services/layout.service';
 import { ProblemService } from '../../services/problem.service';
@@ -165,7 +165,7 @@ export class ProblemsDialog {
 
   protected readonly problems = inject(ProblemService);
   private readonly graphs = inject(GraphService);
-  private readonly camera = inject(CameraService);
+  private readonly focus = inject(ProblemFocusService);
   private readonly layout = inject(LayoutService);
 
   protected readonly labels = NOTION_LABELS;
@@ -203,9 +203,6 @@ export class ProblemsDialog {
   }
 
   protected show(row: ShownFinding): void {
-    const node = this.graphs.findNode(row.subject.kind === 'node' ? row.subject.id : row.subject.source);
-    if (!node) return;
-    this.graphs.select(node);
-    this.camera.focusOn(node);
+    this.focus.focus(row.subject);
   }
 }

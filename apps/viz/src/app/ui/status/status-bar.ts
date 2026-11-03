@@ -70,7 +70,9 @@ import { TabsService } from '../../services/tabs.service';
         <strong>{{ stats.nodes() }}</strong> / {{ stats.totalNodes() }} nodes · <strong>{{ stats.links() }}</strong> links · <strong>{{ stats.clusters() }}</strong> clusters
       </button>
       @if (stats.problems(); as problems) {
-        <span class="figure" title="Design problems found by the audit"><strong class="critical">{{ problems.critical }}</strong> critical · <strong>{{ problems.high }}</strong> high</span>
+        <button type="button" class="figure" title="List the design problems found by the audit" (click)="layout.problemsTableVisible.set(true)">
+          <strong class="critical">{{ problems.critical }}</strong> critical · <strong>{{ problems.high }}</strong> high
+        </button>
       }
     } @else {
       <span class="muted">No graph open</span>

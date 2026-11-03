@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signa
 
 import { LEVELS, type Level, type ShownFinding } from '../../core/problems/report';
 import { problemColor } from '../../core/problems/problem-color';
-import { CameraService } from '../../services/camera.service';
+import { ProblemFocusService } from '../../services/problem-focus.service';
 import { GraphService } from '../../services/graph.service';
 import { LayoutService } from '../../services/layout.service';
 import { ProblemService } from '../../services/problem.service';
@@ -154,7 +154,7 @@ export class ProblemsTable {
   protected readonly problems = inject(ProblemService);
   protected readonly layout = inject(LayoutService);
   private readonly graphs = inject(GraphService);
-  private readonly camera = inject(CameraService);
+  private readonly focus = inject(ProblemFocusService);
 
   protected readonly levels = LEVELS;
   protected readonly PAGE = PAGE;
@@ -205,13 +205,9 @@ export class ProblemsTable {
     return row.subject.kind === 'node' ? short(row.subject.id) : `${short(row.subject.source)} → ${short(row.subject.target)} (${row.subject.edge})`;
   }
 
-  /** Goes to the node of the finding: the user of a link. */
+  /** Goes to the node of the finding, or to the link it is about. */
   protected show(row: ShownFinding): void {
-    const id = row.subject.kind === 'node' ? row.subject.id : row.subject.source;
-    const node = this.graphs.findNode(id);
-    if (!node) return;
-    this.graphs.select(node);
-    this.camera.focusOn(node);
+    this.focus.focus(row.subject);
   }
 
   private text(row: ShownFinding): string {

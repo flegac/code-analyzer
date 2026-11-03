@@ -13,7 +13,7 @@ export interface TooltipInput {
   problems?: NodeVerdict;
 }
 
-interface Row {
+export interface Row {
   label: string;
   value: string;
 }
@@ -27,7 +27,7 @@ const escape = (text: string): string => text.replace(/[&<>"]/g, (char) => ESCAP
 
 const isShown = (value: unknown): value is string | number | boolean => typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean';
 const asText = (value: unknown): string => (typeof value === 'number' ? Number(value.toFixed(2)).toLocaleString('en') : String(value));
-const humanise = (key: string): string => key.replace(/[._-]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/^./, (first) => first.toUpperCase());
+export const humanise = (key: string): string => key.replace(/[._-]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/^./, (first) => first.toUpperCase());
 
 /** The last part of an id: `a.b.c::Class/member` is `member`. */
 export function shortName(id: string): string {
@@ -35,7 +35,8 @@ export function shortName(id: string): string {
   return afterFile.split('/').pop()?.split('.').pop() || id;
 }
 
-function rows(input: TooltipInput): { usage: Row[]; place: Row[]; other: Row[] } {
+/** What is known of a node, as labelled rows: how it is used, where it stands, and what else. */
+export function nodeFacts(input: Pick<TooltipInput, 'info' | 'users' | 'used'>): { usage: Row[]; place: Row[]; other: Row[] } {
   const { info } = input;
   const row = (label: string, key: string, format: (value: string | number | boolean) => string = asText): Row[] => {
     const value = info[key];
@@ -65,36 +66,29 @@ function rows(input: TooltipInput): { usage: Row[]; place: Row[]; other: Row[] }
   return { usage, place, other };
 }
 
-const section = (title: string, list: readonly Row[]): string =>
-  list.length === 0
-    ? ''
-    : `<div style="margin-top:6px"><div style="font-size:10px;letter-spacing:.06em;text-transform:uppercase;opacity:.55">${title}</div>` +
-      list.map(({ label, value }) => `<div style="display:flex;justify-content:space-between;gap:14px"><span style="opacity:.75">${escape(label)}</span><span style="text-align:right;word-break:break-all">${escape(value)}</span></div>`).join('') +
-      '</div>';
+const problemLine = (verdict: NodeVerdict | undefined): string => {
+  if (verdict === undefined) return '';
+  const [worst] = verdict.findings;
+  const more = verdict.findings.length > 1 ? ` · +${verdict.findings.length - 1} more` : '';
+  return (
+    `<div style="margin-top:4px;display:flex;align-items:center;gap:6px"><span style="flex:none;width:10px;height:10px;border-radius:50%;background:${problemColor(verdict.weight)}"></span>` +
+    `<strong>${verdict.weight.toFixed(2)}</strong><span style="opacity:.8">${worst ? escape(worst.title) : 'a link of it is at fault'}${more}</span></div>`
+  );
+};
 
-const problemSection = (verdict: NodeVerdict | undefined): string =>
-  verdict === undefined
-    ? ''
-    : `<div style="margin-top:6px"><div style="font-size:10px;letter-spacing:.06em;text-transform:uppercase;opacity:.55">Design problems</div>` +
-      `<div style="display:flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:50%;background:${problemColor(verdict.weight)}"></span><strong>${verdict.weight.toFixed(2)}</strong><span style="opacity:.6">0 correct · 1 problem</span></div>` +
-      verdict.findings.slice(0, 4).map((finding) => `<div style="display:flex;justify-content:space-between;gap:14px"><span style="opacity:.75">${escape(finding.title)}: ${escape(finding.message)}</span><span>${finding.weight.toFixed(2)}</span></div>`).join('') +
-      '</div>';
-
-/** A readable card for a node: its name and kind, then what it is used by, where it stands, and what else is known. */
+/** A short card for a node: its name and kind, where it is, how it is used and its worst problem. The details are in the panel of the selected node. */
 export function nodeTooltipHtml(input: TooltipInput): string {
   const kind = typeof input.info['kind'] === 'string' ? input.info['kind'] : '';
-  const { usage, place, other } = rows(input);
   const path = input.id.slice(0, Math.max(0, input.id.length - shortName(input.id).length)).replace(/[:/.]+$/, '');
+  const usage = input.users > 0 || input.used > 0 ? `<div style="opacity:.75;margin-top:2px">Used by ${input.users} · uses ${input.used}</div>` : '';
   return (
-    `<div style="min-width:200px;max-width:340px;padding:8px 10px;border-radius:6px;border-left:4px solid ${escape(input.accent)};background:rgba(20,22,28,.94);color:#e8ecf4;font:12px/1.45 system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.45)">` +
+    `<div style="min-width:180px;max-width:300px;padding:6px 9px;border-radius:6px;border-left:4px solid ${escape(input.accent)};background:rgba(20,22,28,.94);color:#e8ecf4;font:12px/1.4 system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.45)">` +
     `<div style="display:flex;align-items:baseline;gap:8px"><strong style="font-size:13px;word-break:break-all">${escape(shortName(input.id))}</strong>` +
     (kind ? `<span style="font-size:10px;padding:1px 6px;border-radius:8px;background:${escape(input.accent)};color:#14161c">${escape(kind)}</span>` : '') +
     '</div>' +
     (path ? `<div style="opacity:.55;font-size:11px;word-break:break-all">${escape(path)}</div>` : '') +
-    problemSection(input.problems) +
-    section('Usage', usage) +
-    section('Where', place) +
-    section('Other', other) +
+    usage +
+    problemLine(input.problems) +
     '</div>'
   );
 }

@@ -193,6 +193,10 @@ panels open on the left from the menus, each also on a key (`(`, `é`, `"`, `'`,
    stands for: the colour of each cluster or the gradient of a metric, sizes, links, layers and boundaries. Links are
    directed, from the code that uses to what it uses (a call: caller to callee; a read or a write: operation to data),
    and the particles run that way. Both fold away with their arrow.
+   Hovering a node gives a short card (name, kind, where it is, how it is used, its worst design problem); selecting it
+   opens a **details** panel at the top left with everything known of it, and its design problems: click one to go to the
+   node or to the link it is about. The status bar's problem figures open the **table of the problems**, which lists
+   them heaviest first and goes to the node or link of a row when clicked.
    The **status bar** along the bottom gives the figures at a glance (nodes and links shown, clusters, design problems found,
    frames per second, and *Live* / *Static*: whether the graph follows the code on disk through the server); *View ›
    Statistics…* (or a click on the figures) opens them in full: by kind, the problems, draw calls.

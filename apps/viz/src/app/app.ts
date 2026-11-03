@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, effect, inject, untracked } from '@angular/core';
 
+import { GraphService } from './services/graph.service';
 import { LayoutService } from './services/layout.service';
 import { SceneService } from './services/scene.service';
 import { TabsService } from './services/tabs.service';
@@ -9,6 +10,7 @@ import { ClustersPanel } from './ui/clusters/clusters-panel';
 import { MenuBar } from './ui/shell/menu-bar';
 import { LegendPanel } from './ui/legend/legend-panel';
 import { ConfigPanel } from './ui/config/config-panel';
+import { NodeDetails } from './ui/details/node-details';
 import { ViewSettings } from './ui/view/view-settings';
 import { ProblemsTable } from './ui/problems/problems-table';
 import { StatsDialog } from './ui/stats/stats-dialog';
@@ -29,6 +31,7 @@ import { WorkflowPanel } from './ui/workflow/workflow-panel';
     StatusBar,
     LegendPanel,
     ConfigPanel,
+    NodeDetails,
     ViewSettings,
     ProblemsTable,
     TabBar,
@@ -40,6 +43,7 @@ import { WorkflowPanel } from './ui/workflow/workflow-panel';
 export class App {
   protected readonly layout = inject(LayoutService);
   protected readonly scene = inject(SceneService);
+  protected readonly graphs = inject(GraphService);
   private readonly tabs = inject(TabsService);
 
   constructor() {
