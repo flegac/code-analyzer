@@ -41,6 +41,12 @@ export interface VisualConfig {
     particles: number;
     /** Arrows between clusters: the uses of one by the other, those that carry a substantial share only (those of a picked cluster too). */
     betweenClusters: boolean;
+    /** Share of the exchanges of a cluster an arrow must carry to be drawn (the arrows of a picked cluster always are). */
+    betweenMinShare: number;
+    /** The links between nodes of two different clusters, drawn one by one (and bundled), rather than only summed in arrows. */
+    interCluster: boolean;
+    /** How far the links between nodes are pulled towards the middle of the clusters they go through: 0 straight, 1 through them. */
+    bundling: number;
     width: number;
     /** Thicker links where the code uses the target more often. */
     widthByCount: boolean;
@@ -74,7 +80,10 @@ export const DEFAULT_VISUAL_CONFIG: VisualConfig = {
     opacity: 0.35,
     metrics: 'centrality',
     particles: 2,
-    betweenClusters: true,
+    betweenClusters: false,
+    betweenMinShare: 0.2,
+    interCluster: true,
+    bundling: 0.75,
     width: 2,
     widthByCount: false,
     colorLow: '#00ff00',

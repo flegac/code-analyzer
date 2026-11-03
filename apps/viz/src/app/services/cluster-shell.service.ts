@@ -1,14 +1,15 @@
-import type { SolarCluster } from '../core/projects/solar-system';
 import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 import * as THREE from 'three';
 
 import { type ClusterBounds, clusterBounds, clusterLabel, isAnonymous } from '../core/cluster/cluster-bounds';
 import { ClusterNamer } from '../core/cluster/cluster-namer';
-import { type ClusterLink, clusterLinks, showsDetail, substantialLinks } from '../core/cluster/cluster-links';
+import { SUBSTANTIAL, type ClusterLink, clusterLinks, showsDetail, substantialLinks } from '../core/cluster/cluster-links';
 import type { GraphNode } from '../core/graph/graph-node';
 import { groupColors } from '../core/cluster/group-colors';
 import { endpointId, type GraphLink } from '../core/graph/graph.model';
 import { ClusterLinkMeshes } from '../core/render/cluster-link-meshes';
+import type { SolarCluster } from '../core/projects/solar-system';
+import type { Bundling } from './batched-link.service';
 import { ClusterShells } from '../core/render/cluster-shells';
 import { SubClusterLabels, type SubLabel } from '../core/render/sub-cluster-labels';
 import { shortName } from '../core/cluster/cluster-bounds';
@@ -74,7 +75,9 @@ export class ClusterShellService {
   private membership = new Map<string, string>();
   private membershipSignature = '';
   private pairs: readonly ClusterLink[] = [];
-  private pairsFor: { signature: string; links: unknown; checked: ReadonlySet<string>; selected: string | null } | null = null;
+  private pairsFor: { signature: string; links: unknown; checked: ReadonlySet<string>; selected: string | null; share: number } | null = null;
+  /** The fewest and the most uses of the arrows between clusters now drawn: what their thickness goes from and to. */
+  readonly arrowRange = signal<{ min: number; max: number } | null>(null);
   private listSignature = '';
 
   constructor() {
@@ -219,6 +222,43 @@ export class ClusterShellService {
     return { center, radius: Math.max(radius, 1) };
   }
 
+  private hubs: { solar: readonly SolarCluster[]; byId: ReadonlyMap<string, SolarCluster> } | null = null;
+
+  /**
+   * Where the links are pulled to: from a node, up through the clusters that hold it to the one both ends share, and down
+   * to the other. The middle of those clusters are the bends. None when the clusters are not nested spheres.
+   */
+  bundling(tension: number): Bundling | null {
+    const solar = this.physics.solarClusters();
+    if (tension <= 0 || solar.length === 0) return null;
+    if (this.hubs?.solar !== solar) this.hubs = { solar, byId: new Map(solar.map((cluster) => [cluster.id, cluster])) };
+    const { byId } = this.hubs;
+    const real = (id: string | null | undefined): id is string => id !== null && id !== undefined && !id.startsWith('\u0000') && byId.has(id);
+    const chainOf = (node: GraphNode): string[] => {
+      const chain: string[] = [];
+      for (let id = this.physics.systemOf(node)?.id ?? null; real(id); id = byId.get(id)?.parent ?? null) chain.push(id);
+      return chain;
+    };
+    const middle = (id: string) => byId.get(id)!.center;
+    return {
+      tension,
+      isOwn: (source, target) => {
+        const a = this.physics.systemOf(source)?.id;
+        return a !== undefined && a === this.physics.systemOf(target)?.id;
+      },
+      bendsOf: (source, target) => {
+        const up = chainOf(source);
+        const down = chainOf(target);
+        if (up.length === 0 || down.length === 0) return [];
+        if (up[0] === down[0]) return [middle(up[0])];
+        const shared = up.find((id) => down.includes(id));
+        const climb = shared === undefined ? up : up.slice(0, up.indexOf(shared) + 1);
+        const descend = shared === undefined ? down : down.slice(0, down.indexOf(shared));
+        return [...climb, ...descend.reverse()].map(middle);
+      },
+    };
+  }
+
   /** Brings a cluster of any level into view. */
   fitCluster(id: string): void {
     const cluster = this.byKey.get(id);
@@ -255,7 +295,7 @@ export class ClusterShellService {
    * clusters stands for it.
    */
   hidesLink(link: GraphLink): boolean {
-    if (!this.physics.config().showClusters || link.label !== 'relation') return false;
+    if (!this.physics.config().showClusters || link.label !== 'relation' || this.visual.config().links.interCluster) return false;
     const from = this.membership.get(endpointId(link.source));
     const to = this.membership.get(endpointId(link.target));
     if (from === undefined || to === undefined || from === to) return false;
@@ -456,12 +496,15 @@ export class ClusterShellService {
     const links = this.graphs.links();
     const checked = this.checked();
     const selected = this.selected();
+    const share = this.visual.config().links.betweenMinShare;
     const known = this.pairsFor;
-    if (known && known.signature === this.membershipSignature && known.links === links && known.checked === checked && known.selected === selected) return this.pairs;
+    if (known && known.signature === this.membershipSignature && known.links === links && known.checked === checked && known.selected === selected && known.share === share) return this.pairs;
 
     const usage = links.filter((link) => link.label === 'relation').map((link) => ({ source: endpointId(link.source), target: endpointId(link.target), weight: link.count ?? 1 }));
-    this.pairs = substantialLinks(clusterLinks(usage, this.membership, Infinity), (a, b) => showsDetail(checked, a, b) || a === selected || b === selected);
-    this.pairsFor = { signature: this.membershipSignature, links, checked, selected };
+    this.pairs = substantialLinks(clusterLinks(usage, this.membership, Infinity), (a, b) => showsDetail(checked, a, b) || a === selected || b === selected, { ...SUBSTANTIAL, minShare: share });
+    this.pairsFor = { signature: this.membershipSignature, links, checked, selected, share };
+    const weights = this.pairs.map((pair) => pair.forward + pair.backward);
+    this.arrowRange.set(weights.length === 0 ? null : { min: Math.min(...weights), max: Math.max(...weights) });
     return this.pairs;
   }
 

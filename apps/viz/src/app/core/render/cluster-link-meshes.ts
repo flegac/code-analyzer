@@ -4,6 +4,10 @@ import type { ClusterBounds } from '../cluster/cluster-bounds';
 import type { ClusterLink } from '../cluster/cluster-links';
 import { pairKey } from '../cluster/cluster-links';
 
+import { logPosition } from './label-size';
+
+const MIN_RADIUS = 0.02;
+const MAX_RADIUS = 0.07;
 const IDLE_COLOR = '#8fb0ff';
 const CHECKED_COLOR = '#ff9f43';
 const IDLE_OPACITY = 0.5;
@@ -32,6 +36,8 @@ export class ClusterLinkMeshes {
   update(links: readonly ClusterLink[], bounds: ReadonlyMap<string, ClusterBounds>, checked: ReadonlySet<string>): void {
     const wanted = new Set<string>();
     const unit = medianRadius(bounds);
+    const weights = links.map((link) => link.forward + link.backward);
+    const range = { low: Math.min(...weights), high: Math.max(...weights) };
 
     for (const link of links) {
       const from = bounds.get(link.from);
@@ -40,7 +46,7 @@ export class ClusterLinkMeshes {
       const key = pairKey(link.from, link.to);
       wanted.add(key);
       const item = this.items.get(key) ?? this.create(key);
-      this.place(item, link, from, to, unit, checked.has(link.from) && checked.has(link.to));
+      this.place(item, link, from, to, unit, checked.has(link.from) && checked.has(link.to), range);
     }
 
     for (const [key, item] of this.items) {
@@ -62,14 +68,15 @@ export class ClusterLinkMeshes {
     this.active.dispose();
   }
 
-  private place(item: Item, link: ClusterLink, from: ClusterBounds, to: ClusterBounds, unit: number, highlighted: boolean): void {
+  private place(item: Item, link: ClusterLink, from: ClusterBounds, to: ClusterBounds, unit: number, highlighted: boolean, range: { low: number; high: number }): void {
     const start = new THREE.Vector3(from.center.x, from.center.y, from.center.z);
     const end = new THREE.Vector3(to.center.x, to.center.y, to.center.z);
     const along = new THREE.Vector3().subVectors(end, start);
     const length = along.length();
     const visible = length > 1e-6;
     const direction = visible ? along.clone().divideScalar(length) : UP.clone();
-    const radius = Math.min(0.07, 0.015 + 0.01 * Math.log2(1 + link.forward + link.backward)) * unit;
+    // thick as the uses are many, between the weakest arrow drawn and the strongest: the thickness tells the size
+    const radius = (MIN_RADIUS + (MAX_RADIUS - MIN_RADIUS) * logPosition(link.forward + link.backward, range.low, range.high)) * unit;
     const material = highlighted ? this.active : this.idle;
     const turned = new THREE.Quaternion().setFromUnitVectors(UP, direction);
 

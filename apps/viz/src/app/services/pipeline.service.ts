@@ -5,7 +5,7 @@ import type { Project } from '../core/graph/project';
 import type { Block, BlockStage, Params, PipelineResult } from '../core/pipeline/block';
 import { keptKinds, withKinds } from '../core/pipeline/filter-presets';
 import { DEFAULT_LIBRARIES, type LibraryOptions, withLibraries } from '../core/pipeline/libraries';
-import { moveWithin, runPipeline } from '../core/pipeline/pipeline';
+import { moveWithin, runPipeline, withoutClosedStructure } from '../core/pipeline/pipeline';
 import type { DetailPreset } from '../core/pipeline/detail';
 import { createBlock, seedBlocks, stageOfBlock, viewBlocks } from '../core/pipeline/registry';
 import { ProjectService } from './project.service';
@@ -44,7 +44,7 @@ export class PipelineService {
     const { after } = this.stages();
     if (after.length === 0) return full;
     const rest = runPipeline(full.graph, after);
-    return { graph: rest.graph, steps: [...full.steps, ...rest.steps] };
+    return { graph: withoutClosedStructure(rest.graph, this.blocks()), steps: [...full.steps, ...rest.steps] };
   });
 
   /** The project as seen after the pipeline: what is displayed. */

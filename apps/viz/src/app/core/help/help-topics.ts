@@ -7,9 +7,10 @@ export interface HelpTopic {
 const topic = (title: string, ...paragraphs: string[]): HelpTopic => ({ title, paragraphs });
 
 export const HELP = {
-  legend: topic(
-    'Legend',
-    'What the colours, shapes and sizes of the view stand for. Three lists set the view: Placement (where things stand), Filter (what is shown) and Style (how it looks).',
+  legend: topic('Legend', 'What the colours, shapes, sizes and links of the view stand for, as the view is now. What to show is chosen in the configuration.'),
+  config: topic(
+    'Configuration',
+    'What to study and what to show. Three lists set the view: Placement (where things stand), Filter (what is shown) and Style (how it looks). Under them, the kinds of node and of link to show, and the few settings that shape the whole view.',
   ),
   placement: topic(
     'Placement',
@@ -27,6 +28,11 @@ export const HELP = {
     'Hierarchy: the architecture as it is written: packages, files, classes, and the imports between them.',
     'Usage: who calls, reads, writes or imports whom; code nobody uses stands out.',
   ),
+  bundling: topic(
+    'Link curves',
+    'The links between nodes are drawn as curves pulled towards the middle of the clusters they go through: from the cluster of the user, up to the cluster both share, and down to the used one. Links that go through the same clusters run side by side, so a crowd of links reads as a few bundles.',
+    'At 0 the links are straight; at 1 they go through the middle of the clusters. A link inside one cluster is pulled less.',
+  ),
   spacing: topic('Spacing', 'The room kept between clusters. More space reads better but spreads the graph wider.'),
   maxNodes: topic(
     'Max nodes',
@@ -39,10 +45,19 @@ export const HELP = {
     'Click a coloured bubble to follow its cluster. The layers a cluster is made of (data inside, operations around it) are no longer drawn: the legend tells which kinds sit on which layer.',
   ),
   particles: topic('Particles', 'Moving dots along the links. A link goes from the code that uses to what it uses: a call from caller to callee, a read or a write from the operation to the data.'),
+  interCluster: topic(
+    'Links between clusters',
+    'The links from a node of one cluster to a node of another, drawn one by one. They are curved through the middle of the clusters (see Link curves), so those that go the same way run together and read as a bundle, and each one keeps its colour: the kind of link.',
+    'Untick it to see only the links inside the clusters, and the summary arrows if they are ticked.',
+  ),
+  arrowThreshold: topic(
+    'Arrow threshold',
+    'The share of the exchanges of a cluster (what goes out of it and into it, towards other clusters) that an arrow must carry to be drawn, with at least 5 uses. Higher: only the strongest arrows. The arrows of a picked cluster are always drawn.',
+  ),
   betweenClusters: topic(
     'Arrows between clusters',
     'What they are: a summary of the links between two clusters. Every call, read or write from a node of cluster A to a node of cluster B is counted, and the total becomes one arrow from the centre of A to the centre of B.',
-    'How to read them: the arrowhead is at the end that is used (A → B: A uses B); an arrow with two heads means each cluster uses the other. The thickness grows with the number of uses added up. Light blue is the usual colour, orange when both clusters are ticked in the list.',
+    'How to read them: the arrowhead is at the end that is used (A → B: A uses B); an arrow with two heads means each cluster uses the other. The thickness grows with the number of uses added up, between the weakest arrow drawn (thin) and the strongest (thick); the legend gives both numbers. Light blue is the usual colour, orange when both clusters are ticked in the list.',
     'What is left out: an arrow is drawn only when it carries a substantial part of the traffic, that is at least 5 uses and a fifth of everything that goes out of or into one of its two clusters. A few stray links would only saturate the view. The arrows of the picked cluster are always drawn. They are not the links of the graph itself: untick them to see only the links between nodes.',
   ),
   contains: topic('Contains', 'The tree of the code: a folder holds files, a file holds classes, a class holds methods and fields.'),

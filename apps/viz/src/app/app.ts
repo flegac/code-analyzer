@@ -5,11 +5,10 @@ import { SceneService } from './services/scene.service';
 import { TabsService } from './services/tabs.service';
 import { ParseDialog } from './ui/catalog/parse-dialog';
 import { GraphCanvas } from './ui/canvas/graph-canvas';
-import { RendererDebug } from './ui/debug/renderer-debug';
 import { ClustersPanel } from './ui/clusters/clusters-panel';
 import { MenuBar } from './ui/shell/menu-bar';
 import { LegendPanel } from './ui/legend/legend-panel';
-import { PlacementBar } from './ui/placement/placement-bar';
+import { ConfigPanel } from './ui/config/config-panel';
 import { ProblemsTable } from './ui/problems/problems-table';
 import { StatsPanel } from './ui/stats/stats-panel';
 import { TabBar } from './ui/tabs/tab-bar';
@@ -24,10 +23,9 @@ import { WorkflowPanel } from './ui/workflow/workflow-panel';
     GraphCanvas,
     MenuBar,
     ClustersPanel,
-    RendererDebug,
     StatsPanel,
     LegendPanel,
-    PlacementBar,
+    ConfigPanel,
     ProblemsTable,
     TabBar,
     TableDock,

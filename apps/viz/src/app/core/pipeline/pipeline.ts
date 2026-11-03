@@ -35,8 +35,9 @@ export function runPipeline(source: CodeGraph, blocks: readonly Block[]): Pipeli
 /**
  * Folders and files closed by the level of detail stand in for what they hold. When the view shows no folder, file or
  * type (a reading of data and operations), such a stand-in has no place in it: it would be a structure node among data.
+ * `blocks` are all those of the pipeline, also when it is run in stages: the kinds of node are chosen before the level of detail.
  */
-function withoutClosedStructure(graph: CodeGraph, blocks: readonly Block[]): CodeGraph {
+export function withoutClosedStructure(graph: CodeGraph, blocks: readonly Block[]): CodeGraph {
   const kinds = blocks.find((block) => block.type === 'node-kinds' && block.enabled)?.params['kinds'];
   if (!Array.isArray(kinds) || kinds.includes('package') || kinds.includes('module')) return graph;
   return keepNodes(graph, (node) => !(node.kind === 'package' && node.attrs?.['collapsed'] === true));

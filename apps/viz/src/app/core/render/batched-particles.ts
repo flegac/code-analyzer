@@ -49,7 +49,7 @@ export class BatchedParticles {
     const { positions, ends, perLink } = this;
     if (perLink === 0) return;
     const turn = (now % FULL_TURN_MS) / FULL_TURN_MS;
-    ends.forEach(({ source, target, sourceRadius = 0, targetRadius = 0 }, index) => {
+    ends.forEach(({ source, target, sourceRadius = 0, targetRadius = 0, curve }, index) => {
       const sx = finite(source.x);
       const sy = finite(source.y);
       const sz = finite(source.z);
@@ -63,9 +63,18 @@ export class BatchedParticles {
       for (let dot = 0; dot < perLink; dot++) {
         const progress = from + span * ((turn + phase + dot / perLink) % 1);
         const at = (index * perLink + dot) * 3;
-        positions[at] = sx + dx * progress;
-        positions[at + 1] = sy + dy * progress;
-        positions[at + 2] = sz + dz * progress;
+        if (curve && curve.length > 6) {
+          // along the curve the link is drawn as
+          const pieces = curve.length / 3 - 1;
+          const place = Math.min(pieces - 1e-9, progress * pieces);
+          const piece = Math.floor(place);
+          const share = place - piece;
+          for (let axis = 0; axis < 3; axis++) positions[at + axis] = curve[piece * 3 + axis] + (curve[(piece + 1) * 3 + axis] - curve[piece * 3 + axis]) * share;
+        } else {
+          positions[at] = sx + dx * progress;
+          positions[at + 1] = sy + dy * progress;
+          positions[at + 2] = sz + dz * progress;
+        }
       }
     });
     const attribute = this.object.geometry.getAttribute('position');

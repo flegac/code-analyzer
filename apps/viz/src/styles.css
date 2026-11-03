@@ -182,145 +182,18 @@ button.primary {
 }
 
 .stats {
-  top: 1em;
-  right: 1em;
-  width: 4cm;
+  bottom: 1em;
+  left: 1em;
+}
+
+.config {
+  top: 0.5em;
+  right: 0.5em;
 }
 
 .legend {
   bottom: 1em;
   right: 1em;
-}
-
-.placement {
-  bottom: 1em;
-  left: 1em;
-}
-
-.debug {
-  top: 3cm;
-  right: 1em;
-  width: 4cm;
-}
-
-
-.error {
-  top: 1em;
-  left: 50%;
-  transform: translateX(-50%);
-  background: rgba(160, 40, 40, 0.9);
-}
-
-.row,
-.field {
-  display: flex;
-  align-items: center;
-  gap: 0.6em;
-}
-
-.row {
-  flex-wrap: wrap;
-  margin: 4px 0;
-}
-
-.field-label {
-  flex: 0 0 90px;
-}
-
-.field input[type='range'] {
-  flex: 1;
-  min-width: 0;
-}
-
-.field select {
-  flex: 1;
-}
-
-.tree-children {
-  margin-left: 1em;
-}
-
-summary {
-  cursor: pointer;
-}
-
-.tag {
-  display: inline-block;
-  margin: 0 0.25em 0.25em 0;
-  padding: 0 0.5em;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.tag.incoming {
-  color: #7fb0ff;
-}
-
-.tag.outgoing {
-  color: #6fd39a;
-}
-
-.nav-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25em;
-}
-
-.nav-columns {
-  display: flex;
-  gap: 1em;
-}
-
-.nav-columns > div {
-  flex: 1;
-  min-width: 0;
-}
-
-.muted {
-  color: var(--muted);
-  margin: 0;
-}
-
-table {
-  border-collapse: collapse;
-  width: 100%;
-}
-
-th,
-td {
-  padding: 2px 8px;
-  text-align: left;
-  border-bottom: 1px solid var(--border);
-}
-
-th {
-  position: sticky;
-  top: 0;
-  background: #20232a;
-  cursor: pointer;
-}
-
-dialog.export-dialog {
-  width: 70vw;
-  height: 70vh;
-  padding: 8px;
-  color: var(--text);
-  background: var(--bg);
-  border: 1px solid var(--border);
-}
-
-dialog.export-dialog[open] {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-dialog.export-dialog textarea {
-  flex: 1;
-  font-family: monospace;
-  color: inherit;
-  background: #0f1115;
 }
 
 .workspace {
@@ -332,7 +205,7 @@ dialog.export-dialog textarea {
 .topbar {
   display: flex;
   flex: 0 0 auto;
-  align-items: stretch;
+  flex-direction: column;
   background: #1d2026;
   border-bottom: 1px solid var(--border);
   z-index: 30;
@@ -341,19 +214,18 @@ dialog.export-dialog textarea {
 .menubar-host {
   display: block;
   flex: 0 0 auto;
-  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
 }
 
 .tab-strip {
   display: block;
-  flex: 1;
-  min-width: 0;
+  flex: 0 0 auto;
 }
 
 .menubar {
   display: flex;
   align-items: stretch;
-  height: 32px;
+  height: 28px;
 }
 
 .menu {

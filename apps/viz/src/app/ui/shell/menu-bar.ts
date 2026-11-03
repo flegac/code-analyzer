@@ -144,7 +144,6 @@ export class MenuBar {
         SEPARATOR,
         { label: 'Clusters list', checked: this.layout.clustersVisible(), keepOpen: true, run: () => this.layout.toggleClusters() },
         { label: 'Statistics', checked: this.layout.statsVisible(), keepOpen: true, run: () => this.layout.toggleStats() },
-        { label: 'Renderer', checked: this.layout.debugVisible(), keepOpen: true, run: () => this.layout.toggleDebug() },
         SEPARATOR,
         { label: 'Fit to the screen', hint: 'Space', run: () => this.camera.zoomToFit() },
         { label: 'Reset the render', run: () => this.scene.resetRender() },

@@ -4,7 +4,7 @@ import { type CodeEdge, type CodeGraph, type CodeNode, type EdgeKind, type NodeK
 import { type Block, type Params } from './block';
 import { regroup, tokens } from './blocks/dop';
 import { createBlock, seedBlocks, stageOfBlock, viewBlocks } from './registry';
-import { moveWithin, runPipeline } from './pipeline';
+import { moveWithin, runPipeline, withoutClosedStructure } from './pipeline';
 
 const node = (id: string, kind: NodeKind, parent: string | null = null, extra: Partial<CodeNode> = {}): CodeNode => ({
   id,
@@ -240,5 +240,22 @@ describe('stages', () => {
     expect(moveWithin([a, b, c, d], a.id, 1, relations)).toEqual([c, b, a, d]);
     expect(moveWithin([a, b, c, d], a.id, -1, relations)).toEqual([a, b, c, d]);
     expect(moveWithin([a, b, c, d], b.id, 1, (block) => !relations(block))).toEqual([a, d, c, b]);
+  });
+});
+
+describe('closed structure when the pipeline runs in stages', () => {
+  it('drops the stand-ins of closed folders from a view of data and operations', () => {
+    const nodes = ['a', 'b', 'c', 'd'].flatMap((folder) => [node(`${folder}`, 'package'), node(`${folder}.f`, 'function', folder), node(`${folder}.g`, 'method', folder)]);
+    const graph: CodeGraph = { schema: SCHEMA, meta: { name: 'x' }, nodes, edges: [edge('a.f', 'b.g', 'calls')] };
+    const blocks: Block[] = [
+      { id: 'k', type: 'node-kinds', enabled: true, params: { kinds: ['function', 'method'] } },
+      { id: 'd', type: 'auto-detail', enabled: true, params: { budget: 4 } },
+    ];
+    // as the service runs it: the kinds in a first stage, the level of detail in the second
+    const first = runPipeline(graph, blocks.slice(0, 1));
+    const second = runPipeline(first.graph, blocks.slice(1));
+    expect(second.graph.nodes.some((candidate) => candidate.kind === 'package')).toBe(true);
+    const shown = withoutClosedStructure(second.graph, blocks);
+    expect(shown.nodes.some((candidate) => candidate.kind === 'package')).toBe(false);
   });
 });
