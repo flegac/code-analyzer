@@ -20,17 +20,9 @@ interface Change {
   delta: GraphDelta;
 }
 
-export interface TextEdit {
-  start: number;
-  end: number;
-  text: string;
-}
-
 type ServerMessage =
   | { type: 'snapshot'; project: string; revision: number; graph: unknown }
   | { type: 'delta'; project: string; change: Change }
-  | { type: 'file'; project: string; path: string; text: string; revision: number }
-  | { type: 'edited'; project: string; path: string; revision: number }
   | { type: 'error'; project?: string; message: string };
 
 const PUBLISH_DELAY_MS = 120;
@@ -63,7 +55,6 @@ export class LiveService {
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private publishTimer: ReturnType<typeof setTimeout> | undefined;
   private attempts = 0;
-  private pending = new Map<string, (message: ServerMessage) => void>();
 
   /** Follows a project of the catalogue; the previous one is dropped. */
   follow(project: string): void {
@@ -81,36 +72,6 @@ export class LiveService {
     this.socket = null;
     clearTimeout(this.retryTimer);
     this.status.set('offline');
-  }
-
-  /** The text of a file of the followed project, as the server has it. */
-  openFile(path: string): Promise<string> {
-    return this.request({ type: 'open', path }, 'file').then((message) => (message.type === 'file' ? message.text : ''));
-  }
-
-  /** Applies edits (UTF-8 byte offsets) to a file of the followed project; resolves with the new revision. */
-  edit(path: string, changes: readonly TextEdit[]): Promise<number> {
-    return this.request({ type: 'edit', path, changes }, 'edited').then((message) => (message.type === 'edited' ? message.revision : 0));
-  }
-
-  /** Replaces the whole text of a file of the followed project. */
-  replace(path: string, text: string): Promise<number> {
-    return this.request({ type: 'replace', path, text }, 'edited').then((message) => (message.type === 'edited' ? message.revision : 0));
-  }
-
-  private request(body: Record<string, unknown>, expected: ServerMessage['type']): Promise<ServerMessage> {
-    return new Promise((resolve, reject) => {
-      if (!this.followed || this.socket?.readyState !== WebSocket.OPEN) {
-        reject(new Error('Not connected to the server'));
-        return;
-      }
-      const key = `${expected}:${body['path'] as string}`;
-      this.pending.set(key, resolve);
-      this.send({ ...body, project: this.followed });
-      setTimeout(() => {
-        if (this.pending.delete(key)) reject(new Error('The server did not answer'));
-      }, 10_000);
-    });
   }
 
   private connect(): void {
@@ -159,11 +120,6 @@ export class LiveService {
   private onMessage(message: ServerMessage): void {
     if (message.type === 'error') {
       console.warn(`live: ${message.message}`);
-      return;
-    }
-    if (message.type === 'file' || message.type === 'edited') {
-      this.pending.get(`${message.type}:${message.path}`)?.(message);
-      this.pending.delete(`${message.type}:${message.path}`);
       return;
     }
     if (message.project !== this.followed) return;

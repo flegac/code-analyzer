@@ -53,6 +53,9 @@ const LANGUAGES: Record<EditorLanguage, () => Extension> = {
   yaml: () => yaml(),
 };
 
+/** The highlighting of a language. */
+export const languageExtension = (language: EditorLanguage): Extension => LANGUAGES[language]();
+
 /** A code editor (CodeMirror 6) for one piece of code: highlighting, undo, problems underlined. */
 export class CodeEditor {
   private readonly view: EditorView;

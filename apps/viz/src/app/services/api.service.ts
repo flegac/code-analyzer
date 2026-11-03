@@ -59,20 +59,6 @@ export interface NodeSource {
   text: string;
 }
 
-/** A syntax problem found by the server: one-based line of the file, column in UTF-8 bytes. */
-export interface SyntaxProblem {
-  line: number;
-  column: number;
-  message: string;
-  snippet: string;
-}
-
-export interface NodeReplacement {
-  change: { revision: number; files: string[] };
-  /** The node as it reads now, `null` when it no longer exists under the same id. */
-  node: NodeSource | null;
-}
-
 /** A catalogue of yaml files kept by the server (layouts, styles). */
 export class YamlApi<T> {
   constructor(
@@ -158,15 +144,10 @@ export class ApiService {
     return firstValueFrom(this.http.get<NodeSource>(`api/live/${encodeURIComponent(project)}/node`, { params: { id } }));
   }
 
-  /** Syntax problems the node's file would have if `text` replaced the node. Nothing is written. */
-  checkNode(project: string, source: NodeSource, text: string): Promise<SyntaxProblem[]> {
-    const changes = [{ start: source.start, end: source.end, text }];
-    return firstValueFrom(this.http.post<SyntaxProblem[]>(`api/live/${encodeURIComponent(project)}/check`, { path: source.path, changes }));
-  }
-
-  /** Writes `text` in place of the node; refused (409) if the node no longer reads `original`. */
-  replaceNode(project: string, id: string, original: string, text: string): Promise<NodeReplacement> {
-    return firstValueFrom(this.http.put<NodeReplacement>(`api/live/${encodeURIComponent(project)}/node`, { original, text }, { params: { id } }));
+  /** The text of a file of the project, as the server has it. */
+  fileText(project: string, path: string): Promise<string> {
+    const encoded = path.split('/').map(encodeURIComponent).join('/');
+    return firstValueFrom(this.http.get(`api/live/${encodeURIComponent(project)}/source/${encoded}`, { responseType: 'text' }));
   }
 
   startParse(request: ParseRequest): Promise<{ id: string; name: string }> {

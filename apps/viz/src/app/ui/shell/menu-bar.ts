@@ -14,6 +14,8 @@ interface MenuItem {
   checked?: boolean;
   disabled?: boolean;
   separator?: boolean;
+  /** A toggle: the menu stays open so that several can be switched in a row. */
+  keepOpen?: boolean;
   run?: () => void;
 }
 
@@ -73,9 +75,6 @@ export class MenuBar {
   protected readonly menus = computed<Menu[]>(() => [
     this.fileMenu(),
     this.viewMenu(),
-    this.choiceMenu('Placement', this.layouts, 'layouts', 'Manage the placements…'),
-    this.choiceMenu('Filter', this.filters, 'filter', 'Manage the filters…'),
-    this.choiceMenu('Style', this.profiles, 'style', 'Manage the styles…'),
   ]);
 
   constructor() {
@@ -94,7 +93,7 @@ export class MenuBar {
   }
 
   protected run(item: MenuItem): void {
-    this.open.set(null);
+    if (!item.keepOpen) this.open.set(null);
     item.run?.();
   }
 
@@ -128,11 +127,11 @@ export class MenuBar {
   }
 
   private viewMenu(): Menu {
-    // Placement, Filter and Style have their own menus: only the other panels are here
-    const panels = ACTIVITIES.filter((activity) => activity.id === 'catalog' || activity.id === 'editor').map((activity): MenuItem => ({
+    const panels = ACTIVITIES.map((activity): MenuItem => ({
       label: activity.label,
       hint: activity.key,
       checked: this.layout.sidePanel() === activity.id,
+      keepOpen: true,
       run: () => this.layout.toggleSidePanel(activity.id),
     }));
     return {
@@ -140,29 +139,16 @@ export class MenuBar {
       items: [
         ...panels,
         SEPARATOR,
-        { label: 'Table of the problems', checked: this.layout.problemsTableVisible(), run: () => this.layout.toggleProblemsTable() },
-        { label: 'Table of the nodes', hint: '&', checked: this.layout.tableVisible(), run: () => this.layout.toggleTable() },
+        { label: 'Table of the problems', checked: this.layout.problemsTableVisible(), keepOpen: true, run: () => this.layout.toggleProblemsTable() },
+        { label: 'Table of the nodes', hint: '&', checked: this.layout.tableVisible(), keepOpen: true, run: () => this.layout.toggleTable() },
         SEPARATOR,
-        { label: 'Clusters list', checked: this.layout.clustersVisible(), run: () => this.layout.toggleClusters() },
-        { label: 'Statistics', checked: this.layout.statsVisible(), run: () => this.layout.toggleStats() },
-        { label: 'Renderer', checked: this.layout.debugVisible(), run: () => this.layout.toggleDebug() },
+        { label: 'Clusters list', checked: this.layout.clustersVisible(), keepOpen: true, run: () => this.layout.toggleClusters() },
+        { label: 'Statistics', checked: this.layout.statsVisible(), keepOpen: true, run: () => this.layout.toggleStats() },
+        { label: 'Renderer', checked: this.layout.debugVisible(), keepOpen: true, run: () => this.layout.toggleDebug() },
         SEPARATOR,
         { label: 'Fit to the screen', hint: 'Space', run: () => this.camera.zoomToFit() },
         { label: 'Reset the render', run: () => this.scene.resetRender() },
       ],
-    };
-  }
-
-  /** The entries of a catalogue to switch between in one click, then the way to its panel. */
-  private choiceMenu(label: string, catalog: LayoutCatalogService | FilterCatalogService | StyleProfileService, panel: 'layouts' | 'filter' | 'style', manage: string): Menu {
-    const entries = catalog.entries().map((entry): MenuItem => ({
-      label: entry.name,
-      checked: catalog.applied() === entry.id,
-      run: () => void catalog.load(entry.id),
-    }));
-    return {
-      label,
-      items: [...entries, ...(entries.length > 0 ? [SEPARATOR] : []), { label: manage, run: () => this.layout.openPanel(panel) }],
     };
   }
 }

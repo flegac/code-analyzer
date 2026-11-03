@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Point } from '../cluster/cluster-bounds';
 import { separateLabels } from './label-separation';
 import { legible } from './contrast';
+import { SUB_NAME_SHARE, logPosition, shareAt } from './label-size';
 import { pillTexture } from './pill-label';
 
 /** Tier 1 is the cluster looked at (named by the shells); each tier has its own fixed name size. */
@@ -27,11 +28,12 @@ export interface LabelView {
 }
 
 /** A cluster smaller than this on the screen (its radius, in pixels) is not named yet: zoom in and its name appears. */
-const MIN_RADIUS_PX = 46;
+const MIN_RADIUS_PX = 22;
+/** Radii on the screen, in pixels, that get the smallest and the biggest name. */
+const SMALL_PX = 22;
+const BIG_PX = 240;
 /** More names than this would only hide one another; the biggest on the screen keep theirs. */
 const MAX_LABELS = 70;
-/** Height of a name on the screen, as a share of the screen, for each tier. */
-export const TIER_SHARE = { 1: 0.042, 2: 0.03, 3: 0.02 } as const;
 const FONT_PX = 56;
 const RENDER_ORDER = 1050;
 const MAX_SHIFT_HEIGHTS = 3;
@@ -72,7 +74,7 @@ export class SubClusterLabels {
       const radiusPx = (label.radius * height) / (distance * viewHeight);
       const onScreen = ndc.z <= 1 && Math.abs(ndc.x) <= 1.1 && Math.abs(ndc.y) <= 1.1;
       if (!onScreen || (label.tier === 3 && radiusPx < MIN_RADIUS_PX)) continue;
-      const share = TIER_SHARE[label.tier];
+      const share = shareAt(logPosition(radiusPx, SMALL_PX, BIG_PX), SUB_NAME_SHARE);
       candidates.push({ label, sprite: this.spriteOf(label, checked.has(label.id)), share, radiusPx, depth: ndc.z, x: (ndc.x * 0.5 + 0.5) * width, y: (-ndc.y * 0.5 + 0.5) * height });
     }
     candidates.sort((a, b) => a.label.tier - b.label.tier || b.radiusPx - a.radiusPx);
@@ -91,7 +93,7 @@ export class SubClusterLabels {
         weight: candidate.radiusPx * (4 - candidate.label.tier),
       };
     });
-    const placed = focused ? new Map(boxes.map((box) => [box.id, box])) : separateLabels(boxes, { maxShift: MAX_SHIFT_HEIGHTS * TIER_SHARE[2] * height });
+    const placed = focused ? new Map(boxes.map((box) => [box.id, box])) : separateLabels(boxes, { maxShift: MAX_SHIFT_HEIGHTS * SUB_NAME_SHARE.max * height });
     for (const candidate of shown) {
       const at = placed.get(candidate.label.id);
       if (!at) continue;

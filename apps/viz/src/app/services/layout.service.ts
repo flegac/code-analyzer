@@ -3,7 +3,7 @@ import { Injectable, signal } from '@angular/core';
 import type { IconName } from '../ui/shell/icon';
 
 /** The panels of the side bar; each one opens on the left. */
-export type SidePanel = 'catalog' | 'layouts' | 'filter' | 'style' | 'editor';
+export type SidePanel = 'catalog' | 'layouts' | 'filter' | 'style' | 'code';
 
 export interface Activity {
   id: SidePanel;
@@ -20,7 +20,7 @@ export const ACTIVITIES: readonly Activity[] = [
   { id: 'layouts', label: 'Placement', icon: 'layout', key: 'é', hint: 'Where the nodes and the clusters stand in 3D' },
   { id: 'filter', label: 'Filter', icon: 'filter', key: '"', hint: 'What is shown: nodes, links, labels' },
   { id: 'style', label: 'Style', icon: 'eye', key: "'", hint: 'The look: colours, shapes, sizes, labels, links' },
-  { id: 'editor', label: 'Editor', icon: 'code', key: '-', hint: 'Read and edit the code of the selected node' },
+  { id: 'code', label: 'Code', icon: 'code', key: '-', hint: 'Read the code of the selected node, in its file' },
 ];
 
 @Injectable({ providedIn: 'root' })

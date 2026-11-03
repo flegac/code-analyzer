@@ -40,7 +40,7 @@ The view has three independent axes: the **placement** (where the nodes and clus
 axis has its own catalogue of yaml templates, with the same three readings of the code (*Data oriented*, *Hierarchy*,
 *Usage*) so that they can be mixed: a project starts with *Data oriented* on the three. The legend holds the three
 lists at its top.
-The **menu bar** along the top (File, View, and a menu for each of the three axes) shares its row with the tabs of the open
+The **menu bar** along the top (File, and View, which opens the panels and the overlays: the toggles keep the menu open) shares its row with the tabs of the open
 graphs and a small *Live* / *Static* indicator (the graph follows the code on disk through the server, or not). The
 panels open on the left from the menus, each also on a key (`(`, `é`, `"`, `'`, `-`), the table of the nodes on `&`:
 
@@ -181,11 +181,9 @@ panels open on the left from the menus, each also on a key (`(`, `é`, `"`, `'`,
      (containers and well-connected nodes first, the selected node always) while each crowded area gets one label
      naming it. "Hide overlaps", "Area labels" and the spacing can be changed; zooming in brings the hidden labels back.
    - *Links*: colour of the hierarchy and of the usage, width (optionally by number of uses), opacity, particles, metrics.
-5. **Editor** (`-`): click a node of the graph (a file, a class, a function...) to read its code in a text editor
-   (CodeMirror: highlighting, line numbers of the file, undo). **Check** has the server's parser look for syntax
-   problems, which are underlined; **Apply** (or `Ctrl+Enter`) writes the code in place of the node in the file, after
-   asking to apply again if problems remain. The write is refused when the code changed meanwhile (edited elsewhere
-   or on disk): the panel then offers to reload it. The graph updates by itself once the file is written.
+5. **Code** (`-`): click a node of the graph (a file, a class, a function...) to read its code in its whole file, with the
+   lines of the node put forward and scrolled into view (CodeMirror: highlighting, line numbers of the file). It is read
+   only: the code is never written back. The text comes from the server, and follows the file on disk.
 6. **Legend** (bottom right of the graph): the **Show** list, which is the filter: a menu of the three readings (data oriented, hierarchy, usage) and a checkbox for each kind of node and of link (and for the links of the hierarchy), which edit the *node kinds* and *edge kinds* blocks of the relations; then what the colours, sizes and links of the view stand for (the colour of each cluster, the gradient of a metric, the thickness of links, what each sphere holds), with a menu to switch the style. Links are directed, from the code that uses to what it uses (a call: caller to callee; a read or a write: operation to data), and drawn with an arrowhead at the used end (a checkbox hides them). It folds away with its arrow.
 7. **Table** (`&`, the table icon): the nodes as raw data, docked under the graph (drag its top edge to resize it),
    for what a drawing does not tell. One row per node the pipeline keeps, one column per attribute (kind, file,
