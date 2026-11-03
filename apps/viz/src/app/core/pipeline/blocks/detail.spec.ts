@@ -126,4 +126,15 @@ describe('within-clusters', () => {
   it('keeps everything without a list', () => {
     expect(run([]).nodes).toHaveLength(project().nodes.length);
   });
+
+  it('gives a closed folder the cluster most of its content belongs to', () => {
+    const graph = project();
+    const withClusters = { ...graph, nodes: graph.nodes.map((n) => (n.kind === 'function' ? { ...n, attrs: { cluster: n.id.startsWith('app') ? 'c1' : 'c2' } } : n)) };
+
+    const result = runPipeline(withClusters, [createBlock('auto-detail', { budget: 4 })]);
+
+    const closed = result.graph.nodes.filter((n) => n.attrs?.['collapsed']);
+    expect(closed.length).toBeGreaterThan(0);
+    for (const n of closed) expect(n.attrs?.['cluster'], n.id).toBe(n.id.startsWith('app') ? 'c1' : 'c2');
+  });
 });

@@ -29,24 +29,33 @@ const NEUTRAL = '#8a94a6';
     </header>
     @if (!folded()) {
       <div class="pickers">
-        <select title="Placement: where the nodes and clusters stand" (change)="chooseLayout($any($event.target).value)">
-          <option value="" [selected]="layouts.applied() === null" disabled>Placement</option>
+        <label class="picker">
+          <span>Placement</span>
+          <select title="Where the nodes and clusters stand" (change)="chooseLayout($any($event.target).value)">
+          <option value="" [selected]="layouts.applied() === null" disabled>—</option>
           @for (entry of layouts.entries(); track entry.id) {
             <option [value]="entry.id" [selected]="entry.id === layouts.applied()">{{ entry.name }}</option>
           }
-        </select>
-        <select title="Filter: what to show of the code" (change)="chooseFilter($any($event.target).value)">
-          <option value="" [selected]="filters.applied() === null" disabled>Filter</option>
+          </select>
+        </label>
+        <label class="picker">
+          <span>Filter</span>
+          <select title="What to show of the code" (change)="chooseFilter($any($event.target).value)">
+          <option value="" [selected]="filters.applied() === null" disabled>—</option>
           @for (entry of filters.entries(); track entry.id) {
             <option [value]="entry.id" [selected]="entry.id === filters.applied()">{{ entry.name }}</option>
           }
-        </select>
-        <select title="Style: colours, shapes and sizes" (change)="choose($any($event.target).value)">
-          <option value="" [selected]="styles.applied() === null" disabled>Style</option>
+          </select>
+        </label>
+        <label class="picker">
+          <span>Style</span>
+          <select title="Colours, shapes and sizes" (change)="choose($any($event.target).value)">
+          <option value="" [selected]="styles.applied() === null" disabled>—</option>
           @for (entry of styles.entries(); track entry.id) {
             <option [value]="entry.id" [selected]="entry.id === styles.applied()">{{ entry.name }}</option>
           }
-        </select>
+          </select>
+        </label>
       </div>
       <section>
         <h4>Show</h4>
@@ -78,6 +87,7 @@ const NEUTRAL = '#8a94a6';
           <span>Contains (folder, file, class)</span>
         </label>
       </section>
+      <div class="look">
       @for (section of sections(); track section.title) {
         <section>
           @if (section.swatches.length > 0 || section.gradient || section.notes.length > 0) {
@@ -105,6 +115,7 @@ const NEUTRAL = '#8a94a6';
         }
         <div class="note">Name of a cluster: at the centre of its sphere</div>
       </section>
+      </div>
     }
   `,
   styles: [
@@ -123,6 +134,21 @@ const NEUTRAL = '#8a94a6';
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 0.3rem;
         margin-top: 0.35rem;
+      }
+      .picker {
+        display: flex;
+        flex-direction: column;
+        gap: 0.1rem;
+        min-width: 0;
+      }
+      .picker span {
+        font-size: 0.68rem;
+        opacity: 0.65;
+      }
+      .look {
+        height: 15rem;
+        overflow-y: auto;
+        scrollbar-width: thin;
       }
       .pickers select {
         min-width: 0;

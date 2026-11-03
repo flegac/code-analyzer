@@ -4,6 +4,20 @@ import { DEFAULT_DETAIL, DETAIL_PRESETS } from '../detail';
 import { ancestorIds, detailCut } from '../detail-cut';
 import { keepEdges, keepNodes, mergeNodes } from '../graph-ops';
 
+/** The cluster most of what each closed node stands for belongs to: a folder stays with its content, not in no cluster. */
+function dominantClusters(nodes: readonly CodeNode[], coverOf: ReadonlyMap<string, string>): Map<string, string> {
+  const votes = new Map<string, Map<string, number>>();
+  for (const node of nodes) {
+    const cluster = node.attrs?.['cluster'];
+    const cover = coverOf.get(node.id) ?? node.id;
+    if (typeof cluster !== 'string' || cluster === 'isolated') continue;
+    const counts = votes.get(cover) ?? new Map<string, number>();
+    counts.set(cluster, (counts.get(cluster) ?? 0) + 1);
+    votes.set(cover, counts);
+  }
+  return new Map([...votes].map(([cover, counts]) => [cover, [...counts].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))[0][0]] as const));
+}
+
 const autoDetail: BlockDefinition = {
   type: 'auto-detail',
   label: 'Level of detail',
@@ -27,6 +41,7 @@ const autoDetail: BlockDefinition = {
     const cut = detailCut(graph.nodes.map((node) => node.id), budget);
     if (cut.members.size === 0) return { graph, info: budget > 0 ? 'everything fits' : 'no limit' };
 
+    const clusters = dominantClusters(graph.nodes, cut.coverOf);
     const merged = mergeNodes(
       graph,
       (node) => cut.coverOf.get(node.id) ?? node.id,
@@ -34,7 +49,9 @@ const autoDetail: BlockDefinition = {
     );
     const nodes = merged.nodes.map((node) => {
       const members = cut.members.get(node.id);
-      return members === undefined ? node : { ...node, attrs: { ...node.attrs, members, collapsed: true } };
+      if (members === undefined) return node;
+      const cluster = clusters.get(node.id);
+      return { ...node, attrs: { ...node.attrs, ...(cluster === undefined ? {} : { cluster }), members, collapsed: true } };
     });
     return { graph: { ...merged, nodes }, info: `${nodes.length} of ${graph.nodes.length} nodes` };
   },

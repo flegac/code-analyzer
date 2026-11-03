@@ -3,6 +3,32 @@ import { type BlockDefinition, type BlockOutput, numberParam, textParam } from '
 import { ancestorWhere, mergeNodes } from '../graph-ops';
 import { WeightedGraph, communityCount } from '../louvain';
 
+const ISOLATED = 'isolated';
+
+/**
+ * The cluster of a node that no usage link reaches (a folder, a file, a class...): the one most of what it contains
+ * belongs to, so that structure sits with its content rather than in a cluster of its own.
+ */
+function inheritFromContents(graph: CodeGraph, own: ReadonlyMap<string, string>): (id: string) => string {
+  const children = new Map<string, string[]>();
+  for (const edge of graph.edges) if (edge.kind === 'contains') children.set(edge.source, [...(children.get(edge.source) ?? []), edge.target]);
+  const known = new Map<string, string>();
+  const resolve = (id: string, seen: ReadonlySet<string>): string => {
+    const direct = own.get(id) ?? known.get(id);
+    if (direct !== undefined) return direct;
+    const votes = new Map<string, number>();
+    for (const child of children.get(id) ?? []) {
+      if (seen.has(child)) continue;
+      const cluster = resolve(child, new Set([...seen, id]));
+      if (cluster !== ISOLATED) votes.set(cluster, (votes.get(cluster) ?? 0) + 1);
+    }
+    const [winner] = [...votes].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))[0] ?? [ISOLATED];
+    known.set(id, winner);
+    return winner;
+  };
+  return (id) => resolve(id, new Set());
+}
+
 /** Names `c1`, `c2`... by decreasing size, written to the `cluster` attribute of every node. */
 function communities(graph: CodeGraph, resolution: number): BlockOutput {
   const index = new Map<string, number>();
@@ -29,11 +55,10 @@ function communities(graph: CodeGraph, resolution: number): BlockOutput {
   const rank = sizes.map((size, community) => [community, size] as const).sort((a, b) => b[1] - a[1] || a[0] - b[0]);
   const names = new Map(rank.map(([community], position) => [community, `c${position + 1}`] as const));
 
-  const nodes = graph.nodes.map((node): CodeNode => {
-    const position = index.get(node.id);
-    const cluster = position === undefined ? 'isolated' : (names.get(partition[position]) ?? 'isolated');
-    return { ...node, attrs: { ...node.attrs, cluster } };
-  });
+  const own = new Map<string, string>();
+  for (const [id, position] of index) own.set(id, names.get(partition[position]) ?? ISOLATED);
+  const inherited = inheritFromContents(graph, own);
+  const nodes = graph.nodes.map((node): CodeNode => ({ ...node, attrs: { ...node.attrs, cluster: own.get(node.id) ?? inherited(node.id) } }));
   const quality = links.modularity(partition, resolution);
   return { graph: { ...graph, nodes }, info: `${sizes.length} clusters, modularity ${quality.toFixed(2)}` };
 }
