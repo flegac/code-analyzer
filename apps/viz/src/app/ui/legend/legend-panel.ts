@@ -81,6 +81,11 @@ const NEUTRAL = '#8a94a6';
           <span class="glyph flow"></span>
           <span>Particles (user to used)</span>
         </label>
+        <label class="entry check" title="The big arrows between clusters: all the links from the nodes of one cluster to the nodes of another, added up. The arrowhead shows who uses whom, the thickness how many links. Only the strongest are drawn, and those of a picked cluster.">
+          <input type="checkbox" [checked]="betweenClustersShown()" (change)="toggleBetweenClusters()" />
+          <span class="glyph big"></span>
+          <span>Between clusters (summed uses)</span>
+        </label>
         <label class="entry check">
           <input type="checkbox" [checked]="hierarchyShown()" (change)="toggleHierarchy()" />
           <span class="glyph line" [style.--color]="hierarchyColor()"></span>
@@ -211,6 +216,12 @@ const NEUTRAL = '#8a94a6';
         align-self: center;
         background: repeating-linear-gradient(90deg, #c8d0e0 0 0.2rem, transparent 0.2rem 0.4rem);
       }
+      .glyph.big {
+        width: 1.1rem;
+        height: 0.35rem;
+        align-self: center;
+        background: #8fb0ff;
+      }
       .glyph.line {
         height: 0.2rem;
         width: 1.1rem;
@@ -294,6 +305,7 @@ export class LegendPanel {
   });
 
   protected readonly hierarchyShown = computed(() => this.visual.config().links.hierarchy.isVisible);
+  protected readonly betweenClustersShown = computed(() => this.visual.config().links.betweenClusters);
   protected readonly particlesShown = computed(() => this.visual.config().links.particles > 0);
   protected readonly hierarchyColor = computed(() => this.visual.config().links.hierarchy.color);
 
@@ -313,6 +325,10 @@ export class LegendPanel {
   protected toggleKind(type: 'node-kinds' | 'edge-kinds', kind: string): void {
     this.pipeline.toggleKind(type, kind);
     this.filters.applied.set(null);
+  }
+
+  protected toggleBetweenClusters(): void {
+    this.visual.patch({ links: { betweenClusters: !this.betweenClustersShown() } });
   }
 
   protected toggleParticles(): void {

@@ -95,11 +95,10 @@ function nodesSection({ visual, clusters }: LegendInput): LegendSection {
   return { title: 'Colour and shape: type', swatches: [], gradient: null, notes: ['One colour and one shape per kind (see Show)', ...notes] };
 }
 
-function linksSection({ visual, edgeKinds, subProjects, clusters }: LegendInput): LegendSection {
+function linksSection({ visual, edgeKinds, subProjects }: LegendInput): LegendSection {
   const { links } = visual;
   const swatches: LegendSwatch[] = [];
   const notes = links.widthByCount ? ['Thickness: number of uses'] : [];
-  if (clusters.length > 1) notes.push('Big arrows between clusters: the uses of one by the other, one per way, thicker the more links');
 
   const typed = [...edgeKinds].filter((kind) => kind !== 'contains' && EDGE_COLORS[kind] !== undefined);
   if (subProjects && links.crossProject.isVisible) swatches.push({ label: 'Between sub-projects', color: links.crossProject.color, shape: 'line' });

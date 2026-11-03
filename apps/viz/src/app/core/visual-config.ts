@@ -39,6 +39,8 @@ export interface VisualConfig {
     metrics: MetricName;
     /** Dots running along each link, from the user to what it uses (none: 0). */
     particles: number;
+    /** Big arrows between clusters: the uses of one by the other, the strongest only (those of a picked cluster too). */
+    betweenClusters: boolean;
     width: number;
     /** Thicker links where the code uses the target more often. */
     widthByCount: boolean;
@@ -72,6 +74,7 @@ export const DEFAULT_VISUAL_CONFIG: VisualConfig = {
     opacity: 0.35,
     metrics: 'centrality',
     particles: 2,
+    betweenClusters: true,
     width: 2,
     widthByCount: false,
     colorLow: '#00ff00',

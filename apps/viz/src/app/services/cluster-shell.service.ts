@@ -18,6 +18,7 @@ import { ClusterService } from './cluster.service';
 import { ancestorIds } from '../core/pipeline/detail-cut';
 import { GraphService } from './graph.service';
 import { PhysicsService } from './physics.service';
+import { VisualService } from './visual.service';
 
 /** Room left around a cluster that is brought into view. */
 const FIT_PADDING = 1.15;
@@ -25,8 +26,8 @@ const LIST_REFRESH_MS = 250;
 const DOUBLE_CLICK_MS = 400;
 /** How far, in normalised device coordinates, the second click of a double click may be from the first. */
 const DOUBLE_CLICK_REACH = 0.015;
-/** Most links drawn between clusters: the strongest. */
-const MAX_CLUSTER_LINKS = 150;
+/** Links drawn between clusters: the strongest, about as many as there are clusters, and always those of a picked one. */
+const clusterLinkLimit = (clusters: number): number => Math.min(40, Math.max(8, Math.round(clusters * 0.75)));
 
 export interface ClusterEntry {
   key: string;
@@ -53,6 +54,7 @@ export class ClusterShellService {
   private readonly camera = inject(CameraService);
   private readonly focus = inject(ClusterFocusService);
   private readonly grouping = inject(ClusterService);
+  private readonly visual = inject(VisualService);
 
   /** The clusters in the scene, biggest first; refreshed a few times a second. */
   readonly clusters = signal<readonly ClusterEntry[]>([]);
@@ -74,7 +76,7 @@ export class ClusterShellService {
   private membership = new Map<string, string>();
   private membershipSignature = '';
   private pairs: readonly ClusterLink[] = [];
-  private pairsFor: { signature: string; links: unknown; checked: ReadonlySet<string> } | null = null;
+  private pairsFor: { signature: string; links: unknown; checked: ReadonlySet<string>; selected: string | null } | null = null;
   private listSignature = '';
 
   constructor() {
@@ -379,7 +381,7 @@ export class ClusterShellService {
     });
     if (showClusterNames) this.subLabels?.update(this.subLabelsOf(), { camera, width: Math.max(1, screen.clientWidth), height: Math.max(1, screen.clientHeight), focused }, this.checked());
     else this.subLabels?.clear();
-    if (showClusters) linkMeshes.update(this.linksBetweenClusters(), this.byKey, this.checked());
+    if (showClusters && this.visual.config().links.betweenClusters) linkMeshes.update(this.linksBetweenClusters(), this.byKey, this.checked());
     else linkMeshes.clear();
 
     const selected = this.byKey.get(this.selected() ?? '');
@@ -451,12 +453,13 @@ export class ClusterShellService {
   private linksBetweenClusters(): readonly ClusterLink[] {
     const links = this.graphs.links();
     const checked = this.checked();
+    const selected = this.selected();
     const known = this.pairsFor;
-    if (known && known.signature === this.membershipSignature && known.links === links && known.checked === checked) return this.pairs;
+    if (known && known.signature === this.membershipSignature && known.links === links && known.checked === checked && known.selected === selected) return this.pairs;
 
     const usage = links.filter((link) => link.label === 'relation').map((link) => ({ source: endpointId(link.source), target: endpointId(link.target), weight: link.count ?? 1 }));
-    this.pairs = clusterLinks(usage, this.membership, MAX_CLUSTER_LINKS, (a, b) => showsDetail(checked, a, b));
-    this.pairsFor = { signature: this.membershipSignature, links, checked };
+    this.pairs = clusterLinks(usage, this.membership, clusterLinkLimit(this.bounds.length), (a, b) => showsDetail(checked, a, b) || a === selected || b === selected);
+    this.pairsFor = { signature: this.membershipSignature, links, checked, selected };
     return this.pairs;
   }
 
