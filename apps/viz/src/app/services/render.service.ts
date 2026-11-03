@@ -2,7 +2,7 @@ import { Injectable, effect, inject, untracked } from '@angular/core';
 
 import type { ClusterStrategy } from '../core/cluster/cluster-strategy';
 import type { GraphNode } from '../core/graph/graph-node';
-import type { GraphLink, GraphModel } from '../core/graph/graph.model';
+import { type GraphLink, type GraphModel, endpointId } from '../core/graph/graph.model';
 import { type RenderStep, physicsSteps, visualSteps } from '../core/render/config-diff';
 import { NodeMeshModel } from '../core/render/node-mesh';
 import type { PhysicsConfig, VisualConfig } from '../core/visual-config';
@@ -36,6 +36,9 @@ interface Snapshot {
  * service finds out what that implies (restyle the links, recolour, resize, rebuild the meshes,
  * restart the simulation) and does the least needed, once per batch of changes.
  */
+/** Length of an arrowhead, in node radii. */
+const ARROW_LENGTH = 0.9;
+
 @Injectable({ providedIn: 'root' })
 export class RenderService {
   private readonly graphs = inject(GraphService);
@@ -167,6 +170,16 @@ export class RenderService {
     return renderTier(this.graphs.nodes().length, this.graphs.links().length);
   }
 
+  /** Where along a link the arrowhead stands: at the surface of the node the link points at. */
+  private arrowPosition(link: GraphLink, arrow: number): number {
+    const source = this.graphs.findNode(endpointId(link.source));
+    const target = this.graphs.findNode(endpointId(link.target));
+    if (!source || !target) return 1;
+    const distance = Math.hypot(target.x - source.x, target.y - source.y, target.z - source.z);
+    if (!Number.isFinite(distance) || distance === 0) return 1;
+    return Math.min(1, Math.max(0.5, 1 - ((target.read<number>('radius') ?? 0) + arrow / 2) / distance));
+  }
+
   private styleGraph(): void {
     const { links } = this.visual.config();
     const batched = this.tier().batchedLinks;
@@ -185,7 +198,12 @@ export class RenderService {
       .linkColor((link) => this.visual.linkColor(asLink(link)))
       .linkVisibility((link) => !batched && isShown(asLink(link)))
       .linkOpacity(links.opacity);
-    if (batched) this.batchedLinks.show(this.graphs.links().filter(isShown), (link) => this.visual.linkColor(link), links.opacity);
+    const arrow = links.arrows ? ARROW_LENGTH * this.visual.expectedRadius() : 0;
+    this.graphs.graph
+      .linkDirectionalArrowLength((link) => (arrow > 0 && asLink(link).label === 'relation' ? arrow : 0))
+      .linkDirectionalArrowColor((link) => this.visual.linkColor(asLink(link)))
+      .linkDirectionalArrowRelPos((link) => this.arrowPosition(asLink(link), arrow));
+    if (batched) this.batchedLinks.show(this.graphs.links().filter(isShown), (link) => this.visual.linkColor(link), links.opacity, arrow);
     else this.batchedLinks.clear();
   }
 }

@@ -58,6 +58,11 @@ const NEUTRAL = '#8a94a6';
             <span>{{ entry.label }}</span>
           </label>
         }
+        <label class="entry check" title="Arrowheads: a link goes from the code that uses to what it uses (a call: caller to callee; a read or a write: operation to data)">
+          <input type="checkbox" [checked]="arrowsShown()" (change)="toggleArrows()" />
+          <span class="glyph arrow"></span>
+          <span>Arrows (user to used)</span>
+        </label>
         <label class="entry check">
           <input type="checkbox" [checked]="hierarchyShown()" (change)="toggleHierarchy()" />
           <span class="glyph line" [style.--color]="hierarchyColor()"></span>
@@ -154,6 +159,21 @@ const NEUTRAL = '#8a94a6';
         border: 2px solid var(--color);
         box-sizing: border-box;
       }
+      .glyph.arrow {
+        width: 1.1rem;
+        height: 0.7rem;
+        background: transparent;
+        border-top: 2px solid #c8d0e0;
+        position: relative;
+      }
+      .glyph.arrow::after {
+        content: '▶';
+        position: absolute;
+        right: -0.15rem;
+        top: -0.65rem;
+        font-size: 0.6rem;
+        color: #c8d0e0;
+      }
       .glyph.line {
         height: 0.2rem;
         width: 1.1rem;
@@ -247,6 +267,7 @@ export class LegendPanel {
   });
 
   protected readonly hierarchyShown = computed(() => this.visual.config().links.hierarchy.isVisible);
+  protected readonly arrowsShown = computed(() => this.visual.config().links.arrows);
   protected readonly hierarchyColor = computed(() => this.visual.config().links.hierarchy.color);
 
   protected readonly sections = computed((): LegendSection[] => [this.legend().nodes, this.legend().links]);
@@ -260,6 +281,10 @@ export class LegendPanel {
     if (!preset) return;
     this.pipeline.applyFilterPreset(preset);
     this.visual.patch({ links: { hierarchy: { isVisible: preset.hierarchyLinks } } });
+  }
+
+  protected toggleArrows(): void {
+    this.visual.patch({ links: { arrows: !this.arrowsShown() } });
   }
 
   protected toggleHierarchy(): void {

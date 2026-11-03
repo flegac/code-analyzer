@@ -37,4 +37,28 @@ describe('BatchedLinks', () => {
 
     expect(links.object.geometry.getAttribute('position').getX(0)).toBe(0);
   });
+
+  it('draws an arrowhead at the target end when asked, its tip on the surface of the target', () => {
+    const links = new BatchedLinks();
+    const source = node(0, 0, 0);
+    const target = node(100, 0, 0);
+
+    links.set([{ source, target, color: '#ffffff', targetRadius: 10 }], 1, 20);
+
+    const position = links.object.geometry.getAttribute('position');
+    expect(links.object.geometry.drawRange.count).toBe(10);
+    // each barb runs from the tip, at 90, back towards the source
+    for (let barb = 1; barb <= 4; barb++) {
+      expect(position.getX(barb * 2)).toBeCloseTo(90);
+      expect(position.getX(barb * 2 + 1)).toBeLessThan(80);
+    }
+  });
+
+  it('draws no arrowhead when none is asked', () => {
+    const links = new BatchedLinks();
+
+    links.set([{ source: node(0, 0, 0), target: node(10, 0, 0), color: '#ffffff' }], 1);
+
+    expect(links.object.geometry.drawRange.count).toBe(2);
+  });
 });

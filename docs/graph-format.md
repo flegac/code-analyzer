@@ -87,6 +87,8 @@ Consumers must derive roles from `kind` (above), not from the id.
 { "source": "a.b::Cls/run", "target": "a.b::Cls/state", "kind": "writes", "count": 2, "confidence": "heuristic" }
 ```
 
+Edges are **directed**, from the object that uses to the object that is used (`source` → `target`); the viewer draws an arrowhead at the target end.
+
 | `kind` | From → to | Meaning |
 | --- | --- | --- |
 | `contains` | container → member | mirrors `parent`: the **hierarchy** (folders, files, types, members); present so graph tools need not special-case it |

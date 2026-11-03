@@ -26,14 +26,14 @@ export class BatchedLinkService {
   }
 
   /** Draws `shown`, each in the colour `colorOf` gives it. */
-  show(shown: readonly GraphLink[], colorOf: (link: GraphLink) => string, opacity: number): void {
+  show(shown: readonly GraphLink[], colorOf: (link: GraphLink) => string, opacity: number, arrowLength = 0): void {
     const ends: LinkEnds[] = [];
     for (const link of shown) {
       const source = this.graphs.findNode(endpointId(link.source));
       const target = this.graphs.findNode(endpointId(link.target));
-      if (source && target) ends.push({ source, target, color: colorOf(link) });
+      if (source && target) ends.push({ source, target, color: colorOf(link), targetRadius: target.read<number>('radius') ?? 0 });
     }
-    this.links?.set(ends, opacity);
+    this.links?.set(ends, opacity, arrowLength);
   }
 
   clear(): void {
