@@ -152,14 +152,7 @@ const NEUTRAL = '#8a94a6';
     `
       :host {
         display: block;
-        width: 21rem;
-        max-width: 100%;
         font-size: 0.78rem;
-      }
-      .scroll {
-        max-height: calc(100vh - 23rem);
-        overflow-y: auto;
-        scrollbar-width: thin;
       }
       .warn {
         color: #f4d03f;

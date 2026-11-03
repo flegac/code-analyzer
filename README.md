@@ -184,7 +184,7 @@ panels open on the left from the menus, each also on a key (`(`, `é`, `"`, `'`,
 5. **Code** (`-`): click a node of the graph (a file, a class, a function...) to read its code in its whole file, with the
    lines of the node put forward and scrolled into view (CodeMirror: highlighting, line numbers of the file). It is read
    only: the code is never written back. The text comes from the server, and follows the file on disk.
-6. **Configuration** (top right of the graph) and **Legend** (bottom right). The configuration is what to study and show: the
+6. **Configuration** and **Legend**, together in one panel at the right of the graph. The configuration is what to study and show: the
    three lists (placement, filter, style: the three readings *Data oriented*, *Hierarchy*, *Usage*), a checkbox for each kind
    of node and of link (with the number that can be drawn; a link kind that joins hidden kinds of node shows its nodes when
    ticked), the particles, the links between clusters (drawn one by one and **curved through the middle of the clusters**, so
@@ -194,8 +194,9 @@ panels open on the left from the menus, each also on a key (`(`, `é`, `"`, `'`,
    stands for: the colour of each cluster or the gradient of a metric, sizes, links, layers and boundaries. Links are
    directed, from the code that uses to what it uses (a call: caller to callee; a read or a write: operation to data),
    and the particles run that way. Both fold away with their arrow.
-   **Statistics** (bottom left) gathers the figures: nodes and links shown out of those of the project, by kind, the clusters,
-   the design problems found, and the smoothness of the drawing (frames per second, draw calls).
+   The **status bar** along the bottom gives the figures at a glance (nodes and links shown, clusters, design problems found,
+   frames per second, and *Live* / *Static*: whether the graph follows the code on disk through the server); *View ›
+   Statistics…* (or a click on the figures) opens them in full: by kind, the problems, draw calls.
 7. **Table** (`&`, the table icon): the nodes as raw data, docked under the graph (drag its top edge to resize it),
    for what a drawing does not tell. One row per node the pipeline keeps, one column per attribute (kind, file,
    `fanIn`, `uses`, problems...), sortable, and the columns can be hidden. The search takes terms separated by

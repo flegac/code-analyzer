@@ -10,7 +10,8 @@ import { MenuBar } from './ui/shell/menu-bar';
 import { LegendPanel } from './ui/legend/legend-panel';
 import { ConfigPanel } from './ui/config/config-panel';
 import { ProblemsTable } from './ui/problems/problems-table';
-import { StatsPanel } from './ui/stats/stats-panel';
+import { StatsDialog } from './ui/stats/stats-dialog';
+import { StatusBar } from './ui/status/status-bar';
 import { TabBar } from './ui/tabs/tab-bar';
 import { TableDock } from './ui/table/table-dock';
 import { WorkflowPanel } from './ui/workflow/workflow-panel';
@@ -23,7 +24,8 @@ import { WorkflowPanel } from './ui/workflow/workflow-panel';
     GraphCanvas,
     MenuBar,
     ClustersPanel,
-    StatsPanel,
+    StatsDialog,
+    StatusBar,
     LegendPanel,
     ConfigPanel,
     ProblemsTable,

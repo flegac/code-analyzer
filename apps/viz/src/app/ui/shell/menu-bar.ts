@@ -143,7 +143,7 @@ export class MenuBar {
         { label: 'Table of the nodes', hint: '&', checked: this.layout.tableVisible(), keepOpen: true, run: () => this.layout.toggleTable() },
         SEPARATOR,
         { label: 'Clusters list', checked: this.layout.clustersVisible(), keepOpen: true, run: () => this.layout.toggleClusters() },
-        { label: 'Statistics', checked: this.layout.statsVisible(), keepOpen: true, run: () => this.layout.toggleStats() },
+        { label: 'Statistics…', run: () => this.layout.statsOpen.set(true) },
         SEPARATOR,
         { label: 'Fit to the screen', hint: 'Space', run: () => this.camera.zoomToFit() },
         { label: 'Reset the render', run: () => this.scene.resetRender() },

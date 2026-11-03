@@ -29,7 +29,8 @@ export class LayoutService {
   readonly tableVisible = signal(false);
   /** The table of the design problems, heaviest first. */
   readonly problemsTableVisible = signal(false);
-  readonly statsVisible = signal(true);
+  /** The popup with the figures about the view. */
+  readonly statsOpen = signal(false);
   readonly clustersVisible = signal(true);
   /** The popup to parse a code base. */
   readonly parseOpen = signal(false);
@@ -50,10 +51,6 @@ export class LayoutService {
 
   toggleTable(): void {
     this.tableVisible.update((visible) => !visible);
-  }
-
-  toggleStats(): void {
-    this.statsVisible.update((visible) => !visible);
   }
 
   toggleClusters(): void {

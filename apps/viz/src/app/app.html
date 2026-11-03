@@ -13,14 +13,13 @@
   <main class="view">
     <div class="stage">
       <cv-graph-canvas />
-      @if (layout.statsVisible()) {
-        <cv-stats class="overlay stats panel" />
-      }
       @if (layout.clustersVisible()) {
         <cv-clusters-panel class="overlay clusters panel" />
       }
-      <cv-config class="overlay config panel" />
-      <cv-legend class="overlay legend panel" />
+      <aside class="overlay dock panel">
+        <cv-config />
+        <cv-legend />
+      </aside>
       @if (scene.error(); as error) {
         <div class="overlay error panel">{{ error }}</div>
       }
@@ -34,4 +33,9 @@
   </main>
 </div>
 
+<cv-status-bar />
+
+@if (layout.statsOpen()) {
+  <cv-stats-dialog (closed)="layout.statsOpen.set(false)" />
+}
 <cv-parse-dialog [(open)]="layout.parseOpen" />

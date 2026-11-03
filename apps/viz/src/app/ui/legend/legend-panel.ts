@@ -70,14 +70,7 @@ import { PANEL_STYLES } from './panel-styles';
     `
       :host {
         display: block;
-        width: 21rem;
-        max-width: 100%;
         font-size: 0.78rem;
-      }
-      .look {
-        max-height: 13rem;
-        overflow-y: auto;
-        scrollbar-width: thin;
       }
     `,
   ],
