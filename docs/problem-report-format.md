@@ -9,6 +9,7 @@ Where it comes from:
 - `code-audit <graph.json | project folder> --notion usage [--external] [--out report.json]`
 - `GET /api/projects/{name}/problems?notion=data-oriented|hierarchy|usage[&external=true]` (the server audits the graph of the project)
 - `GET /api/audit/rules`: the catalogue of the rules of every notion, with no project
+- `GET /api/projects/{name}/report[?top=25&perRule=8&external=true]`: the audits of the three notions written as one plain text (`text/plain`), for a prompt; see below
 
 ## Notions and codes
 
@@ -81,3 +82,11 @@ A rule is a catalogue entry and a check (`FnRule`, or anything that implements `
 stamps every finding with the code of its rule, sorts, measures and summarises. Add a rule: write its entry and its function,
 give it the next code of the notion, and add a test: the catalogue test checks that every rule is documented and that codes
 are unique and carry the prefix.
+
+## The plain-text report
+
+`code_parser::audit::text_report` writes the reports of every notion as one text of aligned tables, with no markup, to paste into a
+prompt asking an agent to fix the design. In this order: a header (project, revision, what was audited), the findings by level,
+the rules that found something (heaviest first), the nodes with the most weight (with how many nodes use them and how many they
+use), the links with the most weight, the files with the most weight, and for each rule its explanation and its heaviest findings
+with their place in the code (`file:line`). `top` cuts the rankings, `perRule` the findings under each rule.

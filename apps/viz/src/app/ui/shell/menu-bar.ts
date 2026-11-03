@@ -5,6 +5,7 @@ import { StyleProfileService } from '../../services/style-profile.service';
 import { ACTIVITIES, LayoutService } from '../../services/layout.service';
 import { FilterCatalogService } from '../../services/filter-catalog.service';
 import { LayoutCatalogService } from '../../services/layout-catalog.service';
+import { ReportService } from '../../services/report.service';
 import { SceneService } from '../../services/scene.service';
 import { TabsService } from '../../services/tabs.service';
 
@@ -26,7 +27,7 @@ interface Menu {
 
 const SEPARATOR: MenuItem = { separator: true };
 
-/** The menus along the top: File, View, and the quick choice of a layout or a style. */
+/** The menus along the top: File, View and Operations. */
 @Component({
   selector: 'cv-menu-bar',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -64,6 +65,7 @@ export class MenuBar {
   private readonly scene = inject(SceneService);
   private readonly tabs = inject(TabsService);
   private readonly shells = inject(ClusterShellService);
+  private readonly report = inject(ReportService);
   private readonly layouts = inject(LayoutCatalogService);
   private readonly filters = inject(FilterCatalogService);
   private readonly profiles = inject(StyleProfileService);
@@ -75,6 +77,7 @@ export class MenuBar {
   protected readonly menus = computed<Menu[]>(() => [
     this.fileMenu(),
     this.viewMenu(),
+    this.operationsMenu(),
   ]);
 
   constructor() {
@@ -123,6 +126,14 @@ export class MenuBar {
         { label: 'Refresh the graph', run: () => this.scene.refresh() },
         { label: 'Close the tab', disabled: activeTab === null, run: () => activeTab !== null && this.scene.closeTab(activeTab) },
       ],
+    };
+  }
+
+  /** Operations that produce something from the project; each opens its result in a popup. */
+  private operationsMenu(): Menu {
+    return {
+      label: 'Operations',
+      items: [{ label: 'Problems report…', disabled: !this.report.hasProject(), run: () => void this.report.show() }],
     };
   }
 

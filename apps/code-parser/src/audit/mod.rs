@@ -8,12 +8,14 @@ pub mod louvain;
 mod report;
 mod rules;
 pub mod scc;
+mod text;
 
 pub use engine::{AuditOptions, Findings, FnRule, Rule, audit, catalogue, combined};
 pub use report::{
     AppliesTo, Finding, GraphRef, Level, LinkMeasure, Measures, Notion, REPORT_SCHEMA, Report,
     RuleInfo, Subject, Summary,
 };
+pub use text::{TextOptions, text_report};
 
 #[cfg(test)]
 mod tests {
@@ -231,5 +233,59 @@ mod tests {
         assert_eq!(again.schema, REPORT_SCHEMA);
         assert_eq!(again.notion, Notion::Usage);
         assert!(text.contains("\"notion\":\"usage\""));
+    }
+
+    #[test]
+    fn writes_the_findings_as_plain_text_tables() {
+        let users: Vec<Node> = (0..12)
+            .map(|index| node(&format!("u{index}"), NodeKind::Function, None))
+            .collect();
+        let mut nodes = vec![node("hub", NodeKind::Function, None)];
+        nodes.extend(users.clone());
+        let edges: Vec<Edge> = users
+            .iter()
+            .map(|user| edge(&user.id, "hub", EdgeKind::Calls, 30))
+            .collect();
+        let graph = graph(nodes, edges);
+        let reports: Vec<Report> = Notion::ALL
+            .into_iter()
+            .map(|notion| audit(&graph, notion, AuditOptions::default()))
+            .collect();
+
+        let text = text_report(
+            &graph,
+            &reports,
+            TextOptions {
+                top: 3,
+                per_rule: 2,
+            },
+        );
+
+        assert!(text.starts_with("DESIGN PROBLEMS REPORT\nproject: t\n"));
+        for heading in [
+            "\nSEVERITY\n",
+            "\nRULES (heaviest first)\n",
+            "\nTOP NODES",
+            "\nHOTSPOT FILES",
+            "\nRULE USE001",
+        ] {
+            assert!(text.contains(heading), "{heading}");
+        }
+        // the ranking goes from the heaviest subject down, and the lists are cut to the options
+        let ranking = text.split("\nTOP NODES").nth(1).unwrap();
+        let weights: Vec<f64> = ranking
+            .lines()
+            .take_while(|line| !line.starts_with("TOP LINKS"))
+            .filter(|line| line.chars().next().is_some_and(|c| c.is_ascii_digit()))
+            .map(|line| line.split('|').nth(1).unwrap().trim().parse().unwrap())
+            .collect();
+        assert_eq!(weights.len(), 3);
+        assert!(
+            weights.windows(2).all(|pair| pair[0] >= pair[1]),
+            "{weights:?}"
+        );
+        assert!(text.contains("... and "));
+        // plain text: no markup
+        assert!(!text.contains('`') && !text.contains("**"));
     }
 }

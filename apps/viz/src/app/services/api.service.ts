@@ -112,6 +112,12 @@ export class ApiService {
     return firstValueFrom(this.http.get<ProblemReport>(`${projectUrl(name)}/problems`, { params: { notion } }));
   }
 
+  /** The problems of every notion as plain text, to paste into a prompt. */
+  report(name: string, { top, perRule, external }: { top: number; perRule: number; external: boolean }): Promise<string> {
+    const params = { top, perRule, external };
+    return firstValueFrom(this.http.get(`${projectUrl(name)}/report`, { params, responseType: 'text' }));
+  }
+
   projects(): Promise<CatalogEntry[]> {
     return firstValueFrom(this.http.get<CatalogEntry[]>('api/projects'));
   }

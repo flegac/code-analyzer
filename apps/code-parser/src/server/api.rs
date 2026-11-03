@@ -21,7 +21,7 @@ use super::ws;
 use super::yaml_store::{
     FILTER_SEEDS, LAYOUT_SEEDS, PROFILE_SEEDS, YamlError, YamlStore, YamlSummary,
 };
-use crate::audit::{AuditOptions, Notion, audit, catalogue};
+use crate::audit::{AuditOptions, Notion, TextOptions, audit, catalogue, text_report};
 use crate::graph::CodeGraph;
 use crate::incremental::{
     Change, CstNode, Diagnostic, FileInfo, NodeSource, TextEdit, WorkspaceError,
@@ -104,6 +104,7 @@ pub fn router(settings: Settings) -> Router {
         )
         .route("/api/projects/{name}/graph", get(get_graph))
         .route("/api/projects/{name}/problems", get(get_problems))
+        .route("/api/projects/{name}/report", get(get_report))
         .route("/api/audit/rules", get(audit_rules))
         .route(
             "/api/projects/{name}/config",
@@ -198,6 +199,7 @@ async fn index() -> Json<Value> {
             "GET /api/projects/{name}",
             "GET /api/projects/{name}/graph",
             "GET /api/projects/{name}/problems?notion=data-oriented|hierarchy|usage (a problem-report/1)",
+            "GET /api/projects/{name}/report?top=&perRule=&external= (the problems of every notion as plain text, to paste in a prompt)",
             "GET /api/audit/rules",
             "GET|PUT /api/projects/{name}/config",
             "DELETE /api/projects/{name}",
@@ -308,6 +310,65 @@ async fn get_problems(
     .await
     .map_err(|message| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, message))?;
     Ok(json_document(report))
+}
+
+#[derive(Debug, Deserialize)]
+struct ReportQuery {
+    /// Subjects and files in the rankings.
+    top: Option<usize>,
+    /// Findings listed under each rule.
+    #[serde(rename = "perRule")]
+    per_rule: Option<usize>,
+    /// Audit the nodes of libraries too.
+    #[serde(default)]
+    external: bool,
+}
+
+/// The audits of every notion of a project written as one plain text, to be pasted into a prompt.
+async fn get_report(
+    State(state): State<AppState>,
+    UrlPath(name): UrlPath<String>,
+    Query(query): Query<ReportQuery>,
+) -> ApiResult<Response> {
+    let defaults = TextOptions::default();
+    let options = TextOptions {
+        top: query.top.unwrap_or(defaults.top).clamp(1, 500),
+        per_rule: query.per_rule.unwrap_or(defaults.per_rule).clamp(1, 100),
+    };
+    let id = name.clone();
+    let (directory, _) = project(&state, name).await?;
+    let refresher = state.refresher.clone();
+    if let Err(error) = blocking(move || refresher.ensure_fresh(&id)).await {
+        eprintln!("could not parse the project again: {error:#}");
+    }
+    let path = catalog::graph_file(&directory);
+    let text = blocking(move || -> Result<String, String> {
+        let bytes = fs::read(path).map_err(|error| error.to_string())?;
+        let graph: CodeGraph = serde_json::from_slice(&bytes).map_err(|error| error.to_string())?;
+        let reports: Vec<_> = Notion::ALL
+            .into_iter()
+            .map(|notion| {
+                audit(
+                    &graph,
+                    notion,
+                    AuditOptions {
+                        external: query.external,
+                    },
+                )
+            })
+            .collect();
+        Ok(text_report(&graph, &reports, options))
+    })
+    .await
+    .map_err(|message| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, message))?;
+    Ok((
+        [
+            (header::CONTENT_TYPE, "text/plain; charset=utf-8"),
+            (header::CACHE_CONTROL, "no-store"),
+        ],
+        text,
+    )
+        .into_response())
 }
 
 /// The catalogue of the rules of every notion: what each code means, for a viewer with no project open.
@@ -800,6 +861,59 @@ mod tests {
             "edges": [{ "source": "a", "target": "b", "kind": "calls" }],
         });
         fs::write(directory.join("graph.json"), graph.to_string()).unwrap();
+    }
+
+    #[tokio::test]
+    async fn writes_the_report_as_plain_text() {
+        let space = workspace();
+        let directory = space.root.join("projects/demo");
+        fs::create_dir_all(&directory).unwrap();
+        let node = |id: &str| json!({ "id": id, "kind": "function", "name": id });
+        let mut nodes: Vec<Value> = (0..12).map(|index| node(&format!("u{index}"))).collect();
+        nodes.push(node("hub"));
+        let edges: Vec<Value> = (0..12).map(|index| json!({ "source": format!("u{index}"), "target": "hub", "kind": "calls", "count": 30 })).collect();
+        let graph = json!({
+            "schema": catalog::GRAPH_SCHEMA,
+            "meta": { "name": "demo", "languages": ["python"], "root": ".", "generator": { "name": "t", "version": "0" }, "generatedAt": "" },
+            "nodes": nodes,
+            "edges": edges,
+        });
+        fs::write(directory.join("graph.json"), graph.to_string()).unwrap();
+
+        let response = space
+            .app
+            .clone()
+            .oneshot(
+                axum::http::Request::builder()
+                    .uri("/api/projects/demo/report?top=5&perRule=2")
+                    .header(header::HOST, "localhost:4201")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            response.headers()[header::CONTENT_TYPE],
+            "text/plain; charset=utf-8"
+        );
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        let text = String::from_utf8(bytes.to_vec()).unwrap();
+        assert!(
+            text.starts_with("DESIGN PROBLEMS REPORT\nproject: demo\n"),
+            "{text}"
+        );
+        assert!(text.contains("\nSEVERITY\n"));
+
+        let (status, _) = call(
+            &space.app,
+            Method::GET,
+            "/api/projects/missing/report",
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
     }
 
     #[tokio::test]

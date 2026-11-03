@@ -44,4 +44,7 @@
 @if (layout.statsOpen()) {
   <cv-stats-dialog (closed)="layout.statsOpen.set(false)" />
 }
+@if (report.open()) {
+  <cv-report-dialog (closed)="report.close()" />
+}
 <cv-parse-dialog [(open)]="layout.parseOpen" />

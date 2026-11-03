@@ -200,6 +200,12 @@ panels open on the left from the menus, each also on a key (`(`, `é`, `"`, `'`,
    The **status bar** along the bottom gives the figures at a glance (nodes and links shown, clusters, design problems found,
    frames per second, and *Live* / *Static*: whether the graph follows the code on disk through the server); *View ›
    Statistics…* (or a click on the figures) opens them in full: by kind, the problems, draw calls.
+   The **Operations** menu holds the functions that produce something from the project. *Problems report…* asks the parser
+   server (`GET /api/projects/{name}/report`) for the problems of the three notions as plain text, in aligned tables (severity,
+   rules, heaviest nodes with how many use them and how many they use, heaviest links, heaviest files, and the heaviest findings of
+   each rule with their `file:line`), and shows it in a popup with *Copy*, *Download* and *Wrap* and its size in lines and tokens:
+   made to be pasted into a prompt asking an agent to fix the design. How many rows each list holds, and whether the nodes of
+   libraries count, can be changed in the popup.
 7. **Table** (`&`, the table icon): the nodes as raw data, docked under the graph (drag its top edge to resize it),
    for what a drawing does not tell. One row per node the pipeline keeps, one column per attribute (kind, file,
    `fanIn`, `uses`, problems...), sortable, and the columns can be hidden. The search takes terms separated by

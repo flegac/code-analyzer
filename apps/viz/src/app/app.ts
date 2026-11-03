@@ -13,6 +13,8 @@ import { ConfigPanel } from './ui/config/config-panel';
 import { NodeDetails } from './ui/details/node-details';
 import { ViewSettings } from './ui/view/view-settings';
 import { ProblemsTable } from './ui/problems/problems-table';
+import { ReportService } from './services/report.service';
+import { ReportDialog } from './ui/report/report-dialog';
 import { StatsDialog } from './ui/stats/stats-dialog';
 import { StatusBar } from './ui/status/status-bar';
 import { TabBar } from './ui/tabs/tab-bar';
@@ -27,6 +29,7 @@ import { WorkflowPanel } from './ui/workflow/workflow-panel';
     GraphCanvas,
     MenuBar,
     ClustersPanel,
+    ReportDialog,
     StatsDialog,
     StatusBar,
     LegendPanel,
@@ -42,6 +45,7 @@ import { WorkflowPanel } from './ui/workflow/workflow-panel';
 })
 export class App {
   protected readonly layout = inject(LayoutService);
+  protected readonly report = inject(ReportService);
   protected readonly scene = inject(SceneService);
   protected readonly graphs = inject(GraphService);
   private readonly tabs = inject(TabsService);
