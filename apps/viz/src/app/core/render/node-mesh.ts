@@ -11,10 +11,8 @@ export class NodeMeshModel {
   private readonly text: TextSprite | null;
 
   constructor(node: GraphNode, visual: VisualService, cameraPosition: THREE.Vector3) {
-    // a folder or file that is the envelope of what it holds is drawn by its cluster, not as a node
-    const enveloped = node.read('envelope') === true;
-    this.billboard = !enveloped && visual.visibleMesh(node) ? new Billboard(node, cameraPosition) : null;
-    this.text = !enveloped && visual.visibleText(node) ? new TextSprite(node, visual) : null;
+    this.billboard = visual.visibleMesh(node) ? new Billboard(node, cameraPosition) : null;
+    this.text = visual.visibleText(node) ? new TextSprite(node, visual) : null;
 
     for (const part of [this.billboard, this.text]) if (part) this.group.add(part.mesh);
     node.meshes = this;

@@ -4,7 +4,6 @@ import type { ClusterStrategy } from '../core/cluster/cluster-strategy';
 import type { GraphNode } from '../core/graph/graph-node';
 import { type GraphLink, type GraphModel, endpointId, linkKey } from '../core/graph/graph.model';
 import { type RenderStep, physicsSteps, visualSteps } from '../core/render/config-diff';
-import { envelopeIds } from '../core/render/envelope';
 import { NodeMeshModel } from '../core/render/node-mesh';
 import type { PhysicsConfig, VisualConfig } from '../core/visual-config';
 import { BatchedLinkService } from './batched-link.service';
@@ -58,8 +57,6 @@ export class RenderService {
   private readonly clusterShells = inject(ClusterShellService);
   private readonly problems = inject(ProblemService);
 
-  /** The folders and files drawn as the envelope of their content: no node, and no link down to what they hold. */
-  private envelopes: ReadonlySet<string> = new Set();
   private snapshot: Snapshot | null = null;
   private pending = new Set<RenderStep>();
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -82,11 +79,6 @@ export class RenderService {
       this.problems.enabled();
       this.problems.report();
       untracked(() => this.request(new Set<RenderStep>(['colors', 'links'])));
-    });
-    effect(() => {
-      const clusters = this.physics.solarClusters();
-      const nodes = this.graphs.nodes();
-      untracked(() => this.markEnvelopes(clusters.map((cluster) => cluster.id), nodes));
     });
     effect(() => {
       this.graphs.highlighted();
@@ -178,17 +170,6 @@ export class RenderService {
     if (steps.has('physics')) this.physics.apply();
   }
 
-  /** Folders and files that are a cluster of their own become its envelope; the meshes are redrawn when that changes. */
-  private markEnvelopes(clusterIds: readonly string[], nodes: readonly GraphNode[]): void {
-    const next = envelopeIds(clusterIds, nodes.map((node) => ({ id: node.id, kind: node.read<string>('kind') })));
-    const changed = next.size !== this.envelopes.size || [...next].some((id) => !this.envelopes.has(id));
-    const stale = nodes.some((node) => (node.read('envelope') === true) !== next.has(node.id));
-    this.envelopes = next;
-    if (!changed && !stale) return;
-    for (const node of nodes) node.write('envelope', next.has(node.id));
-    this.request(new Set<RenderStep>(['meshes', 'links']));
-  }
-
   private rebuildMeshes(): void {
     this.labels.invalidate();
     this.graphs.graph.nodeThreeObject(
@@ -232,8 +213,7 @@ export class RenderService {
       links.width > 0 &&
       links[link.label].isVisible &&
       (links.crossProject.isVisible || !this.visual.isCrossProject(link)) &&
-      !this.clusterShells.hidesLink(link) &&
-      !(link.label === 'hierarchy' && this.envelopes.has(endpointId(link.source)));
+      !this.clusterShells.hidesLink(link);
     const inError = batched ? this.linksInError(this.graphs.links().filter(isShown)) : new Set<string>();
     const drawnAlone = (link: GraphLink) => !batched || inError.has(linkKey(endpointId(link.source), endpointId(link.target)));
     this.graphs.graph
