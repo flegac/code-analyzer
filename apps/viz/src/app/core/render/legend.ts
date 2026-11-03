@@ -81,7 +81,7 @@ export function buildLegend(input: LegendInput): Legend {
 
 function nodesSection({ visual, clusters, problems }: LegendInput): LegendSection {
   if (problems) {
-    return { title: 'Colour: design problems', swatches: [], gradient: { ...PROBLEM_GRADIENT, low: '0 correct', high: '1 problem' }, notes: [`Judged as: ${problems.reading}`, 'Links take the colour of their own weight', 'ⓘ in the View panel explains each rule'] };
+    return { title: 'Colour: design problems', swatches: [], gradient: { ...PROBLEM_GRADIENT, low: '0 correct', high: '1 problem' }, notes: [`Judged as: ${problems.reading}`, 'Links take the colour of their own weight, and are thicker the heavier it is', 'Rules… in the View panel explains each rule'] };
   }
   const { types, mesh } = visual;
   const notes = mesh.size !== null ? [`Size: ${metricLabel(mesh.size)}`] : [];

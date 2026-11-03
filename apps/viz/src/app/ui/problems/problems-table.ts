@@ -6,6 +6,7 @@ import { CameraService } from '../../services/camera.service';
 import { GraphService } from '../../services/graph.service';
 import { LayoutService } from '../../services/layout.service';
 import { ProblemService } from '../../services/problem.service';
+import { InfoIcon } from '../info/info-icon';
 
 const PAGE = 200;
 
@@ -16,6 +17,7 @@ const PAGE = 200;
 @Component({
   selector: 'cv-problems-table',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [InfoIcon],
   styles: `
     :host {
       display: flex;
@@ -95,6 +97,7 @@ const PAGE = 200;
   template: `
     <div class="bar">
       <strong>Problems</strong>
+      <cv-info topic="problemsTable" />
       <span class="muted">{{ problems.notionLabel() }} reading</span>
       @for (level of levels; track level) {
         <button type="button" class="level" [class.off]="!shownLevels().has(level)" [title]="'Show or hide the ' + level + ' findings'" (click)="toggle(level)">
@@ -120,7 +123,7 @@ const PAGE = 200;
       <table>
         <thead>
           <tr>
-            <th title="0.0 correct, 1.0 a problem">Weight</th>
+            <th title="0.0 correct, 1.0 a problem">Weight <cv-info topic="weight" /></th>
             <th>Level</th>
             <th>Code</th>
             <th>Rule</th>

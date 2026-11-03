@@ -5,13 +5,14 @@ import { PipelineService } from '../../services/pipeline.service';
 import { ProblemService } from '../../services/problem.service';
 import { CheckField } from '../fields/check-field';
 import { SliderField } from '../fields/slider-field';
+import { InfoIcon } from '../info/info-icon';
 import { ProblemsDialog } from './problems-dialog';
 
 /** The few settings that shape the whole view, always in reach: how many nodes, the room between the clusters, flat arrangement. */
 @Component({
   selector: 'cv-placement-bar',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CheckField, ProblemsDialog, SliderField],
+  imports: [CheckField, InfoIcon, ProblemsDialog, SliderField],
   styles: `
     :host {
       display: block;
@@ -34,10 +35,6 @@ import { ProblemsDialog } from './problems-dialog';
       align-items: center;
       gap: 0.4rem;
     }
-    .info {
-      padding: 0 0.45rem;
-      border-radius: 50%;
-    }
     .body {
       display: flex;
       flex-direction: column;
@@ -48,6 +45,7 @@ import { ProblemsDialog } from './problems-dialog';
   template: `
     <header>
       <strong>View</strong>
+      <cv-info heading="View" text="The few settings that shape the whole view, always in reach. Each one has its own ⓘ." />
       <button type="button" class="fold" [title]="folded() ? 'Show the placement settings' : 'Hide the placement settings'" (click)="folded.set(!folded())">
         {{ folded() ? '▴' : '▾' }}
       </button>
@@ -59,6 +57,7 @@ import { ProblemsDialog } from './problems-dialog';
       <div class="body">
         <cv-slider
           label="Spacing"
+          help="spacing"
           [min]="0"
           [max]="20"
           [step]="0.5"
@@ -68,6 +67,7 @@ import { ProblemsDialog } from './problems-dialog';
         />
         <cv-slider
           label="Max nodes (0: no limit)"
+          help="maxNodes"
           [min]="0"
           [max]="10000"
           [step]="100"
@@ -75,12 +75,12 @@ import { ProblemsDialog } from './problems-dialog';
           [live]="false"
           (valueChange)="pipeline.setMaxNodes($event)"
         />
-        <cv-check label="Clusters in a plane (2D)" [checked]="constraints().flatClusters" (checkedChange)="physics.patch({ constraints: { flatClusters: $event } })" />
+        <cv-check label="Clusters in a plane (2D)" help="flatClusters" [checked]="constraints().flatClusters" (checkedChange)="physics.patch({ constraints: { flatClusters: $event } })" />
         <div class="problems">
-          <cv-check label="Colour by design problems" [checked]="problems.enabled()" (checkedChange)="problems.enabled.set($event)" />
-          <button type="button" class="info" title="How the problems are measured, rule by rule" (click)="explaining.set(true)">ⓘ</button>
+          <cv-check label="Colour by design problems" help="problems" [checked]="problems.enabled()" (checkedChange)="problems.enabled.set($event)" />
+          <button type="button" title="How the problems are measured, rule by rule" (click)="explaining.set(true)">Rules…</button>
         </div>
-        <cv-check label="Show the spheres" [checked]="constraints().showSpheres" (checkedChange)="physics.patch({ constraints: { showSpheres: $event } })" />
+        <cv-check label="Show the spheres" help="spheres" [checked]="constraints().showSpheres" (checkedChange)="physics.patch({ constraints: { showSpheres: $event } })" />
       </div>
     }
   `,

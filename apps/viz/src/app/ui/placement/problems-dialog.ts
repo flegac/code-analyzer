@@ -7,6 +7,7 @@ import { GraphService } from '../../services/graph.service';
 import { LayoutService } from '../../services/layout.service';
 import { ProblemService } from '../../services/problem.service';
 import { Dialog } from '../dialog/dialog';
+import { InfoIcon } from '../info/info-icon';
 
 const WORST = 10;
 
@@ -14,7 +15,7 @@ const WORST = 10;
 @Component({
   selector: 'cv-problems-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Dialog],
+  imports: [Dialog, InfoIcon],
   styles: `
     .scale {
       height: 0.8rem;
@@ -102,6 +103,7 @@ const WORST = 10;
       </p>
       <div class="scale" [style.background]="gradient"></div>
       <div class="ends"><span>0.0 correct</span><span>0.5</span><span>1.0 problem</span></div>
+      <p class="why"><cv-info topic="weight" /> how a weight is made · <cv-info topic="problemLinks" /> links in error</p>
 
       <p>
         Judged as the
@@ -111,7 +113,7 @@ const WORST = 10;
             <option [value]="id">{{ labels[id] }}</option>
           }
         </select>
-        reading.
+        reading <cv-info topic="notions" />.
         <button type="button" (click)="openTable()">Open the table of the problems</button>
       </p>
       @if (problems.status() === 'loading') {

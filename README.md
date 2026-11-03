@@ -63,8 +63,8 @@ with the table of the nodes (`&`) and the renderer at the bottom:
    settings: the most nodes drawn (*Max nodes*, 3000 by default, 0 for no limit: the level of detail below), the room left between the clusters (*Spacing*, 3 by default, up to 20, a multiple of the tightest
    arrangement), the centres of the clusters kept in one plane (*2D*, on by default: the clusters stay 3D spheres) and
    the spheres; they are saved with the placement.
-   **Design problems.** The *View* panel (that is the one above) also holds *Colour by design problems*, with an ⓘ that opens the
-   explanation. The measuring is done by the parser, not the viewer: `code_parser::audit` is a rules engine that audits a
+   **Design problems.** The *View* panel (that is the one above) also holds *Colour by design problems*, with a *Rules…* button that opens the
+   explanation. Every setting, list and legend entry also has a small ⓘ: click it to read what it is. Links in error are drawn thicker, the heavier the more. The measuring is done by the parser, not the viewer: `code_parser::audit` is a rules engine that audits a
    `code-graph/3` and writes a `problem-report/1` (`docs/problem-report-format.md`; command `code-audit`, or `GET
    /api/projects/{name}/problems`). Every rule has a code specific to its notion (`DOP` data oriented, `ARC` hierarchy, `USE`
    usage) and its texts; every node and link gets a weight from 0.0 (correct) to 1.0 (a problem), coloured from green through

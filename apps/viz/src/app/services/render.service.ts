@@ -2,7 +2,7 @@ import { Injectable, effect, inject, untracked } from '@angular/core';
 
 import type { ClusterStrategy } from '../core/cluster/cluster-strategy';
 import type { GraphNode } from '../core/graph/graph-node';
-import { type GraphLink, type GraphModel, endpointId } from '../core/graph/graph.model';
+import { type GraphLink, type GraphModel, endpointId, linkKey } from '../core/graph/graph.model';
 import { type RenderStep, physicsSteps, visualSteps } from '../core/render/config-diff';
 import { NodeMeshModel } from '../core/render/node-mesh';
 import type { PhysicsConfig, VisualConfig } from '../core/visual-config';
@@ -40,6 +40,9 @@ interface Snapshot {
  */
 /** Size of a particle, in node radii. */
 const PARTICLE_SIZE = 0.35;
+/** From this weight a link counts as in error: drawn thick, and alone even in a batched graph. */
+const LINK_IN_ERROR = 0.25;
+const MAX_LINKS_IN_ERROR = 400;
 
 @Injectable({ providedIn: 'root' })
 export class RenderService {
@@ -184,6 +187,25 @@ export class RenderService {
     return problemColor(this.problems.linkWeight(endpointId(link.source), endpointId(link.target)));
   }
 
+  /** The links in error that stay drawn one by one, thick, even when the rest is batched into hairlines: the heaviest first. */
+  private linksInError(candidates: readonly GraphLink[]): Set<string> {
+    if (!this.problems.enabled()) return new Set();
+    const weighted = candidates
+      .filter((link) => link.label === 'relation')
+      .map((link) => ({ key: linkKey(endpointId(link.source), endpointId(link.target)), weight: this.problems.linkWeight(endpointId(link.source), endpointId(link.target)) }))
+      .filter((entry) => entry.weight >= LINK_IN_ERROR)
+      .sort((a, b) => b.weight - a.weight);
+    return new Set(weighted.slice(0, MAX_LINKS_IN_ERROR).map((entry) => entry.key));
+  }
+
+  /** A link in error is thicker the heavier it is. */
+  private linkWidth(link: GraphLink): number {
+    const base = this.visual.linkWidth(link);
+    if (!this.problems.enabled() || link.label !== 'relation') return base;
+    const weight = this.problems.linkWeight(endpointId(link.source), endpointId(link.target));
+    return weight < LINK_IN_ERROR ? base : Math.max(base, 1) * (1 + 3 * weight);
+  }
+
   private styleGraph(): void {
     const { links } = this.visual.config();
     const batched = this.tier().batchedLinks;
@@ -192,6 +214,8 @@ export class RenderService {
       links[link.label].isVisible &&
       (links.crossProject.isVisible || !this.visual.isCrossProject(link)) &&
       !this.clusterShells.hidesLink(link);
+    const inError = batched ? this.linksInError(this.graphs.links().filter(isShown)) : new Set<string>();
+    const drawnAlone = (link: GraphLink) => !batched || inError.has(linkKey(endpointId(link.source), endpointId(link.target)));
     this.graphs.graph
       .nodeLabel((node) => this.visual.nodeTooltip(asNode(node), this.problems.nodeVerdict(asNode(node).id)))
       .linkCurvature(0)
@@ -199,11 +223,11 @@ export class RenderService {
       .linkDirectionalParticleWidth(this.visual.expectedRadius() * PARTICLE_SIZE)
       .linkDirectionalParticleColor((link) => this.linkColor(asLink(link)))
       .linkDirectionalParticleSpeed(0.006)
-      .linkWidth((link) => this.visual.linkWidth(asLink(link)))
+      .linkWidth((link) => this.linkWidth(asLink(link)))
       .linkColor((link) => this.linkColor(asLink(link)))
-      .linkVisibility((link) => !batched && isShown(asLink(link)))
+      .linkVisibility((link) => drawnAlone(asLink(link)) && isShown(asLink(link)))
       .linkOpacity(links.opacity);
-    if (batched) this.batchedLinks.show(this.graphs.links().filter(isShown), (link) => this.linkColor(link), links.opacity, links.particles);
+    if (batched) this.batchedLinks.show(this.graphs.links().filter((link) => isShown(link) && !drawnAlone(link)), (link) => this.linkColor(link), links.opacity, links.particles);
     else this.batchedLinks.clear();
   }
 }

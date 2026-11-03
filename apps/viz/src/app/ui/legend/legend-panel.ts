@@ -13,6 +13,8 @@ import { PipelineService } from '../../services/pipeline.service';
 import { ProblemService } from '../../services/problem.service';
 import { StyleProfileService } from '../../services/style-profile.service';
 import { VisualService } from '../../services/visual.service';
+import { HELP, type HelpTopic } from '../../core/help/help-topics';
+import { InfoIcon } from '../info/info-icon';
 
 /** The colour of a swatch when the view does not colour by type. */
 const NEUTRAL = '#8a94a6';
@@ -21,9 +23,11 @@ const NEUTRAL = '#8a94a6';
 @Component({
   selector: 'cv-legend',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [InfoIcon],
   template: `
     <header>
       <strong>Legend</strong>
+      <cv-info topic="legend" />
       <button type="button" class="fold" [title]="folded() ? 'Show the legend' : 'Hide the legend'" (click)="folded.set(!folded())">
         {{ folded() ? '▴' : '▾' }}
       </button>
@@ -31,7 +35,7 @@ const NEUTRAL = '#8a94a6';
     @if (!folded()) {
       <div class="pickers">
         <label class="picker">
-          <span>Placement</span>
+          <span class="head">Placement <cv-info [heading]="help('Placement', layouts, 'placement')" [text]="helpText(layouts, 'placement')" /></span>
           <select title="Where the nodes and clusters stand" (change)="chooseLayout($any($event.target).value)">
           <option value="" [selected]="layouts.applied() === null" disabled>—</option>
           @for (entry of layouts.entries(); track entry.id) {
@@ -40,7 +44,7 @@ const NEUTRAL = '#8a94a6';
           </select>
         </label>
         <label class="picker">
-          <span>Filter</span>
+          <span class="head">Filter <cv-info [heading]="help('Filter', filters, 'filter')" [text]="helpText(filters, 'filter')" /></span>
           <select title="What to show of the code" (change)="chooseFilter($any($event.target).value)">
           <option value="" [selected]="filters.applied() === null" disabled>—</option>
           @for (entry of filters.entries(); track entry.id) {
@@ -49,7 +53,7 @@ const NEUTRAL = '#8a94a6';
           </select>
         </label>
         <label class="picker">
-          <span>Style</span>
+          <span class="head">Style <cv-info [heading]="help('Style', styles, 'style')" [text]="helpText(styles, 'style')" /></span>
           <select title="Colours, shapes and sizes" (change)="choose($any($event.target).value)">
           <option value="" [selected]="styles.applied() === null" disabled>—</option>
           @for (entry of styles.entries(); track entry.id) {
@@ -59,7 +63,7 @@ const NEUTRAL = '#8a94a6';
         </label>
       </div>
       <section>
-        <h4>Show</h4>
+        <h4>Show <cv-info topic="notions" /></h4>
         <div class="group">Nodes</div>
         @for (entry of nodeEntries(); track entry.key) {
           <label class="entry check">
@@ -81,23 +85,26 @@ const NEUTRAL = '#8a94a6';
           <input type="checkbox" [checked]="particlesShown()" (change)="toggleParticles()" />
           <span class="glyph flow"></span>
           <span>Particles (user to used)</span>
+          <cv-info topic="particles" />
         </label>
         <label class="entry check" title="The big arrows between clusters: all the links from the nodes of one cluster to the nodes of another, added up. The arrowhead shows who uses whom, the thickness how many links. Only the strongest are drawn, and those of a picked cluster.">
           <input type="checkbox" [checked]="betweenClustersShown()" (change)="toggleBetweenClusters()" />
           <span class="glyph big"></span>
           <span>Between clusters (summed uses)</span>
+          <cv-info topic="betweenClusters" />
         </label>
         <label class="entry check">
           <input type="checkbox" [checked]="hierarchyShown()" (change)="toggleHierarchy()" />
           <span class="glyph line" [style.--color]="hierarchyColor()"></span>
           <span>Contains (folder, file, class)</span>
+          <cv-info topic="contains" />
         </label>
       </section>
       <div class="look">
       @for (section of sections(); track section.title) {
         <section>
           @if (section.swatches.length > 0 || section.gradient || section.notes.length > 0) {
-            <h4>{{ section.title }}</h4>
+            <h4>{{ section.title }}@if (section.gradient) { <cv-info topic="weight" /> }</h4>
           }
           @for (swatch of section.swatches; track swatch.label) {
             <div class="entry">
@@ -147,7 +154,10 @@ const NEUTRAL = '#8a94a6';
         gap: 0.1rem;
         min-width: 0;
       }
-      .picker span {
+      .picker .head {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
         font-size: 0.68rem;
         opacity: 0.65;
       }
@@ -256,6 +266,18 @@ const NEUTRAL = '#8a94a6';
   ],
 })
 export class LegendPanel {
+  protected help(label: string, catalog: { applied(): string | null; entries(): readonly { id: string; name: string }[] }, topic: keyof typeof HELP): string {
+    const name = catalog.entries().find((entry) => entry.id === catalog.applied())?.name;
+    return name ? `${label}: ${name}` : HELP[topic].title;
+  }
+
+  /** What the list is for, then what the picked template says of itself. */
+  protected helpText(catalog: { applied(): string | null; entries(): readonly { id: string; description?: string }[] }, topic: keyof typeof HELP): string {
+    const topicText: HelpTopic = HELP[topic];
+    const description = catalog.entries().find((entry) => entry.id === catalog.applied())?.description;
+    return [...topicText.paragraphs, description].filter(Boolean).join(' — ');
+  }
+
   protected readonly graphs = inject(GraphService);
   private readonly visual = inject(VisualService);
   private readonly physics = inject(PhysicsService);
