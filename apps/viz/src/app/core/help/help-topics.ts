@@ -28,11 +28,6 @@ export const HELP = {
     'Hierarchy: the architecture as it is written: packages, files, classes, and the imports between them.',
     'Usage: who calls, reads, writes or imports whom; code nobody uses stands out.',
   ),
-  bundling: topic(
-    'Link curves',
-    'Each link between nodes is one smooth curve, bowed towards a point: the middle of the cluster when both ends are in it, the middle of the smallest cluster that holds both ends, or the middle of the whole drawing for links between far clusters. Links bowed towards the same point and going the same way run side by side, so a crowd of links reads as a few bundles.',
-    'The longer a link is compared with what holds it, the harder it is bowed: close neighbours stay nearly straight. At 0 all the links are straight; the slider sets how far they bow.',
-  ),
   spacing: topic('Spacing', 'The room kept between clusters. More space reads better but spreads the graph wider.'),
   maxNodes: topic(
     'Max nodes',
@@ -47,7 +42,7 @@ export const HELP = {
   particles: topic('Particles', 'Moving dots along the links. A link goes from the code that uses to what it uses: a call from caller to callee, a read or a write from the operation to the data.'),
   interCluster: topic(
     'Links between clusters',
-    'The links from a node of one cluster to a node of another, drawn one by one. They are curved through the middle of the clusters (see Link curves), so those that go the same way run together and read as a bundle, and each one keeps its colour: the kind of link.',
+    'The links from a node of one cluster to a node of another, drawn one by one. Each one keeps its colour: the kind of link.',
     'Untick it to see only the links inside the clusters, and the summary arrows if they are ticked.',
   ),
   arrowThreshold: topic(

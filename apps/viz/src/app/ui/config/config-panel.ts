@@ -101,7 +101,7 @@ const NEUTRAL = '#8a94a6';
           <span>Particles (user to used)</span>
           <cv-info topic="particles" />
         </label>
-        <label class="entry check" title="The links from the nodes of one cluster to the nodes of another, one by one, curved through the middle of the clusters so that those that go the same way run together.">
+        <label class="entry check" title="The links from the nodes of one cluster to the nodes of another, one by one.">
           <input type="checkbox" [checked]="interClusterShown()" (change)="toggleInterCluster()" />
           <span class="glyph line" style="--color: #8fb0ff"></span>
           <span>Links between clusters</span>
@@ -136,7 +136,6 @@ const NEUTRAL = '#8a94a6';
             (valueChange)="physics.patch({ constraints: { clusterSpacing: $event } })"
           />
           <cv-slider label="Max nodes (0: no limit)" help="maxNodes" [min]="0" [max]="10000" [step]="100" [value]="pipeline.detail() ?? 0" [live]="false" (valueChange)="pipeline.setMaxNodes($event)" />
-          <cv-slider label="Link curves" help="bundling" [min]="0" [max]="1" [step]="0.05" [value]="bundling()" [live]="false" (valueChange)="visual.patch({ links: { bundling: $event } })" />
           <cv-check label="Clusters in a plane (2D)" help="flatClusters" [checked]="constraints().flatClusters" (checkedChange)="physics.patch({ constraints: { flatClusters: $event } })" />
           <div class="inline">
             <cv-check label="Colour by design problems" help="problems" [checked]="problems.enabled()" (checkedChange)="problems.enabled.set($event)" />
@@ -247,7 +246,6 @@ export class ConfigPanel {
 
   protected readonly interClusterShown = computed(() => this.visual.config().links.interCluster);
   protected readonly arrowShare = computed(() => this.visual.config().links.betweenMinShare);
-  protected readonly bundling = computed(() => this.visual.config().links.bundling);
   protected readonly hierarchyShown = computed(() => this.visual.config().links.hierarchy.isVisible);
   protected readonly betweenClustersShown = computed(() => this.visual.config().links.betweenClusters);
   protected readonly particlesShown = computed(() => this.visual.config().links.particles > 0);

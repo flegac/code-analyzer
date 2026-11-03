@@ -208,8 +208,7 @@ export class RenderService {
 
   private styleGraph(): void {
     const { links } = this.visual.config();
-    // curved links are drawn with the others in one call, so that they can all be pulled towards the clusters
-    const batched = this.tier().batchedLinks || links.bundling > 0;
+    const batched = this.tier().batchedLinks;
     const isShown = (link: GraphLink) =>
       links.width > 0 &&
       links[link.label].isVisible &&
@@ -228,7 +227,7 @@ export class RenderService {
       .linkColor((link) => this.linkColor(asLink(link)))
       .linkVisibility((link) => drawnAlone(asLink(link)) && isShown(asLink(link)))
       .linkOpacity(links.opacity);
-    if (batched) this.batchedLinks.show(this.graphs.links().filter((link) => isShown(link) && !drawnAlone(link)), (link) => this.linkColor(link), links.opacity, links.particles, this.clusterShells.bundling(links.bundling));
+    if (batched) this.batchedLinks.show(this.graphs.links().filter((link) => isShown(link) && !drawnAlone(link)), (link) => this.linkColor(link), links.opacity, links.particles);
     else this.batchedLinks.clear();
   }
 }

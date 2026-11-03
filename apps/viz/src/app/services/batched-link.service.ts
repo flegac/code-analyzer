@@ -2,16 +2,9 @@ import { Injectable, inject } from '@angular/core';
 
 import type { GraphLink } from '../core/graph/graph.model';
 import { endpointId } from '../core/graph/graph.model';
-import type { GraphNode } from '../core/graph/graph-node';
 import { BatchedLinks, type LinkEnds } from '../core/render/batched-links';
-import type { Vec } from '../core/render/link-curve';
 import { BatchedParticles } from '../core/render/batched-particles';
 import { GraphService } from './graph.service';
-
-/** Where the curved links are pulled to, and how hard. */
-export interface Bundling {
-  pullOf(source: GraphNode, target: GraphNode): { point: Vec; strength: number } | null;
-}
 
 /** Draws the links of a big graph as thin lines, and the dots running along them, each in one call. */
 @Injectable({ providedIn: 'root' })
@@ -45,21 +38,19 @@ export class BatchedLinkService {
   }
 
   /** Draws `shown`, each in the colour `colorOf` gives it. */
-  show(shown: readonly GraphLink[], colorOf: (link: GraphLink) => string, opacity: number, perLink: number, bundling: Bundling | null = null): void {
+  show(shown: readonly GraphLink[], colorOf: (link: GraphLink) => string, opacity: number, perLink: number): void {
     const ends: LinkEnds[] = [];
     const directed: LinkEnds[] = [];
     for (const link of shown) {
       const source = this.graphs.findNode(endpointId(link.source));
       const target = this.graphs.findNode(endpointId(link.target));
       if (!source || !target) continue;
-      const pull = bundling && link.label === 'relation' ? bundling.pullOf(source, target) : null;
-      const end: LinkEnds = {
+      const end = {
         source,
         target,
         color: colorOf(link),
         sourceRadius: source.read<number>('radius') ?? 0,
         targetRadius: target.read<number>('radius') ?? 0,
-        ...(pull ? { pull: pull.point, strength: pull.strength } : {}),
       };
       ends.push(end);
       if (link.label === 'relation') directed.push(end);

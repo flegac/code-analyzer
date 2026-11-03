@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { BatchedLinks, CURVE_SEGMENTS } from './batched-links';
+import { BatchedLinks } from './batched-links';
 
 const node = (x: number, y: number, z: number) => ({ x, y, z });
 
@@ -36,44 +36,5 @@ describe('BatchedLinks', () => {
     links.set([{ source: node(NaN, 0, 0), target: node(1, 1, 1), color: '#ffffff' }], 1);
 
     expect(links.object.geometry.getAttribute('position').getX(0)).toBe(0);
-  });
-});
-
-describe('BatchedLinks with a pull', () => {
-  it('draws a link pulled towards a point as a curve of several segments, ends included', () => {
-    const links = new BatchedLinks();
-    const link = { source: node(0, 0, 0), target: node(10, 0, 0), color: '#ffffff', pull: node(5, 8, 0), strength: 0.8 };
-
-    links.set([link], 1);
-
-    expect(links.object.geometry.drawRange.count).toBe(CURVE_SEGMENTS * 2);
-    const position = links.object.geometry.getAttribute('position');
-    expect([position.getX(0), position.getY(0)]).toEqual([0, 0]);
-    const last = CURVE_SEGMENTS * 2 - 1;
-    expect(position.getX(last)).toBeCloseTo(10);
-    expect(Math.max(...Array.from({ length: CURVE_SEGMENTS * 2 }, (_, index) => position.getY(index)))).toBeGreaterThan(1);
-  });
-
-  it('keeps the curve it draws for the dots that run along it', () => {
-    const links = new BatchedLinks();
-    const link: { source: ReturnType<typeof node>; target: ReturnType<typeof node>; color: string; pull: ReturnType<typeof node>; strength: number; curve?: Float32Array } = {
-      source: node(0, 0, 0),
-      target: node(10, 0, 0),
-      color: '#ffffff',
-      pull: node(5, 8, 0),
-      strength: 1,
-    };
-
-    links.set([link], 1);
-
-    expect(link.curve).toHaveLength((CURVE_SEGMENTS + 1) * 3);
-  });
-
-  it('stays straight without a strength', () => {
-    const links = new BatchedLinks();
-
-    links.set([{ source: node(0, 0, 0), target: node(10, 0, 0), color: '#ffffff', pull: node(5, 8, 0), strength: 0 }], 1);
-
-    expect(links.object.geometry.drawRange.count).toBe(2);
   });
 });
