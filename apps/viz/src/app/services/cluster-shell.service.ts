@@ -7,7 +7,8 @@ import { SUBSTANTIAL, type ClusterLink, clusterLinks, showsDetail, substantialLi
 import type { GraphNode } from '../core/graph/graph-node';
 import { groupColors } from '../core/cluster/group-colors';
 import { endpointId, type GraphLink } from '../core/graph/graph.model';
-import { ClusterLinkMeshes } from '../core/render/cluster-link-meshes';
+import { type ScopedLink, nestedClusterLinks } from '../core/cluster/nested-links';
+import { type Ball, ClusterLinkMeshes } from '../core/render/cluster-link-meshes';
 import type { SolarCluster } from '../core/projects/solar-system';
 import { ClusterShells } from '../core/render/cluster-shells';
 import { SubClusterLabels, type SubLabel } from '../core/render/sub-cluster-labels';
@@ -24,6 +25,10 @@ import { VisualService } from './visual.service';
 const FIT_PADDING = 1.15;
 const LIST_REFRESH_MS = 250;
 const DOUBLE_CLICK_MS = 400;
+/** The arrows between the sub-clusters of a cluster appear once that cluster is this big on the screen (its radius, in pixels). */
+const NESTED_MIN_PX = 150;
+/** More arrows than this inside the clusters would only saturate the picture: the strongest are kept. */
+const MAX_NESTED_ARROWS = 160;
 /** How far, in normalised device coordinates, the second click of a double click may be from the first. */
 const DOUBLE_CLICK_REACH = 0.015;
 
@@ -65,6 +70,7 @@ export class ClusterShellService {
 
   private shells: ClusterShells | null = null;
   private linkMeshes: ClusterLinkMeshes | null = null;
+  private nestedFor: { solar: unknown; links: unknown; nodes: unknown; share: number; links2: readonly ScopedLink[]; balls: ReadonlyMap<string, Ball> } | null = null;
   private subLabels: SubClusterLabels | null = null;
   private subs: { solar: unknown; frontier: unknown; list: readonly SubLabel[] } = { solar: null, frontier: null, list: [] };
   private bounds: readonly ClusterBounds[] = [];
@@ -96,26 +102,28 @@ export class ClusterShellService {
   start(): () => void {
     const shells = new ClusterShells();
     const linkMeshes = new ClusterLinkMeshes();
+    const nestedMeshes = new ClusterLinkMeshes(true);
     const subLabels = new SubClusterLabels();
     this.subLabels = subLabels;
     this.shells = shells;
     this.linkMeshes = linkMeshes;
     const graph = this.graphs.graph;
-    graph.scene().add(shells.group, linkMeshes.group, subLabels.group);
+    graph.scene().add(shells.group, linkMeshes.group, nestedMeshes.group, subLabels.group);
 
     let frame = requestAnimationFrame(function loop() {
       tick();
       frame = requestAnimationFrame(loop);
     });
-    const tick = () => this.tick(shells, linkMeshes);
+    const tick = () => this.tick(shells, linkMeshes, nestedMeshes);
     const listTimer = setInterval(() => this.publish(), LIST_REFRESH_MS);
 
     return () => {
       cancelAnimationFrame(frame);
       clearInterval(listTimer);
-      graph.scene().remove(shells.group, linkMeshes.group, subLabels.group);
+      graph.scene().remove(shells.group, linkMeshes.group, nestedMeshes.group, subLabels.group);
       shells.dispose();
       linkMeshes.dispose();
+      nestedMeshes.dispose();
       subLabels.dispose();
       this.subLabels = null;
       this.shells = null;
@@ -342,7 +350,7 @@ export class ClusterShellService {
     return bounds.map((cluster) => (isAnonymous(cluster.group) ? { ...cluster, name: names.get(String(cluster.group)) } : cluster));
   }
 
-  private tick(shells: ClusterShells, linkMeshes: ClusterLinkMeshes): void {
+  private tick(shells: ClusterShells, linkMeshes: ClusterLinkMeshes, nestedMeshes: ClusterLinkMeshes): void {
     const { showClusters, showClusterNames, clusterMinSize } = this.physics.config();
     if (!this.graphs.ready() || !(showClusters || showClusterNames)) {
       if (this.bounds.length > 0) {
@@ -351,6 +359,7 @@ export class ClusterShellService {
         this.updateMembership();
         shells.clear();
         linkMeshes.clear();
+        nestedMeshes.clear();
         this.subLabels?.clear();
       }
       return;
@@ -387,6 +396,10 @@ export class ClusterShellService {
     else this.subLabels?.clear();
     if (showClusters && this.visual.config().links.betweenClusters) linkMeshes.update(this.linksBetweenClusters(), this.byKey, this.checked());
     else linkMeshes.clear();
+    if (showClusters && this.visual.config().links.betweenClusters) {
+      const { links, balls } = this.nestedArrows();
+      nestedMeshes.update(this.visibleNested(links, balls, camera, screen.clientHeight), balls, new Set());
+    } else nestedMeshes.clear();
 
     const selected = this.byKey.get(this.selected() ?? '');
     if (selected) this.camera.follow(selected.center);
@@ -451,6 +464,53 @@ export class ClusterShellService {
       });
     }
     this.linkRevision.update((revision) => revision + 1);
+  }
+
+  /**
+   * The arrows between the sub-clusters of every cluster, at every level of the hierarchy, and the spheres they join;
+   * worked out again only when the clusters, the nodes or the links change.
+   */
+  private nestedArrows(): { links: readonly ScopedLink[]; balls: ReadonlyMap<string, Ball> } {
+    const solar = this.physics.solarClusters();
+    const links = this.graphs.links();
+    const nodes = this.graphs.nodes();
+    const share = this.visual.config().links.betweenMinShare;
+    const known = this.nestedFor;
+    if (known && known.solar === solar && known.links === links && known.nodes === nodes && known.share === share) return { links: known.links2, balls: known.balls };
+
+    const parentOf = new Map(solar.map((cluster) => [cluster.id, cluster.parent] as const));
+    const clusterOf = new Map<string, string>();
+    for (const node of nodes) {
+      const id = this.physics.systemOf(node)?.id;
+      if (id != null && parentOf.has(id)) clusterOf.set(node.id, id);
+    }
+    const usage = links.filter((link) => link.label === 'relation').map((link) => ({ source: endpointId(link.source), target: endpointId(link.target), weight: link.count ?? 1 }));
+    const found = nestedClusterLinks(usage, clusterOf, parentOf, { ...SUBSTANTIAL, minShare: share });
+    const balls = new Map<string, Ball>(solar.map((cluster) => [cluster.id, { center: cluster.center, radius: cluster.radius }] as const));
+    this.nestedFor = { solar, links, nodes, share, links2: found, balls };
+    return { links: found, balls };
+  }
+
+  /** The arrows inside the clusters big enough on the screen to tell their parts apart, but not the ones the clusters at the level looked at already have. */
+  private visibleNested(links: readonly ScopedLink[], balls: ReadonlyMap<string, Ball>, camera: THREE.PerspectiveCamera, height: number): ScopedLink[] {
+    if (links.length === 0) return [];
+    const viewHeight = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const eye = camera.getWorldPosition(new THREE.Vector3());
+    const centre = new THREE.Vector3();
+    const big = new Map<string, boolean>();
+    const isBig = (scope: string): boolean => {
+      const known = big.get(scope);
+      if (known !== undefined) return known;
+      const ball = balls.get(scope);
+      centre.set(ball?.center.x ?? 0, ball?.center.y ?? 0, ball?.center.z ?? 0);
+      const pixels = ball ? (ball.radius * height) / (Math.max(eye.distanceTo(centre), 1e-6) * viewHeight) : 0;
+      big.set(scope, pixels >= NESTED_MIN_PX);
+      return pixels >= NESTED_MIN_PX;
+    };
+    return links
+      .filter((link) => !(this.byKey.has(link.from) && this.byKey.has(link.to)) && isBig(link.scope))
+      .sort((a, b) => b.forward + b.backward - (a.forward + a.backward))
+      .slice(0, MAX_NESTED_ARROWS);
   }
 
   /** The links between clusters, summed per pair; worked out again only when the clusters or the links change. */

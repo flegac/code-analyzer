@@ -1,10 +1,19 @@
 import * as THREE from 'three';
 
-import type { ClusterBounds } from '../cluster/cluster-bounds';
+import type { Point } from '../cluster/cluster-bounds';
 import type { ClusterLink } from '../cluster/cluster-links';
 import { pairKey } from '../cluster/cluster-links';
 
 import { logPosition } from './label-size';
+
+/** The sphere of a cluster: all an arrow needs of it. */
+export interface Ball {
+  center: Point;
+  radius: number;
+}
+
+/** A link that belongs to a cluster of its own: its thickness is told from the others of that cluster. */
+type Scoped = ClusterLink & { scope?: string };
 
 const MIN_RADIUS = 0.02;
 const MAX_RADIUS = 0.07;
@@ -22,7 +31,8 @@ interface Item {
 
 /**
  * One link between two clusters, from the middle of one to the middle of the other (under their labels), as thick
- * as the links it stands for are many, with an arrow at the end of each way it is used.
+ * as the links it stands for are many, with an arrow at the end of each way it is used. With `bySize`, the arrows are
+ * as thick as the clusters they join are big (clusters of every level at once), and each `scope` has a range of its own.
  */
 export class ClusterLinkMeshes {
   readonly group = new THREE.Group();
@@ -33,11 +43,17 @@ export class ClusterLinkMeshes {
   private readonly active = material(CHECKED_COLOR, CHECKED_OPACITY);
   private readonly items = new Map<string, Item>();
 
-  update(links: readonly ClusterLink[], bounds: ReadonlyMap<string, ClusterBounds>, checked: ReadonlySet<string>): void {
+  constructor(private readonly bySize = false) {}
+
+  update(links: readonly Scoped[], bounds: ReadonlyMap<string, Ball>, checked: ReadonlySet<string>): void {
     const wanted = new Set<string>();
-    const unit = medianRadius(bounds);
-    const weights = links.map((link) => link.forward + link.backward);
-    const range = { low: Math.min(...weights), high: Math.max(...weights) };
+    const median = medianRadius(bounds);
+    const ranges = new Map<string | undefined, { low: number; high: number }>();
+    for (const link of links) {
+      const weight = link.forward + link.backward;
+      const known = ranges.get(link.scope);
+      ranges.set(link.scope, known ? { low: Math.min(known.low, weight), high: Math.max(known.high, weight) } : { low: weight, high: weight });
+    }
 
     for (const link of links) {
       const from = bounds.get(link.from);
@@ -46,7 +62,8 @@ export class ClusterLinkMeshes {
       const key = pairKey(link.from, link.to);
       wanted.add(key);
       const item = this.items.get(key) ?? this.create(key);
-      this.place(item, link, from, to, unit, checked.has(link.from) && checked.has(link.to), range);
+      const unit = this.bySize ? (from.radius + to.radius) / 2 : median;
+      this.place(item, link, from, to, unit, checked.has(link.from) && checked.has(link.to), ranges.get(link.scope)!);
     }
 
     for (const [key, item] of this.items) {
@@ -68,7 +85,7 @@ export class ClusterLinkMeshes {
     this.active.dispose();
   }
 
-  private place(item: Item, link: ClusterLink, from: ClusterBounds, to: ClusterBounds, unit: number, highlighted: boolean, range: { low: number; high: number }): void {
+  private place(item: Item, link: ClusterLink, from: Ball, to: Ball, unit: number, highlighted: boolean, range: { low: number; high: number }): void {
     const start = new THREE.Vector3(from.center.x, from.center.y, from.center.z);
     const end = new THREE.Vector3(to.center.x, to.center.y, to.center.z);
     const along = new THREE.Vector3().subVectors(end, start);
@@ -86,7 +103,7 @@ export class ClusterLinkMeshes {
     item.body.quaternion.copy(turned);
     item.body.scale.set(radius, length, radius);
 
-    const arrows: [THREE.Mesh, boolean, THREE.Vector3, ClusterBounds][] = [
+    const arrows: [THREE.Mesh, boolean, THREE.Vector3, Ball][] = [
       [item.heads[1], link.forward > 0, direction, to],
       [item.heads[0], link.backward > 0, direction.clone().negate(), from],
     ];
@@ -120,7 +137,7 @@ function material(color: string, opacity: number): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
 }
 
-function medianRadius(bounds: ReadonlyMap<string, ClusterBounds>): number {
+function medianRadius(bounds: ReadonlyMap<string, Ball>): number {
   const radii = [...bounds.values()].map((cluster) => cluster.radius).sort((a, b) => a - b);
   return radii.length === 0 ? 1 : radii[Math.floor(radii.length / 2)];
 }

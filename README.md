@@ -149,7 +149,7 @@ panels open on the left from the menus, each also on a key (`(`, `é`, `"`, `'`,
      pair**, drawn between their names, as thick as the links it sums up are many, with an arrow at the end of each
      way it is used (both, for a cycle); the links between the nodes of two different clusters are not drawn on their
      own. Pick clusters and the precise links between the nodes of every pair of picked clusters appear, their link
-     turning orange. Sub-projects are named in larger boxes over their spheres.
+     turning orange. The same arrows join the sub-clusters inside a cluster, at every level of the hierarchy: they appear once the cluster around them is big enough on the screen (zoom in), and more levels exist when the most nodes shown is raised; each cluster has its own thickness range, and only the substantial arrows are drawn (see *Arrow threshold*). Sub-projects are named in larger boxes over their spheres.
 3. **Filter** (`"`): which nodes and links to keep among those of the active relations: select by name (`a.b.*`,
    `*.c`, `@group`), minimum degree, minimum link weight, neighbourhood of a node, collapse by
    depth. Nodes can still be unticked by hand ("Pick nodes by hand"). Loading a layout keeps the filters you set.
