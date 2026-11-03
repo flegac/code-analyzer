@@ -4,7 +4,8 @@
 //! extracts who uses what, [`louvain`] finds the groups, [`metrics`] compares the result with
 //! the current structure.
 
-pub mod louvain;
+/// The community detection lives with the audit, which needs it too.
+pub use code_parser::audit::louvain;
 pub mod metrics;
 pub mod propose;
 pub mod usage;

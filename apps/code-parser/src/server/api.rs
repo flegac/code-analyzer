@@ -21,6 +21,8 @@ use super::ws;
 use super::yaml_store::{
     FILTER_SEEDS, LAYOUT_SEEDS, PROFILE_SEEDS, YamlError, YamlStore, YamlSummary,
 };
+use crate::audit::{AuditOptions, Notion, audit, catalogue};
+use crate::graph::CodeGraph;
 use crate::incremental::{
     Change, CstNode, Diagnostic, FileInfo, NodeSource, TextEdit, WorkspaceError,
 };
@@ -101,6 +103,8 @@ pub fn router(settings: Settings) -> Router {
             get(get_project).delete(delete_project),
         )
         .route("/api/projects/{name}/graph", get(get_graph))
+        .route("/api/projects/{name}/problems", get(get_problems))
+        .route("/api/audit/rules", get(audit_rules))
         .route(
             "/api/projects/{name}/config",
             get(get_config).put(put_config),
@@ -193,6 +197,8 @@ async fn index() -> Json<Value> {
             "GET /api/projects",
             "GET /api/projects/{name}",
             "GET /api/projects/{name}/graph",
+            "GET /api/projects/{name}/problems?notion=data-oriented|hierarchy|usage (a problem-report/1)",
+            "GET /api/audit/rules",
             "GET|PUT /api/projects/{name}/config",
             "DELETE /api/projects/{name}",
             "GET /api/ws (WebSocket: subscribe, snapshot, delta, edit)",
@@ -258,6 +264,60 @@ async fn get_graph(
         eprintln!("could not parse {id} again: {error:#}");
     }
     read_document(catalog::graph_file(&directory)).await
+}
+
+#[derive(Debug, Deserialize)]
+struct ProblemQuery {
+    /// `data-oriented` (default), `hierarchy` or `usage`.
+    notion: Option<String>,
+    /// Audit the nodes of libraries too.
+    #[serde(default)]
+    external: bool,
+}
+
+/// The problem report of a project: what the rules of a notion find wrong in its graph.
+async fn get_problems(
+    State(state): State<AppState>,
+    UrlPath(name): UrlPath<String>,
+    Query(query): Query<ProblemQuery>,
+) -> ApiResult<Response> {
+    let text = query.notion.unwrap_or_else(|| "data-oriented".to_owned());
+    let notion = Notion::parse(&text).ok_or_else(|| {
+        ApiError::new(StatusCode::BAD_REQUEST, format!("unknown notion {text:?}"))
+    })?;
+    let id = name.clone();
+    let (directory, _) = project(&state, name).await?;
+    // the graph must be in the current format, as for the graph itself
+    let refresher = state.refresher.clone();
+    if let Err(error) = blocking(move || refresher.ensure_fresh(&id)).await {
+        eprintln!("could not parse the project again: {error:#}");
+    }
+    let path = catalog::graph_file(&directory);
+    let report = blocking(move || -> Result<Vec<u8>, String> {
+        let bytes = fs::read(path).map_err(|error| error.to_string())?;
+        let graph: CodeGraph = serde_json::from_slice(&bytes).map_err(|error| error.to_string())?;
+        let report = audit(
+            &graph,
+            notion,
+            AuditOptions {
+                external: query.external,
+            },
+        );
+        serde_json::to_vec(&report).map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|message| ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, message))?;
+    Ok(json_document(report))
+}
+
+/// The catalogue of the rules of every notion: what each code means, for a viewer with no project open.
+async fn audit_rules() -> Json<Value> {
+    Json(Value::Array(
+        Notion::ALL
+            .into_iter()
+            .map(|notion| json!({ "notion": notion.id(), "label": notion.label(), "summary": notion.summary(), "rules": catalogue(notion) }))
+            .collect(),
+    ))
 }
 
 async fn get_config(

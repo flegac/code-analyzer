@@ -27,6 +27,8 @@ export const ACTIVITIES: readonly Activity[] = [
 export class LayoutService {
   readonly sidePanel = signal<SidePanel | null>('catalog');
   readonly tableVisible = signal(false);
+  /** The table of the design problems, heaviest first. */
+  readonly problemsTableVisible = signal(false);
   readonly debugVisible = signal(false);
   readonly statsVisible = signal(true);
   readonly clustersVisible = signal(true);
@@ -41,6 +43,10 @@ export class LayoutService {
 
   openPanel(panel: SidePanel): void {
     this.sidePanel.set(panel);
+  }
+
+  toggleProblemsTable(): void {
+    this.problemsTableVisible.update((visible) => !visible);
   }
 
   toggleTable(): void {

@@ -1,4 +1,4 @@
-import type { Verdict } from '../problems/problem';
+import type { NodeVerdict } from '../problems/report';
 import { problemColor } from '../problems/problem-color';
 
 export interface TooltipInput {
@@ -10,7 +10,7 @@ export interface TooltipInput {
   /** The colour of the kind of node. */
   accent: string;
   /** What is wrong with it, when the design problems are shown. */
-  problems?: Verdict;
+  problems?: NodeVerdict;
 }
 
 interface Row {
@@ -72,12 +72,12 @@ const section = (title: string, list: readonly Row[]): string =>
       list.map(({ label, value }) => `<div style="display:flex;justify-content:space-between;gap:14px"><span style="opacity:.75">${escape(label)}</span><span style="text-align:right;word-break:break-all">${escape(value)}</span></div>`).join('') +
       '</div>';
 
-const problemSection = (verdict: Verdict | undefined): string =>
+const problemSection = (verdict: NodeVerdict | undefined): string =>
   verdict === undefined
     ? ''
     : `<div style="margin-top:6px"><div style="font-size:10px;letter-spacing:.06em;text-transform:uppercase;opacity:.55">Design problems</div>` +
       `<div style="display:flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:50%;background:${problemColor(verdict.weight)}"></span><strong>${verdict.weight.toFixed(2)}</strong><span style="opacity:.6">0 correct · 1 problem</span></div>` +
-      verdict.findings.slice(0, 4).map((finding) => `<div style="display:flex;justify-content:space-between;gap:14px"><span style="opacity:.75">${escape(finding.rule)}: ${escape(finding.detail)}</span><span>${finding.weight.toFixed(2)}</span></div>`).join('') +
+      verdict.findings.slice(0, 4).map((finding) => `<div style="display:flex;justify-content:space-between;gap:14px"><span style="opacity:.75">${escape(finding.title)}: ${escape(finding.message)}</span><span>${finding.weight.toFixed(2)}</span></div>`).join('') +
       '</div>';
 
 /** A readable card for a node: its name and kind, then what it is used by, where it stands, and what else is known. */

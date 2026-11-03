@@ -28,6 +28,9 @@
         <div class="overlay error panel">{{ error }}</div>
       }
     </div>
+    @if (layout.problemsTableVisible()) {
+      <cv-problems-table />
+    }
     @if (layout.tableVisible()) {
       <cv-table-dock [style.height.px]="layout.tableHeight()" />
     }

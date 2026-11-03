@@ -10,6 +10,7 @@ import { ActivityBar } from './ui/shell/activity-bar';
 import { MenuBar } from './ui/shell/menu-bar';
 import { LegendPanel } from './ui/legend/legend-panel';
 import { PlacementBar } from './ui/placement/placement-bar';
+import { ProblemsTable } from './ui/problems/problems-table';
 import { StatsPanel } from './ui/stats/stats-panel';
 import { TabBar } from './ui/tabs/tab-bar';
 import { TableDock } from './ui/table/table-dock';
@@ -28,6 +29,7 @@ import { WorkflowPanel } from './ui/workflow/workflow-panel';
     StatsPanel,
     LegendPanel,
     PlacementBar,
+    ProblemsTable,
     TabBar,
     TableDock,
     WorkflowPanel,

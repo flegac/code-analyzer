@@ -142,6 +142,7 @@ export class MenuBar {
       items: [
         ...panels,
         SEPARATOR,
+        { label: 'Table of the problems', checked: this.layout.problemsTableVisible(), run: () => this.layout.toggleProblemsTable() },
         { label: 'Table of the nodes', hint: '&', checked: this.layout.tableVisible(), run: () => this.layout.toggleTable() },
         { label: 'Statistics', checked: this.layout.statsVisible(), run: () => this.layout.toggleStats() },
         { label: 'Clusters', checked: this.layout.clustersVisible(), run: () => this.layout.toggleClusters() },

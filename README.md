@@ -64,14 +64,13 @@ with the table of the nodes (`&`) and the renderer at the bottom:
    arrangement), the centres of the clusters kept in one plane (*2D*, on by default: the clusters stay 3D spheres) and
    the spheres; they are saved with the placement.
    **Design problems.** The *View* panel (that is the one above) also holds *Colour by design problems*, with an ⓘ that opens the
-   explanation. Every node and link then gets a weight from 0.0 (correct) to 1.0 (a problem) and is coloured from green through
-   yellow and orange to red. The weights come from the rules of the reading in use (that of the filter, or the one picked in
-   the explanation): *data oriented* (data of another cluster, written from many places or clusters, dead data, operations
-   touching too much), *hierarchy* (import cycles, parts that hold or import too much, deep inheritance) and *usage* (hubs,
-   nodes using very many others, dead code, calls in cycles, heavy links). Findings put together never pass 1; a node also takes
-   half the weight of its worst link, and hovering a node lists its findings. The rules live in `core/problems`, one file per
-   reading, each rule carrying the texts the explanation shows. The colours of the kinds of link are the Okabe-Ito palette, kept
-   far apart in perceived colour (a spec measures it). Click one to set the view to it (or use the *Placement* menu). **Save the current view** stores the view as it is under a name; only
+   explanation. The measuring is done by the parser, not the viewer: `code_parser::audit` is a rules engine that audits a
+   `code-graph/3` and writes a `problem-report/1` (`docs/problem-report-format.md`; command `code-audit`, or `GET
+   /api/projects/{name}/problems`). Every rule has a code specific to its notion (`DOP` data oriented, `ARC` hierarchy, `USE`
+   usage) and its texts; every node and link gets a weight from 0.0 (correct) to 1.0 (a problem), coloured from green through
+   yellow and orange to red, and hovering a node lists its findings. The reading judged is that of the filter, or the one
+   picked in the explanation. *View › Table of the problems* lists every finding, heaviest first, cut by level, rule or words;
+   a click goes to the node. The colours of the kinds of link are the Okabe-Ito palette, kept far apart in perceived colour (a spec measures it). Click one to set the view to it (or use the *Placement* menu). **Save the current view** stores the view as it is under a name; only
    the settings that differ from the defaults are written. The catalogue is kept small on purpose, with the same three readings of the code in the layouts, the styles and the filters, so that they can be set against one another: *Data oriented* (data and operations kept apart, the strongly coupled ones gathered in clusters named after what they hold; each cluster is a sphere, data on the inner layer and operations on the outer one: where the code could be reorganised), *Hierarchy* (the real organisation: folders, files, classes nested as spheres, layers by level of detail, imports and inheritance drawn over it) and *Usage* (who uses whom: the clusters are the folders and files, and in each the most used elements sit on the inner layer); a seed is never rewritten once the folder exists (older entries can be moved out of the folder). Loading keeps the filters you set unless the layout
    brings its own.
    The catalogue hides the details: **✎ Edit** opens a popup with the relations, the placement and the yaml of the

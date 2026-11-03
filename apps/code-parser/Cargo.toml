@@ -16,6 +16,10 @@ name = "code-parser"
 path = "src/main.rs"
 
 [[bin]]
+name = "code-audit"
+path = "src/bin/audit.rs"
+
+[[bin]]
 name = "code-parser-server"
 path = "src/bin/server.rs"
 required-features = ["server"]

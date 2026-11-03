@@ -4,6 +4,7 @@
 //! (in parallel), [`resolve`] links the facts of all files into a [`graph`], optionally refined
 //! with SCIP indexes ([`scip`]).
 
+pub mod audit;
 pub mod facts;
 pub mod graph;
 pub mod incremental;

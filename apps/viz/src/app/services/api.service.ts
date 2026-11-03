@@ -6,6 +6,7 @@ import type { CatalogEntry } from '../core/catalog/catalog';
 import type { ProjectConfig } from '../core/graph/project';
 import type { StyleProfile } from '../core/style/style-profile';
 import type { FilterDocument } from '../core/filters/filter-document';
+import type { ProblemReport } from '../core/problems/report';
 import type { LayoutDocument } from '../core/layouts/layout-document';
 import type { CatalogSummary } from '../core/util/catalog-entry';
 
@@ -119,6 +120,11 @@ export class ApiService {
   readonly layouts = new YamlApi<LayoutDocument>(this.http, 'api/layouts');
   readonly filters = new YamlApi<FilterDocument>(this.http, 'api/filters');
   readonly styleProfiles = new YamlApi<StyleProfile>(this.http, 'api/styles');
+
+  /** The problem report of a project: what the audit of its graph finds wrong, by the rules of a notion. */
+  problems(name: string, notion: string): Promise<ProblemReport> {
+    return firstValueFrom(this.http.get<ProblemReport>(`${projectUrl(name)}/problems`, { params: { notion } }));
+  }
 
   projects(): Promise<CatalogEntry[]> {
     return firstValueFrom(this.http.get<CatalogEntry[]>('api/projects'));

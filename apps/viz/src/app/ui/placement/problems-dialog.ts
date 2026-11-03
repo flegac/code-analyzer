@@ -1,18 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, output } from '@angular/core';
 
-import { NOTIONS, NOTION_IDS } from '../../core/problems/notions';
-import { worstNodes } from '../../core/problems/evaluate';
+import { NOTION_IDS, NOTION_LABELS, type NotionId, type ShownFinding } from '../../core/problems/report';
 import { PROBLEM_GRADIENT, problemColor } from '../../core/problems/problem-color';
-import type { NotionId } from '../../core/problems/problem';
 import { CameraService } from '../../services/camera.service';
 import { GraphService } from '../../services/graph.service';
+import { LayoutService } from '../../services/layout.service';
 import { ProblemService } from '../../services/problem.service';
 import { Dialog } from '../dialog/dialog';
 
 const WORST = 10;
-const BAD = 0.5;
 
-/** What the problem colours mean: how a weight is made, every rule of every reading, and the nodes that weigh most. */
+/** What the problem colours mean: how a weight is made, the rules of the audit with their codes, and the heaviest findings. */
 @Component({
   selector: 'cv-problems-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -55,14 +53,18 @@ const BAD = 0.5;
     dd {
       margin: 0;
     }
-    .tag {
+    .tag,
+    .code {
       display: inline-block;
-      margin-left: 0.4rem;
+      margin-right: 0.4rem;
       padding: 0 0.4rem;
       border-radius: 8px;
       background: rgba(255, 255, 255, 0.12);
       font-size: 0.7rem;
       font-weight: 400;
+    }
+    .code {
+      font-family: monospace;
     }
     .worst button {
       display: flex;
@@ -92,10 +94,11 @@ const BAD = 0.5;
   template: `
     <cv-dialog title="Design problems" (closed)="closed.emit()">
       <p>
-        Every node and every link gets a <strong>weight</strong> from <strong>0.0</strong> (correct) to <strong>1.0</strong> (a design problem). The
-        colours run from green through yellow and orange to red, so that warm colours mark where the design is wrong. A weight is made of the
-        <em>findings</em> of the rules below, put together so that it never passes 1 (two findings of 0.5 make 0.75); a node also takes half the weight of
-        its worst link. Hover a node to read its findings.
+        The parser audits the graph with a set of <strong>rules</strong>; each finding has a <strong>code</strong> (the letters tell the reading: DOP data
+        oriented, ARC hierarchy, USE usage) and a <strong>weight</strong> from <strong>0.0</strong> (correct) to <strong>1.0</strong> (a design problem).
+        Every node and link takes the weight of its findings, put together so that it never passes 1 (two findings of 0.5 make 0.75), and a node also takes
+        half the weight of its worst link. The colours run from green through yellow and orange to red, so that warm colours mark where the design is wrong.
+        Hover a node to read its findings; <em>View › Table of the problems</em> lists every finding, heaviest first.
       </p>
       <div class="scale" [style.background]="gradient"></div>
       <div class="ends"><span>0.0 correct</span><span>0.5</span><span>1.0 problem</span></div>
@@ -103,36 +106,40 @@ const BAD = 0.5;
       <p>
         Judged as the
         <select [value]="problems.chosen() ?? ''" (change)="choose($any($event.target).value)">
-          <option value="">reading of the filter ({{ problems.notion().label }})</option>
+          <option value="">reading of the filter ({{ problems.notionLabel() }})</option>
           @for (id of ids; track id) {
-            <option [value]="id">{{ notions[id].label }}</option>
+            <option [value]="id">{{ labels[id] }}</option>
           }
         </select>
-        reading. {{ problems.notion().summary }}
+        reading.
+        <button type="button" (click)="openTable()">Open the table of the problems</button>
       </p>
+      @if (problems.status() === 'loading') {
+        <p class="why">The parser is auditing the graph…</p>
+      } @else if (problems.status() === 'unavailable') {
+        <p class="why">{{ problems.message() }}</p>
+      }
 
       <div class="scroll">
         @if (worst().length > 0) {
-          <h4>Heaviest nodes now ({{ bad() }} of {{ total() }} weigh {{ threshold }} or more)</h4>
+          <h4>Heaviest findings now ({{ summary() }})</h4>
           <div class="worst">
-            @for (entry of worst(); track entry.id) {
-              <button type="button" [title]="entry.id" (click)="show(entry.id)">
-                <span class="chip" [style.background]="color(entry.verdict.weight)">{{ entry.verdict.weight.toFixed(2) }}</span>
+            @for (entry of worst(); track $index) {
+              <button type="button" (click)="show(entry)">
+                <span class="chip" [style.background]="color(entry.weight)">{{ entry.weight.toFixed(2) }}</span>
                 <span>
-                  <strong>{{ short(entry.id) }}</strong>
-                  <span class="why"> — {{ entry.verdict.findings[0].rule }}: {{ entry.verdict.findings[0].detail }}</span>
+                  <span class="code">{{ entry.code }}</span><strong>{{ entry.title }}</strong>
+                  <span class="why"> — {{ subject(entry) }}: {{ entry.message }}</span>
                 </span>
               </button>
             }
           </div>
-        } @else {
-          <p class="why">Nothing weighs enough to list: the view holds no problem this reading can see.</p>
         }
 
-        <h4>The rules of the {{ problems.notion().label }} reading</h4>
-        @for (rule of problems.notion().rules; track rule.id) {
+        <h4>The rules of the {{ problems.notionLabel() }} reading</h4>
+        @for (rule of rules(); track rule.code) {
           <div class="rule">
-            <h5>{{ rule.label }}<span class="tag">{{ rule.appliesTo === 'both' ? 'nodes and links' : rule.appliesTo }}</span></h5>
+            <h5><span class="code">{{ rule.code }}</span>{{ rule.title }}<span class="tag">{{ rule.appliesTo === 'both' ? 'nodes and links' : rule.appliesTo }}</span></h5>
             <dl>
               <dt>Detects</dt>
               <dd>{{ rule.summary }}</dd>
@@ -144,24 +151,8 @@ const BAD = 0.5;
               <dd>{{ rule.needs }}</dd>
             </dl>
           </div>
-        }
-
-        @for (id of others(); track id) {
-          <details>
-            <summary>The rules of the {{ notions[id].label }} reading ({{ notions[id].rules.length }})</summary>
-            <p class="why">{{ notions[id].summary }}</p>
-            @for (rule of notions[id].rules; track rule.id) {
-              <div class="rule">
-                <h5>{{ rule.label }}</h5>
-                <dl>
-                  <dt>Detects</dt>
-                  <dd>{{ rule.summary }}</dd>
-                  <dt>Weight</dt>
-                  <dd>{{ rule.weight }}</dd>
-                </dl>
-              </div>
-            }
-          </details>
+        } @empty {
+          <p class="why">The rules appear once the parser has audited the project.</p>
         }
       </div>
     </cv-dialog>
@@ -173,35 +164,44 @@ export class ProblemsDialog {
   protected readonly problems = inject(ProblemService);
   private readonly graphs = inject(GraphService);
   private readonly camera = inject(CameraService);
+  private readonly layout = inject(LayoutService);
 
-  protected readonly notions = NOTIONS;
+  protected readonly labels = NOTION_LABELS;
   protected readonly ids = NOTION_IDS;
-  protected readonly threshold = BAD;
   protected readonly gradient = `linear-gradient(to right, ${PROBLEM_GRADIENT.from}, ${problemColor(1 / 3)}, ${PROBLEM_GRADIENT.through}, ${PROBLEM_GRADIENT.to})`;
 
-  protected readonly worst = computed(() => {
-    const report = this.problems.report();
-    return report ? worstNodes(report, WORST).filter((entry) => entry.verdict.weight >= 0.1) : [];
+  protected readonly rules = computed(() => this.problems.report()?.rules ?? []);
+  protected readonly worst = computed(() => (this.problems.index()?.all() ?? []).slice(0, WORST));
+  protected readonly summary = computed(() => {
+    const { findings, byLevel } = this.problems.report()?.summary ?? { findings: 0, byLevel: {} };
+    return `${findings} in all, ${byLevel.critical ?? 0} critical, ${byLevel.high ?? 0} high`;
   });
-  protected readonly total = computed(() => this.graphs.nodes().length);
-  protected readonly bad = computed(() => [...(this.problems.report()?.nodes.values() ?? [])].filter((verdict) => verdict.weight >= BAD).length);
-  protected readonly others = computed(() => this.ids.filter((id) => id !== this.problems.notionId()));
+
+  constructor() {
+    const release = this.problems.require();
+    inject(DestroyRef).onDestroy(release);
+  }
 
   protected color(weight: number): string {
     return problemColor(weight);
   }
 
-  protected short(id: string): string {
-    const afterFile = id.includes('::') ? id.slice(id.indexOf('::') + 2) : id;
-    return afterFile.split('/').slice(-2).join('/');
+  protected subject(row: ShownFinding): string {
+    const short = (id: string) => (id.includes('::') ? id.slice(id.indexOf('::') + 2) : id).split('/').slice(-2).join('/');
+    return row.subject.kind === 'node' ? short(row.subject.id) : `${short(row.subject.source)} → ${short(row.subject.target)}`;
   }
 
   protected choose(value: string): void {
     this.problems.chosen.set(value === '' ? null : (value as NotionId));
   }
 
-  protected show(id: string): void {
-    const node = this.graphs.findNode(id);
+  protected openTable(): void {
+    if (!this.layout.problemsTableVisible()) this.layout.toggleProblemsTable();
+    this.closed.emit();
+  }
+
+  protected show(row: ShownFinding): void {
+    const node = this.graphs.findNode(row.subject.kind === 'node' ? row.subject.id : row.subject.source);
     if (!node) return;
     this.graphs.select(node);
     this.camera.focusOn(node);

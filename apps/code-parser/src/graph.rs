@@ -57,6 +57,22 @@ pub enum EdgeKind {
     TypeOf,
 }
 
+impl EdgeKind {
+    /// The name the document uses.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Contains => "contains",
+            Self::Imports => "imports",
+            Self::Calls => "calls",
+            Self::Reads => "reads",
+            Self::Writes => "writes",
+            Self::Extends => "extends",
+            Self::Implements => "implements",
+            Self::TypeOf => "type_of",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Confidence {
