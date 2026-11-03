@@ -1,8 +1,9 @@
 name: Data oriented
 description: >-
   Data (fields, variables, constants) and operations (functions, methods) kept apart, the strongly coupled ones
-  gathered in clusters. Each cluster is a sphere with data on the inner layer and operations on the outer one; the
-  clusters stand on a global sphere, the related ones side by side. Sizes follow the number of uses.
+  gathered in clusters named after what they hold. Each cluster is a sphere with data on the inner layer and
+  operations on the outer one. It shows where the code could be reorganised: data and operations that belong
+  together but sit in different places.
 blocks:
   - type: node-kinds
     params:
@@ -21,7 +22,9 @@ cluster:
 visual:
   mesh: { size: uses }
   types: { colorBy: group }
-  links: { widthByCount: true }
+  links:
+    widthByCount: true
+    hierarchy: { isVisible: false }
 physics:
   layout: force
   showClusters: true

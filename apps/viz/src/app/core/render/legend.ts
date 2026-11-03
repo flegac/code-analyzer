@@ -2,7 +2,7 @@ import type { NodeKind } from '../graph/code-graph';
 import type { VisualConfig } from '../visual-config';
 import { HEAT } from './attribute-colors';
 import { EDGE_COLORS } from './edge-colors';
-import { type NodeShape, STYLE_LABELS, styleKey, styleOf } from './node-style';
+import { type NodeShape, STYLE_LABELS, styleKey } from './node-style';
 
 export interface LegendSwatch {
   label: string;
@@ -39,7 +39,6 @@ export interface LegendInput {
   /** Kinds of the nodes, and of the links, in the graph shown. */
   nodeKinds: ReadonlySet<string>;
   edgeKinds: ReadonlySet<string>;
-  hasHierarchyLinks: boolean;
   /** The clusters, when the nodes take the colour of theirs. */
   clusters: readonly { label: string; color: string }[];
   /** True when the clusters are sub-projects, whose links to one another have a colour of their own. */
@@ -55,7 +54,8 @@ const METRIC_LABELS: Record<string, string> = {
   members: 'nodes inside',
 };
 
-const EDGE_LABELS: Record<string, string> = {
+/** How a kind of link is named in the legend. */
+export const EDGE_LABELS: Record<string, string> = {
   writes: 'Writes',
   reads: 'Reads',
   calls: 'Calls',
@@ -76,7 +76,7 @@ export function buildLegend(input: LegendInput): Legend {
   return { nodes: nodesSection(input), links: linksSection(input), layers: layersOf(input) };
 }
 
-function nodesSection({ visual, nodeKinds, clusters }: LegendInput): LegendSection {
+function nodesSection({ visual, clusters }: LegendInput): LegendSection {
   const { types, mesh } = visual;
   const notes = mesh.size !== null ? [`Size: ${metricLabel(mesh.size)}`] : [];
 
@@ -92,23 +92,15 @@ function nodesSection({ visual, nodeKinds, clusters }: LegendInput): LegendSecti
     return { title: 'Colour: cluster', swatches, gradient: null, notes };
   }
 
-  const keys = new Set([...nodeKinds].map((kind) => styleKey(kind as NodeKind, types.merge)));
-  const swatches = [...keys].flatMap((key): LegendSwatch[] => {
-    const kind = [...nodeKinds].find((candidate) => styleKey(candidate as NodeKind, types.merge) === key) as NodeKind;
-    const style = styleOf(types, kind);
-    return [{ label: STYLE_LABELS[key] ?? key, color: style.color, shape: style.shape }];
-  });
-  return { title: 'Colour and shape: type', swatches, gradient: null, notes };
+  return { title: 'Colour and shape: type', swatches: [], gradient: null, notes: ['One colour and one shape per kind (see Show)', ...notes] };
 }
 
-function linksSection({ visual, edgeKinds, hasHierarchyLinks, subProjects }: LegendInput): LegendSection {
+function linksSection({ visual, edgeKinds, subProjects }: LegendInput): LegendSection {
   const { links } = visual;
   const swatches: LegendSwatch[] = [];
   const notes = links.widthByCount ? ['Thickness: number of uses'] : [];
 
   const typed = [...edgeKinds].filter((kind) => kind !== 'contains' && EDGE_COLORS[kind] !== undefined);
-  for (const kind of typed) swatches.push({ label: EDGE_LABELS[kind] ?? kind, color: EDGE_COLORS[kind], shape: 'line' });
-  if (hasHierarchyLinks && links.hierarchy.isVisible) swatches.push({ label: 'Contains (folder, file, class)', color: links.hierarchy.color, shape: 'line' });
   if (subProjects && links.crossProject.isVisible) swatches.push({ label: 'Between sub-projects', color: links.crossProject.color, shape: 'line' });
 
   const gradient = typed.length === 0 && links.relation.isVisible ? { from: links.colorLow, through: links.colorLow, to: links.colorHigh, low: 'low', high: metricLabel(links.metrics) } : null;

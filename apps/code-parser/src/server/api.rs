@@ -874,7 +874,7 @@ mod tests {
         let (_, profile) = call(
             &space.app,
             Method::GET,
-            "/api/styles/data-operations",
+            "/api/styles/data-oriented",
             None,
         )
         .await;
@@ -885,7 +885,7 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .iter()
-                .any(|entry| entry["id"] == "data-operations")
+                .any(|entry| entry["id"] == "data-oriented")
         );
         assert_eq!(profile["visual"]["types"]["merge"]["data"], true);
     }

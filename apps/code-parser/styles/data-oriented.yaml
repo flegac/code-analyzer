@@ -1,7 +1,7 @@
-name: Data and operations
+name: Data oriented
 description: >-
   Two looks only, data (fields, variables, constants) and operations (functions, methods), so that the clusters of
-  each stand out.
+  each stand out; clusters keep a colour of their own.
 visual:
   types:
     merge: { data: true, transformations: true }

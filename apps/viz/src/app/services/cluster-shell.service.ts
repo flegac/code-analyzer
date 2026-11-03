@@ -309,6 +309,12 @@ export class ClusterShellService {
     return cluster !== null;
   }
 
+  /** A cluster is the whole system of spheres it is drawn on, with one name at its middle, unless the systems are sub-projects. */
+  private cutBySpheres(): boolean {
+    const kind = this.physics.systemsKind();
+    return kind !== 'hierarchy' && kind !== 'cluster';
+  }
+
   private measuredAt = 0;
   private namedFrom = '';
 
@@ -359,8 +365,7 @@ export class ClusterShellService {
       this.bounds = this.withNames(
         clusterBounds(nodes, {
           minSize: clusterMinSize,
-          // nested spheres hold clusters inside clusters: a cluster is not cut by the sphere its nodes sit on
-          spheresOf: this.physics.systemsKind() === 'hierarchy' ? undefined : (node) => this.physics.systemOf(node),
+            spheresOf: this.cutBySpheres() ? (node) => this.physics.systemOf(node) : undefined,
         }),
         nodes,
       );

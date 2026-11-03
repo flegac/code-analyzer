@@ -49,7 +49,7 @@ export class VisualService {
   textFormatter(parts: string[]): string {
     const last = parts[parts.length - 1] ?? '';
     if (parts.length <= 1) return last;
-    return last.includes('::') ? `::${last.split('::').pop()}` : last;
+    return last.includes('::') ? (last.split('::').pop() ?? last) : last;
   }
 
   nodeTooltip(node: GraphNode): string {

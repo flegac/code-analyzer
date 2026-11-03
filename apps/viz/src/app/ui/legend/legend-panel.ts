@@ -1,11 +1,19 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
-import { type LegendSection, buildLegend } from '../../core/render/legend';
+import { NODE_KINDS, type NodeKind } from '../../core/graph/code-graph';
+import { FILTER_PRESETS, type FilterPreset } from '../../core/pipeline/filter-presets';
+import { EDGE_COLORS } from '../../core/render/edge-colors';
+import { EDGE_LABELS, type LegendSection, type LegendSwatch, buildLegend } from '../../core/render/legend';
+import { styleOf } from '../../core/render/node-style';
 import { ClusterShellService } from '../../services/cluster-shell.service';
 import { GraphService } from '../../services/graph.service';
 import { PhysicsService } from '../../services/physics.service';
+import { PipelineService } from '../../services/pipeline.service';
 import { StyleProfileService } from '../../services/style-profile.service';
 import { VisualService } from '../../services/visual.service';
+
+/** The colour of a swatch when the view does not colour by type. */
+const NEUTRAL = '#8a94a6';
 
 /** What the colours, shapes and sizes of the view stand for, with the choice of the style that sets them. */
 @Component({
@@ -25,9 +33,42 @@ import { VisualService } from '../../services/visual.service';
       </button>
     </header>
     @if (!folded()) {
+      <section>
+        <h4>Show</h4>
+        <select title="What to show: a reading of the code" [value]="currentPreset()" (change)="choosePreset($any($event.target).value)">
+          <option value="custom" disabled>Filter…</option>
+          @for (preset of presets; track preset.id) {
+            <option [value]="preset.id">{{ preset.label }}</option>
+          }
+        </select>
+        <div class="group">Nodes</div>
+        @for (entry of nodeEntries(); track entry.key) {
+          <label class="entry check">
+            <input type="checkbox" [checked]="entry.checked" (change)="pipeline.toggleKind('node-kinds', entry.key)" />
+            <span [class]="'glyph ' + entry.swatch.shape" [style.--color]="entry.swatch.color"></span>
+            <span>{{ entry.label }}</span>
+            <span class="count">{{ entry.count }}</span>
+          </label>
+        }
+        <div class="group">Links</div>
+        @for (entry of linkEntries(); track entry.key) {
+          <label class="entry check">
+            <input type="checkbox" [checked]="entry.checked" (change)="pipeline.toggleKind('edge-kinds', entry.key)" />
+            <span [class]="'glyph ' + entry.swatch.shape" [style.--color]="entry.swatch.color"></span>
+            <span>{{ entry.label }}</span>
+          </label>
+        }
+        <label class="entry check">
+          <input type="checkbox" [checked]="hierarchyShown()" (change)="toggleHierarchy()" />
+          <span class="glyph line" [style.--color]="hierarchyColor()"></span>
+          <span>Contains (folder, file, class)</span>
+        </label>
+      </section>
       @for (section of sections(); track section.title) {
         <section>
-          <h4>{{ section.title }}</h4>
+          @if (section.swatches.length > 0 || section.gradient || section.notes.length > 0) {
+            <h4>{{ section.title }}</h4>
+          }
           @for (swatch of section.swatches; track swatch.label) {
             <div class="entry">
               <span class="glyph" [class]="'glyph ' + swatch.shape" [style.--color]="swatch.color"></span>
@@ -118,6 +159,20 @@ import { VisualService } from '../../services/visual.service';
         width: 1.1rem;
         align-self: center;
       }
+      .group {
+        margin: 0.35rem 0 0.1rem;
+        opacity: 0.6;
+      }
+      .check {
+        cursor: pointer;
+      }
+      .check input {
+        margin: 0;
+      }
+      .count {
+        margin-left: auto;
+        opacity: 0.55;
+      }
       .gradient {
         height: 0.5rem;
         border-radius: 2px;
@@ -137,6 +192,8 @@ export class LegendPanel {
   private readonly physics = inject(PhysicsService);
   private readonly shells = inject(ClusterShellService);
   protected readonly styles = inject(StyleProfileService);
+  protected readonly pipeline = inject(PipelineService);
+  protected readonly presets = FILTER_PRESETS;
 
   protected readonly folded = signal(false);
 
@@ -152,16 +209,61 @@ export class LegendPanel {
       layerOf: this.physics.config().constraints.layerOf,
       nodeKinds,
       edgeKinds: new Set(links.flatMap((link) => (link.label === 'relation' && link.kind ? [link.kind] : []))),
-      hasHierarchyLinks: links.some((link) => link.label === 'hierarchy'),
       clusters: this.shells.clusters().map(({ label, color }) => ({ label, color })),
       subProjects: this.physics.systemsKind() === 'project',
     });
   });
 
+  /** The reading of the code the shown kinds amount to, `custom` for any other. */
+  protected readonly currentPreset = computed(() => {
+    const nodes = new Set(this.pipeline.shownNodeKinds());
+    const edges = new Set(this.pipeline.shownEdgeKinds());
+    const same = (shown: ReadonlySet<string>, wanted: readonly string[], present: readonly string[]) => present.every((kind) => shown.has(kind) === wanted.includes(kind));
+    const found = FILTER_PRESETS.find(
+      (preset) => same(nodes, preset.nodeKinds, [...this.pipeline.nodeKinds().keys()]) && same(edges, preset.edgeKinds, this.pipeline.edgeKinds()) && preset.hierarchyLinks === this.hierarchyShown(),
+    );
+    return found?.id ?? 'custom';
+  });
+
+  protected readonly nodeEntries = computed(() => {
+    const shown = new Set(this.pipeline.shownNodeKinds());
+    const { types, mesh } = this.visual.config();
+    const byType = types.colorBy === 'type' && mesh.color === null;
+    return NODE_KINDS.filter((kind) => this.pipeline.nodeKinds().has(kind)).map((kind) => {
+      const style = styleOf(types, kind as NodeKind);
+      const swatch: LegendSwatch = byType ? { label: kind, color: style.color, shape: style.shape } : { label: kind, color: NEUTRAL, shape: style.shape };
+      return { key: kind, label: kind.charAt(0).toUpperCase() + kind.slice(1), checked: shown.has(kind), count: this.pipeline.nodeKinds().get(kind) ?? 0, swatch };
+    });
+  });
+
+  protected readonly linkEntries = computed(() => {
+    const shown = new Set(this.pipeline.shownEdgeKinds());
+    return this.pipeline.edgeKinds().map((kind) => ({
+      key: kind,
+      label: EDGE_LABELS[kind] ?? kind,
+      checked: shown.has(kind),
+      swatch: { label: kind, color: EDGE_COLORS[kind] ?? NEUTRAL, shape: 'line' } as LegendSwatch,
+    }));
+  });
+
+  protected readonly hierarchyShown = computed(() => this.visual.config().links.hierarchy.isVisible);
+  protected readonly hierarchyColor = computed(() => this.visual.config().links.hierarchy.color);
+
   protected readonly sections = computed((): LegendSection[] => [this.legend().nodes, this.legend().links]);
 
   constructor() {
     if (!this.styles.loaded()) void this.styles.refresh();
+  }
+
+  protected choosePreset(id: string): void {
+    const preset: FilterPreset | undefined = FILTER_PRESETS.find((candidate) => candidate.id === id);
+    if (!preset) return;
+    this.pipeline.applyFilterPreset(preset);
+    this.visual.patch({ links: { hierarchy: { isVisible: preset.hierarchyLinks } } });
+  }
+
+  protected toggleHierarchy(): void {
+    this.visual.patch({ links: { hierarchy: { isVisible: !this.hierarchyShown() } } });
   }
 
   protected choose(id: string): void {

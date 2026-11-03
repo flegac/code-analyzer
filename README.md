@@ -54,7 +54,7 @@ with the table of the nodes (`&`) and the renderer at the bottom:
 2. **Layouts** (`é`): the catalogue of layouts. A layout is a whole configuration of the view (blocks, style,
    placement) kept as a yaml file by the server in `data/layouts` (option `--layouts`), like the catalogue of
    projects. Click one to set the view to it (or use the *Layout* menu). **Save the current view** stores the view as it is under a name; only
-   the settings that differ from the defaults are written. The catalogue is kept small on purpose, each entry meant to be useful as it is: *Data oriented* (data and operations kept apart, the strongly coupled ones gathered in clusters; each cluster is a sphere, data on the inner layer and operations on the outer one) and *Usage* (who uses whom: the clusters are the folders and files, and in each the most used elements sit on the inner layer, the least used outside); a seed is never rewritten once the folder exists (older entries can be moved out of the folder). Loading keeps the filters you set unless the layout
+   the settings that differ from the defaults are written. The catalogue is kept small on purpose, with the same three readings of the code in the layouts, the styles and the filters, so that they can be set against one another: *Data oriented* (data and operations kept apart, the strongly coupled ones gathered in clusters named after what they hold; each cluster is a sphere, data on the inner layer and operations on the outer one: where the code could be reorganised), *Hierarchy* (the real organisation: folders, files, classes nested as spheres, layers by level of detail, imports and inheritance drawn over it) and *Usage* (who uses whom: the clusters are the folders and files, and in each the most used elements sit on the inner layer); a seed is never rewritten once the folder exists (older entries can be moved out of the folder). Loading keeps the filters you set unless the layout
    brings its own.
    The catalogue hides the details: **✎ Edit** opens a popup with the relations, the placement and the yaml of the
    layout (**⚙ Customize** opens the first two alone), and **Save this view in the layout** writes the result in its
@@ -147,7 +147,7 @@ with the table of the nodes (`&`) and the renderer at the bottom:
 4. **Style** (`'`): the catalogue of styles. A style is a look of the graph (colours, shapes, sizes,
    labels, links) kept as a yaml file by the server in `data/styles` (option `--styles`), like the
    layouts. Click one to set the look to it (or use the *Style* menu). *Save the current look* stores it under a name. The folder starts with
-   *By type* (the default look: a colour and a shape per kind of object) and *Data and operations* (two looks only, so that the clusters of data and of operations stand out).
+   the same three readings: *Data oriented* (two looks only, data and operations), *Hierarchy* (a colour and a shape per kind of object, the hierarchy, inheritance and import links standing out) and *Usage* (size and colour by number of users, links thickened by uses).
    **✎ Edit** opens a popup with the precise settings (**Settings** tab) and the yaml of the profile (**YAML** tab); **⚙ Customize** opens the settings alone.
    - *Types*: colour, shape (sphere, square, diamond, triangle, hexagon, ring) and size of each kind of object
      (package, module, class, interface, enum, field, variable, constant, function, method). Tick or untick
@@ -164,7 +164,7 @@ with the table of the nodes (`&`) and the renderer at the bottom:
    problems, which are underlined; **Apply** (or `Ctrl+Enter`) writes the code in place of the node in the file, after
    asking to apply again if problems remain. The write is refused when the code changed meanwhile (edited elsewhere
    or on disk): the panel then offers to reload it. The graph updates by itself once the file is written.
-6. **Legend** (bottom right of the graph): what the colours, shapes, sizes and links of the view stand for (the kinds present, the colour of each cluster, the gradient of a metric, the thickness of links, what each sphere holds), with a menu to switch the style; it folds away with its arrow.
+6. **Legend** (bottom right of the graph): the **Show** list, which is the filter: a menu of the three readings (data oriented, hierarchy, usage) and a checkbox for each kind of node and of link (and for the links of the hierarchy), which edit the *node kinds* and *edge kinds* blocks of the relations; then what the colours, sizes and links of the view stand for (the colour of each cluster, the gradient of a metric, the thickness of links, what each sphere holds), with a menu to switch the style. It folds away with its arrow.
 7. **Table** (`&`, the table icon): the nodes as raw data, docked under the graph (drag its top edge to resize it),
    for what a drawing does not tell. One row per node the pipeline keeps, one column per attribute (kind, file,
    `fanIn`, `uses`, problems...), sortable, and the columns can be hidden. The search takes terms separated by

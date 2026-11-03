@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
+import { FILTER_PRESETS } from '../pipeline/filter-presets';
 import { unknownPaths } from '../util/paths';
 import { DEFAULT_VISUAL_CONFIG } from '../visual-config';
 import { type StyleProfile, applyProfile } from './style-profile';
@@ -13,7 +14,11 @@ const files = readdirSync(dir).filter((file) => file.endsWith('.yaml'));
 
 /** The profiles the server ships must only set what the viewer has a setting for. */
 describe('shipped display profiles', () => {
-  it('are found', () => expect(files.length).toBe(2));
+  it('are found', () => expect(files.length).toBe(3));
+
+  it('have one for each reading of the code, as the layouts', () => {
+    expect(files.map((file) => file.replace('.yaml', '')).sort()).toEqual(FILTER_PRESETS.map((preset) => preset.id).sort());
+  });
 
   for (const file of files) {
     it(`${file} only sets known settings and applies`, () => {

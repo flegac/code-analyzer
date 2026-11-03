@@ -16,25 +16,24 @@ const MAX_BYTES: usize = 256 * 1024;
 /// A file the catalogue starts with: its id and its yaml text.
 pub type Seed = (&'static str, &'static str);
 
-/// The layouts a fresh installation starts with: few, each meant to be useful as it is.
+/// The layouts a fresh installation starts with: the three readings of code, each meant to be useful as it is.
 pub const LAYOUT_SEEDS: &[Seed] = &[
     (
         "data-oriented",
         include_str!("../../layouts/data-oriented.yaml"),
     ),
+    ("hierarchy", include_str!("../../layouts/hierarchy.yaml")),
     ("usage", include_str!("../../layouts/usage.yaml")),
 ];
 
-/// The styles a fresh installation starts with.
+/// The styles a fresh installation starts with: the same three readings.
 pub const PROFILE_SEEDS: &[Seed] = &[
     (
-        "by-type",
-        include_str!("../../styles/by-type.yaml"),
+        "data-oriented",
+        include_str!("../../styles/data-oriented.yaml"),
     ),
-    (
-        "data-operations",
-        include_str!("../../styles/data-operations.yaml"),
-    ),
+    ("hierarchy", include_str!("../../styles/hierarchy.yaml")),
+    ("usage", include_str!("../../styles/usage.yaml")),
 ];
 
 #[derive(Debug, PartialEq, Eq)]

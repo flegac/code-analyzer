@@ -113,4 +113,4 @@ export function systemLookup(
 }
 
 /** The name of a system over its spheres: the tail of a dotted name, `cluster 3` for a number. */
-export const systemLabel = (id: string | null): string => (id === null ? 'shared' : /^\d+$/.test(id) ? `cluster ${id}` : id.split('.').slice(-2).join('.'));
+export const systemLabel = (id: string | null): string => (id === null ? 'shared' : /^c?\d+$/.test(id) ? `cluster ${id.replace(/^c/, '')}` : id.split('.').slice(-2).join('.'));

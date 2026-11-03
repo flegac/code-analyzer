@@ -8,27 +8,17 @@ const input = (overrides: Partial<LegendInput> = {}): LegendInput => ({
   layerOf: {},
   nodeKinds: new Set(['class', 'method', 'field']),
   edgeKinds: new Set(['calls', 'reads', 'contains']),
-  hasHierarchyLinks: true,
   clusters: [],
   subProjects: false,
   ...overrides,
 });
 
 describe('buildLegend', () => {
-  it('names the colour and shape of each kind in the graph, and only those', () => {
+  it('leaves the kinds to the list of what is shown when the colour and shape follow the type', () => {
     const { nodes } = buildLegend(input());
 
     expect(nodes.title).toBe('Colour and shape: type');
-    expect(nodes.swatches.map((swatch) => swatch.label)).toEqual(['Class', 'Method', 'Field']);
-    expect(nodes.swatches.every((swatch) => swatch.color.startsWith('#') && swatch.shape !== 'line')).toBe(true);
-  });
-
-  it('shows the kinds merged into one look as one entry', () => {
-    const visual = { ...DEFAULT_VISUAL_CONFIG, types: { ...DEFAULT_VISUAL_CONFIG.types, merge: { data: true, transformations: true, types: false } } };
-
-    const { nodes } = buildLegend(input({ visual, nodeKinds: new Set(['method', 'function', 'field', 'constant']) }));
-
-    expect(nodes.swatches.map((swatch) => swatch.label)).toEqual(['Function, method', 'Field, variable, constant']);
+    expect(nodes.swatches).toEqual([]);
   });
 
   it('gives the colour of each cluster when the nodes take it, the first ones only', () => {
@@ -61,18 +51,17 @@ describe('buildLegend', () => {
     expect(nodes.swatches.map((swatch) => swatch.label)).toEqual(['mesh']);
   });
 
-  it('names the kinds of link present, the hierarchy and the thickness', () => {
+  it('says what the thickness of the links is', () => {
     const visual = { ...DEFAULT_VISUAL_CONFIG, links: { ...DEFAULT_VISUAL_CONFIG.links, widthByCount: true } };
 
     const { links } = buildLegend(input({ visual }));
 
-    expect(links.swatches.map((swatch) => swatch.label)).toEqual(['Calls', 'Reads', 'Contains (folder, file, class)']);
     expect(links.notes).toEqual(['Thickness: number of uses']);
     expect(links.gradient).toBeNull();
   });
 
   it('falls back to a gradient for links of no kind', () => {
-    const { links } = buildLegend(input({ edgeKinds: new Set(), hasHierarchyLinks: false }));
+    const { links } = buildLegend(input({ edgeKinds: new Set() }));
 
     expect(links.gradient).not.toBeNull();
   });

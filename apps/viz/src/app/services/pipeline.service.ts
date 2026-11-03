@@ -3,6 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import type { CodeGraph, CodeView } from '../core/graph/code-graph';
 import type { Project } from '../core/graph/project';
 import type { Block, BlockStage, Params, PipelineResult } from '../core/pipeline/block';
+import { type FilterPreset, keptKinds, withKinds } from '../core/pipeline/filter-presets';
 import { DEFAULT_LIBRARIES, type LibraryOptions, withLibraries } from '../core/pipeline/libraries';
 import { moveWithin, runPipeline } from '../core/pipeline/pipeline';
 import type { DetailPreset } from '../core/pipeline/detail';
@@ -58,6 +59,36 @@ export class PipelineService {
     const block = this.blocks().find((candidate) => candidate.type === 'auto-detail' && candidate.enabled);
     return block ? Number(block.params['budget'] ?? 0) : null;
   });
+
+  /** How many nodes of each kind the graph has, before the blocks. */
+  readonly nodeKinds = computed<ReadonlyMap<string, number>>(() => {
+    const counts = new Map<string, number>();
+    for (const node of this.scoped()?.nodes ?? []) counts.set(node.kind, (counts.get(node.kind) ?? 0) + 1);
+    return counts;
+  });
+
+  /** The kinds of link (other than the hierarchy) the graph has, before the blocks. */
+  readonly edgeKinds = computed<readonly string[]>(() => [...new Set((this.scoped()?.edges ?? []).map((edge) => edge.kind).filter((kind) => kind !== 'contains'))]);
+
+  /** The kinds of node and of link the blocks let through. */
+  readonly shownNodeKinds = computed(() => keptKinds(this.blocks(), 'node-kinds', [...this.nodeKinds().keys()]));
+  readonly shownEdgeKinds = computed(() => keptKinds(this.blocks(), 'edge-kinds', this.edgeKinds()));
+
+  /** Shows or hides the nodes (or the links) of a kind. */
+  toggleKind(type: 'node-kinds' | 'edge-kinds', kind: string): void {
+    const all = type === 'node-kinds' ? [...this.nodeKinds().keys()] : this.edgeKinds();
+    const shown = new Set(keptKinds(this.blocks(), type, all));
+    if (shown.has(kind)) shown.delete(kind);
+    else shown.add(kind);
+    this.blocks.update((blocks) => withKinds(blocks, type, all.filter((candidate) => shown.has(candidate))));
+  }
+
+  /** Shows the kinds of node and of link of a reading of the code (data oriented, hierarchy, usage). */
+  applyFilterPreset(preset: FilterPreset): void {
+    const nodes = [...this.nodeKinds().keys()].filter((kind) => preset.nodeKinds.includes(kind));
+    const edges = this.edgeKinds().filter((kind) => preset.edgeKinds.includes(kind));
+    this.blocks.update((blocks) => withKinds(withKinds(blocks, 'node-kinds', nodes), 'edge-kinds', edges));
+  }
 
   /** The folders, files or classes the view is narrowed to (none: the whole graph). */
   readonly focus = computed<readonly string[]>(() => {

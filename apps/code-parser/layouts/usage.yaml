@@ -3,6 +3,9 @@ description: >-
   Who uses whom. The clusters are the folders and files; in each sphere the most used elements (operations or data)
   sit on the inner layer, the least used on the outer ones. Nodes grow and links thicken with the number of uses.
 blocks:
+  - type: node-kinds
+    params:
+      kinds: [module, class, interface, enum, field, variable, constant, function, method]
   - type: edge-kinds
     params:
       kinds: [calls, reads, writes, imports]
@@ -13,7 +16,9 @@ blocks:
     params: { minCount: 1 }
 visual:
   mesh: { size: uses }
-  links: { widthByCount: true }
+  links:
+    widthByCount: true
+    hierarchy: { isVisible: false }
 physics:
   layout: force
   showClusters: true

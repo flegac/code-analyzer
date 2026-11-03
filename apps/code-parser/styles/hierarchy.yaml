@@ -1,0 +1,8 @@
+name: Hierarchy
+description: >-
+  Each kind of object (folder, file, class, interface, function, method...) has its own colour and shape, and the
+  links of the hierarchy (what contains what), inheritance and imports stand out.
+visual:
+  links:
+    opacity: 0.5
+    hierarchy: { isVisible: true, color: '#ffffff' }
