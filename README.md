@@ -54,10 +54,7 @@ with the table of the nodes (`&`) and the renderer at the bottom:
 2. **Layouts** (`é`): the catalogue of layouts. A layout is a whole configuration of the view (blocks, display,
    placement) kept as a yaml file by the server in `data/layouts` (option `--layouts`), like the catalogue of
    projects. Click one to set the view to it (or use the *Layout* menu). **Save the current view** stores the view as it is under a name; only
-   the settings that differ from the defaults are written. The folder is filled on first start with *Data oriented*
-   (data on the inner sphere, operations on the outer one, each community drawn as a sphere on its layer, sizes by number of uses), *Data clusters*, *Usage* (links
-   thicker with the number of uses), *Hubs*, *Problems*, *Structure*, *Architecture*, *Call graph*, *Object model* and
-   *Coupling*; a seed is never rewritten once the folder exists. Loading keeps the filters you set unless the layout
+   the settings that differ from the defaults are written. The catalogue is kept small on purpose, each entry meant to be useful as it is: *Data oriented* (data and operations kept apart, the strongly coupled ones gathered in clusters; each cluster is a sphere, data on the inner layer and operations on the outer one) and *Usage* (who uses whom: the clusters are the folders and files, and in each the most used elements sit on the inner layer, the least used outside); a seed is never rewritten once the folder exists (older entries can be moved out of the folder). Loading keeps the filters you set unless the layout
    brings its own.
    The catalogue hides the details: **✎ Edit** opens a popup with the relations, the placement and the yaml of the
    layout (**⚙ Customize** opens the first two alone), and **Save this view in the layout** writes the result in its
@@ -152,11 +149,8 @@ with the table of the nodes (`&`) and the renderer at the bottom:
 4. **Display** (`'`): the catalogue of display profiles. A profile is a look of the graph (colours, shapes, sizes,
    labels, links) kept as a yaml file by the server in `data/display-profiles` (option `--profiles`), like the
    layouts. Click one to set the look to it (or use the *Display* menu). *Save the current look* stores it under a name. The folder starts with
-   *By type* (the default look), *By cluster*, *By project*, *Data and operations* (data and operations drawn alike so their
-   clusters stand out), *Size by uses*, *Hubs* (size and colour by number of users), *Problems* (colour by loop,
-   too big, unused), *Centrality*, *Cycles*, *By file* and *Heavy links*. The ones built on the usage figures need
-   the *usage, hubs and problems* block of the relations. **✎ Edit** opens a popup with the precise settings
-   (**Settings** tab) and the yaml of the profile (**YAML** tab); **⚙ Customize** opens the settings alone.
+   *By type* (the default look: a colour and a shape per kind of object) and *Data and operations* (two looks only, so that the clusters of data and of operations stand out).
+   **✎ Edit** opens a popup with the precise settings (**Settings** tab) and the yaml of the profile (**YAML** tab); **⚙ Customize** opens the settings alone.
    - *Types*: colour, shape (sphere, square, diamond, triangle, hexagon, ring) and size of each kind of object
      (package, module, class, interface, enum, field, variable, constant, function, method). Tick or untick
      "tell methods from functions", "fields from variables and constants", "classes, interfaces and enums apart"

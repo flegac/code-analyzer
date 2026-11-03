@@ -1,5 +1,0 @@
-name: By cluster
-description: Nodes take the colour of their cluster (communities, or the package they belong to).
-visual:
-  types:
-    colorBy: group

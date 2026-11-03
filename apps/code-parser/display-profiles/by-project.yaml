@@ -1,4 +1,0 @@
-name: By project
-description: One colour per sub-project (a crate, a web app...) of the repository. Needs a graph parsed with sub-projects.
-visual:
-  mesh: { color: project }

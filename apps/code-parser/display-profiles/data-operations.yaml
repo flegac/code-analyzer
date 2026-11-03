@@ -1,0 +1,7 @@
+name: Data and operations
+description: >-
+  Two looks only, data (fields, variables, constants) and operations (functions, methods), so that the clusters of
+  each stand out.
+visual:
+  types:
+    merge: { data: true, transformations: true }

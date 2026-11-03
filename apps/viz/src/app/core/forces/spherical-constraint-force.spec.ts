@@ -44,7 +44,7 @@ describe('hard fixer', () => {
   it('puts the node on the sphere and keeps its velocity tangent to it', () => {
     const node = { x: 3, y: 4, z: 0, vx: 10, vy: 0, vz: 5 } as GraphNode;
 
-    Fixers.hard(node, 5, 10, 1);
+    Fixers.hard(node, 5, 10);
 
     expect(Math.hypot(node.x, node.y, node.z)).toBeCloseTo(10);
     expect((node.vx ?? 0) * node.x + (node.vy ?? 0) * node.y + (node.vz ?? 0) * node.z).toBeCloseTo(0);
@@ -54,7 +54,7 @@ describe('hard fixer', () => {
   it('copes with nodes that have no velocity yet', () => {
     const node = { x: 3, y: 4, z: 0 } as GraphNode;
 
-    Fixers.hard(node, 5, 10, 1);
+    Fixers.hard(node, 5, 10);
 
     expect(node.x).toBeCloseTo(6);
   });

@@ -874,7 +874,7 @@ mod tests {
         let (_, profile) = call(
             &space.app,
             Method::GET,
-            "/api/display-profiles/by-cluster",
+            "/api/display-profiles/data-operations",
             None,
         )
         .await;
@@ -885,9 +885,9 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .iter()
-                .any(|entry| entry["id"] == "by-cluster")
+                .any(|entry| entry["id"] == "data-operations")
         );
-        assert_eq!(profile["visual"]["types"]["colorBy"], "group");
+        assert_eq!(profile["visual"]["types"]["merge"]["data"], true);
     }
 
     #[tokio::test]

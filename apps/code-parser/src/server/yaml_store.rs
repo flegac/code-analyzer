@@ -16,34 +16,13 @@ const MAX_BYTES: usize = 256 * 1024;
 /// A file the catalogue starts with: its id and its yaml text.
 pub type Seed = (&'static str, &'static str);
 
-/// The layouts a fresh installation starts with.
+/// The layouts a fresh installation starts with: few, each meant to be useful as it is.
 pub const LAYOUT_SEEDS: &[Seed] = &[
     (
         "data-oriented",
         include_str!("../../layouts/data-oriented.yaml"),
     ),
-    (
-        "data-clusters",
-        include_str!("../../layouts/data-clusters.yaml"),
-    ),
     ("usage", include_str!("../../layouts/usage.yaml")),
-    ("hubs", include_str!("../../layouts/hubs.yaml")),
-    ("problems", include_str!("../../layouts/problems.yaml")),
-    ("structure", include_str!("../../layouts/structure.yaml")),
-    (
-        "architecture",
-        include_str!("../../layouts/architecture.yaml"),
-    ),
-    ("call-graph", include_str!("../../layouts/call-graph.yaml")),
-    (
-        "object-model",
-        include_str!("../../layouts/object-model.yaml"),
-    ),
-    ("coupling", include_str!("../../layouts/coupling.yaml")),
-    (
-        "cluster-spheres",
-        include_str!("../../layouts/cluster-spheres.yaml"),
-    ),
 ];
 
 /// The display profiles a fresh installation starts with.
@@ -53,38 +32,8 @@ pub const PROFILE_SEEDS: &[Seed] = &[
         include_str!("../../display-profiles/by-type.yaml"),
     ),
     (
-        "by-cluster",
-        include_str!("../../display-profiles/by-cluster.yaml"),
-    ),
-    (
-        "data-vs-operations",
-        include_str!("../../display-profiles/data-vs-operations.yaml"),
-    ),
-    (
-        "size-by-uses",
-        include_str!("../../display-profiles/size-by-uses.yaml"),
-    ),
-    ("hubs", include_str!("../../display-profiles/hubs.yaml")),
-    (
-        "problems",
-        include_str!("../../display-profiles/problems.yaml"),
-    ),
-    (
-        "centrality",
-        include_str!("../../display-profiles/centrality.yaml"),
-    ),
-    ("cycles", include_str!("../../display-profiles/cycles.yaml")),
-    (
-        "by-file",
-        include_str!("../../display-profiles/by-file.yaml"),
-    ),
-    (
-        "by-project",
-        include_str!("../../display-profiles/by-project.yaml"),
-    ),
-    (
-        "heavy-links",
-        include_str!("../../display-profiles/heavy-links.yaml"),
+        "data-operations",
+        include_str!("../../display-profiles/data-operations.yaml"),
     ),
 ];
 

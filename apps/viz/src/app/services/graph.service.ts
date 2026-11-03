@@ -39,6 +39,8 @@ export class GraphService {
   /** Creates the graph inside `container`; returns a function releasing it. */
   create(container: HTMLElement): () => void {
     const graph = new ForceGraph3D(container);
+    // the placement is the layout's job: nodes are not dragged by hand
+    graph.enableNodeDrag(false);
 
     graph.onEngineTick(() => {
       for (const hook of this.tickHooks) hook();

@@ -1,4 +1,0 @@
-name: Hubs
-description: Size and colour follow the number of distinct users of each node, from green (few) to red (hubs). Needs the usage block.
-visual:
-  mesh: { size: fanIn, color: fanIn, scaling: 0.6 }

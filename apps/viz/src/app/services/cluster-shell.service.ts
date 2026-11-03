@@ -338,12 +338,14 @@ export class ClusterShellService {
 
     const camera = this.graphs.graph.camera() as THREE.PerspectiveCamera;
     const screen = this.graphs.graph.renderer().domElement;
+    const focused = this.selected() !== null || this.focus.scope().length > 0;
     shells.update(this.bounds, this.colors, this.selected(), this.checked(), {
       spheres: showClusters,
       names: showClusterNames,
       view: { camera, width: Math.max(1, screen.clientWidth), height: Math.max(1, screen.clientHeight) },
+      focused,
     });
-    if (showClusterNames) this.subLabels?.update(this.subLabelsOf(), { camera, width: Math.max(1, screen.clientWidth), height: Math.max(1, screen.clientHeight) }, this.checked());
+    if (showClusterNames) this.subLabels?.update(this.subLabelsOf(), { camera, width: Math.max(1, screen.clientWidth), height: Math.max(1, screen.clientHeight), focused }, this.checked());
     else this.subLabels?.clear();
     if (showClusters) linkMeshes.update(this.linksBetweenClusters(), this.byKey, this.checked());
     else linkMeshes.clear();

@@ -1,5 +1,7 @@
 name: Usage
-description: Who uses what. Links get thicker, and nodes bigger, with the number of uses.
+description: >-
+  Who uses whom. The clusters are the folders and files; in each sphere the most used elements (operations or data)
+  sit on the inner layer, the least used on the outer ones. Nodes grow and links thicken with the number of uses.
 blocks:
   - type: edge-kinds
     params:
@@ -14,4 +16,8 @@ visual:
   links: { widthByCount: true }
 physics:
   layout: force
-  constraints: { spherical: true, sphericalDepth: 3, showSpheres: true }
+  showClusters: true
+  constraints:
+    spherical: true
+    sphericalDepth: 3
+    showSpheres: true

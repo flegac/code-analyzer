@@ -1,5 +1,0 @@
-name: Data and operations
-description: Fields, variables and constants look alike, as do functions and methods, so the clusters of data and of operations stand out.
-visual:
-  types:
-    merge: { data: true, transformations: true }

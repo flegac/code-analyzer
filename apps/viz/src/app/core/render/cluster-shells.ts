@@ -19,6 +19,8 @@ export interface ShellMode {
   names: boolean;
   /** The camera and the size of the view in pixels, to keep the names from overlapping on the screen. */
   view: { camera: THREE.PerspectiveCamera; width: number; height: number };
+  /** Looking at one cluster: names stay at the middle of their sphere and the nodes in front may hide them. */
+  focused?: boolean;
 }
 
 /** How far, in label heights, a name may be pushed from the middle of its cluster to clear the others. */
@@ -76,6 +78,8 @@ export class ClusterShells {
       const sprite = showName ? this.nameOf(cluster, colors.get(cluster.group) ?? '#cccccc', checked.has(cluster.key)) : this.names.get(cluster.key);
       if (sprite) {
         sprite.visible = showName;
+        // over everything from afar, an ordinary part of the scene once one cluster is looked at
+        sprite.material.depthTest = mode.focused === true;
         // at the middle of its nodes, so that it never drifts away from them whatever the size of the sphere
         sprite.position.set(cluster.center.x, cluster.center.y, cluster.center.z);
         const share = NAME_SCREEN_SHARE;
@@ -83,7 +87,7 @@ export class ClusterShells {
         if (showName) placed.push({ key: cluster.key, sprite, share, weight: cluster.size });
       }
     }
-    this.keepApart(placed, mode.view);
+    if (!mode.focused) this.keepApart(placed, mode.view);
   }
 
   /**

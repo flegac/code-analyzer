@@ -16,7 +16,7 @@ const files = readdirSync(dir).filter((file) => file.endsWith('.yaml'));
 
 /** The layouts the server ships must only use blocks and parameters the viewer knows. */
 describe('shipped layouts', () => {
-  it('are found', () => expect(files.length).toBe(11));
+  it('are found', () => expect(files.length).toBe(2));
 
   for (const file of files) {
     it(`${file} only uses known blocks and applies`, () => {

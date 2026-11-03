@@ -1,5 +1,0 @@
-name: Size by uses
-description: The more the code uses a node (reads, writes, calls), the bigger it is.
-visual:
-  mesh: { size: uses, scaling: 0.6 }
-  links: { widthByCount: true }

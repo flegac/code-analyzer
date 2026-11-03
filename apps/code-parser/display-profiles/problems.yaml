@@ -1,4 +1,0 @@
-name: Problems
-description: Colours the nodes by the problem found - loop of uses, too big, unused. Needs the usage block.
-visual:
-  mesh: { size: fanIn, color: problem, scaling: 0.6 }

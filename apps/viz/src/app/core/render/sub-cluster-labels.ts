@@ -21,6 +21,8 @@ export interface LabelView {
   camera: THREE.PerspectiveCamera;
   width: number;
   height: number;
+  /** Looking at one cluster: names stay at the middle of their sphere and the nodes in front may hide them. */
+  focused?: boolean;
 }
 
 /** A cluster smaller than this on the screen (its radius, in pixels) is not named yet: zoom in and its name appears. */
@@ -46,7 +48,7 @@ export class SubClusterLabels {
   private readonly raycaster = new THREE.Raycaster();
 
   /** `checked`: the ids of the labels drawn with a ticked box. */
-  update(labels: readonly SubLabel[], { camera, width, height }: LabelView, checked: ReadonlySet<string> = new Set()): void {
+  update(labels: readonly SubLabel[], { camera, width, height, focused = false }: LabelView, checked: ReadonlySet<string> = new Set()): void {
     const viewHeight = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     camera.updateMatrixWorld();
 
@@ -88,11 +90,12 @@ export class SubClusterLabels {
         weight: candidate.radiusPx * (4 - candidate.label.tier),
       };
     });
-    const placed = separateLabels(boxes, { maxShift: MAX_SHIFT_HEIGHTS * TIER_SHARE[2] * height });
+    const placed = focused ? new Map(boxes.map((box) => [box.id, box])) : separateLabels(boxes, { maxShift: MAX_SHIFT_HEIGHTS * TIER_SHARE[2] * height });
     for (const candidate of shown) {
       const at = placed.get(candidate.label.id);
       if (!at) continue;
       const scaleHeight = candidate.share * viewHeight;
+      candidate.sprite.material.depthTest = focused;
       candidate.sprite.scale.set(scaleHeight * (candidate.sprite.userData['aspect'] as number), scaleHeight, 1);
       candidate.sprite.position.set((at.x / width) * 2 - 1, -(at.y / height) * 2 + 1, candidate.depth).unproject(camera);
     }
