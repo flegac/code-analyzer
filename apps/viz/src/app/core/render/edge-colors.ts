@@ -1,10 +1,14 @@
-/** Link colour of each typed edge kind; writes and reads stand out against calls and imports. */
+/**
+ * Link colour of each typed edge kind: the Okabe-Ito palette, chosen so that people with every kind of colour vision tell
+ * the colours apart, and kept far apart in perceived colour (see the spec, which measures it) so that two kinds side by
+ * side in a dense graph do not blur into one.
+ */
 export const EDGE_COLORS: Readonly<Record<string, string>> = {
-  writes: '#ff9f43',
-  reads: '#54a0ff',
-  calls: '#1dd1a1',
-  imports: '#8395a7',
-  extends: '#feca57',
-  implements: '#a29bfe',
-  type_of: '#ff6b81',
+  writes: '#e69f00',
+  reads: '#56b4e9',
+  calls: '#009e73',
+  imports: '#f0e442',
+  extends: '#cc79a7',
+  implements: '#d55e00',
+  type_of: '#0072b2',
 };

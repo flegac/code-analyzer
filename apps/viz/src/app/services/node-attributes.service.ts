@@ -4,6 +4,7 @@ import chroma from 'chroma-js';
 import { endpointId } from '../core/graph/graph.model';
 import type { GraphModel } from '../core/graph/graph.model';
 import type { NodeKind } from '../core/graph/code-graph';
+import { problemColor } from '../core/problems/problem-color';
 import { groupColors } from '../core/cluster/group-colors';
 import { colorsByValue } from '../core/render/attribute-colors';
 import { labelPriority, labelled } from '../core/render/label-priority';
@@ -15,6 +16,7 @@ import type { NodeMetrics } from '../core/metrics/node-metrics';
 import { ClusterService } from './cluster.service';
 import { FilterService } from './filter.service';
 import { GraphService } from './graph.service';
+import { ProblemService } from './problem.service';
 import { VisualService } from './visual.service';
 
 const FALLBACK_COLOR = '#cccccc';
@@ -28,6 +30,7 @@ export class NodeAttributesService {
   private readonly visual = inject(VisualService);
   private readonly clusters = inject(ClusterService);
   private readonly filter = inject(FilterService);
+  private readonly problems = inject(ProblemService);
 
   updateMetrics(relation: GraphModel | null = this.filter.relation()): void {
     if (!relation) return;
@@ -67,6 +70,7 @@ export class NodeAttributesService {
   /** Shape of every node, and its color: from an attribute when one is chosen, else from the type or the cluster. */
   updateColor(): void {
     this.paint();
+    this.paintProblems();
     this.dimUnhighlighted();
   }
 
@@ -78,6 +82,12 @@ export class NodeAttributesService {
       if (highlighted.has(node.id)) continue;
       node.write('color', chroma.mix(node.read<string>('color') ?? FALLBACK_COLOR, DIMMED_COLOR, DIM_RATIO, 'rgb').hex());
     }
+  }
+
+  /** When the colours show the design problems, each node takes the colour of its weight. */
+  private paintProblems(): void {
+    if (!this.problems.enabled()) return;
+    for (const node of this.graphs.nodes()) node.write('color', problemColor(this.problems.nodeWeight(node.id)));
   }
 
   private paint(): void {

@@ -2,14 +2,16 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 
 import { PhysicsService } from '../../services/physics.service';
 import { PipelineService } from '../../services/pipeline.service';
+import { ProblemService } from '../../services/problem.service';
 import { CheckField } from '../fields/check-field';
 import { SliderField } from '../fields/slider-field';
+import { ProblemsDialog } from './problems-dialog';
 
 /** The few settings that shape the whole view, always in reach: how many nodes, the room between the clusters, flat arrangement. */
 @Component({
   selector: 'cv-placement-bar',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CheckField, SliderField],
+  imports: [CheckField, ProblemsDialog, SliderField],
   styles: `
     :host {
       display: block;
@@ -27,6 +29,15 @@ import { SliderField } from '../fields/slider-field';
     .fold {
       padding: 0 0.4rem;
     }
+    .problems {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .info {
+      padding: 0 0.45rem;
+      border-radius: 50%;
+    }
     .body {
       display: flex;
       flex-direction: column;
@@ -36,11 +47,14 @@ import { SliderField } from '../fields/slider-field';
   `,
   template: `
     <header>
-      <strong>Placement</strong>
+      <strong>View</strong>
       <button type="button" class="fold" [title]="folded() ? 'Show the placement settings' : 'Hide the placement settings'" (click)="folded.set(!folded())">
         {{ folded() ? '▴' : '▾' }}
       </button>
     </header>
+    @if (explaining()) {
+      <cv-problems-dialog (closed)="explaining.set(false)" />
+    }
     @if (!folded()) {
       <div class="body">
         <cv-slider
@@ -62,6 +76,10 @@ import { SliderField } from '../fields/slider-field';
           (valueChange)="pipeline.setMaxNodes($event)"
         />
         <cv-check label="Clusters in a plane (2D)" [checked]="constraints().flatClusters" (checkedChange)="physics.patch({ constraints: { flatClusters: $event } })" />
+        <div class="problems">
+          <cv-check label="Colour by design problems" [checked]="problems.enabled()" (checkedChange)="problems.enabled.set($event)" />
+          <button type="button" class="info" title="How the problems are measured, rule by rule" (click)="explaining.set(true)">ⓘ</button>
+        </div>
         <cv-check label="Show the spheres" [checked]="constraints().showSpheres" (checkedChange)="physics.patch({ constraints: { showSpheres: $event } })" />
       </div>
     }
@@ -72,4 +90,6 @@ export class PlacementBar {
   protected readonly pipeline = inject(PipelineService);
   protected readonly constraints = computed(() => this.physics.config().constraints);
   protected readonly folded = signal(false);
+  protected readonly explaining = signal(false);
+  protected readonly problems = inject(ProblemService);
 }

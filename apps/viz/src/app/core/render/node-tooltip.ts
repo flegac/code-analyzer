@@ -1,3 +1,6 @@
+import type { Verdict } from '../problems/problem';
+import { problemColor } from '../problems/problem-color';
+
 export interface TooltipInput {
   id: string;
   info: Readonly<Record<string, unknown>>;
@@ -6,6 +9,8 @@ export interface TooltipInput {
   used: number;
   /** The colour of the kind of node. */
   accent: string;
+  /** What is wrong with it, when the design problems are shown. */
+  problems?: Verdict;
 }
 
 interface Row {
@@ -67,6 +72,14 @@ const section = (title: string, list: readonly Row[]): string =>
       list.map(({ label, value }) => `<div style="display:flex;justify-content:space-between;gap:14px"><span style="opacity:.75">${escape(label)}</span><span style="text-align:right;word-break:break-all">${escape(value)}</span></div>`).join('') +
       '</div>';
 
+const problemSection = (verdict: Verdict | undefined): string =>
+  verdict === undefined
+    ? ''
+    : `<div style="margin-top:6px"><div style="font-size:10px;letter-spacing:.06em;text-transform:uppercase;opacity:.55">Design problems</div>` +
+      `<div style="display:flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:50%;background:${problemColor(verdict.weight)}"></span><strong>${verdict.weight.toFixed(2)}</strong><span style="opacity:.6">0 correct · 1 problem</span></div>` +
+      verdict.findings.slice(0, 4).map((finding) => `<div style="display:flex;justify-content:space-between;gap:14px"><span style="opacity:.75">${escape(finding.rule)}: ${escape(finding.detail)}</span><span>${finding.weight.toFixed(2)}</span></div>`).join('') +
+      '</div>';
+
 /** A readable card for a node: its name and kind, then what it is used by, where it stands, and what else is known. */
 export function nodeTooltipHtml(input: TooltipInput): string {
   const kind = typeof input.info['kind'] === 'string' ? input.info['kind'] : '';
@@ -78,6 +91,7 @@ export function nodeTooltipHtml(input: TooltipInput): string {
     (kind ? `<span style="font-size:10px;padding:1px 6px;border-radius:8px;background:${escape(input.accent)};color:#14161c">${escape(kind)}</span>` : '') +
     '</div>' +
     (path ? `<div style="opacity:.55;font-size:11px;word-break:break-all">${escape(path)}</div>` : '') +
+    problemSection(input.problems) +
     section('Usage', usage) +
     section('Where', place) +
     section('Other', other) +

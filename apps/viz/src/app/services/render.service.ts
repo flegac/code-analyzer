@@ -16,6 +16,8 @@ import { LabelService } from './label.service';
 import { NodeAttributesService } from './node-attributes.service';
 import { PhysicsService } from './physics.service';
 import { VisualService } from './visual.service';
+import { ProblemService } from './problem.service';
+import { problemColor } from '../core/problems/problem-color';
 
 const asNode = (node: object) => node as GraphNode;
 const asLink = (link: object) => link as GraphLink;
@@ -50,6 +52,7 @@ export class RenderService {
   private readonly batchedLinks = inject(BatchedLinkService);
   private readonly labels = inject(LabelService);
   private readonly clusterShells = inject(ClusterShellService);
+  private readonly problems = inject(ProblemService);
 
   private snapshot: Snapshot | null = null;
   private pending = new Set<RenderStep>();
@@ -68,6 +71,11 @@ export class RenderService {
     effect(() => {
       this.clusterShells.linkRevision();
       untracked(() => this.request(new Set<RenderStep>(['links'])));
+    });
+    effect(() => {
+      this.problems.enabled();
+      this.problems.report();
+      untracked(() => this.request(new Set<RenderStep>(['colors', 'links'])));
     });
     effect(() => {
       this.graphs.highlighted();
@@ -170,6 +178,12 @@ export class RenderService {
     return renderTier(this.graphs.nodes().length, this.graphs.links().length);
   }
 
+  /** The colour of a link: that of its weight while the design problems are shown, else its own. */
+  private linkColor(link: GraphLink): string {
+    if (!this.problems.enabled() || link.label !== 'relation') return this.visual.linkColor(link);
+    return problemColor(this.problems.linkWeight(endpointId(link.source), endpointId(link.target)));
+  }
+
   private styleGraph(): void {
     const { links } = this.visual.config();
     const batched = this.tier().batchedLinks;
@@ -179,17 +193,17 @@ export class RenderService {
       (links.crossProject.isVisible || !this.visual.isCrossProject(link)) &&
       !this.clusterShells.hidesLink(link);
     this.graphs.graph
-      .nodeLabel((node) => this.visual.nodeTooltip(asNode(node)))
+      .nodeLabel((node) => this.visual.nodeTooltip(asNode(node), this.problems.nodeVerdict(asNode(node).id)))
       .linkCurvature(0)
       .linkDirectionalParticles((link) => (!batched && asLink(link).label === 'relation' ? links.particles : 0))
       .linkDirectionalParticleWidth(this.visual.expectedRadius() * PARTICLE_SIZE)
-      .linkDirectionalParticleColor((link) => this.visual.linkColor(asLink(link)))
+      .linkDirectionalParticleColor((link) => this.linkColor(asLink(link)))
       .linkDirectionalParticleSpeed(0.006)
       .linkWidth((link) => this.visual.linkWidth(asLink(link)))
-      .linkColor((link) => this.visual.linkColor(asLink(link)))
+      .linkColor((link) => this.linkColor(asLink(link)))
       .linkVisibility((link) => !batched && isShown(asLink(link)))
       .linkOpacity(links.opacity);
-    if (batched) this.batchedLinks.show(this.graphs.links().filter(isShown), (link) => this.visual.linkColor(link), links.opacity, links.particles);
+    if (batched) this.batchedLinks.show(this.graphs.links().filter(isShown), (link) => this.linkColor(link), links.opacity, links.particles);
     else this.batchedLinks.clear();
   }
 }

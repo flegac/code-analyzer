@@ -1,6 +1,7 @@
 import type { NodeKind } from '../graph/code-graph';
 import type { VisualConfig } from '../visual-config';
 import { HEAT } from './attribute-colors';
+import { PROBLEM_GRADIENT } from '../problems/problem-color';
 import { EDGE_COLORS } from './edge-colors';
 import { type NodeShape, STYLE_LABELS, styleKey } from './node-style';
 
@@ -43,6 +44,8 @@ export interface LegendInput {
   clusters: readonly { label: string; color: string }[];
   /** True when the clusters are sub-projects, whose links to one another have a colour of their own. */
   subProjects: boolean;
+  /** The reading whose problems the colours show, none when they do not. */
+  problems?: { reading: string } | null;
 }
 
 const METRIC_LABELS: Record<string, string> = {
@@ -76,7 +79,10 @@ export function buildLegend(input: LegendInput): Legend {
   return { nodes: nodesSection(input), links: linksSection(input), layers: layersOf(input) };
 }
 
-function nodesSection({ visual, clusters }: LegendInput): LegendSection {
+function nodesSection({ visual, clusters, problems }: LegendInput): LegendSection {
+  if (problems) {
+    return { title: 'Colour: design problems', swatches: [], gradient: { ...PROBLEM_GRADIENT, low: '0 correct', high: '1 problem' }, notes: [`Judged as: ${problems.reading}`, 'Links take the colour of their own weight', 'ⓘ in the View panel explains each rule'] };
+  }
   const { types, mesh } = visual;
   const notes = mesh.size !== null ? [`Size: ${metricLabel(mesh.size)}`] : [];
 

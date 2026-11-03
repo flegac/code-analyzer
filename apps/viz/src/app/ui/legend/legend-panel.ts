@@ -10,6 +10,7 @@ import { GraphService } from '../../services/graph.service';
 import { LayoutCatalogService } from '../../services/layout-catalog.service';
 import { PhysicsService } from '../../services/physics.service';
 import { PipelineService } from '../../services/pipeline.service';
+import { ProblemService } from '../../services/problem.service';
 import { StyleProfileService } from '../../services/style-profile.service';
 import { VisualService } from '../../services/visual.service';
 
@@ -263,6 +264,7 @@ export class LegendPanel {
   protected readonly layouts = inject(LayoutCatalogService);
   protected readonly pipeline = inject(PipelineService);
   protected readonly filters = inject(FilterCatalogService);
+  private readonly problems = inject(ProblemService);
 
   protected readonly folded = signal(false);
 
@@ -280,6 +282,7 @@ export class LegendPanel {
       edgeKinds: new Set(links.flatMap((link) => (link.label === 'relation' && link.kind ? [link.kind] : []))),
       clusters: this.shells.clusters().map(({ label, color }) => ({ label, color })),
       subProjects: this.physics.systemsKind() === 'project',
+      problems: this.problems.enabled() ? { reading: this.problems.notion().label } : null,
     });
   });
 

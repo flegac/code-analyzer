@@ -6,6 +6,7 @@ import { type GraphLink, endpointId } from '../core/graph/graph.model';
 import { EDGE_COLORS } from '../core/render/edge-colors';
 import { styleOf } from '../core/render/node-style';
 import { nodeTooltipHtml } from '../core/render/node-tooltip';
+import type { Verdict } from '../core/problems/problem';
 import type { NodeKind } from '../core/graph/code-graph';
 import { DEFAULT_VISUAL_CONFIG, type VisualConfig } from '../core/visual-config';
 import { type DeepPartial, deepMerge } from '../core/util/deep-merge';
@@ -55,7 +56,7 @@ export class VisualService {
     return last.includes('::') ? (last.split('::').pop() ?? last) : last;
   }
 
-  nodeTooltip(node: GraphNode): string {
+  nodeTooltip(node: GraphNode, problems?: Verdict): string {
     const kind = node.read<string>('kind');
     return nodeTooltipHtml({
       id: node.id,
@@ -63,6 +64,7 @@ export class VisualService {
       users: node.readList('relation.in').length,
       used: node.readList('relation.out').length,
       accent: kind === null ? '#8a94a6' : styleOf(this.config().types, kind as NodeKind).color,
+      problems,
     });
   }
 
