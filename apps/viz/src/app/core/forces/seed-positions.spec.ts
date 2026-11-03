@@ -46,4 +46,26 @@ describe('seedPositions', () => {
     const gaps = first.flatMap((node, i) => first.slice(i + 1).map((other) => Math.hypot(node.x - other.x, node.y - other.y, node.z - other.z)));
     expect(Math.min(...gaps)).toBeGreaterThan(2);
   });
+
+  it('brings the nodes that use one another close, whatever their ids', () => {
+    const list = nodes(24);
+    const links = [] as { source: string; target: string; weight: number }[];
+    for (let i = 0; i < 24; i++) for (let j = i + 1; j < 24; j++) if (i % 2 === j % 2) links.push({ source: list[i].id, target: list[j].id, weight: 1 });
+    const system = { center: { x: 0, y: 0, z: 0 }, radii: [50] };
+
+    seedPositions(list, () => system, () => 1, links);
+
+    const mean = (same: boolean) => {
+      let sum = 0;
+      let count = 0;
+      for (let i = 0; i < 24; i++)
+        for (let j = i + 1; j < 24; j++)
+          if ((i % 2 === j % 2) === same) {
+            sum += Math.hypot(list[i].x - list[j].x, list[i].y - list[j].y, list[i].z - list[j].z);
+            count++;
+          }
+      return sum / count;
+    };
+    expect(mean(true)).toBeLessThan(mean(false) * 0.85);
+  });
 });
