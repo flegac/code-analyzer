@@ -20,4 +20,4 @@ physics:
     systems: cluster
     subAttribute: subcluster
     showSpheres: true
-    layerOf: { field: 1, variable: 1, constant: 1, function: 2, method: 2 }
+    layerOf: { field: 1, variable: 1, constant: 1, enum: 1, function: 2, method: 2 }

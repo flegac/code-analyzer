@@ -137,4 +137,13 @@ describe('within-clusters', () => {
     expect(closed.length).toBeGreaterThan(0);
     for (const n of closed) expect(n.attrs?.['cluster'], n.id).toBe(n.id.startsWith('app') ? 'c1' : 'c2');
   });
+
+  it('leaves out the closed folders when the view shows no folder', () => {
+    const shown = runPipeline(project(), [createBlock('node-kinds', { kinds: ['package', 'function'] }), createBlock('auto-detail', { budget: 4 })]);
+    const hidden = runPipeline(project(), [createBlock('node-kinds', { kinds: ['function'] }), createBlock('auto-detail', { budget: 4 })]);
+
+    expect(shown.graph.nodes.some((n) => n.attrs?.['collapsed'])).toBe(true);
+    expect(hidden.graph.nodes.some((n) => n.attrs?.['collapsed'])).toBe(false);
+  });
 });
+

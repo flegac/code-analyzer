@@ -1,5 +1,6 @@
 import type { CodeGraph } from '../graph/code-graph';
 import type { Block, BlockOutput, PipelineResult, StepResult } from './block';
+import { keepNodes } from './graph-ops';
 import { definitionOf } from './registry';
 
 const isOutput = (value: CodeGraph | BlockOutput): value is BlockOutput => 'info' in value && 'graph' in value;
@@ -28,7 +29,17 @@ export function runPipeline(source: CodeGraph, blocks: readonly Block[]): Pipeli
       steps.push({ blockId: block.id, nodes: graph.nodes.length, edges: graph.edges.length, error: message });
     }
   }
-  return { graph, steps };
+  return { graph: withoutClosedStructure(graph, blocks), steps };
+}
+
+/**
+ * Folders and files closed by the level of detail stand in for what they hold. When the view shows no folder, file or
+ * type (a reading of data and operations), such a stand-in has no place in it: it would be a structure node among data.
+ */
+function withoutClosedStructure(graph: CodeGraph, blocks: readonly Block[]): CodeGraph {
+  const kinds = blocks.find((block) => block.type === 'node-kinds' && block.enabled)?.params['kinds'];
+  if (!Array.isArray(kinds) || kinds.includes('package') || kinds.includes('module')) return graph;
+  return keepNodes(graph, (node) => !(node.kind === 'package' && node.attrs?.['collapsed'] === true));
 }
 
 /**
