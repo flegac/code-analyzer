@@ -37,10 +37,8 @@ export interface VisualConfig {
   links: {
     opacity: number;
     metrics: MetricName;
+    /** Dots running along each link, from the user to what it uses (none: 0). */
     particles: number;
-    /** Arrowheads at the end of the links, which go from the user to what it uses. */
-    arrows: boolean;
-    particleWidthMultiplier: number;
     width: number;
     /** Thicker links where the code uses the target more often. */
     widthByCount: boolean;
@@ -73,9 +71,7 @@ export const DEFAULT_VISUAL_CONFIG: VisualConfig = {
   links: {
     opacity: 0.35,
     metrics: 'centrality',
-    particles: 0,
-    arrows: true,
-    particleWidthMultiplier: 2,
+    particles: 2,
     width: 2,
     widthByCount: false,
     colorLow: '#00ff00',

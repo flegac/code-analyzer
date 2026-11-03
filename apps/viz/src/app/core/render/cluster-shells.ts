@@ -2,7 +2,8 @@ import * as THREE from 'three';
 
 import { type ClusterBounds, clusterTitle } from '../cluster/cluster-bounds';
 import { type LabelBox, separateLabels } from './label-separation';
-import { pillTexture, readableOn } from './pill-label';
+import { legible } from './contrast';
+import { pillTexture } from './pill-label';
 import { TIER_SHARE } from './sub-cluster-labels';
 
 const IDLE_OPACITY = 0.1;
@@ -196,12 +197,8 @@ export class ClusterShells {
 
 /** A title in a pill of the colour of its cluster, as a sprite that keeps its size on the screen and is drawn over the nodes. */
 function titleSprite(title: string, color: string, checked: boolean, look: string): THREE.Sprite {
-  const { texture, aspect } = pillTexture(title, {
-    fill: color,
-    stroke: checked ? '#ffffff' : 'rgba(20, 22, 28, 0.85)',
-    text: readableOn(color),
-    fontPx: NAME_FONT_PX,
-  });
+  const { fill, text } = legible(color);
+  const { texture, aspect } = pillTexture(title, { fill, stroke: checked ? '#ffffff' : 'rgba(20, 22, 28, 0.85)', text, fontPx: NAME_FONT_PX });
   const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false, sizeAttenuation: false });
   const sprite = new THREE.Sprite(material);
   sprite.renderOrder = NAME_RENDER_ORDER;

@@ -7,6 +7,7 @@ import { EDGE_LABELS, type LegendSection, type LegendSwatch, buildLegend } from 
 import { styleOf } from '../../core/render/node-style';
 import { ClusterShellService } from '../../services/cluster-shell.service';
 import { GraphService } from '../../services/graph.service';
+import { LayoutCatalogService } from '../../services/layout-catalog.service';
 import { PhysicsService } from '../../services/physics.service';
 import { PipelineService } from '../../services/pipeline.service';
 import { StyleProfileService } from '../../services/style-profile.service';
@@ -22,25 +23,33 @@ const NEUTRAL = '#8a94a6';
   template: `
     <header>
       <strong>Legend</strong>
-      <select title="Style" [value]="styles.applied() ?? ''" (change)="choose($any($event.target).value)">
-        <option value="" disabled>Style…</option>
-        @for (entry of styles.entries(); track entry.id) {
-          <option [value]="entry.id" [selected]="entry.id === styles.applied()">{{ entry.name }}</option>
-        }
-      </select>
       <button type="button" class="fold" [title]="folded() ? 'Show the legend' : 'Hide the legend'" (click)="folded.set(!folded())">
         {{ folded() ? '▴' : '▾' }}
       </button>
     </header>
     @if (!folded()) {
-      <section>
-        <h4>Show</h4>
-        <select title="What to show: a reading of the code" [value]="currentPreset()" (change)="choosePreset($any($event.target).value)">
-          <option value="custom" disabled>Filter…</option>
-          @for (preset of presets; track preset.id) {
-            <option [value]="preset.id">{{ preset.label }}</option>
+      <div class="pickers">
+        <select title="Layout: where the nodes and clusters stand" (change)="chooseLayout($any($event.target).value)">
+          <option value="" [selected]="layouts.applied() === null" disabled>Layout</option>
+          @for (entry of layouts.entries(); track entry.id) {
+            <option [value]="entry.id" [selected]="entry.id === layouts.applied()">{{ entry.name }}</option>
           }
         </select>
+        <select title="Filter: what to show of the code" (change)="choosePreset($any($event.target).value)">
+          <option value="custom" [selected]="currentPreset() === 'custom'" disabled>Filter</option>
+          @for (preset of presets; track preset.id) {
+            <option [value]="preset.id" [selected]="preset.id === currentPreset()">{{ preset.label }}</option>
+          }
+        </select>
+        <select title="Style: colours, shapes and sizes" (change)="choose($any($event.target).value)">
+          <option value="" [selected]="styles.applied() === null" disabled>Style</option>
+          @for (entry of styles.entries(); track entry.id) {
+            <option [value]="entry.id" [selected]="entry.id === styles.applied()">{{ entry.name }}</option>
+          }
+        </select>
+      </div>
+      <section>
+        <h4>Show</h4>
         <div class="group">Nodes</div>
         @for (entry of nodeEntries(); track entry.key) {
           <label class="entry check">
@@ -58,10 +67,10 @@ const NEUTRAL = '#8a94a6';
             <span>{{ entry.label }}</span>
           </label>
         }
-        <label class="entry check" title="Arrowheads: a link goes from the code that uses to what it uses (a call: caller to callee; a read or a write: operation to data)">
-          <input type="checkbox" [checked]="arrowsShown()" (change)="toggleArrows()" />
-          <span class="glyph arrow"></span>
-          <span>Arrows (user to used)</span>
+        <label class="entry check" title="Moving dots: a link goes from the code that uses to what it uses (a call: caller to callee; a read or a write: operation to data)">
+          <input type="checkbox" [checked]="particlesShown()" (change)="toggleParticles()" />
+          <span class="glyph flow"></span>
+          <span>Particles (user to used)</span>
         </label>
         <label class="entry check">
           <input type="checkbox" [checked]="hierarchyShown()" (change)="toggleHierarchy()" />
@@ -102,18 +111,29 @@ const NEUTRAL = '#8a94a6';
     `
       :host {
         display: block;
-        max-width: 17rem;
+        width: 21rem;
+        max-width: 100%;
         font-size: 0.78rem;
+      }
+      header strong {
+        flex: 1;
+      }
+      .pickers {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.3rem;
+        margin-top: 0.35rem;
+      }
+      .pickers select {
+        min-width: 0;
+        width: 100%;
+        font-size: 0.74rem;
+        text-overflow: ellipsis;
       }
       header {
         display: flex;
         align-items: center;
         gap: 0.4rem;
-      }
-      header select {
-        flex: 1;
-        min-width: 0;
-        font-size: 0.78rem;
       }
       .fold {
         padding: 0 0.4rem;
@@ -159,20 +179,11 @@ const NEUTRAL = '#8a94a6';
         border: 2px solid var(--color);
         box-sizing: border-box;
       }
-      .glyph.arrow {
+      .glyph.flow {
         width: 1.1rem;
-        height: 0.7rem;
-        background: transparent;
-        border-top: 2px solid #c8d0e0;
-        position: relative;
-      }
-      .glyph.arrow::after {
-        content: '▶';
-        position: absolute;
-        right: -0.15rem;
-        top: -0.65rem;
-        font-size: 0.6rem;
-        color: #c8d0e0;
+        height: 0.2rem;
+        align-self: center;
+        background: repeating-linear-gradient(90deg, #c8d0e0 0 0.2rem, transparent 0.2rem 0.4rem);
       }
       .glyph.line {
         height: 0.2rem;
@@ -212,6 +223,7 @@ export class LegendPanel {
   private readonly physics = inject(PhysicsService);
   private readonly shells = inject(ClusterShellService);
   protected readonly styles = inject(StyleProfileService);
+  protected readonly layouts = inject(LayoutCatalogService);
   protected readonly pipeline = inject(PipelineService);
   protected readonly presets = FILTER_PRESETS;
 
@@ -267,13 +279,14 @@ export class LegendPanel {
   });
 
   protected readonly hierarchyShown = computed(() => this.visual.config().links.hierarchy.isVisible);
-  protected readonly arrowsShown = computed(() => this.visual.config().links.arrows);
+  protected readonly particlesShown = computed(() => this.visual.config().links.particles > 0);
   protected readonly hierarchyColor = computed(() => this.visual.config().links.hierarchy.color);
 
   protected readonly sections = computed((): LegendSection[] => [this.legend().nodes, this.legend().links]);
 
   constructor() {
     if (!this.styles.loaded()) void this.styles.refresh();
+    if (!this.layouts.loaded()) void this.layouts.refresh();
   }
 
   protected choosePreset(id: string): void {
@@ -283,12 +296,16 @@ export class LegendPanel {
     this.visual.patch({ links: { hierarchy: { isVisible: preset.hierarchyLinks } } });
   }
 
-  protected toggleArrows(): void {
-    this.visual.patch({ links: { arrows: !this.arrowsShown() } });
+  protected toggleParticles(): void {
+    this.visual.patch({ links: { particles: this.particlesShown() ? 0 : 2 } });
   }
 
   protected toggleHierarchy(): void {
     this.visual.patch({ links: { hierarchy: { isVisible: !this.hierarchyShown() } } });
+  }
+
+  protected chooseLayout(id: string): void {
+    if (id !== '') void this.layouts.load(id);
   }
 
   protected choose(id: string): void {

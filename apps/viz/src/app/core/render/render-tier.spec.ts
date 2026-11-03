@@ -21,7 +21,7 @@ describe('renderTier', () => {
     expect(renderTier(500, 4000).name).not.toBe('full');
   });
 
-  it('switches the cluster force and the particles off for a big graph', () => {
-    expect(renderTier(5000, 5000)).toMatchObject({ clusterForce: false, particles: false });
+  it('switches the cluster force off for a big graph', () => {
+    expect(renderTier(5000, 5000)).toMatchObject({ clusterForce: false });
   });
 });

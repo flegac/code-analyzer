@@ -3,40 +3,64 @@ import { Injectable, inject } from '@angular/core';
 import type { GraphLink } from '../core/graph/graph.model';
 import { endpointId } from '../core/graph/graph.model';
 import { BatchedLinks, type LinkEnds } from '../core/render/batched-links';
+import { BatchedParticles } from '../core/render/batched-particles';
 import { GraphService } from './graph.service';
 
-/** Draws the links of a big graph as thin lines in one call, in the scene of the graph. */
+/** Draws the links of a big graph as thin lines, and the dots running along them, each in one call. */
 @Injectable({ providedIn: 'root' })
 export class BatchedLinkService {
   private readonly graphs = inject(GraphService);
   private links: BatchedLinks | null = null;
+  private particles: BatchedParticles | null = null;
 
   /** Adds the lines to the scene and keeps them on the nodes; returns a function undoing it. */
   start(): () => void {
     const links = new BatchedLinks();
     this.links = links;
-    this.graphs.graph.scene().add(links.object);
+    const particles = new BatchedParticles();
+    this.particles = particles;
+    const scene = this.graphs.graph.scene();
+    scene.add(links.object, particles.object);
     const stopTicks = this.graphs.onTick(() => links.update());
+    let frame = requestAnimationFrame(function run(now) {
+      particles.update(now);
+      frame = requestAnimationFrame(run);
+    });
     return () => {
+      cancelAnimationFrame(frame);
       stopTicks();
-      this.graphs.graph.scene().remove(links.object);
+      scene.remove(links.object, particles.object);
       links.dispose();
+      particles.dispose();
       this.links = null;
+      this.particles = null;
     };
   }
 
   /** Draws `shown`, each in the colour `colorOf` gives it. */
-  show(shown: readonly GraphLink[], colorOf: (link: GraphLink) => string, opacity: number, arrowLength = 0): void {
+  show(shown: readonly GraphLink[], colorOf: (link: GraphLink) => string, opacity: number, flow: { perLink: number; size: number }): void {
     const ends: LinkEnds[] = [];
+    const directed: LinkEnds[] = [];
     for (const link of shown) {
       const source = this.graphs.findNode(endpointId(link.source));
       const target = this.graphs.findNode(endpointId(link.target));
-      if (source && target) ends.push({ source, target, color: colorOf(link), targetRadius: target.read<number>('radius') ?? 0 });
+      if (!source || !target) continue;
+      const end = {
+        source,
+        target,
+        color: colorOf(link),
+        sourceRadius: source.read<number>('radius') ?? 0,
+        targetRadius: target.read<number>('radius') ?? 0,
+      };
+      ends.push(end);
+      if (link.label === 'relation') directed.push(end);
     }
-    this.links?.set(ends, opacity, arrowLength);
+    this.links?.set(ends, opacity);
+    this.particles?.set(directed, flow.perLink, flow.size);
   }
 
   clear(): void {
     this.links?.set([], 1);
+    this.particles?.set([], 0, 1);
   }
 }

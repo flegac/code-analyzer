@@ -2,7 +2,8 @@ import * as THREE from 'three';
 
 import type { Point } from '../cluster/cluster-bounds';
 import { separateLabels } from './label-separation';
-import { pillTexture, readableOn } from './pill-label';
+import { legible } from './contrast';
+import { pillTexture } from './pill-label';
 
 /** Tier 1 is the cluster looked at (named by the shells); each tier has its own fixed name size. */
 export type LabelTier = 2 | 3;
@@ -131,8 +132,8 @@ export class SubClusterLabels {
       this.group.remove(existing);
       dispose(existing);
     }
-    const fill = `#${new THREE.Color(label.color).multiplyScalar(0.72).getHexString()}`;
-    const { texture, aspect } = pillTexture(text, { fill, stroke: checked ? '#ffffff' : 'rgba(255, 255, 255, 0.35)', text: readableOn(fill), fontPx: FONT_PX });
+    const { fill, text: ink } = legible(`#${new THREE.Color(label.color).multiplyScalar(0.72).getHexString()}`);
+    const { texture, aspect } = pillTexture(text, { fill, stroke: checked ? '#ffffff' : 'rgba(255, 255, 255, 0.35)', text: ink, fontPx: FONT_PX });
     const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false, sizeAttenuation: false });
     const sprite = new THREE.Sprite(material);
     sprite.renderOrder = RENDER_ORDER;

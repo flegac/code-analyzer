@@ -42,9 +42,3 @@ export function pillTexture(label: string, { fill, stroke, text, fontPx }: PillS
   context.fillText(label, padding + border, canvas.height / 2 + fontPx * 0.04);
   return { texture: new THREE.CanvasTexture(canvas), aspect: canvas.width / canvas.height };
 }
-
-/** Black or white, whichever reads better on `color`. */
-export function readableOn(color: string): string {
-  const { r, g, b } = new THREE.Color(color);
-  return 0.299 * r + 0.587 * g + 0.114 * b > 0.55 ? '#14161c' : '#ffffff';
-}

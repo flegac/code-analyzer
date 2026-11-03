@@ -3,6 +3,7 @@ import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 
 import { GraphNode } from '../core/graph/graph-node';
 import { type GraphModel, endpointId } from '../core/graph/graph.model';
+import { FILTER_PRESETS } from '../core/pipeline/filter-presets';
 import { DEFAULT_LIBRARIES } from '../core/pipeline/libraries';
 import { DEFAULT_PHYSICS_CONFIG, DEFAULT_VISUAL_CONFIG } from '../core/visual-config';
 import { startBillboardOrientation } from '../core/render/billboard';
@@ -14,6 +15,8 @@ import { GraphService } from './graph.service';
 import { KeyboardService } from './keyboard.service';
 import { ACTIVITIES, LayoutService } from './layout.service';
 import { LabelService } from './label.service';
+import { LayoutCatalogService } from './layout-catalog.service';
+import { StyleProfileService } from './style-profile.service';
 import { ClusterShellService } from './cluster-shell.service';
 import { ClusterFocusService } from './cluster-focus.service';
 import { BatchedLinkService } from './batched-link.service';
@@ -50,6 +53,8 @@ export class SceneService {
   private readonly tabs = inject(TabsService);
   private readonly pipeline = inject(PipelineService);
   private readonly catalog = inject(CatalogService);
+  private readonly layouts = inject(LayoutCatalogService);
+  private readonly styles = inject(StyleProfileService);
   private readonly document = inject(DOCUMENT);
 
   /** Positions to restore on the next rebuild, after switching back to a tab. */
@@ -246,6 +251,18 @@ export class SceneService {
     if (saved) this.pipeline.blocks.set(saved.blocks);
     else this.pipeline.reset(project);
     this.projects.project.set(project);
+    if (!saved) void this.applyDefaultViews();
+  }
+
+  /** A project opened for the first time reads as data and the operations on it: that layout, filter and style. */
+  private async applyDefaultViews(): Promise<void> {
+    const id = FILTER_PRESETS[0].id;
+    for (const catalog of [this.layouts, this.styles]) {
+      if (!catalog.loaded()) await catalog.refresh();
+      if (catalog.entries().some((entry) => entry.id === id)) await catalog.load(id);
+    }
+    this.pipeline.applyFilterPreset(FILTER_PRESETS[0]);
+    this.visual.patch({ links: { hierarchy: { isVisible: FILTER_PRESETS[0].hierarchyLinks } } });
   }
 
   /** Visual, physics and cluster settings: those saved with the tab, else the preset over the defaults. */

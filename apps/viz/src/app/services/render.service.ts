@@ -36,8 +36,8 @@ interface Snapshot {
  * service finds out what that implies (restyle the links, recolour, resize, rebuild the meshes,
  * restart the simulation) and does the least needed, once per batch of changes.
  */
-/** Length of an arrowhead, in node radii. */
-const ARROW_LENGTH = 0.9;
+/** Size of a particle, in node radii. */
+const PARTICLE_SIZE = 0.35;
 
 @Injectable({ providedIn: 'root' })
 export class RenderService {
@@ -170,16 +170,6 @@ export class RenderService {
     return renderTier(this.graphs.nodes().length, this.graphs.links().length);
   }
 
-  /** Where along a link the arrowhead stands: at the surface of the node the link points at. */
-  private arrowPosition(link: GraphLink, arrow: number): number {
-    const source = this.graphs.findNode(endpointId(link.source));
-    const target = this.graphs.findNode(endpointId(link.target));
-    if (!source || !target) return 1;
-    const distance = Math.hypot(target.x - source.x, target.y - source.y, target.z - source.z);
-    if (!Number.isFinite(distance) || distance === 0) return 1;
-    return Math.min(1, Math.max(0.5, 1 - ((target.read<number>('radius') ?? 0) + arrow / 2) / distance));
-  }
-
   private styleGraph(): void {
     const { links } = this.visual.config();
     const batched = this.tier().batchedLinks;
@@ -191,19 +181,18 @@ export class RenderService {
     this.graphs.graph
       .nodeLabel((node) => this.visual.nodeTooltip(asNode(node)))
       .linkCurvature(0)
-      .linkDirectionalParticles(this.tier().particles ? links.particles : 0)
-      .linkDirectionalParticleWidth(links.particleWidthMultiplier * links.width)
-      .linkDirectionalParticleSpeed(0.01)
+      .linkDirectionalParticles((link) => (!batched && asLink(link).label === 'relation' ? links.particles : 0))
+      .linkDirectionalParticleWidth(this.visual.expectedRadius() * PARTICLE_SIZE)
+      .linkDirectionalParticleColor((link) => this.visual.linkColor(asLink(link)))
+      .linkDirectionalParticleSpeed(0.006)
       .linkWidth((link) => this.visual.linkWidth(asLink(link)))
       .linkColor((link) => this.visual.linkColor(asLink(link)))
       .linkVisibility((link) => !batched && isShown(asLink(link)))
       .linkOpacity(links.opacity);
-    const arrow = links.arrows ? ARROW_LENGTH * this.visual.expectedRadius() : 0;
-    this.graphs.graph
-      .linkDirectionalArrowLength((link) => (arrow > 0 && asLink(link).label === 'relation' ? arrow : 0))
-      .linkDirectionalArrowColor((link) => this.visual.linkColor(asLink(link)))
-      .linkDirectionalArrowRelPos((link) => this.arrowPosition(asLink(link), arrow));
-    if (batched) this.batchedLinks.show(this.graphs.links().filter(isShown), (link) => this.visual.linkColor(link), links.opacity, arrow);
+    if (batched) this.batchedLinks.show(this.graphs.links().filter(isShown), (link) => this.visual.linkColor(link), links.opacity, {
+        perLink: links.particles,
+        size: this.visual.expectedRadius() * PARTICLE_SIZE * 2,
+      });
     else this.batchedLinks.clear();
   }
 }
