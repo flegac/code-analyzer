@@ -3,7 +3,6 @@ import { Injectable, inject } from '@angular/core';
 import type { CodeGraph } from '../core/graph/code-graph';
 import { type Placement, type PlacementOptions, placeGraph } from '../core/layout/placement';
 import type { PhysicsConfig } from '../core/visual-config';
-import { ViewportService } from './viewport.service';
 import { ClusterService } from './cluster.service';
 import { FilterService } from './filter.service';
 import { PipelineService } from './pipeline.service';
@@ -19,7 +18,6 @@ export class PlacementService {
   private readonly visual = inject(VisualService);
   private readonly clusters = inject(ClusterService);
   private readonly filter = inject(FilterService);
-  private readonly viewport = inject(ViewportService);
   private shownMemo: { source: CodeGraph; relation: object | null; graph: CodeGraph } | null = null;
   private memo: { graph: CodeGraph; signature: string; placement: Placement } | null = null;
 
@@ -36,7 +34,6 @@ export class PlacementService {
       unit,
       gap: GAP * unit * config.constraints.clusterSpacing,
       flat: config.constraints.flatClusters,
-      aspect: this.viewport.aspect(),
       minSize: config.clusterMinSize,
       layerOf: config.constraints.layerOf,
       groupAttribute: groupBy === 'attribute' ? attribute : null,

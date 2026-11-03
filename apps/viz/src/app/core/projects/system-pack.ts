@@ -22,7 +22,6 @@ const SETTLING = 160;
 const SPREADS = [1.8, 1.4, 2.4];
 const MULTI_START_UP_TO = 40;
 const MAX_WIDENINGS = 24;
-const MAX_BOX_WIDENINGS = 200;
 /** A flat arrangement is chosen over a spatial one when it is at most this much bigger. */
 const PLANAR_TOLERANCE = 1.25;
 /** Spheres past this number are packed in fewer rounds, the cost being the square of their number. */
@@ -34,8 +33,6 @@ const FLOW_STRENGTHS = [0.3, 0.12] as const;
 /** How much bigger than the arrangement without flow the one with flow may be: past that it is stretched out too much. */
 const FLOW_GROWTH = 1.08;
 const FLOW_ROUNDS = 40;
-/** From this width over height the clusters are held in a box of that shape; below it a round arrangement is as good. */
-const MIN_BOXED_ASPECT = 1.15;
 
 /**
  * Packs spheres around a sun (a fixed sphere of radius `sun` at the origin, none when 0) as tightly as it can: they are
@@ -52,22 +49,21 @@ export function packSpheres(
   sun = 0,
   flat = false,
   flow?: ReadonlyMap<string, number>,
-  aspect = 1,
 ): Packed {
   const pairs = flowPairs(new Set(discs.map((disc) => disc.id)), flow);
-  const plain = packTight(discs, weights, gap, sun, flat, pairs, 0, aspect);
+  const plain = packTight(discs, weights, gap, sun, flat, pairs, 0);
   if (pairs.length === 0) return plain;
   const radii = new Map(discs.map((disc) => [disc.id, disc.radius] as const));
   // the flow is a secondary wish: it is given up for a weaker one when it would stretch the arrangement
-  const flowing = FLOW_STRENGTHS.map((strength) => () => packTight(discs, weights, gap, sun, flat, pairs, strength, aspect));
+  const flowing = FLOW_STRENGTHS.map((strength) => () => packTight(discs, weights, gap, sun, flat, pairs, strength));
   for (const attempt of flowing) {
     const packed = attempt();
-    if (packed.radius <= plain.radius * FLOW_GROWTH) return { ...packed, centers: faceFlow(packed.centers, radii, pairs, aspect > 1.2) };
+    if (packed.radius <= plain.radius * FLOW_GROWTH) return { ...packed, centers: faceFlow(packed.centers, radii, pairs) };
   }
-  return { ...plain, centers: faceFlow(plain.centers, radii, pairs, aspect > 1.2) };
+  return { ...plain, centers: faceFlow(plain.centers, radii, pairs) };
 }
 
-function packTight(discs: readonly Disc[], weights: ReadonlyMap<string, number>, gap: number, sun: number, flat: boolean, pairs: readonly FlowPair[], strength: number, aspect: number): Packed {
+function packTight(discs: readonly Disc[], weights: ReadonlyMap<string, number>, gap: number, sun: number, flat: boolean, pairs: readonly FlowPair[], strength: number): Packed {
   if (discs.length === 0) return { centers: new Map(), radius: sun, planar: true };
   if (discs.length === 1) {
     const [only] = discs;
@@ -77,7 +73,7 @@ function packTight(discs: readonly Disc[], weights: ReadonlyMap<string, number>,
 
   // a few starts from different spreads, the tightest kept: a crowd is too dear to try more than once
   const starts = discs.length <= MULTI_START_UP_TO ? SPREADS : SPREADS.slice(0, 1);
-  const tightest = (inPlane: boolean) => starts.map((spread) => pack(discs, weights, gap, sun, inPlane, spread, pairs, strength, aspect)).reduce((a, b) => (b.radius < a.radius ? b : a));
+  const tightest = (inPlane: boolean) => starts.map((spread) => pack(discs, weights, gap, sun, inPlane, spread, pairs, strength)).reduce((a, b) => (b.radius < a.radius ? b : a));
   if (flat) return tightest(true);
 
   // the spheres on a shell are the other way to hold them, never worse for a few big ones around a big sun: the better wins
@@ -98,9 +94,7 @@ function onShell(discs: readonly Disc[], weights: ReadonlyMap<string, number>, g
 
 const pairKeyOf = (a: string, b: string): string => (a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`);
 
-function pack(discs: readonly Disc[], weights: ReadonlyMap<string, number>, gap: number, sun: number, flat: boolean, spreadFactor: number, flow: readonly FlowPair[], strength: number, aspect: number): Packed {
-  // in a plane, the arrangement is held in a box shaped like the screen while it is squeezed
-  const boxed = flat && aspect >= MIN_BOXED_ASPECT;
+function pack(discs: readonly Disc[], weights: ReadonlyMap<string, number>, gap: number, sun: number, flat: boolean, spreadFactor: number, flow: readonly FlowPair[], strength: number): Packed {
   const count = discs.length;
   const half = gap / 2;
   const sizes = discs.map((disc) => disc.radius + half);
@@ -128,18 +122,12 @@ function pack(discs: readonly Disc[], weights: ReadonlyMap<string, number>, gap:
     }
   });
 
-  let halfWidth = boxed ? Math.max(...discs.map((_, i) => Math.abs(position[i * 3]) + sizes[i]), ...discs.map((_, i) => (Math.abs(position[i * 3 + 1]) + sizes[i]) * aspect)) : 0;
-  /** Parts the overlapping spheres; the walls of the box, when there is one, hold them in. */
-  const relax = (attract: boolean): void => {
-    separate(position, sizes, sunSize, flat, 1, pull, attract);
-    if (boxed) keepInBox(position, sizes, halfWidth, halfWidth / aspect);
-  };
+  const relax = (attract: boolean): void => separate(position, sizes, sunSize, flat, 1, pull, attract);
   // compress: shrink the whole arrangement a little, then let the spheres part again, so that they end up touching
   const rounds = count > CROWD ? Math.max(30, Math.round(ROUNDS * (CROWD / count) ** 2)) : ROUNDS;
   for (let round = 0; round < rounds; round++) {
     const squeeze = SQUEEZE * (1 - round / rounds);
-    if (boxed) halfWidth *= 1 - squeeze;
-    else for (let i = 0; i < count * 3; i++) position[i] *= 1 - squeeze;
+    for (let i = 0; i < count * 3; i++) position[i] *= 1 - squeeze;
     alignFlow(position, index, sizes, flow, strength);
     for (let pass = 0; pass < PASSES; pass++) relax(pass === 0);
   }
@@ -154,15 +142,13 @@ function pack(discs: readonly Disc[], weights: ReadonlyMap<string, number>, gap:
     relax(false);
     if (round % 5 === 4 && overlap(position, sizes, sunSize) <= tolerance) break;
   }
-  // a box that is too small is made bigger until everything fits
-  for (let widening = 0; widening < (boxed ? MAX_BOX_WIDENINGS : MAX_WIDENINGS) && overlap(position, sizes, sunSize) > tolerance; widening++) {
-    if (boxed) halfWidth *= 1.03;
-    else for (let i = 0; i < count * 3; i++) position[i] *= 1.01;
+  for (let widening = 0; widening < MAX_WIDENINGS && overlap(position, sizes, sunSize) > tolerance; widening++) {
+    for (let i = 0; i < count * 3; i++) position[i] *= 1.01;
     for (let round = 0; round < 12; round++) relax(false);
   }
 
   // without a sun to stand on the origin, the arrangement is moved to the middle of the sphere that holds it
-  const middle = sun > 0 ? { x: 0, y: 0, z: 0 } : boxed ? boxMiddle(position, sizes) : enclosingMiddle(position, discs, flat);
+  const middle = sun > 0 ? { x: 0, y: 0, z: 0 } : enclosingMiddle(position, discs, flat);
   const centers = new Map<string, Point>();
   let radius = sun;
   discs.forEach((disc, index) => {
@@ -226,16 +212,6 @@ function separate(
   }
 }
 
-/** Moves every sphere back inside a box centred on the origin. */
-function keepInBox(position: Float64Array, sizes: readonly number[], halfWidth: number, halfHeight: number): void {
-  for (let i = 0; i < sizes.length; i++) {
-    const reachX = Math.max(0, halfWidth - sizes[i]);
-    const reachY = Math.max(0, halfHeight - sizes[i]);
-    position[i * 3] = Math.max(-reachX, Math.min(reachX, position[i * 3]));
-    position[i * 3 + 1] = Math.max(-reachY, Math.min(reachY, position[i * 3 + 1]));
-  }
-}
-
 /** How much the worst pair, or a sphere and the sun, overlaps. */
 function overlap(position: Float64Array, sizes: readonly number[], sunSize: number): number {
   let worst = 0;
@@ -247,21 +223,6 @@ function overlap(position: Float64Array, sizes: readonly number[], sunSize: numb
     }
   }
   return sunSize > 0 || sizes.length > 1 ? worst : 0;
-}
-
-/** The middle of the box holding all the spheres, in the plane. */
-function boxMiddle(position: Float64Array, sizes: readonly number[]): Point {
-  let x0 = Infinity;
-  let x1 = -Infinity;
-  let y0 = Infinity;
-  let y1 = -Infinity;
-  sizes.forEach((size, i) => {
-    x0 = Math.min(x0, position[i * 3] - size);
-    x1 = Math.max(x1, position[i * 3] + size);
-    y0 = Math.min(y0, position[i * 3 + 1] - size);
-    y1 = Math.max(y1, position[i * 3 + 1] + size);
-  });
-  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: 0 };
 }
 
 /** The middle of a sphere holding all the spheres, found by moving towards the farthest one with smaller and smaller steps. */

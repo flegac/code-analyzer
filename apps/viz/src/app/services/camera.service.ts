@@ -10,7 +10,11 @@ const DEG_TO_RAD = Math.PI / 180;
 interface OrbitControlsLike {
   target: THREE.Vector3;
   update(): void;
+  addEventListener(type: 'change', listener: () => void): void;
 }
+
+/** Backing away stops when the whole scene would fit this many times over: far enough to see it all, not to lose it. */
+const ZOOM_OUT_MARGIN = 1.4;
 
 type Axis = 'x' | 'y' | 'z';
 
@@ -40,7 +44,44 @@ export class CameraService {
         ...systems.map((system) => Math.hypot(system.center.x, system.center.y, system.center.z) + outerRadius(system)),
       );
       this.reach(reach);
+      this.sceneRadius = reach;
+      this.keepInScreen();
+      if (!this.listening) {
+        this.listening = true;
+        this.controls.addEventListener('change', this.keepInScreen);
+      }
     });
+  }
+
+  private sceneRadius = 0;
+  private listening = false;
+
+  /**
+   * Keeps the scene on the screen while the camera is moved: the point looked at cannot leave the scene, and the camera
+   * cannot back away further than where the whole scene is seen with some room round it. Zooming in is free.
+   */
+  private readonly keepInScreen = (): void => {
+    const radius = this.sceneRadius;
+    if (radius <= 0 || !this.graphs.ready()) return;
+    const camera = this.camera as THREE.PerspectiveCamera;
+    const target = this.controls.target;
+    if (target.length() > radius) {
+      const shift = target.clone().setLength(radius).sub(target);
+      target.add(shift);
+      camera.position.add(shift);
+    }
+    const away = camera.position.clone().sub(target);
+    const farthest = this.distanceToFit(radius) * ZOOM_OUT_MARGIN;
+    if (away.length() > farthest) camera.position.copy(target).add(away.setLength(farthest));
+    this.target.copy(target);
+  };
+
+  /** How far the camera must be for a sphere of `radius` to just fit the view. */
+  private distanceToFit(radius: number, padding = 1.08): number {
+    const camera = this.camera as THREE.PerspectiveCamera;
+    const vertical = THREE.MathUtils.degToRad(camera.fov / 2);
+    const horizontal = Math.atan(Math.tan(vertical) * camera.aspect);
+    return (radius * padding) / Math.sin(Math.min(vertical, horizontal));
   }
 
   get position(): THREE.Vector3 {
@@ -88,10 +129,7 @@ export class CameraService {
 
   /** Backs the camera away, or brings it closer, along the way it looks, until the sphere just fits in the view. */
   fitSphere({ x, y, z }: { x: number; y: number; z: number }, radius: number, padding = 1.08): void {
-    const camera = this.camera as THREE.PerspectiveCamera;
-    const vertical = THREE.MathUtils.degToRad(camera.fov / 2);
-    const horizontal = Math.atan(Math.tan(vertical) * camera.aspect);
-    this.approach({ x, y, z }, (radius * padding) / Math.sin(Math.min(vertical, horizontal)));
+    this.approach({ x, y, z }, this.distanceToFit(radius, padding));
   }
 
   /** Moves the target to `point` and the camera with it, keeping the view as it is: rotating then goes around `point`. */

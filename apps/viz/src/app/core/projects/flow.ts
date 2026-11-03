@@ -87,17 +87,14 @@ const turned = (point: Point, angle: number, mirror: boolean): Point => {
 /**
  * The arrangement turned about the vertical axis, and mirrored if that helps, so that the uses go the way of the
  * reading as much as possible. Turning does not change the arrangement, only which way it faces: it never costs room.
- * With `keepShape` only the turns that keep its outline (half way round, mirrors) are tried.
  */
-export function faceFlow(centers: ReadonlyMap<string, Point>, radii: ReadonlyMap<string, number>, pairs: readonly FlowPair[], keepShape = false): Map<string, Point> {
+export function faceFlow(centers: ReadonlyMap<string, Point>, radii: ReadonlyMap<string, number>, pairs: readonly FlowPair[]): Map<string, Point> {
   if (pairs.length === 0 || centers.size < 2) return new Map(centers);
   const total = pairs.reduce((sum, pair) => sum + pair.weight, 0) || 1;
   const merit = (candidate: ReadonlyMap<string, Point>): number => flowScore(candidate, radii, pairs) / total + WIDE_BONUS * wideness(candidate);
   let best = { angle: 0, mirror: false, score: merit(centers) };
   for (const mirror of [false, true]) {
     for (let step = 0; step < TURN_STEPS; step++) {
-      // an arrangement shaped like the screen may only be mirrored or turned half way round
-      if (keepShape && step !== 0 && step !== TURN_STEPS / 2) continue;
       const angle = (2 * Math.PI * step) / TURN_STEPS;
       const candidate = new Map([...centers].map(([id, point]) => [id, turned(point, angle, mirror)] as const));
       const score = merit(candidate);
