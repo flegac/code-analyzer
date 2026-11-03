@@ -71,6 +71,11 @@ export class GraphService {
     return () => this.tickHooks.delete(hook);
   }
 
+  /** Tells the hooks that nodes have been put somewhere without the simulation having ticked. */
+  moved(): void {
+    for (const hook of this.tickHooks) hook();
+  }
+
   findNode(id: string): GraphNode | undefined {
     return this.nodeById.get(id);
   }

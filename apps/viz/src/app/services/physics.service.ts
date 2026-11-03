@@ -12,8 +12,10 @@ import type { GraphNode } from '../core/graph/graph-node';
 import type { GraphLink } from '../core/graph/graph.model';
 import { DEFAULT_PHYSICS_CONFIG, LAYOUT_OPTIONS, type PhysicsConfig } from '../core/visual-config';
 import { type DeepPartial, deepMerge } from '../core/util/deep-merge';
+import type { Placement } from '../core/layout/placement';
 import { ClusterService } from './cluster.service';
 import { GraphService } from './graph.service';
+import { PlacementService } from './placement.service';
 import { VisualService } from './visual.service';
 
 /** Room between the spheres of two sub-projects, in node radii. */
@@ -46,6 +48,7 @@ export class PhysicsService {
   private readonly graphs = inject(GraphService);
   private readonly visual = inject(VisualService);
   private readonly clusters = inject(ClusterService);
+  private readonly placements = inject(PlacementService);
 
   readonly config = signal<PhysicsConfig>(DEFAULT_PHYSICS_CONFIG);
   private suspendedForces = new Map<string, unknown>();
@@ -99,6 +102,13 @@ export class PhysicsService {
       // a hierarchical layout of a graph with cycles still draws, the back links just ignore the levels
       .onDagError(() => undefined);
 
+    // on spheres, the places come from the layout alone: nothing is simulated, so nothing moves by itself
+    const placement = config.constraints.spherical && dagMode === null ? this.placements.placement(config) : null;
+    if (placement) {
+      this.place(forces, placement);
+      return;
+    }
+
     if (simulating) {
       this.resumeForces(forces);
       this.configureForces(forces, config);
@@ -114,6 +124,32 @@ export class PhysicsService {
     this.seeded = false;
     graph.cooldownTicks(simulating ? Math.ceil(ticks) : 0);
     if (simulating) graph.d3ReheatSimulation();
+  }
+
+  /** Puts every node where the layout says, and leaves the simulation off. */
+  private place(forces: ForceApi, placement: Placement): void {
+    this.suspendForces(forces);
+    this.centerNodes(forces, false);
+    this.sphereSystems.set(placement.systems);
+    this.systemsKind.set(placement.kind);
+    this.solarClusters.set(placement.solarClusters);
+    this.lookup = (node) => placement.systemOf(node.id);
+
+    for (const node of this.graphs.nodes()) {
+      const at = placement.positionOf(node.id);
+      if (!at) continue;
+      node.x = at.x;
+      node.y = at.y;
+      node.z = at.z;
+      node.vx = 0;
+      node.vy = 0;
+      node.vz = 0;
+      node.fz = undefined;
+      node.placed = true;
+    }
+    this.graphs.graph.cooldownTicks(0);
+    this.settled.set(true);
+    this.graphs.moved();
   }
 
   private suspendForces(forces: ForceApi): void {

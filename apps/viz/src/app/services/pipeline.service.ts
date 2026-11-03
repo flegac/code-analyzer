@@ -24,9 +24,26 @@ export class PipelineService {
     return project ? withLibraries(project.graph, this.libraries()) : null;
   });
 
-  readonly result = computed<PipelineResult | null>(() => {
+  /** The blocks before the level of detail, which the layout is worked out on, and those from it on. */
+  private readonly stages = computed(() => {
+    const blocks = this.blocks();
+    const cut = blocks.findIndex((block) => block.type === 'auto-detail' && block.enabled);
+    return cut < 0 ? { before: blocks, after: [] as readonly Block[] } : { before: blocks.slice(0, cut), after: blocks.slice(cut) };
+  });
+
+  /** What the blocks leave before the level of detail: everything the view could show, the layout's input. */
+  readonly full = computed<PipelineResult | null>(() => {
     const scoped = this.scoped();
-    return scoped ? runPipeline(scoped, this.blocks()) : null;
+    return scoped ? runPipeline(scoped, this.stages().before) : null;
+  });
+
+  readonly result = computed<PipelineResult | null>(() => {
+    const full = this.full();
+    if (!full) return null;
+    const { after } = this.stages();
+    if (after.length === 0) return full;
+    const rest = runPipeline(full.graph, after);
+    return { graph: rest.graph, steps: [...full.steps, ...rest.steps] };
   });
 
   /** The project as seen after the pipeline: what is displayed. */
