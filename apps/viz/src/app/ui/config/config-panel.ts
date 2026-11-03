@@ -9,14 +9,12 @@ import { FilterCatalogService } from '../../services/filter-catalog.service';
 import { LayoutCatalogService } from '../../services/layout-catalog.service';
 import { PhysicsService } from '../../services/physics.service';
 import { PipelineService } from '../../services/pipeline.service';
-import { ProblemService } from '../../services/problem.service';
 import { ProjectService } from '../../services/project.service';
 import { StyleProfileService } from '../../services/style-profile.service';
 import { VisualService } from '../../services/visual.service';
 import { CheckField } from '../fields/check-field';
 import { SliderField } from '../fields/slider-field';
 import { InfoIcon } from '../info/info-icon';
-import { ProblemsDialog } from '../placement/problems-dialog';
 import { PANEL_STYLES } from '../legend/panel-styles';
 
 /** The colour of a swatch when the view does not colour by type. */
@@ -29,7 +27,7 @@ const NEUTRAL = '#8a94a6';
 @Component({
   selector: 'cv-config',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CheckField, InfoIcon, ProblemsDialog, SliderField],
+  imports: [CheckField, InfoIcon, SliderField],
   template: `
     <header>
       <strong>Configuration</strong>
@@ -38,9 +36,6 @@ const NEUTRAL = '#8a94a6';
         {{ folded() ? '▾' : '▴' }}
       </button>
     </header>
-    @if (explaining()) {
-      <cv-problems-dialog (closed)="explaining.set(false)" />
-    }
     @if (!folded()) {
       <div class="scroll">
       <div class="pickers">
@@ -123,26 +118,6 @@ const NEUTRAL = '#8a94a6';
           <cv-info topic="contains" />
         </label>
       </section>
-        <section>
-          <h4>View</h4>
-          <cv-slider
-            label="Spacing"
-            help="spacing"
-            [min]="0"
-            [max]="20"
-            [step]="0.5"
-            [value]="constraints().clusterSpacing"
-            [live]="false"
-            (valueChange)="physics.patch({ constraints: { clusterSpacing: $event } })"
-          />
-          <cv-slider label="Max nodes (0: no limit)" help="maxNodes" [min]="0" [max]="10000" [step]="100" [value]="pipeline.detail() ?? 0" [live]="false" (valueChange)="pipeline.setMaxNodes($event)" />
-          <cv-check label="Clusters in a plane (2D)" help="flatClusters" [checked]="constraints().flatClusters" (checkedChange)="physics.patch({ constraints: { flatClusters: $event } })" />
-          <div class="inline">
-            <cv-check label="Colour by design problems" help="problems" [checked]="problems.enabled()" (checkedChange)="problems.enabled.set($event)" />
-            <button type="button" title="How the problems are measured, rule by rule" (click)="explaining.set(true)">Rules…</button>
-          </div>
-          <cv-check label="Cluster boundaries" help="boundaries" [checked]="constraints().showSpheres" (checkedChange)="physics.patch({ constraints: { showSpheres: $event } })" />
-        </section>
       </div>
     }
   `,
@@ -160,11 +135,6 @@ const NEUTRAL = '#8a94a6';
       cv-slider,
       cv-check {
         display: block;
-      }
-      .inline {
-        display: flex;
-        align-items: center;
-        gap: 0.4rem;
       }
     `,
   ],
@@ -188,12 +158,9 @@ export class ConfigPanel {
   protected readonly layouts = inject(LayoutCatalogService);
   protected readonly pipeline = inject(PipelineService);
   protected readonly filters = inject(FilterCatalogService);
-  protected readonly problems = inject(ProblemService);
   private readonly projects = inject(ProjectService);
 
   protected readonly folded = signal(false);
-  protected readonly explaining = signal(false);
-  protected readonly constraints = computed(() => this.physics.config().constraints);
 
   protected readonly nodeEntries = computed(() => {
     const shown = new Set(this.pipeline.shownNodeKinds());

@@ -9,6 +9,7 @@ import { ClustersPanel } from './ui/clusters/clusters-panel';
 import { MenuBar } from './ui/shell/menu-bar';
 import { LegendPanel } from './ui/legend/legend-panel';
 import { ConfigPanel } from './ui/config/config-panel';
+import { ViewSettings } from './ui/view/view-settings';
 import { ProblemsTable } from './ui/problems/problems-table';
 import { StatsDialog } from './ui/stats/stats-dialog';
 import { StatusBar } from './ui/status/status-bar';
@@ -28,6 +29,7 @@ import { WorkflowPanel } from './ui/workflow/workflow-panel';
     StatusBar,
     LegendPanel,
     ConfigPanel,
+    ViewSettings,
     ProblemsTable,
     TabBar,
     TableDock,

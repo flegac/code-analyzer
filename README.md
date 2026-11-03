@@ -187,9 +187,9 @@ panels open on the left from the menus, each also on a key (`(`, `é`, `"`, `'`,
 6. **Configuration** and **Legend**, together in one panel at the right of the graph. The configuration is what to study and show: the
    three lists (placement, filter, style: the three readings *Data oriented*, *Hierarchy*, *Usage*), a checkbox for each kind
    of node and of link (with the number that can be drawn; a link kind that joins hidden kinds of node shows its nodes when
-   ticked), the particles, the links between clusters (drawn one by one, as straight lines) and the optional summary arrows between clusters
+   ticked), the particles, the summary arrows between clusters (the main lines between clusters, on by default) and the links between clusters drawn one by one (off by default)
    (thickness between the weakest and the strongest drawn, *Arrow threshold* to keep only the strongest), and the settings
-   of the view (spacing, most nodes, 2D, colouring by design problems, cluster boundaries). The legend says what the result
+   of the view (spacing, most nodes, 2D, colouring by design problems, cluster boundaries) are in their own small *View* panel at the bottom left. The legend says what the result
    stands for: the colour of each cluster or the gradient of a metric, sizes, links, layers and boundaries. Links are
    directed, from the code that uses to what it uses (a call: caller to callee; a read or a write: operation to data),
    and the particles run that way. Both fold away with their arrow.

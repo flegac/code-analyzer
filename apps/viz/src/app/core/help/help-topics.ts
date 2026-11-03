@@ -10,7 +10,7 @@ export const HELP = {
   legend: topic('Legend', 'What the colours, shapes, sizes and links of the view stand for, as the view is now. What to show is chosen in the configuration.'),
   config: topic(
     'Configuration',
-    'What to study and what to show. Three lists set the view: Placement (where things stand), Filter (what is shown) and Style (how it looks). Under them, the kinds of node and of link to show, and the few settings that shape the whole view.',
+    'What to study and what to show. Three lists set the view: Placement (where things stand), Filter (what is shown) and Style (how it looks). Under them, the kinds of node and of link to show, and how the links between clusters are drawn.',
   ),
   placement: topic(
     'Placement',
