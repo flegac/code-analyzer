@@ -50,12 +50,26 @@ describe('solarSystem', () => {
     expect(distance(core.center, web.center)).toBeGreaterThanOrEqual(core.radius + web.radius + options.gap - 0.6);
   });
 
-  it('gives the nodes of a cluster spheres around its centre, clear of its sub-clusters', () => {
-    const sun = solar.systems.find((system) => system.id === 'organism')!;
-    expect(sun.center).toEqual(byId.get('organism')!.center);
+  it('keeps the sub-clusters clear of the spheres the nodes of a cluster sit on, inside its own sphere', () => {
+    const own = solar.systems.find((system) => system.id === 'organism')!;
+    expect(own.center).toEqual(byId.get('organism')!.center);
     for (const sub of solar.clusters.filter((cluster) => cluster.parent === 'organism')) {
-      expect(distance(sub.center, sun.center)).toBeGreaterThanOrEqual(outerRadius(sun) + sub.radius - 0.6);
+      const reach = distance(sub.center, own.center);
+      const inside = reach + sub.radius <= own.radii[0] + 1e-6;
+      const outside = reach >= outerRadius(own) + sub.radius - 0.6;
+      expect(inside || outside).toBe(true);
     }
+    expect(outerRadius(own)).toBeLessThan(byId.get('organism')!.radius);
+  });
+
+  it('does not grow with the depth of the hierarchy', () => {
+    const deep = ['a', 'a.b', 'a.b.c', 'a.b.c.d', 'a.b.c.d.e', 'a.b.c.d.e.f', ...Array.from({ length: 30 }, (_, i) => `a.b.c.d.e.f::n${i}`)];
+    const flat = ['a', ...Array.from({ length: 30 }, (_, i) => `a::n${i}`)];
+
+    const radius = (list: string[]) => solarSystem(list, [], { ...options, minSize: 3 }).clusters.find((cluster) => cluster.parent === null)!.radius;
+
+    // a level costs a few node radii, not a multiple of what is inside
+    expect(radius(deep)).toBeLessThan(radius(flat) + 6 * 5);
   });
 
   it('makes bigger spheres for bigger clusters', () => {

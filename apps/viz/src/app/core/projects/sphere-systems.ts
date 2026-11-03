@@ -1,6 +1,7 @@
 import type { Point } from '../cluster/cluster-bounds';
 import type { GraphNode } from '../graph/graph-node';
-import { layoutOnSphere } from './system-layout';
+import { MARGIN, ownLayers } from './layers';
+import { packSpheres } from './system-pack';
 
 /** A set of concentric spheres around a centre: where the nodes of one sub-project, or of one cluster, live. */
 export interface SphereSystem {
@@ -12,7 +13,7 @@ export interface SphereSystem {
   nodeCount: number;
 }
 
-export const outerRadius = (system: SphereSystem): number => system.radii[system.radii.length - 1];
+export const outerRadius = (system: SphereSystem): number => system.radii[system.radii.length - 1] ?? 0;
 
 /** The sub-project a node belongs to (the `project` attribute of the parser), null for none. */
 export const projectOf = (node: GraphNode): string | null => node.read<string>('project');
@@ -30,53 +31,55 @@ export interface SystemOptions {
   unit: number;
   /** Room left between two systems. */
   gap: number;
+  /** Every system gets `depth` spheres, whatever its size. */
+  fixedLayers?: boolean;
   /** `ring`: side by side on a ring; `sphere`: on a global sphere, related ones close (with the weight of each pair). */
   arrangement?: 'ring' | { weights: ReadonlyMap<string, number> };
 }
 
 /**
- * One system of spheres per sub-project, side by side: on a ring around the nodes that belong to none, which
- * sit at the origin. Without at least two sub-projects there is a single system at the origin.
+ * One system of spheres per sub-project or cluster, side by side: on a ring (sub-projects), or packed tightly around
+ * the nodes that belong to none, which sit at the origin, the related ones close (clusters). Without at least two
+ * of them there is a single system at the origin.
  */
-export function buildSystems(counts: ReadonlyMap<string | null, number>, { depth, unit, gap, arrangement = 'ring' }: SystemOptions): SphereSystem[] {
+export function buildSystems(counts: ReadonlyMap<string | null, number>, { depth, unit, gap, fixedLayers, arrangement = 'ring' }: SystemOptions): SphereSystem[] {
+  const origin = { x: 0, y: 0, z: 0 };
+  const make = (id: string | null, count: number, center: Point): SphereSystem => ({ id, center, radii: ownLayers(count, 0, { depth, unit, fixedLayers }), nodeCount: count });
+  const reach = (entry: SphereSystem): number => outerRadius(entry) + unit * MARGIN;
+
   const named = [...counts].filter(([id]) => id !== null) as [string, number][];
   if (named.length < 2) {
     const total = [...counts.values()].reduce((sum, count) => sum + count, 0);
-    return [system(null, total, { x: 0, y: 0, z: 0 }, depth, unit)];
+    return [make(null, total, origin)];
   }
 
   named.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const shared = counts.get(null) ?? 0;
-  const centre = shared > 0 ? system(null, shared, { x: 0, y: 0, z: 0 }, depth, unit) : null;
-  const sizes = named.map(([, count]) => outerRadius(system(null, count, { x: 0, y: 0, z: 0 }, depth, unit)));
+  const centre = shared > 0 ? make(null, shared, origin) : null;
+  const sizes = named.map(([, count]) => reach(make(null, count, origin)));
 
   if (arrangement !== 'ring') {
-    const global = layoutOnSphere(
+    const packed = packSpheres(
       named.map(([id], index) => ({ id, radius: sizes[index] })),
       arrangement.weights,
       gap,
-      centre ? outerRadius(centre) + Math.max(...sizes) + gap : 0,
+      centre ? reach(centre) : 0,
     );
-    const placed = named.map(([id, count]) => system(id, count, global.centers.get(id) ?? { x: 0, y: 0, z: 0 }, depth, unit));
+    const placed = named.map(([id, count]) => make(id, count, packed.centers.get(id) ?? origin));
     return centre ? [centre, ...placed] : placed;
   }
 
   // the ring must clear two neighbours and, when there is one, the system in the middle
   const step = 2 * Math.sin(Math.PI / named.length);
   const apart = sizes.map((size, index) => (size + sizes[(index + 1) % sizes.length] + gap) / step);
-  const clearing = centre ? sizes.map((size) => outerRadius(centre) + size + gap) : [];
+  const clearing = centre ? sizes.map((size) => reach(centre) + size + gap) : [];
   const ring = Math.max(...apart, ...clearing);
 
   const ringed = named.map(([id, count], index) => {
     const angle = (2 * Math.PI * index) / named.length;
-    return system(id, count, { x: ring * Math.cos(angle), y: 0, z: ring * Math.sin(angle) }, depth, unit);
+    return make(id, count, { x: ring * Math.cos(angle), y: 0, z: ring * Math.sin(angle) });
   });
   return centre ? [centre, ...ringed] : ringed;
-}
-
-function system(id: string | null, nodeCount: number, center: Point, depth: number, unit: number): SphereSystem {
-  const radius = Math.sqrt(Math.max(nodeCount, 1)) * unit;
-  return { id, center, radii: regularIntervals(depth, radius, 2 * radius), nodeCount };
 }
 
 /** `count` values from `from` to `to`, evenly spaced. */

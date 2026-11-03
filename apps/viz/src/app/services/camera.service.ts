@@ -75,6 +75,7 @@ export class CameraService {
 
   /** Lets the camera see, and back away to, a scene reaching `radius` from the origin. */
   reach(radius: number): void {
+    if (!Number.isFinite(radius)) return;
     const camera = this.camera as THREE.PerspectiveCamera;
     const far = Math.max(camera.far, radius * 20);
     if (far !== camera.far) {

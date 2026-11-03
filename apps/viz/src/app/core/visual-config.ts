@@ -137,7 +137,7 @@ export const DEFAULT_PHYSICS_CONFIG: PhysicsConfig = {
   isActive: true,
   showClusters: false,
   showClusterNames: true,
-  clusterMinSize: 4,
+  clusterMinSize: 10,
   layout: 'force',
   levelDistance: 120,
   friction: 0.25,

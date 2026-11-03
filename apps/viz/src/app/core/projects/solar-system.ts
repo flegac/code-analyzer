@@ -1,10 +1,11 @@
 import type { Point } from '../cluster/cluster-bounds';
 import { type NodeLink, pairKey } from '../cluster/cluster-links';
 import { idTree } from '../pipeline/detail-cut';
-import { type SphereSystem, regularIntervals } from './sphere-systems';
+import type { SphereSystem } from './sphere-systems';
+import { MARGIN, ownLayers } from './layers';
 import { packSpheres } from './system-pack';
 
-/** A cluster of the hierarchy, as a sphere holding its nodes on spheres of its own and its sub-clusters around them. */
+/** A cluster of the hierarchy, as a sphere holding its sub-clusters at the middle and its own nodes on spheres around them. */
 export interface SolarCluster {
   id: string;
   parent: string | null;
@@ -32,6 +33,8 @@ export interface SolarOptions {
   gap: number;
   /** A part with fewer nodes inside than this is not a cluster: its nodes belong to the one around it. */
   minSize: number;
+  /** Every cluster gets `depth` layers, whatever its size: each layer is a dimension (data, operations...) of its own. */
+  fixedLayers?: boolean;
   /** Deepest level of clusters; none are made below it. */
   maxLevels?: number;
 }
@@ -40,8 +43,8 @@ interface Built {
   id: string;
   direct: string[];
   subs: Built[];
-  /** Outer radius of the spheres of the direct nodes, 0 without. */
-  own: number;
+  /** Radii of the spheres of the direct nodes, innermost first; none without. */
+  layers: number[];
   radius: number;
   /** Where each sub-cluster stands, around the centre. */
   offsets: Map<string, Point>;
@@ -49,13 +52,13 @@ interface Built {
 
 const ROOT = '\u0000root';
 const MAX_LEVELS = 12;
-/** Outer radius of the node spheres, in inner radii: tight enough for a big cluster not to be mostly empty. */
-const OUTER = 1.6;
+/** The nodes of a cluster stay at its middle unless that makes the sphere this much bigger. */
+const SUN_TOLERANCE = 1.25;
 const ORIGIN: Point = { x: 0, y: 0, z: 0 };
 
 /**
- * The hierarchy as a solar system: a cluster is a sphere with its own nodes on spheres at the centre, like a sun,
- * and its sub-clusters, each a sphere in turn, around them on an orbit; and so on down. Sub-clusters that use one
+ * The hierarchy as nested spheres: a cluster is a sphere with its sub-clusters packed at the middle, each a sphere in
+ * turn, and its own nodes on 1 to 3 layers around them; and so on down. Sub-clusters that use one
  * another most (`links`) stand side by side. The size of each sphere comes from what is inside it, so that no sphere
  * overlaps another and the space is used evenly.
  */
@@ -77,7 +80,7 @@ export function solarSystem(ids: readonly string[], links: Iterable<NodeLink>, o
 
   const make = (id: string, level: number): Built => {
     const entry = tree.get(id);
-    const built: Built = { id, direct: entry?.exists ? [id] : [], subs: [], own: 0, radius: 0, offsets: new Map() };
+    const built: Built = { id, direct: entry?.exists ? [id] : [], subs: [], layers: [], radius: 0, offsets: new Map() };
     for (const child of entry?.children ?? []) {
       const childEntry = tree.get(child);
       if (!childEntry) continue;
@@ -131,50 +134,53 @@ export function solarSystem(ids: readonly string[], links: Iterable<NodeLink>, o
   return { clusters, systems, clusterOf };
 }
 
-/** Radii from the inside out: the nodes of a cluster, then its sub-clusters around them, then the sphere holding both. */
+/**
+ * Radii from the inside out. The sub-clusters are packed together; the nodes of the cluster itself sit on 1 to `depth`
+ * concentric spheres, either at the middle with the sub-clusters around them (the nodes then stay close to what they
+ * use), or around the sub-clusters when that makes a much smaller sphere. A cluster is never much bigger than what
+ * it holds, however deep the hierarchy goes.
+ */
 function size(built: Built, options: SolarOptions, weights: ReadonlyMap<string, ReadonlyMap<string, number>>): void {
   built.subs.forEach((sub) => size(sub, options, weights));
-  built.own = built.direct.length > 0 ? ownRadius(built.direct.length, options) : 0;
-  if (built.subs.length === 0) {
-    built.radius = built.own;
+  const margin = options.unit * MARGIN;
+  const discs = built.subs.map((sub) => ({ id: sub.id, radius: sub.radius }));
+  const pull = weights.get(built.id) ?? new Map();
+  const direct = built.direct.length;
+
+  if (discs.length === 0) {
+    built.layers = ownLayers(direct, 0, options);
+    built.radius = (built.layers.length > 0 ? built.layers[built.layers.length - 1] : 0) + margin;
+    return;
+  }
+  if (direct === 0) {
+    const packed = packSpheres(discs, pull, options.gap);
+    built.subs.forEach((sub) => built.offsets.set(sub.id, packed.centers.get(sub.id) ?? ORIGIN));
+    built.radius = packed.radius + margin;
     return;
   }
 
-  const biggest = Math.max(...built.subs.map((sub) => sub.radius));
-  const clearing = built.own > 0 ? built.own + biggest + options.gap : 0;
-  if (built.subs.length === 1) {
-    const [only] = built.subs;
-    const distance = built.own > 0 ? clearing : 0;
-    built.offsets.set(only.id, { x: distance, y: 0, z: 0 });
-    built.radius = Math.max(built.own, distance + only.radius);
-    return;
-  }
-  const packed = packSpheres(
-    built.subs.map((sub) => ({ id: sub.id, radius: sub.radius })),
-    weights.get(built.id) ?? new Map(),
-    options.gap,
-    built.own,
-  );
+  const centre = ownLayers(direct, 0, options);
+  const sun = centre[centre.length - 1] + margin;
+  const around = packSpheres(discs, pull, options.gap, sun);
+  const outside = packSpheres(discs, pull, options.gap);
+  const outer = ownLayers(direct, outside.radius, options);
+  const radiusAround = Math.max(sun, around.radius) + margin;
+  const radiusOutside = outer[outer.length - 1] + margin;
+
+  const atTheMiddle = radiusAround <= radiusOutside * SUN_TOLERANCE;
+  const packed = atTheMiddle ? around : outside;
   built.subs.forEach((sub) => built.offsets.set(sub.id, packed.centers.get(sub.id) ?? ORIGIN));
-  built.radius = Math.max(built.own, packed.radius) + options.gap / 2;
+  built.layers = atTheMiddle ? centre : outer;
+  built.radius = atTheMiddle ? radiusAround : radiusOutside;
 }
 
 function place(built: Built, parent: string | null, center: Point, depth: number, options: SolarOptions, clusters: SolarCluster[], systems: SphereSystem[]): void {
   clusters.push({ id: built.id, parent, depth, center, radius: built.radius });
-  if (built.direct.length > 0) {
-    const radius = Math.sqrt(built.direct.length) * options.unit;
-    systems.push({ id: built.id, center, radii: regularIntervals(options.depth, radius, OUTER * radius), nodeCount: built.direct.length });
-  }
+  if (built.direct.length > 0) systems.push({ id: built.id, center, radii: built.layers, nodeCount: built.direct.length });
   for (const sub of built.subs) {
     const offset = built.offsets.get(sub.id) ?? ORIGIN;
     place(sub, built.id, { x: center.x + offset.x, y: center.y + offset.y, z: center.z + offset.z }, depth + 1, options, clusters, systems);
   }
-}
-
-/** Outer radius of the spheres holding `count` nodes. */
-function ownRadius(count: number, { depth, unit }: SolarOptions): number {
-  const radius = Math.sqrt(Math.max(count, 1)) * unit;
-  return depth > 1 ? OUTER * radius : radius;
 }
 
 /** For each cluster, how much its sub-clusters use one another: by the cluster, then the pair of sub-clusters. */

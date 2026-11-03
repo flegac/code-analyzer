@@ -8,7 +8,7 @@ import { PipelineService } from './pipeline.service';
 import { VisualService } from './visual.service';
 
 /** Room between two spheres, in node radii. */
-const GAP = 12;
+const GAP = 1.5;
 
 /** Where every node of the graph shown stands; worked out again only when the graph or the settings change. */
 @Injectable({ providedIn: 'root' })

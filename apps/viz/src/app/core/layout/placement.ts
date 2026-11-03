@@ -70,6 +70,7 @@ export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placeme
   for (const node of nodes) node.write('relation.in', incoming.get(node.id) ?? []);
 
   const { unit, gap, depth } = options;
+  const fixedLayers = Object.values(options.layerOf).some((layer) => layer >= 1);
   let kind: SystemsKind = options.systems === 'auto' ? 'hierarchy' : options.systems;
   let keyOf: (node: GraphNode) => string | null = () => null;
   let systems: SphereSystem[] | null = null;
@@ -78,7 +79,7 @@ export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placeme
   let weights: ReadonlyMap<string, number> | null = null;
 
   if (kind === 'hierarchy') {
-    const solar = solarSystem(nodes.map((node) => node.id), usage, { depth, unit, gap, minSize: options.minSize });
+    const solar = solarSystem(nodes.map((node) => node.id), usage, { depth, unit, gap, minSize: options.minSize, fixedLayers });
     if (solar.systems.length >= 2) {
       systems = solar.systems;
       keyOf = (node) => solar.clusterOf.get(node.id) ?? null;
@@ -100,7 +101,7 @@ export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placeme
     }
   }
 
-  systems ??= buildSystems(counts, { depth, unit, gap, arrangement: weights ? { weights } : 'ring' });
+  systems ??= buildSystems(counts, { depth, unit, gap, fixedLayers, arrangement: weights ? { weights } : 'ring' });
   const lookup = systemLookup(systems, keyOf);
   const systemById = new Map<string, SphereSystem | undefined>(nodes.map((node) => [node.id, lookup(node)]));
   const first = systems[0];

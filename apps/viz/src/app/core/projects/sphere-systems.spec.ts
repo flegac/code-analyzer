@@ -13,7 +13,12 @@ describe('buildSystems', () => {
     expect(others).toEqual([]);
     expect(only.id).toBeNull();
     expect(only.center).toEqual({ x: 0, y: 0, z: 0 });
-    expect(only.radii).toEqual([10, 20]);
+    expect(only.radii).toHaveLength(options.depth);
+  });
+
+  it('has a radius, even if a small one, when there is nothing to hold', () => {
+    const [empty] = buildSystems(new Map([[null, 0]]), options);
+    expect(Number.isFinite(outerRadius(empty))).toBe(true);
   });
 
   it('keeps one system when only one sub-project is told apart', () => {
@@ -28,7 +33,7 @@ describe('buildSystems', () => {
 
   it('sizes each system by its nodes', () => {
     const [big, small] = buildSystems(new Map([['big', 400], ['small', 100]]), options);
-    expect(outerRadius(big)).toBeCloseTo(2 * outerRadius(small));
+    expect(outerRadius(big)).toBeGreaterThan(outerRadius(small));
   });
 
   it('keeps every pair of sub-projects apart on a ring', () => {
@@ -105,20 +110,17 @@ describe('systems of clusters', () => {
     expect(find(nodes[3])?.id).toBeNull();
   });
 
-  it('puts the systems on a global sphere, the related ones side by side', () => {
+  it('packs the systems tightly, the related ones side by side', () => {
     const counts = new Map(Array.from({ length: 12 }, (_, i) => [`k${i}`, 50] as [string, number]));
     const key = (a: string, b: string) => (a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`);
     const systems = buildSystems(counts, { ...options, arrangement: { weights: new Map([[key('k1', 'k8'), 9]]) } });
     const at = (id: string) => systems.find((entry) => entry.id === id)!;
-    const radiusOfGlobal = Math.hypot(at('k0').center.x, at('k0').center.y, at('k0').center.z);
-    for (const entry of systems) expect(Math.hypot(entry.center.x, entry.center.y, entry.center.z)).toBeCloseTo(radiusOfGlobal);
     for (const [i, first] of systems.entries()) {
       for (const second of systems.slice(i + 1)) expect(distance(first, second)).toBeGreaterThanOrEqual(outerRadius(first) + outerRadius(second) + options.gap - 0.6);
     }
     const others = systems.filter((entry) => entry.id !== 'k1' && entry.id !== 'k8');
-    const nearest = Math.min(...others.map((entry) => distance(at('k1'), entry)));
-    // touching, like the closest of the others
-    expect(distance(at('k1'), at('k8'))).toBeLessThanOrEqual(nearest + 0.5);
+    const average = others.reduce((sum, entry) => sum + distance(at('k1'), entry), 0) / others.length;
+    expect(distance(at('k1'), at('k8'))).toBeLessThan(average);
   });
 
   it('keeps what belongs to no cluster in the middle, inside the global sphere', () => {
