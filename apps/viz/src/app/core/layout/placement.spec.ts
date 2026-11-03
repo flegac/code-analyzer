@@ -79,4 +79,22 @@ describe('placeGraph', () => {
     expect(placement.kind).toBe('whole');
     expect(placement.systems).toHaveLength(1);
   });
+
+  it('moves the clusters further apart when given more room', () => {
+    const apart = (gap: number) => {
+      const { systems } = placeGraph(folders(), { ...options, gap });
+      return Math.hypot(systems[0].center.x - systems[1].center.x, systems[0].center.y - systems[1].center.y, systems[0].center.z - systems[1].center.z);
+    };
+
+    expect(apart(40)).toBeGreaterThan(apart(10));
+  });
+
+  it('keeps the centres of the clusters in one plane when asked', () => {
+    const ids = Array.from({ length: 8 }, (_, folder) => Array.from({ length: 4 }, (_, index) => `f${folder}.m::n${index}`)).flat();
+
+    const { systems } = placeGraph(graphOf(ids.map((id) => node(id))), { ...options, flat: true });
+
+    expect(systems.length).toBeGreaterThan(2);
+    for (const system of systems) expect(system.center.y).toBeCloseTo(0);
+  });
 });

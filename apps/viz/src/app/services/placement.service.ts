@@ -4,6 +4,7 @@ import type { CodeGraph } from '../core/graph/code-graph';
 import { type Placement, type PlacementOptions, placeGraph } from '../core/layout/placement';
 import type { PhysicsConfig } from '../core/visual-config';
 import { ClusterService } from './cluster.service';
+import { FilterService } from './filter.service';
 import { PipelineService } from './pipeline.service';
 import { VisualService } from './visual.service';
 
@@ -16,11 +17,14 @@ export class PlacementService {
   private readonly pipeline = inject(PipelineService);
   private readonly visual = inject(VisualService);
   private readonly clusters = inject(ClusterService);
+  private readonly filter = inject(FilterService);
+  private shownMemo: { source: CodeGraph; relation: object | null; graph: CodeGraph } | null = null;
   private memo: { graph: CodeGraph; signature: string; placement: Placement } | null = null;
 
   placement(config: PhysicsConfig): Placement | null {
-    const graph = this.pipeline.result()?.graph;
-    if (!graph) return null;
+    const source = this.pipeline.result()?.graph;
+    if (!source) return null;
+    const graph = this.shown(source);
 
     const unit = this.visual.expectedRadius();
     const { attribute, groupBy } = this.clusters.state();
@@ -28,7 +32,8 @@ export class PlacementService {
       systems: config.constraints.systems,
       depth: config.constraints.sphericalDepth,
       unit,
-      gap: GAP * unit,
+      gap: GAP * unit * config.constraints.clusterSpacing,
+      flat: config.constraints.flatClusters,
       minSize: config.clusterMinSize,
       layerOf: config.constraints.layerOf,
       groupAttribute: groupBy === 'attribute' ? attribute : null,
@@ -39,5 +44,22 @@ export class PlacementService {
     const placement = placeGraph(graph, options);
     this.memo = { graph, signature, placement };
     return placement;
+  }
+
+  /** Only the nodes the view draws take room: those no relation reaches are left out of the graph. */
+  private shown(source: CodeGraph): CodeGraph {
+    const relation = this.filter.relation();
+    const hierarchy = this.filter.hierarchy();
+    if (!relation || !hierarchy) return source;
+    if (this.shownMemo?.source === source && this.shownMemo.relation === relation) return this.shownMemo.graph;
+
+    const ids = new Set([...relation.nodes, ...hierarchy.nodes]);
+    const graph: CodeGraph = {
+      ...source,
+      nodes: source.nodes.filter((node) => ids.has(node.id)),
+      edges: source.edges.filter((edge) => ids.has(edge.source) && ids.has(edge.target)),
+    };
+    this.shownMemo = { source, relation, graph };
+    return graph;
   }
 }

@@ -181,7 +181,8 @@ export class PhysicsService {
       const nodes = this.graphs.nodes();
       const unit = this.visual.expectedRadius();
       const { sphericalDepth } = config.constraints;
-      const gap = PROJECT_GAP * unit;
+      const gap = PROJECT_GAP * unit * config.constraints.clusterSpacing;
+      const flat = config.constraints.flatClusters;
 
       const usage = this.graphs.links().filter((link) => link.label === 'relation').map((link) => ({ source: endpointId(link.source), target: endpointId(link.target), weight: link.count ?? 1 }));
       const requested = config.constraints.systems;
@@ -194,9 +195,9 @@ export class PhysicsService {
       this.solarClusters.set([]);
       if (by === 'hierarchy') {
         const ids = nodes.map((node) => node.id);
-        const signature = `${ids.length}|${hashOf(ids)}|${usage.length}|${sphericalDepth}|${unit}|${gap}|${config.clusterMinSize}`;
+        const signature = `${ids.length}|${hashOf(ids)}|${usage.length}|${sphericalDepth}|${unit}|${gap}|${config.clusterMinSize}|${flat}`;
         if (this.solarMemo?.signature !== signature) {
-          this.solarMemo = { signature, solar: solarSystem(ids, usage, { depth: sphericalDepth, unit, gap, minSize: config.clusterMinSize }) };
+          this.solarMemo = { signature, solar: solarSystem(ids, usage, { depth: sphericalDepth, unit, gap, minSize: config.clusterMinSize, flat }) };
         }
         const { solar } = this.solarMemo;
         if (solar.systems.length >= 2) {
@@ -221,7 +222,7 @@ export class PhysicsService {
         }
       }
 
-      systems ??= buildSystems(counts, { depth: sphericalDepth, unit, gap, arrangement });
+      systems ??= buildSystems(counts, { depth: sphericalDepth, unit, gap, arrangement, flat });
       this.sphereSystems.set(systems);
       this.systemsKind.set(systems.length > 1 ? by : 'whole');
       this.centerNodes(forces, systems.length === 1);

@@ -16,6 +16,8 @@ export interface PlacementOptions {
   unit: number;
   /** Room between two spheres. */
   gap: number;
+  /** The centres of the clusters are kept in one plane. */
+  flat?: boolean;
   /** A part with fewer nodes than this is not a cluster. */
   minSize: number;
   /** The sphere (1 = innermost) each kind of object is bound to, 0 for none. */
@@ -79,7 +81,7 @@ export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placeme
   let weights: ReadonlyMap<string, number> | null = null;
 
   if (kind === 'hierarchy') {
-    const solar = solarSystem(nodes.map((node) => node.id), usage, { depth, unit, gap, minSize: options.minSize, fixedLayers });
+    const solar = solarSystem(nodes.map((node) => node.id), usage, { depth, unit, gap, minSize: options.minSize, fixedLayers, flat: options.flat });
     if (solar.systems.length >= 2) {
       systems = solar.systems;
       keyOf = (node) => solar.clusterOf.get(node.id) ?? null;
@@ -101,7 +103,7 @@ export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placeme
     }
   }
 
-  systems ??= buildSystems(counts, { depth, unit, gap, fixedLayers, arrangement: weights ? { weights } : 'ring' });
+  systems ??= buildSystems(counts, { depth, unit, gap, fixedLayers, arrangement: weights ? { weights } : 'ring', flat: options.flat });
   const lookup = systemLookup(systems, keyOf);
   const systemById = new Map<string, SphereSystem | undefined>(nodes.map((node) => [node.id, lookup(node)]));
   const first = systems[0];

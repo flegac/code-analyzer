@@ -88,3 +88,14 @@ describe('packSpheres', () => {
     expect(packSpheres([], new Map(), GAP, 5)).toEqual({ centers: new Map(), radius: 5, planar: true });
   });
 });
+
+describe('packSpheres in a plane', () => {
+  it('keeps every centre in one plane when asked, whatever the room it costs', () => {
+    const discs = Array.from({ length: 12 }, (_, index) => ({ id: `s${index}`, radius: 5 }));
+
+    const packed = packSpheres(discs, new Map(), 2, 0, true);
+
+    expect(packed.planar).toBe(true);
+    for (const centre of packed.centers.values()) expect(centre.y).toBe(0);
+  });
+});

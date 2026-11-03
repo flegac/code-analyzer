@@ -37,6 +37,8 @@ export interface SolarOptions {
   fixedLayers?: boolean;
   /** Deepest level of clusters; none are made below it. */
   maxLevels?: number;
+  /** The centres of the clusters are kept in one plane. */
+  flat?: boolean;
 }
 
 interface Built {
@@ -153,7 +155,7 @@ function size(built: Built, options: SolarOptions, weights: ReadonlyMap<string, 
     return;
   }
   if (direct === 0) {
-    const packed = packSpheres(discs, pull, options.gap);
+    const packed = packSpheres(discs, pull, options.gap, 0, options.flat);
     built.subs.forEach((sub) => built.offsets.set(sub.id, packed.centers.get(sub.id) ?? ORIGIN));
     built.radius = packed.radius + margin;
     return;
@@ -161,8 +163,8 @@ function size(built: Built, options: SolarOptions, weights: ReadonlyMap<string, 
 
   const centre = ownLayers(direct, 0, options);
   const sun = centre[centre.length - 1] + margin;
-  const around = packSpheres(discs, pull, options.gap, sun);
-  const outside = packSpheres(discs, pull, options.gap);
+  const around = packSpheres(discs, pull, options.gap, sun, options.flat);
+  const outside = packSpheres(discs, pull, options.gap, 0, options.flat);
   const outer = ownLayers(direct, outside.radius, options);
   const radiusAround = Math.max(sun, around.radius) + margin;
   const radiusOutside = outer[outer.length - 1] + margin;

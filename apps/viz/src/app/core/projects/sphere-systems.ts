@@ -35,6 +35,8 @@ export interface SystemOptions {
   fixedLayers?: boolean;
   /** `ring`: side by side on a ring; `sphere`: on a global sphere, related ones close (with the weight of each pair). */
   arrangement?: 'ring' | { weights: ReadonlyMap<string, number> };
+  /** The centres of the systems are kept in one plane. */
+  flat?: boolean;
 }
 
 /**
@@ -42,7 +44,7 @@ export interface SystemOptions {
  * the nodes that belong to none, which sit at the origin, the related ones close (clusters). Without at least two
  * of them there is a single system at the origin.
  */
-export function buildSystems(counts: ReadonlyMap<string | null, number>, { depth, unit, gap, fixedLayers, arrangement = 'ring' }: SystemOptions): SphereSystem[] {
+export function buildSystems(counts: ReadonlyMap<string | null, number>, { depth, unit, gap, fixedLayers, arrangement = 'ring', flat = false }: SystemOptions): SphereSystem[] {
   const origin = { x: 0, y: 0, z: 0 };
   const make = (id: string | null, count: number, center: Point): SphereSystem => ({ id, center, radii: ownLayers(count, 0, { depth, unit, fixedLayers }), nodeCount: count });
   const reach = (entry: SphereSystem): number => outerRadius(entry) + unit * MARGIN;
@@ -64,6 +66,7 @@ export function buildSystems(counts: ReadonlyMap<string | null, number>, { depth
       arrangement.weights,
       gap,
       centre ? reach(centre) : 0,
+      flat,
     );
     const placed = named.map(([id, count]) => make(id, count, packed.centers.get(id) ?? origin));
     return centre ? [centre, ...placed] : placed;

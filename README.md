@@ -59,7 +59,9 @@ with the table of the nodes (`&`) and the renderer at the bottom:
 2. **Placement** (`é`): the catalogue of placements. A placement is where the nodes and clusters stand (the
    analysis blocks it relies on, the grouping, the placement settings) kept as a yaml file by the server in
    `data/layouts` (option `--layouts`), like the catalogue of projects. It leaves the filter and the style as they
-   are. Click one to set the view to it (or use the *Placement* menu). **Save the current view** stores the view as it is under a name; only
+   are. The **General** card at the top sets the room left between the clusters (*Spacing*, a multiple of the usual
+   one) and keeps the centres of the clusters in one plane (*2D*: they stay 3D spheres); both are saved with the
+   placement. Click one to set the view to it (or use the *Placement* menu). **Save the current view** stores the view as it is under a name; only
    the settings that differ from the defaults are written. The catalogue is kept small on purpose, with the same three readings of the code in the layouts, the styles and the filters, so that they can be set against one another: *Data oriented* (data and operations kept apart, the strongly coupled ones gathered in clusters named after what they hold; each cluster is a sphere, data on the inner layer and operations on the outer one: where the code could be reorganised), *Hierarchy* (the real organisation: folders, files, classes nested as spheres, layers by level of detail, imports and inheritance drawn over it) and *Usage* (who uses whom: the clusters are the folders and files, and in each the most used elements sit on the inner layer); a seed is never rewritten once the folder exists (older entries can be moved out of the folder). Loading keeps the filters you set unless the layout
    brings its own.
    The catalogue hides the details: **✎ Edit** opens a popup with the relations, the placement and the yaml of the

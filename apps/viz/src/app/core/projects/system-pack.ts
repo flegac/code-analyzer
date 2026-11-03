@@ -32,13 +32,14 @@ const SPATIAL_UP_TO = 60;
  * Packs spheres around a sun (a fixed sphere of radius `sun` at the origin, none when 0) as tightly as it can: they are
  * set on a spiral, squeezed towards the centre while overlapping ones are pushed apart, and those that use one another
  * (`weights`, by pair) are drawn together. The centres are put in one plane whenever that costs at most a few percent
- * of the room, which is easier to read and nearly as compact. Always the same result for the same input.
+ * of the room, which is easier to read and nearly as compact; `flat` asks for the plane whatever it costs. Always the same result for the same input.
  */
 export function packSpheres(
   discs: readonly Disc[],
   weights: ReadonlyMap<string, number>,
   gap: number,
   sun = 0,
+  flat = false,
 ): Packed {
   if (discs.length === 0) return { centers: new Map(), radius: sun, planar: true };
   if (discs.length === 1) {
@@ -49,15 +50,16 @@ export function packSpheres(
 
   // a few starts from different spreads, the tightest kept: a crowd is too dear to try more than once
   const starts = discs.length <= MULTI_START_UP_TO ? SPREADS : SPREADS.slice(0, 1);
-  const tightest = (flat: boolean) => starts.map((spread) => pack(discs, weights, gap, sun, flat, spread)).reduce((a, b) => (b.radius < a.radius ? b : a));
+  const tightest = (inPlane: boolean) => starts.map((spread) => pack(discs, weights, gap, sun, inPlane, spread)).reduce((a, b) => (b.radius < a.radius ? b : a));
+  if (flat) return tightest(true);
 
   // the spheres on a shell are the other way to hold them, never worse for a few big ones around a big sun: the better wins
   const shell = onShell(discs, weights, gap, sun);
   const spatial = discs.length < FLAT_FROM ? null : tightest(false);
   const compact = spatial && spatial.radius < shell.radius ? spatial : shell;
   if (discs.length > SPATIAL_UP_TO) return compact;
-  const flat = tightest(true);
-  return flat.radius <= compact.radius * PLANAR_TOLERANCE ? flat : compact;
+  const planar = tightest(true);
+  return planar.radius <= compact.radius * PLANAR_TOLERANCE ? planar : compact;
 }
 
 /** The spheres on a shell around the sun, as `layoutOnSphere` has them. */
