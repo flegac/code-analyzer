@@ -164,7 +164,8 @@ with the table of the nodes (`&`) and the renderer at the bottom:
    problems, which are underlined; **Apply** (or `Ctrl+Enter`) writes the code in place of the node in the file, after
    asking to apply again if problems remain. The write is refused when the code changed meanwhile (edited elsewhere
    or on disk): the panel then offers to reload it. The graph updates by itself once the file is written.
-6. **Table** (`&`, the table icon): the nodes as raw data, docked under the graph (drag its top edge to resize it),
+6. **Legend** (bottom right of the graph): what the colours, shapes, sizes and links of the view stand for (the kinds present, the colour of each cluster, the gradient of a metric, the thickness of links, what each sphere holds), with a menu to switch the style; it folds away with its arrow.
+7. **Table** (`&`, the table icon): the nodes as raw data, docked under the graph (drag its top edge to resize it),
    for what a drawing does not tell. One row per node the pipeline keeps, one column per attribute (kind, file,
    `fanIn`, `uses`, problems...), sortable, and the columns can be hidden. The search takes terms separated by
    spaces, all of which must match: a word (in the id or any text column), `kind:func` (contains), `kind=class`,

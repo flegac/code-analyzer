@@ -8,6 +8,7 @@ import { RendererDebug } from './ui/debug/renderer-debug';
 import { ClustersPanel } from './ui/clusters/clusters-panel';
 import { ActivityBar } from './ui/shell/activity-bar';
 import { MenuBar } from './ui/shell/menu-bar';
+import { LegendPanel } from './ui/legend/legend-panel';
 import { StatsPanel } from './ui/stats/stats-panel';
 import { TabBar } from './ui/tabs/tab-bar';
 import { TableDock } from './ui/table/table-dock';
@@ -24,6 +25,7 @@ import { WorkflowPanel } from './ui/workflow/workflow-panel';
     ClustersPanel,
     RendererDebug,
     StatsPanel,
+    LegendPanel,
     TabBar,
     TableDock,
     WorkflowPanel,

@@ -225,6 +225,11 @@ button.primary {
   width: 4cm;
 }
 
+.legend {
+  bottom: 1em;
+  right: 1em;
+}
+
 .debug {
   top: 3cm;
   right: 1em;

@@ -1,7 +1,7 @@
 import chroma from 'chroma-js';
 
 /** Green (low) to red (high): the values of a number, from fine to worrying. */
-const HEAT = ['#2ecc71', '#f1c40f', '#e74c3c'];
+export const HEAT = ['#2ecc71', '#f1c40f', '#e74c3c'];
 
 /**
  * One colour per value, `null` where a node has no value: numbers are spread from green to red between
