@@ -37,7 +37,9 @@ export const HELP = {
   particles: topic('Particles', 'Moving dots along the links. A link goes from the code that uses to what it uses: a call from caller to callee, a read or a write from the operation to the data.'),
   betweenClusters: topic(
     'Between clusters',
-    'The big arrows between clusters: all the links from the nodes of one cluster to the nodes of another, added up. The arrowhead shows who uses whom, the thickness how many links. Only the strongest are drawn, and those of a picked cluster.',
+    'What they are: a summary of the links between two clusters. Every call, read or write from a node of cluster A to a node of cluster B is counted, and the total becomes one arrow from the centre of A to the centre of B.',
+    'How to read them: the arrowhead is at the end that is used (A → B: A uses B); an arrow with two heads means each cluster uses the other. The thickness grows with the number of uses added up. Light blue is the usual colour, orange when both clusters are ticked in the list.',
+    'What is left out: only the strongest are drawn (about three for every four clusters, at most 40), plus all those of the picked cluster, so the view stays readable. They are not the links of the graph itself: untick them to see only the links between nodes.',
   ),
   contains: topic('Contains', 'The tree of the code: a folder holds files, a file holds classes, a class holds methods and fields.'),
   problems: topic(

@@ -90,7 +90,7 @@ const NEUTRAL = '#8a94a6';
         <label class="entry check" title="The big arrows between clusters: all the links from the nodes of one cluster to the nodes of another, added up. The arrowhead shows who uses whom, the thickness how many links. Only the strongest are drawn, and those of a picked cluster.">
           <input type="checkbox" [checked]="betweenClustersShown()" (change)="toggleBetweenClusters()" />
           <span class="glyph big"></span>
-          <span>Between clusters (summed uses)</span>
+          <span>Big arrows between clusters</span>
           <cv-info topic="betweenClusters" />
         </label>
         <label class="entry check">
@@ -101,6 +101,16 @@ const NEUTRAL = '#8a94a6';
         </label>
       </section>
       <div class="look">
+      @if (betweenClustersShown()) {
+        <section>
+          <h4>Big arrows (between clusters) <cv-info topic="betweenClusters" /></h4>
+          <div class="entry"><span class="glyph big"></span><span>A → B: nodes of A use nodes of B</span></div>
+          <div class="entry"><span class="glyph big" style="--color: #ff9f43"></span><span>Both clusters are ticked</span></div>
+          <div class="note">An arrowhead at each end that is used: both heads mean A uses B and B uses A.</div>
+          <div class="note">Thickness: the number of uses (calls, reads, writes) from one cluster to the other, added up.</div>
+          <div class="note">From the centre of a cluster to the centre of the other. Only the strongest are drawn, plus those of the picked cluster.</div>
+        </section>
+      }
       @for (section of sections(); track section.title) {
         <section>
           @if (section.swatches.length > 0 || section.gradient || section.notes.length > 0) {
@@ -231,7 +241,7 @@ const NEUTRAL = '#8a94a6';
         width: 1.1rem;
         height: 0.35rem;
         align-self: center;
-        background: #8fb0ff;
+        background: var(--color, #8fb0ff);
       }
       .glyph.line {
         height: 0.2rem;
