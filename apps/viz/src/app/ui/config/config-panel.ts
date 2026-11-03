@@ -12,7 +12,6 @@ import { PipelineService } from '../../services/pipeline.service';
 import { ProjectService } from '../../services/project.service';
 import { StyleProfileService } from '../../services/style-profile.service';
 import { VisualService } from '../../services/visual.service';
-import { CheckField } from '../fields/check-field';
 import { SliderField } from '../fields/slider-field';
 import { InfoIcon } from '../info/info-icon';
 import { PANEL_STYLES } from '../legend/panel-styles';
@@ -27,7 +26,7 @@ const NEUTRAL = '#8a94a6';
 @Component({
   selector: 'cv-config',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CheckField, InfoIcon, SliderField],
+  imports: [InfoIcon, SliderField],
   template: `
     <header>
       <strong>Configuration</strong>
@@ -132,8 +131,7 @@ const NEUTRAL = '#8a94a6';
         color: #f4d03f;
         font-weight: 700;
       }
-      cv-slider,
-      cv-check {
+      cv-slider {
         display: block;
       }
     `,
