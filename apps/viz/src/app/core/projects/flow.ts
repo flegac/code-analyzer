@@ -5,8 +5,6 @@ export const directedKey = (user: string, used: string): string => `${user}\u000
 
 /** Reading direction on the screen: to the right and down (the y axis of the scene points up). */
 const AXIS = { x: Math.SQRT1_2, y: -Math.SQRT1_2 } as const;
-/** Spacing wanted along the axis between a user and what it uses, as a share of their two sizes. */
-const SPACING = 0.25;
 const TURN_STEPS = 36;
 /** How much a layout wider than tall counts against the reading direction when choosing how to turn it: the screen is wider than tall. */
 const WIDE_BONUS = 0.1;
@@ -31,27 +29,6 @@ export function flowPairs(ids: ReadonlySet<string>, flow: ReadonlyMap<string, nu
 }
 
 export const alongAxis = (x: number, y: number): number => x * AXIS.x + y * AXIS.y;
-
-/**
- * One round of the reading direction: a user that stands ahead of what it uses, along the axis, is moved back and the
- * used one forward, as much as `strength` of what is missing. Only the order along the axis is touched: it never
- * pulls systems together, and overlaps are left to the packing.
- */
-export function alignFlow(position: Float64Array, index: ReadonlyMap<string, number>, sizes: readonly number[], pairs: readonly FlowPair[], strength: number): void {
-  for (const { user, used, weight } of pairs) {
-    const a = index.get(user);
-    const b = index.get(used);
-    if (a === undefined || b === undefined) continue;
-    const ahead = alongAxis(position[b * 3] - position[a * 3], position[b * 3 + 1] - position[a * 3 + 1]);
-    const wanted = (sizes[a] + sizes[b]) * SPACING;
-    if (ahead >= wanted) continue;
-    const move = (wanted - ahead) * 0.5 * strength * weight;
-    position[a * 3] -= AXIS.x * move;
-    position[a * 3 + 1] -= AXIS.y * move;
-    position[b * 3] += AXIS.x * move;
-    position[b * 3 + 1] += AXIS.y * move;
-  }
-}
 
 /** How well the uses go along the axis: each one counts its weight, from -1 (all backwards) to +1 (all forwards). */
 export function flowScore(centers: ReadonlyMap<string, Point>, radii: ReadonlyMap<string, number>, pairs: readonly FlowPair[]): number {

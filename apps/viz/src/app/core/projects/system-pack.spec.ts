@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { layoutOnSphere } from './system-layout';
+import { crossingCost, tiesOf } from './crossings';
 import { alongAxis, directedKey } from './flow';
 import { packSpheres } from './system-pack';
 
@@ -116,8 +117,8 @@ describe('packSpheres with a flow', () => {
     return count;
   };
 
-  it('makes most of the uses go to the right and down', () => {
-    expect(forwards(packSpheres(list, pull, GAP, 0, true, flow))).toBeGreaterThanOrEqual(chain.length - 2);
+  it('turns the arrangement so that most of the uses go to the right and down', () => {
+    expect(forwards(packSpheres(list, pull, GAP, 0, true, flow))).toBeGreaterThanOrEqual(chain.length - 3);
   });
 
   it('does it whichever way the uses are given', () => {
@@ -132,14 +133,39 @@ describe('packSpheres with a flow', () => {
     expect(backwards).toBeGreaterThanOrEqual(chain.length - 3);
   });
 
-  it('keeps the spheres apart and costs little room', () => {
+  it('only turns the arrangement: the room and the spheres apart are the same', () => {
     const plain = packSpheres(list, pull, GAP, 0, true);
     const flowing = packSpheres(list, pull, GAP, 0, true, flow);
     noOverlap(flowing, list);
-    expect(flowing.radius).toBeLessThanOrEqual(plain.radius * 1.08 + 1e-6);
+    expect(flowing.radius).toBeCloseTo(plain.radius, 6);
   });
 
   it('is the same every time', () => {
     expect(packSpheres(list, pull, GAP, 0, true, flow)).toEqual(packSpheres(list, pull, GAP, 0, true, flow));
+  });
+});
+
+describe('packSpheres and the crossings', () => {
+  const ring = Array.from({ length: 9 }, (_, i) => ({ id: `r${i}`, radius: 10 }));
+  const pull = new Map(ring.map((disc, at) => [key(disc.id, ring[(at + 1) % ring.length].id), 1] as const));
+  const spokes = new Map([...pull, ...ring.slice(0, 6).map((disc, at) => [key(disc.id, ring[at + 3].id), 0.4] as const)]);
+
+  const costOf = (packed: ReturnType<typeof packSpheres>, weights: Map<string, number>): number => {
+    const position = Float64Array.from(ring.flatMap((disc) => [packed.centers.get(disc.id)!.x, packed.centers.get(disc.id)!.y, 0]));
+    return crossingCost(position, ring.map((disc) => disc.radius), 0, tiesOf(ring.map((disc) => disc.id), weights, key));
+  };
+
+  it('draws a ring of related spheres without any link crossing another', () => {
+    expect(costOf(packSpheres(ring, pull, GAP, 0, true), pull)).toBe(0);
+  });
+
+  it('does not let the direction of the uses bring the crossings back', () => {
+    const flow = new Map(ring.map((disc, at) => [directedKey(ring[(at + 1) % ring.length].id, disc.id), 1] as const));
+    const plain = costOf(packSpheres(ring, spokes, GAP, 0, true), spokes);
+    expect(costOf(packSpheres(ring, spokes, GAP, 0, true, flow), spokes)).toBeCloseTo(plain, 9);
+  });
+
+  it('keeps the spheres apart', () => {
+    noOverlap(packSpheres(ring, spokes, GAP, 0, true), ring);
   });
 });

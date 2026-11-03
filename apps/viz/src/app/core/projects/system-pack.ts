@@ -1,5 +1,6 @@
 import type { Point } from '../cluster/cluster-bounds';
-import { type FlowPair, alignFlow, faceFlow, flowPairs } from './flow';
+import { type Tie, tiesOf, untangle } from './crossings';
+import { faceFlow, flowPairs } from './flow';
 import { type Disc, fibonacciSphere, layoutOnSphere } from './system-layout';
 
 export interface Packed {
@@ -28,19 +29,15 @@ const PLANAR_TOLERANCE = 1.25;
 const CROWD = 150;
 const FLAT_FROM = 4;
 const SPATIAL_UP_TO = 60;
-/** Share of the missing distance along the reading direction made up at each round: tried from the strongest, until the arrangement stays compact. */
-const FLOW_STRENGTHS = [0.3, 0.12] as const;
-/** How much bigger than the arrangement without flow the one with flow may be: past that it is stretched out too much. */
-const FLOW_GROWTH = 1.08;
-const FLOW_ROUNDS = 40;
-
 /**
  * Packs spheres around a sun (a fixed sphere of radius `sun` at the origin, none when 0) as tightly as it can: they are
  * set on a spiral, squeezed towards the centre while overlapping ones are pushed apart, and those that use one another
  * (`weights`, by pair) are drawn together. The centres are put in one plane whenever that costs at most a few percent
- * of the room, which is easier to read and nearly as compact; `flat` asks for the plane whatever it costs. `flow`
- * says who uses whom (by `directedKey`): the uses are made to go to the right and down, as far as the packing allows,
- * and the arrangement is turned to face that way. Always the same result for the same input.
+ * of the room, which is easier to read and nearly as compact; `flat` asks for the plane whatever it costs. In a plane
+ * the places are then exchanged so that the links between spheres cross each other, and run through a sphere, as
+ * little as possible: that comes before the way the uses go. `flow` says who uses whom (by `directedKey`): the
+ * arrangement is only turned, or mirrored, to face the reading direction (right and down) as much as it can, which
+ * changes neither the crossings nor the room. Always the same result for the same input.
  */
 export function packSpheres(
   discs: readonly Disc[],
@@ -50,20 +47,42 @@ export function packSpheres(
   flat = false,
   flow?: ReadonlyMap<string, number>,
 ): Packed {
+  const packed = untangled(packTight(discs, weights, gap, sun, flat), discs, weights, gap, sun);
   const pairs = flowPairs(new Set(discs.map((disc) => disc.id)), flow);
-  const plain = packTight(discs, weights, gap, sun, flat, pairs, 0);
-  if (pairs.length === 0) return plain;
+  if (pairs.length === 0) return packed;
   const radii = new Map(discs.map((disc) => [disc.id, disc.radius] as const));
-  // the flow is a secondary wish: it is given up for a weaker one when it would stretch the arrangement
-  const flowing = FLOW_STRENGTHS.map((strength) => () => packTight(discs, weights, gap, sun, flat, pairs, strength));
-  for (const attempt of flowing) {
-    const packed = attempt();
-    if (packed.radius <= plain.radius * FLOW_GROWTH) return { ...packed, centers: faceFlow(packed.centers, radii, pairs) };
-  }
-  return { ...plain, centers: faceFlow(plain.centers, radii, pairs) };
+  return { ...packed, centers: faceFlow(packed.centers, radii, pairs) };
 }
 
-function packTight(discs: readonly Disc[], weights: ReadonlyMap<string, number>, gap: number, sun: number, flat: boolean, pairs: readonly FlowPair[], strength: number): Packed {
+/** A flat arrangement with the places exchanged where that uncrosses the links; any other is left as it is. */
+function untangled(packed: Packed, discs: readonly Disc[], weights: ReadonlyMap<string, number>, gap: number, sun: number): Packed {
+  if (!packed.planar || discs.length < 3 || weights.size === 0) return packed;
+  const ties: Tie[] = tiesOf(discs.map((disc) => disc.id), weights, pairKeyOf);
+  const sizes = discs.map((disc) => disc.radius + gap / 2);
+  const sunSize = sun > 0 ? sun + gap / 2 : 0;
+  const position = Float64Array.from(discs.flatMap((disc) => [packed.centers.get(disc.id)?.x ?? 0, packed.centers.get(disc.id)?.y ?? 0, 0]));
+  const tolerance = 1e-3 * (sizes.reduce((sum, size) => sum + size, 0) / sizes.length);
+  const pull = discs.map(() => discs.map(() => 0));
+  untangle(
+    position,
+    sizes,
+    sunSize,
+    ties,
+    () => separate(position, sizes, sunSize, true, 1, pull, false),
+    () => overlap(position, sizes, sunSize) > tolerance,
+  );
+  const middle = sun > 0 ? { x: 0, y: 0, z: 0 } : enclosingMiddle(position, discs, true);
+  const centers = new Map<string, Point>();
+  let radius = sun;
+  discs.forEach((disc, index) => {
+    const point = { x: position[index * 3] - middle.x, y: position[index * 3 + 1] - middle.y, z: 0 };
+    centers.set(disc.id, point);
+    radius = Math.max(radius, Math.hypot(point.x, point.y) + disc.radius);
+  });
+  return { centers, radius, planar: true };
+}
+
+function packTight(discs: readonly Disc[], weights: ReadonlyMap<string, number>, gap: number, sun: number, flat: boolean): Packed {
   if (discs.length === 0) return { centers: new Map(), radius: sun, planar: true };
   if (discs.length === 1) {
     const [only] = discs;
@@ -73,7 +92,7 @@ function packTight(discs: readonly Disc[], weights: ReadonlyMap<string, number>,
 
   // a few starts from different spreads, the tightest kept: a crowd is too dear to try more than once
   const starts = discs.length <= MULTI_START_UP_TO ? SPREADS : SPREADS.slice(0, 1);
-  const tightest = (inPlane: boolean) => starts.map((spread) => pack(discs, weights, gap, sun, inPlane, spread, pairs, strength)).reduce((a, b) => (b.radius < a.radius ? b : a));
+  const tightest = (inPlane: boolean) => starts.map((spread) => pack(discs, weights, gap, sun, inPlane, spread)).reduce((a, b) => (b.radius < a.radius ? b : a));
   if (flat) return tightest(true);
 
   // the spheres on a shell are the other way to hold them, never worse for a few big ones around a big sun: the better wins
@@ -94,7 +113,7 @@ function onShell(discs: readonly Disc[], weights: ReadonlyMap<string, number>, g
 
 const pairKeyOf = (a: string, b: string): string => (a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`);
 
-function pack(discs: readonly Disc[], weights: ReadonlyMap<string, number>, gap: number, sun: number, flat: boolean, spreadFactor: number, flow: readonly FlowPair[], strength: number): Packed {
+function pack(discs: readonly Disc[], weights: ReadonlyMap<string, number>, gap: number, sun: number, flat: boolean, spreadFactor: number): Packed {
   const count = discs.length;
   const half = gap / 2;
   const sizes = discs.map((disc) => disc.radius + half);
@@ -102,7 +121,6 @@ function pack(discs: readonly Disc[], weights: ReadonlyMap<string, number>, gap:
   const strongest = Math.max(1, ...weights.values());
   const pull = discs.map((a, i) => discs.map((b, j) => (i === j ? 0 : (weights.get(pairKeyOf(a.id, b.id)) ?? 0) / strongest)));
 
-  const index = new Map(discs.map((disc, at) => [disc.id, at] as const));
   const position = new Float64Array(count * 3);
   const order = discs.map((_, index) => index).sort((a, b) => discs[b].radius - discs[a].radius || discs[a].id.localeCompare(discs[b].id));
   const mean = sizes.reduce((sum, size) => sum + size, 0) / count;
@@ -128,13 +146,7 @@ function pack(discs: readonly Disc[], weights: ReadonlyMap<string, number>, gap:
   for (let round = 0; round < rounds; round++) {
     const squeeze = SQUEEZE * (1 - round / rounds);
     for (let i = 0; i < count * 3; i++) position[i] *= 1 - squeeze;
-    alignFlow(position, index, sizes, flow, strength);
     for (let pass = 0; pass < PASSES; pass++) relax(pass === 0);
-  }
-  // the uses that still go against the reading are turned round, then the overlaps they made are parted
-  for (let round = 0; flow.length > 0 && strength > 0 && round < FLOW_ROUNDS; round++) {
-    alignFlow(position, index, sizes, flow, strength);
-    for (let pass = 0; pass < 3; pass++) relax(false);
   }
   // settle: part what still overlaps, and only if that is not enough make room
   const tolerance = 1e-3 * mean;
