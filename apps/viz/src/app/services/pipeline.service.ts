@@ -113,6 +113,11 @@ export class PipelineService {
     this.setBlock('strongest-links', linksPerNode > 0 ? { perNode: linksPerNode } : {}, linksPerNode > 0);
   }
 
+  /** Shows at most `budget` nodes (0: no limit), leaving the links per node as they are. */
+  setMaxNodes(budget: number): void {
+    this.setBlock('auto-detail', { budget }, true);
+  }
+
   /** Updates the first block of the type, adds one when wanted and missing, switches it off when not wanted. */
   private setBlock(type: string, params: Params, wanted: boolean): void {
     const existing = this.blocks().find((block) => block.type === type);

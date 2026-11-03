@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { PhysicsService } from '../../services/physics.service';
+import { PipelineService } from '../../services/pipeline.service';
 import { CheckField } from '../fields/check-field';
 import { SliderField } from '../fields/slider-field';
 
-/** The few settings that shape the whole placement, always in reach: room between the clusters, flat arrangement. */
+/** The few settings that shape the whole view, always in reach: how many nodes, the room between the clusters, flat arrangement. */
 @Component({
   selector: 'cv-placement-bar',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,6 +52,15 @@ import { SliderField } from '../fields/slider-field';
           [live]="false"
           (valueChange)="physics.patch({ constraints: { clusterSpacing: $event } })"
         />
+        <cv-slider
+          label="Max nodes (0: no limit)"
+          [min]="0"
+          [max]="10000"
+          [step]="100"
+          [value]="pipeline.detail() ?? 0"
+          [live]="false"
+          (valueChange)="pipeline.setMaxNodes($event)"
+        />
         <cv-check label="Clusters in a plane (2D)" [checked]="constraints().flatClusters" (checkedChange)="physics.patch({ constraints: { flatClusters: $event } })" />
         <cv-check label="Show the spheres" [checked]="constraints().showSpheres" (checkedChange)="physics.patch({ constraints: { showSpheres: $event } })" />
       </div>
@@ -59,6 +69,7 @@ import { SliderField } from '../fields/slider-field';
 })
 export class PlacementBar {
   protected readonly physics = inject(PhysicsService);
+  protected readonly pipeline = inject(PipelineService);
   protected readonly constraints = computed(() => this.physics.config().constraints);
   protected readonly folded = signal(false);
 }

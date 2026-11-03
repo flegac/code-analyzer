@@ -60,7 +60,7 @@ with the table of the nodes (`&`) and the renderer at the bottom:
    analysis blocks it relies on, the grouping, the placement settings) kept as a yaml file by the server in
    `data/layouts` (option `--layouts`), like the catalogue of projects. It leaves the filter and the style as they
    are. A **Placement panel** at the bottom left of the view, folded like the legend, always shows the general
-   settings: the room left between the clusters (*Spacing*, 3 by default, up to 20, a multiple of the tightest
+   settings: the most nodes drawn (*Max nodes*, 3000 by default, 0 for no limit: the level of detail below), the room left between the clusters (*Spacing*, 3 by default, up to 20, a multiple of the tightest
    arrangement), the centres of the clusters kept in one plane (*2D*, on by default: the clusters stay 3D spheres) and
    the spheres; they are saved with the placement. Click one to set the view to it (or use the *Placement* menu). **Save the current view** stores the view as it is under a name; only
    the settings that differ from the defaults are written. The catalogue is kept small on purpose, with the same three readings of the code in the layouts, the styles and the filters, so that they can be set against one another: *Data oriented* (data and operations kept apart, the strongly coupled ones gathered in clusters named after what they hold; each cluster is a sphere, data on the inner layer and operations on the outer one: where the code could be reorganised), *Hierarchy* (the real organisation: folders, files, classes nested as spheres, layers by level of detail, imports and inheritance drawn over it) and *Usage* (who uses whom: the clusters are the folders and files, and in each the most used elements sit on the inner layer); a seed is never rewritten once the folder exists (older entries can be moved out of the folder). Loading keeps the filters you set unless the layout
@@ -145,7 +145,7 @@ with the table of the nodes (`&`) and the renderer at the bottom:
    `*.c`, `@group`), minimum degree, minimum link weight, neighbourhood of a node, collapse by
    depth. Nodes can still be unticked by hand ("Pick nodes by hand"). Loading a layout keeps the filters you set.
    **Level of detail** keeps a graph of any size workable: *Overview* (about 200 nodes and the 6 strongest links of
-   each), *Balanced* (1500, the default), *Detailed* (5000, the weakest links dropped) or *Everything* (also in the
+   each), *Balanced* (3000, the default), *Detailed* (5000, the weakest links dropped) or *Everything* (also in the
    *View* menu). The graph is cut like a tree: the top level first, then the folders are opened level by level,
    the biggest first, as long as the nodes fit; what stays closed stands for everything below it (it is drawn as
    one node, with the number of `members` as an attribute to size it by). A graph that fits is shown whole, and
