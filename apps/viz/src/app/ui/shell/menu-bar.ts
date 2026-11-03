@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, HostListener, computed,
 
 import { DETAIL_PRESETS } from '../../core/pipeline/detail';
 import { CameraService } from '../../services/camera.service';
-import { DisplayProfileService } from '../../services/display-profile.service';
+import { StyleProfileService } from '../../services/style-profile.service';
 import { ACTIVITIES, LayoutService } from '../../services/layout.service';
 import { LayoutCatalogService } from '../../services/layout-catalog.service';
 import { PipelineService } from '../../services/pipeline.service';
@@ -25,7 +25,7 @@ interface Menu {
 
 const SEPARATOR: MenuItem = { separator: true };
 
-/** The menus along the top: File, View, and the quick choice of a layout or a display profile. */
+/** The menus along the top: File, View, and the quick choice of a layout or a style. */
 @Component({
   selector: 'cv-menu-bar',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -64,7 +64,7 @@ export class MenuBar {
   private readonly tabs = inject(TabsService);
   private readonly camera = inject(CameraService);
   private readonly layouts = inject(LayoutCatalogService);
-  private readonly profiles = inject(DisplayProfileService);
+  private readonly profiles = inject(StyleProfileService);
   private readonly pipeline = inject(PipelineService);
 
   private readonly folder = viewChild.required<ElementRef<HTMLInputElement>>('folder');
@@ -75,7 +75,7 @@ export class MenuBar {
     this.fileMenu(),
     this.viewMenu(),
     this.choiceMenu('Layout', this.layouts, 'layouts', 'Manage the layouts…'),
-    this.choiceMenu('Display', this.profiles, 'display', 'Manage the display profiles…'),
+    this.choiceMenu('Style', this.profiles, 'style', 'Manage the styles…'),
   ]);
 
   constructor() {
@@ -157,7 +157,7 @@ export class MenuBar {
   }
 
   /** The entries of a catalogue to switch between in one click, then the way to its panel. */
-  private choiceMenu(label: string, catalog: LayoutCatalogService | DisplayProfileService, panel: 'layouts' | 'display', manage: string): Menu {
+  private choiceMenu(label: string, catalog: LayoutCatalogService | StyleProfileService, panel: 'layouts' | 'style', manage: string): Menu {
     const entries = catalog.entries().map((entry): MenuItem => ({
       label: entry.name,
       checked: catalog.applied() === entry.id,

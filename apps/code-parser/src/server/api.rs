@@ -123,7 +123,7 @@ pub fn router(settings: Settings) -> Router {
         .route("/api/projects/{name}/files/{*path}", get(project_file))
         .with_state(state)
         .nest_service("/api/layouts", yaml_routes(layouts))
-        .nest_service("/api/display-profiles", yaml_routes(profiles))
+        .nest_service("/api/styles", yaml_routes(profiles))
         .layer(middleware::from_fn(local_hosts_only))
 }
 
@@ -198,9 +198,9 @@ async fn index() -> Json<Value> {
             "PATCH|PUT|POST /api/live/{name}/files/{path}",
             "GET|PUT /api/live/{name}/node?id=",
             "POST /api/live/{name}/check",
-            "GET /api/layouts, /api/display-profiles",
-            "GET|PUT|DELETE /api/layouts/{id}, /api/display-profiles/{id}",
-            "GET|PUT /api/layouts/{id}/yaml, /api/display-profiles/{id}/yaml",
+            "GET /api/layouts, /api/styles",
+            "GET|PUT|DELETE /api/layouts/{id}, /api/styles/{id}",
+            "GET|PUT /api/layouts/{id}/yaml, /api/styles/{id}/yaml",
             "GET /api/browse?path=",
             "GET /api/places",
             "POST /api/parse",
@@ -684,7 +684,7 @@ mod tests {
         let app = router(Settings {
             data_dir: root.join("projects"),
             layouts_dir: root.join("layouts"),
-            profiles_dir: root.join("display-profiles"),
+            profiles_dir: root.join("styles"),
             repo_root: root.clone(),
         });
         Workspace {
@@ -867,14 +867,14 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn serves_the_shipped_display_profiles() {
+    async fn serves_the_shipped_styles() {
         let space = workspace();
 
-        let (status, listed) = call(&space.app, Method::GET, "/api/display-profiles", None).await;
+        let (status, listed) = call(&space.app, Method::GET, "/api/styles", None).await;
         let (_, profile) = call(
             &space.app,
             Method::GET,
-            "/api/display-profiles/data-operations",
+            "/api/styles/data-operations",
             None,
         )
         .await;

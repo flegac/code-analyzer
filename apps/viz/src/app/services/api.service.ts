@@ -4,7 +4,7 @@ import { type Observable, firstValueFrom } from 'rxjs';
 
 import type { CatalogEntry } from '../core/catalog/catalog';
 import type { ProjectConfig } from '../core/graph/project';
-import type { DisplayProfile } from '../core/display/display-profile';
+import type { StyleProfile } from '../core/style/style-profile';
 import type { LayoutDocument } from '../core/layouts/layout-document';
 import type { CatalogSummary } from '../core/util/catalog-entry';
 
@@ -71,7 +71,7 @@ export interface NodeReplacement {
   node: NodeSource | null;
 }
 
-/** A catalogue of yaml files kept by the server (layouts, display profiles). */
+/** A catalogue of yaml files kept by the server (layouts, styles). */
 export class YamlApi<T> {
   constructor(
     private readonly http: HttpClient,
@@ -116,7 +116,7 @@ export class ApiService {
   private readonly http = inject(HttpClient);
 
   readonly layouts = new YamlApi<LayoutDocument>(this.http, 'api/layouts');
-  readonly displayProfiles = new YamlApi<DisplayProfile>(this.http, 'api/display-profiles');
+  readonly styleProfiles = new YamlApi<StyleProfile>(this.http, 'api/styles');
 
   projects(): Promise<CatalogEntry[]> {
     return firstValueFrom(this.http.get<CatalogEntry[]>('api/projects'));

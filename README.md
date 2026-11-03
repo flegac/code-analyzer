@@ -34,7 +34,7 @@ just editor                 # run the code editor (experimental)
 The viewer is laid out like a desktop application. A **menu bar** runs along the top: *File* (open from the
 catalogue, parse a code base, open a local folder, refresh, close the tab), *View* (show or hide the panels, the
 table, the statistics, the clusters panel and the renderer; fit to the screen; reset the render), and two menus to switch
-at any time: *Layout* and *Display* list the layouts and the display profiles, one click sets the view to one.
+at any time: *Layout* and *Style* list the layouts and the styles, one click sets the view to one.
 An **activity bar** of icons along the left edge opens the panels, each also on a key (`(`, `é`, `"`, `'`, `-`),
 with the table of the nodes (`&`) and the renderer at the bottom:
 
@@ -44,14 +44,14 @@ with the table of the nodes (`&`) and the renderer at the bottom:
    explorer, tick the languages, whether to skip tests or build output and to follow `.gitignore`, then **Run**
    (nothing to type; the project is named after the folder). The graph is added to the catalogue and opened (parsing a
    name again replaces its graph). Tabs work like an editor's: click to switch, `×` or middle click to close,
-   `PageUp`/`PageDown` to cycle. Each tab keeps its relations, filters, layout and display settings. The graph follows
+   `PageUp`/`PageDown` to cycle. Each tab keeps its relations, filters, layout and style settings. The graph follows
    the code on disk: the server watches the folder, parses what changed incrementally and pushes the difference, so
    the open graph updates by itself (the tab bar shows `● live`).
    The graphs record the format of the parser that made them: one made by an older parser (before sub-projects, say)
    is parsed again from its folder by the server, in the background as soon as the catalogue is listed and, if you
    open it first, before it is served, so a project is never shown in an outdated format (the catalogue says
    *updating to the new format* meanwhile). The options of the parse are those recorded with the project.
-2. **Layouts** (`é`): the catalogue of layouts. A layout is a whole configuration of the view (blocks, display,
+2. **Layouts** (`é`): the catalogue of layouts. A layout is a whole configuration of the view (blocks, style,
    placement) kept as a yaml file by the server in `data/layouts` (option `--layouts`), like the catalogue of
    projects. Click one to set the view to it (or use the *Layout* menu). **Save the current view** stores the view as it is under a name; only
    the settings that differ from the defaults are written. The catalogue is kept small on purpose, each entry meant to be useful as it is: *Data oriented* (data and operations kept apart, the strongly coupled ones gathered in clusters; each cluster is a sphere, data on the inner layer and operations on the outer one) and *Usage* (who uses whom: the clusters are the folders and files, and in each the most used elements sit on the inner layer, the least used outside); a seed is never rewritten once the folder exists (older entries can be moved out of the folder). Loading keeps the filters you set unless the layout
@@ -105,9 +105,7 @@ with the table of the nodes (`&`) and the renderer at the bottom:
      then gets concentric spheres of its own, sized by its nodes, side by side on a ring (what belongs to none
      sits in the middle) and named over their spheres; choose "Spheres for: the whole graph" to put
      everything on the same spheres. The links between two sub-projects (a call, an import) are the ones that cross
-     from one set of spheres to the other, drawn in their own colour (Display, links) that can be hidden.
-     *By project* in the
-     display profiles colours the nodes by sub-project.
+     from one set of spheres to the other, drawn in their own colour (Style, links) that can be hidden.
      **Clusters** are the parts of the hierarchy (folders, then files, then classes) at the level being looked at: only
      those are named, the graph below them stays visible. The **Clusters panel**, over the left of the graph, lists
      them (colour, name, number of nodes). Click a name to go there, with the camera following it so that the
@@ -146,9 +144,9 @@ with the table of the nodes (`&`) and the renderer at the bottom:
    each node, only its N most used links. For the drawing itself a big graph is made lighter: past a few
    thousand nodes and links only the nodes that deserve a label get one, the cluster force and the moving dots
    on the links are switched off, and the simulation stops earlier.
-4. **Display** (`'`): the catalogue of display profiles. A profile is a look of the graph (colours, shapes, sizes,
-   labels, links) kept as a yaml file by the server in `data/display-profiles` (option `--profiles`), like the
-   layouts. Click one to set the look to it (or use the *Display* menu). *Save the current look* stores it under a name. The folder starts with
+4. **Style** (`'`): the catalogue of styles. A style is a look of the graph (colours, shapes, sizes,
+   labels, links) kept as a yaml file by the server in `data/styles` (option `--styles`), like the
+   layouts. Click one to set the look to it (or use the *Style* menu). *Save the current look* stores it under a name. The folder starts with
    *By type* (the default look: a colour and a shape per kind of object) and *Data and operations* (two looks only, so that the clusters of data and of operations stand out).
    **✎ Edit** opens a popup with the precise settings (**Settings** tab) and the yaml of the profile (**YAML** tab); **⚙ Customize** opens the settings alone.
    - *Types*: colour, shape (sphere, square, diamond, triangle, hexagon, ring) and size of each kind of object

@@ -9,7 +9,7 @@ import { SliderField } from '../fields/slider-field';
 import { ClusterShellsSettings } from '../settings/cluster-shells';
 import { PhysicsSettings } from '../settings/physics-settings';
 
-/** Where the nodes go: shown in the Placement tab of the layout popup. The look of the nodes is in Display. */
+/** Where the nodes go: shown in the Placement tab of the layout popup. The look of the nodes is in Style. */
 @Component({
   selector: 'cv-layout-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,

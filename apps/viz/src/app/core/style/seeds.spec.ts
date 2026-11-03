@@ -6,9 +6,9 @@ import { parse } from 'yaml';
 
 import { unknownPaths } from '../util/paths';
 import { DEFAULT_VISUAL_CONFIG } from '../visual-config';
-import { type DisplayProfile, applyProfile } from './display-profile';
+import { type StyleProfile, applyProfile } from './style-profile';
 
-const dir = fileURLToPath(new URL('../../../../../code-parser/display-profiles', import.meta.url));
+const dir = fileURLToPath(new URL('../../../../../code-parser/styles', import.meta.url));
 const files = readdirSync(dir).filter((file) => file.endsWith('.yaml'));
 
 /** The profiles the server ships must only set what the viewer has a setting for. */
@@ -17,7 +17,7 @@ describe('shipped display profiles', () => {
 
   for (const file of files) {
     it(`${file} only sets known settings and applies`, () => {
-      const profile = parse(readFileSync(join(dir, file), 'utf8')) as DisplayProfile;
+      const profile = parse(readFileSync(join(dir, file), 'utf8')) as StyleProfile;
       expect(profile.name).toBeTruthy();
       expect(unknownPaths(profile.visual, DEFAULT_VISUAL_CONFIG)).toEqual([]);
       expect(() => applyProfile(profile)).not.toThrow();

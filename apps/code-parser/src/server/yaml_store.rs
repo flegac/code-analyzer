@@ -1,4 +1,4 @@
-//! The catalogues the viewer keeps on disk (layouts, display profiles): one yaml file each, a mapping with a
+//! The catalogues the viewer keeps on disk (layouts, styles): one yaml file each, a mapping with a
 //! `name`. The server stores them and checks they are yaml; what they mean is the viewer's business.
 
 use std::fmt;
@@ -25,15 +25,15 @@ pub const LAYOUT_SEEDS: &[Seed] = &[
     ("usage", include_str!("../../layouts/usage.yaml")),
 ];
 
-/// The display profiles a fresh installation starts with.
+/// The styles a fresh installation starts with.
 pub const PROFILE_SEEDS: &[Seed] = &[
     (
         "by-type",
-        include_str!("../../display-profiles/by-type.yaml"),
+        include_str!("../../styles/by-type.yaml"),
     ),
     (
         "data-operations",
-        include_str!("../../display-profiles/data-operations.yaml"),
+        include_str!("../../styles/data-operations.yaml"),
     ),
 ];
 

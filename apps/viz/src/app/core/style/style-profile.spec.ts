@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_VISUAL_CONFIG } from '../visual-config';
-import { applyProfile, captureProfile } from './display-profile';
+import { applyProfile, captureProfile } from './style-profile';
 
 describe('display profiles', () => {
   it('start from the defaults, whatever the previous look was', () => {

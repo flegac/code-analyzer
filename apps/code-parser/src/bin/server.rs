@@ -22,9 +22,9 @@ struct Cli {
     /// Folder holding the layouts (yaml files); created with the shipped ones when missing
     #[arg(long, default_value = "data/layouts")]
     layouts: PathBuf,
-    /// Folder holding the display profiles (yaml files); created with the shipped ones when missing
-    #[arg(long, default_value = "data/display-profiles")]
-    profiles: PathBuf,
+    /// Folder holding the styles (yaml files); created with the shipped ones when missing
+    #[arg(long, default_value = "data/styles")]
+    styles: PathBuf,
 }
 
 #[tokio::main]
@@ -33,8 +33,8 @@ async fn main() -> Result<()> {
     let settings = Settings {
         data_dir: std::path::absolute(&cli.data).context("resolving the data folder")?,
         layouts_dir: std::path::absolute(&cli.layouts).context("resolving the layouts folder")?,
-        profiles_dir: std::path::absolute(&cli.profiles)
-            .context("resolving the profiles folder")?,
+        profiles_dir: std::path::absolute(&cli.styles)
+            .context("resolving the styles folder")?,
         repo_root: std::env::current_dir().context("reading the working directory")?,
     };
 

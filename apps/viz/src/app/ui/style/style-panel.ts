@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
-import { DisplayProfileService } from '../../services/display-profile.service';
+import { StyleProfileService } from '../../services/style-profile.service';
 import { Dialog } from '../dialog/dialog';
 import { SettingsPanel } from '../settings/settings-panel';
 import { YamlPane } from '../yaml/yaml-pane';
@@ -9,11 +9,11 @@ import { TypeStyles } from './type-styles';
 type DialogTab = 'settings' | 'yaml';
 
 /**
- * Stage 4 of the workflow: the catalogue of display profiles, each one a look of the nodes, links and
+ * Stage 4 of the workflow: the catalogue of styles, each one a look of the nodes, links and
  * labels. The precise settings and the yaml of a profile are in the popup of its Edit button.
  */
 @Component({
-  selector: 'cv-display-panel',
+  selector: 'cv-style-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [Dialog, SettingsPanel, TypeStyles, YamlPane],
   styles: `
@@ -65,7 +65,7 @@ type DialogTab = 'settings' | 'yaml';
   `,
   template: `
     <div class="catalog-search">
-      <h3>Display profiles</h3>
+      <h3>Styles</h3>
       <button type="button" title="Reload the list" (click)="profiles.refresh()">🔄</button>
     </div>
 
@@ -107,7 +107,7 @@ type DialogTab = 'settings' | 'yaml';
     }
 
     @if (editing()) {
-      <cv-dialog [title]="profiles.selected() === null ? 'Display' : 'Display profile'" (closed)="editing.set(false)">
+      <cv-dialog [title]="profiles.selected() === null ? 'Style' : 'Style'" (closed)="editing.set(false)">
         @if (profiles.selected() !== null) {
           <div class="tabs">
             <button type="button" [class.active]="tab() === 'settings'" (click)="tab.set('settings')">Settings</button>
@@ -134,8 +134,8 @@ type DialogTab = 'settings' | 'yaml';
     }
   `,
 })
-export class DisplayPanel {
-  protected readonly profiles = inject(DisplayProfileService);
+export class StylePanel {
+  protected readonly profiles = inject(StyleProfileService);
   protected readonly editing = signal(false);
   protected readonly tab = signal<DialogTab>('settings');
 
