@@ -2,7 +2,7 @@ import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 import * as THREE from 'three';
 
 import { type ClusterBounds, clusterBounds, clusterLabel, isAnonymous } from '../core/cluster/cluster-bounds';
-import { nameClusters } from '../core/cluster/cluster-names';
+import { ClusterNamer } from '../core/cluster/cluster-namer';
 import { type ClusterLink, clusterLinks, showsDetail } from '../core/cluster/cluster-links';
 import type { GraphNode } from '../core/graph/graph-node';
 import { groupColors } from '../core/cluster/group-colors';
@@ -316,7 +316,7 @@ export class ClusterShellService {
   }
 
   private measuredAt = 0;
-  private namedFrom = '';
+  private readonly namer = new ClusterNamer();
 
   /** The names of the clusters made of the words that dominate them: by group, for the groups that are only numbers. */
   readonly clusterNames = signal<ReadonlyMap<string, string>>(new Map());
@@ -331,16 +331,9 @@ export class ClusterShellService {
       if (list) list.push(node.id);
       else groups.set(String(group), [node.id]);
     }
-    if (groups.size === 0) {
-      if (this.clusterNames().size > 0) this.clusterNames.set(new Map());
-      return bounds;
-    }
-    const signature = [...groups].map(([key, ids]) => `${key}:${ids.length}:${ids[0]}`).join('|');
-    if (signature !== this.namedFrom) {
-      this.namedFrom = signature;
-      this.clusterNames.set(nameClusters(groups));
-    }
-    const names = this.clusterNames();
+    const names = this.namer.of(groups);
+    if (this.clusterNames() !== names) this.clusterNames.set(names);
+    if (names.size === 0) return bounds;
     return bounds.map((cluster) => (isAnonymous(cluster.group) ? { ...cluster, name: names.get(String(cluster.group)) } : cluster));
   }
 
@@ -452,7 +445,7 @@ export class ClusterShellService {
     const entries = [...this.bounds]
       .sort((a, b) => b.size - a.size)
       .map((cluster): ClusterEntry => ({ key: cluster.key, group: cluster.group, label: clusterLabel(cluster), size: cluster.size, color: this.colors.get(cluster.group) ?? '#cccccc' }));
-    const signature = entries.map((entry) => `${entry.key}:${entry.size}:${entry.color}`).join('|');
+    const signature = entries.map((entry) => `${entry.key}:${entry.label}:${entry.size}:${entry.color}`).join('|');
     if (signature === this.listSignature) return;
     this.listSignature = signature;
     this.clusters.set(entries);
