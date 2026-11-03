@@ -259,8 +259,13 @@ export class ConfigPanel {
     this.filters.applied.set(null);
   }
 
-  protected chooseLayout(id: string): void {
-    if (id !== '') void this.layouts.load(id);
+  /** Picking a placement picks the reading of that name in the filter and style lists too; picking a filter or a style leaves the others as they are. */
+  protected async chooseLayout(id: string): Promise<void> {
+    if (id === '') return;
+    await this.layouts.load(id);
+    for (const catalog of [this.filters, this.styles]) {
+      if (catalog.entries().some((entry) => entry.id === id)) await catalog.load(id);
+    }
   }
 
   protected choose(id: string): void {

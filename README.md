@@ -34,7 +34,7 @@ just editor                 # run the code editor (experimental)
 The viewer is laid out like a desktop application. A **menu bar** runs along the top: *File* (open from the
 catalogue, parse a code base, open a local folder, refresh, close the tab), *View* (show or hide the panels, the
 table, the statistics, the clusters panel and the renderer; fit to the screen; reset the render), and three menus to switch
-at any time: *Placement*, *Filter* and *Style* list the templates of each axis, one click sets the view to one.
+at any time: *Placement*, *Filter* and *Style* list the templates of each axis, one click sets the view to one. Picking a placement also picks the filter and the style of the same name, so that the three lists show the same reading; picking a filter or a style changes that axis alone.
 The view has three independent axes: the **placement** (where the nodes and clusters stand in 3D), the **filter**
 (which nodes, links and labels are shown) and the **style** (colours, shapes, sizes, labels, links, as with css). Each
 axis has its own catalogue of yaml templates, with the same four readings of the code (*Data oriented*, *Hierarchy*,
