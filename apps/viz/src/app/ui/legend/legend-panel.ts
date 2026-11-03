@@ -106,9 +106,7 @@ const NEUTRAL = '#8a94a6';
           <h4>Arrows between clusters <cv-info topic="betweenClusters" /></h4>
           <div class="entry"><span class="glyph big"></span><span>A → B: nodes of A use nodes of B</span></div>
           <div class="entry"><span class="glyph big" style="--color: #ff9f43"></span><span>Both clusters are ticked</span></div>
-          <div class="note">An arrowhead at each end that is used: both heads mean A uses B and B uses A.</div>
-          <div class="note">Thickness: the number of uses (calls, reads, writes) from one cluster to the other, added up.</div>
-          <div class="note">From the centre of a cluster to the centre of the other. Drawn only when substantial (5 uses or more, and a fifth of a cluster's exchanges); those of the picked cluster always.</div>
+          <div class="note">Thickness: uses added up. Details: ⓘ</div>
         </section>
       }
       @for (section of sections(); track section.title) {

@@ -25,12 +25,12 @@ export const ACTIVITIES: readonly Activity[] = [
 
 @Injectable({ providedIn: 'root' })
 export class LayoutService {
-  readonly sidePanel = signal<SidePanel | null>('catalog');
+  readonly sidePanel = signal<SidePanel | null>(null);
   readonly tableVisible = signal(false);
   /** The table of the design problems, heaviest first. */
   readonly problemsTableVisible = signal(false);
   readonly debugVisible = signal(false);
-  readonly statsVisible = signal(true);
+  readonly statsVisible = signal(false);
   readonly clustersVisible = signal(true);
   /** The popup to parse a code base. */
   readonly parseOpen = signal(false);

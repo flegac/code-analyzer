@@ -8,6 +8,8 @@ const AXIS = { x: Math.SQRT1_2, y: -Math.SQRT1_2 } as const;
 /** Spacing wanted along the axis between a user and what it uses, as a share of their two sizes. */
 const SPACING = 0.25;
 const TURN_STEPS = 36;
+/** How much a layout wider than tall counts against the reading direction when choosing how to turn it: the screen is wider than tall. */
+const WIDE_BONUS = 0.1;
 
 /** One system uses another, with the weight of the use between 0 and 1. */
 export interface FlowPair {
@@ -64,6 +66,17 @@ export function flowScore(centers: ReadonlyMap<string, Point>, radii: ReadonlyMa
   return score;
 }
 
+/** From -1 (a column) to 1 (a row): how much more the arrangement spreads across than up and down. */
+function wideness(centers: ReadonlyMap<string, Point>): number {
+  let across = 0;
+  let up = 0;
+  for (const { x, y } of centers.values()) {
+    across += x * x;
+    up += y * y;
+  }
+  return across + up === 0 ? 0 : (across - up) / (across + up);
+}
+
 const turned = (point: Point, angle: number, mirror: boolean): Point => {
   const x = mirror ? -point.x : point.x;
   const cos = Math.cos(angle);
@@ -77,12 +90,14 @@ const turned = (point: Point, angle: number, mirror: boolean): Point => {
  */
 export function faceFlow(centers: ReadonlyMap<string, Point>, radii: ReadonlyMap<string, number>, pairs: readonly FlowPair[]): Map<string, Point> {
   if (pairs.length === 0 || centers.size < 2) return new Map(centers);
-  let best = { angle: 0, mirror: false, score: flowScore(centers, radii, pairs) };
+  const total = pairs.reduce((sum, pair) => sum + pair.weight, 0) || 1;
+  const merit = (candidate: ReadonlyMap<string, Point>): number => flowScore(candidate, radii, pairs) / total + WIDE_BONUS * wideness(candidate);
+  let best = { angle: 0, mirror: false, score: merit(centers) };
   for (const mirror of [false, true]) {
     for (let step = 0; step < TURN_STEPS; step++) {
       const angle = (2 * Math.PI * step) / TURN_STEPS;
       const candidate = new Map([...centers].map(([id, point]) => [id, turned(point, angle, mirror)] as const));
-      const score = flowScore(candidate, radii, pairs);
+      const score = merit(candidate);
       if (score > best.score + 1e-9) best = { angle, mirror, score };
     }
   }

@@ -1,8 +1,9 @@
-<cv-menu-bar class="menubar-host" />
+<header class="topbar">
+  <cv-menu-bar class="menubar-host" />
+  <cv-tab-bar class="tab-strip" />
+</header>
 
 <div class="workspace">
-  <cv-activity-bar />
-
   @if (layout.sidePanel()) {
     <aside class="side-panel panel" [class.wide]="layout.sidePanel() === 'editor'">
       <cv-workflow-panel />
@@ -10,7 +11,6 @@
   }
 
   <main class="view">
-    <cv-tab-bar class="tab-strip" />
     <div class="stage">
       <cv-graph-canvas />
       @if (layout.statsVisible()) {

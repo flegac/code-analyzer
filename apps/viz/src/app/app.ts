@@ -1,12 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, untracked } from '@angular/core';
 
 import { LayoutService } from './services/layout.service';
 import { SceneService } from './services/scene.service';
+import { TabsService } from './services/tabs.service';
 import { ParseDialog } from './ui/catalog/parse-dialog';
 import { GraphCanvas } from './ui/canvas/graph-canvas';
 import { RendererDebug } from './ui/debug/renderer-debug';
 import { ClustersPanel } from './ui/clusters/clusters-panel';
-import { ActivityBar } from './ui/shell/activity-bar';
 import { MenuBar } from './ui/shell/menu-bar';
 import { LegendPanel } from './ui/legend/legend-panel';
 import { PlacementBar } from './ui/placement/placement-bar';
@@ -20,7 +20,6 @@ import { WorkflowPanel } from './ui/workflow/workflow-panel';
   selector: 'cv-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ActivityBar,
     ParseDialog,
     GraphCanvas,
     MenuBar,
@@ -39,4 +38,16 @@ import { WorkflowPanel } from './ui/workflow/workflow-panel';
 export class App {
   protected readonly layout = inject(LayoutService);
   protected readonly scene = inject(SceneService);
+  private readonly tabs = inject(TabsService);
+
+  constructor() {
+    // the catalogue is the way in when nothing is open, and gets out of the way once a graph is
+    effect(() => {
+      const empty = this.tabs.tabs().length === 0;
+      untracked(() => {
+        if (empty) this.layout.openPanel('catalog');
+        else if (this.layout.sidePanel() === 'catalog') this.layout.sidePanel.set(null);
+      });
+    });
+  }
 }

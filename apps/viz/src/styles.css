@@ -53,44 +53,6 @@ button.primary {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
 }
 
-.activity-bar {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 48px;
-  padding: 4px 0;
-  background: #1d2026;
-  border-right: 1px solid var(--border);
-  z-index: 10;
-}
-
-.activity {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 46px;
-  border: 0;
-  border-left: 2px solid transparent;
-  border-radius: 0;
-  color: var(--muted);
-  background: transparent;
-}
-
-.activity:hover {
-  color: var(--text);
-}
-
-.activity.active {
-  color: var(--text);
-  border-left-color: var(--accent);
-  background: rgba(79, 140, 255, 0.12);
-}
-
-.activity-spacer {
-  flex: 1;
-}
-
 .side-panel {
   flex: 0 0 300px;
   box-sizing: border-box;
@@ -367,18 +329,31 @@ dialog.export-dialog textarea {
   min-height: 0;
 }
 
-.menubar-host {
-  display: block;
+.topbar {
+  display: flex;
   flex: 0 0 auto;
+  align-items: stretch;
   background: #1d2026;
   border-bottom: 1px solid var(--border);
   z-index: 30;
 }
 
+.menubar-host {
+  display: block;
+  flex: 0 0 auto;
+  border-right: 1px solid var(--border);
+}
+
+.tab-strip {
+  display: block;
+  flex: 1;
+  min-width: 0;
+}
+
 .menubar {
   display: flex;
   align-items: stretch;
-  height: 28px;
+  height: 32px;
 }
 
 .menu {

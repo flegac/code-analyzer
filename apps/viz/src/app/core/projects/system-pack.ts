@@ -28,8 +28,10 @@ const PLANAR_TOLERANCE = 1.25;
 const CROWD = 150;
 const FLAT_FROM = 4;
 const SPATIAL_UP_TO = 60;
-/** Share of the missing distance along the reading direction made up at each round. */
-const FLOW_STRENGTH = 0.3;
+/** Share of the missing distance along the reading direction made up at each round: tried from the strongest, until the arrangement stays compact. */
+const FLOW_STRENGTHS = [0.3, 0.12] as const;
+/** How much bigger than the arrangement without flow the one with flow may be: past that it is stretched out too much. */
+const FLOW_GROWTH = 1.08;
 const FLOW_ROUNDS = 40;
 
 /**
@@ -49,13 +51,19 @@ export function packSpheres(
   flow?: ReadonlyMap<string, number>,
 ): Packed {
   const pairs = flowPairs(new Set(discs.map((disc) => disc.id)), flow);
-  const packed = packTight(discs, weights, gap, sun, flat, pairs);
-  if (pairs.length === 0) return packed;
+  const plain = packTight(discs, weights, gap, sun, flat, pairs, 0);
+  if (pairs.length === 0) return plain;
   const radii = new Map(discs.map((disc) => [disc.id, disc.radius] as const));
-  return { ...packed, centers: faceFlow(packed.centers, radii, pairs) };
+  // the flow is a secondary wish: it is given up for a weaker one when it would stretch the arrangement
+  const flowing = FLOW_STRENGTHS.map((strength) => () => packTight(discs, weights, gap, sun, flat, pairs, strength));
+  for (const attempt of flowing) {
+    const packed = attempt();
+    if (packed.radius <= plain.radius * FLOW_GROWTH) return { ...packed, centers: faceFlow(packed.centers, radii, pairs) };
+  }
+  return { ...plain, centers: faceFlow(plain.centers, radii, pairs) };
 }
 
-function packTight(discs: readonly Disc[], weights: ReadonlyMap<string, number>, gap: number, sun: number, flat: boolean, pairs: readonly FlowPair[]): Packed {
+function packTight(discs: readonly Disc[], weights: ReadonlyMap<string, number>, gap: number, sun: number, flat: boolean, pairs: readonly FlowPair[], strength: number): Packed {
   if (discs.length === 0) return { centers: new Map(), radius: sun, planar: true };
   if (discs.length === 1) {
     const [only] = discs;
@@ -65,7 +73,7 @@ function packTight(discs: readonly Disc[], weights: ReadonlyMap<string, number>,
 
   // a few starts from different spreads, the tightest kept: a crowd is too dear to try more than once
   const starts = discs.length <= MULTI_START_UP_TO ? SPREADS : SPREADS.slice(0, 1);
-  const tightest = (inPlane: boolean) => starts.map((spread) => pack(discs, weights, gap, sun, inPlane, spread, pairs)).reduce((a, b) => (b.radius < a.radius ? b : a));
+  const tightest = (inPlane: boolean) => starts.map((spread) => pack(discs, weights, gap, sun, inPlane, spread, pairs, strength)).reduce((a, b) => (b.radius < a.radius ? b : a));
   if (flat) return tightest(true);
 
   // the spheres on a shell are the other way to hold them, never worse for a few big ones around a big sun: the better wins
@@ -86,7 +94,7 @@ function onShell(discs: readonly Disc[], weights: ReadonlyMap<string, number>, g
 
 const pairKeyOf = (a: string, b: string): string => (a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`);
 
-function pack(discs: readonly Disc[], weights: ReadonlyMap<string, number>, gap: number, sun: number, flat: boolean, spreadFactor: number, flow: readonly FlowPair[]): Packed {
+function pack(discs: readonly Disc[], weights: ReadonlyMap<string, number>, gap: number, sun: number, flat: boolean, spreadFactor: number, flow: readonly FlowPair[], strength: number): Packed {
   const count = discs.length;
   const half = gap / 2;
   const sizes = discs.map((disc) => disc.radius + half);
@@ -119,12 +127,12 @@ function pack(discs: readonly Disc[], weights: ReadonlyMap<string, number>, gap:
   for (let round = 0; round < rounds; round++) {
     const squeeze = SQUEEZE * (1 - round / rounds);
     for (let i = 0; i < count * 3; i++) position[i] *= 1 - squeeze;
-    alignFlow(position, index, sizes, flow, FLOW_STRENGTH);
+    alignFlow(position, index, sizes, flow, strength);
     for (let pass = 0; pass < PASSES; pass++) separate(position, sizes, sunSize, flat, 1, pull, pass === 0);
   }
   // the uses that still go against the reading are turned round, then the overlaps they made are parted
-  for (let round = 0; flow.length > 0 && round < FLOW_ROUNDS; round++) {
-    alignFlow(position, index, sizes, flow, FLOW_STRENGTH);
+  for (let round = 0; flow.length > 0 && strength > 0 && round < FLOW_ROUNDS; round++) {
+    alignFlow(position, index, sizes, flow, strength);
     for (let pass = 0; pass < 3; pass++) separate(position, sizes, sunSize, flat, 1, pull, false);
   }
   // settle: part what still overlaps, and only if that is not enough make room

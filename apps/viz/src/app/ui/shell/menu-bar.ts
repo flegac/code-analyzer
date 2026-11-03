@@ -1,12 +1,10 @@
 import { ChangeDetectionStrategy, Component, ElementRef, HostListener, computed, inject, signal, viewChild } from '@angular/core';
 
-import { DETAIL_PRESETS } from '../../core/pipeline/detail';
 import { CameraService } from '../../services/camera.service';
 import { StyleProfileService } from '../../services/style-profile.service';
 import { ACTIVITIES, LayoutService } from '../../services/layout.service';
 import { FilterCatalogService } from '../../services/filter-catalog.service';
 import { LayoutCatalogService } from '../../services/layout-catalog.service';
-import { PipelineService } from '../../services/pipeline.service';
 import { SceneService } from '../../services/scene.service';
 import { TabsService } from '../../services/tabs.service';
 
@@ -67,7 +65,6 @@ export class MenuBar {
   private readonly layouts = inject(LayoutCatalogService);
   private readonly filters = inject(FilterCatalogService);
   private readonly profiles = inject(StyleProfileService);
-  private readonly pipeline = inject(PipelineService);
 
   private readonly folder = viewChild.required<ElementRef<HTMLInputElement>>('folder');
 
@@ -131,7 +128,8 @@ export class MenuBar {
   }
 
   private viewMenu(): Menu {
-    const panels = ACTIVITIES.map((activity): MenuItem => ({
+    // Placement, Filter and Style have their own menus: only the other panels are here
+    const panels = ACTIVITIES.filter((activity) => activity.id === 'catalog' || activity.id === 'editor').map((activity): MenuItem => ({
       label: activity.label,
       hint: activity.key,
       checked: this.layout.sidePanel() === activity.id,
@@ -144,16 +142,10 @@ export class MenuBar {
         SEPARATOR,
         { label: 'Table of the problems', checked: this.layout.problemsTableVisible(), run: () => this.layout.toggleProblemsTable() },
         { label: 'Table of the nodes', hint: '&', checked: this.layout.tableVisible(), run: () => this.layout.toggleTable() },
-        { label: 'Statistics', checked: this.layout.statsVisible(), run: () => this.layout.toggleStats() },
-        { label: 'Clusters', checked: this.layout.clustersVisible(), run: () => this.layout.toggleClusters() },
-        { label: 'Renderer', checked: this.layout.debugVisible(), run: () => this.layout.toggleDebug() },
         SEPARATOR,
-        ...DETAIL_PRESETS.map((preset): MenuItem => ({
-          label: `Detail: ${preset.label}`,
-          hint: preset.budget > 0 ? `${preset.budget} nodes` : 'no limit',
-          checked: this.pipeline.detail() === preset.budget,
-          run: () => this.pipeline.setDetail(preset),
-        })),
+        { label: 'Clusters list', checked: this.layout.clustersVisible(), run: () => this.layout.toggleClusters() },
+        { label: 'Statistics', checked: this.layout.statsVisible(), run: () => this.layout.toggleStats() },
+        { label: 'Renderer', checked: this.layout.debugVisible(), run: () => this.layout.toggleDebug() },
         SEPARATOR,
         { label: 'Fit to the screen', hint: 'Space', run: () => this.camera.zoomToFit() },
         { label: 'Reset the render', run: () => this.scene.resetRender() },

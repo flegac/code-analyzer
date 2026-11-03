@@ -194,7 +194,7 @@ export class ClustersPanel {
   private readonly pipeline = inject(PipelineService);
   private readonly physics = inject(PhysicsService);
 
-  protected readonly folded = signal(false);
+  protected readonly folded = signal(true);
   /** The clusters opened in the list to show the ones inside them. */
   protected readonly expanded = signal<ReadonlySet<string>>(new Set());
 

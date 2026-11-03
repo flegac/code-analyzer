@@ -40,8 +40,9 @@ The view has three independent axes: the **placement** (where the nodes and clus
 axis has its own catalogue of yaml templates, with the same three readings of the code (*Data oriented*, *Hierarchy*,
 *Usage*) so that they can be mixed: a project starts with *Data oriented* on the three. The legend holds the three
 lists at its top.
-An **activity bar** of icons along the left edge opens the panels, each also on a key (`(`, `é`, `"`, `'`, `-`),
-with the table of the nodes (`&`) and the renderer at the bottom:
+The **menu bar** along the top (File, View, and a menu for each of the three axes) shares its row with the tabs of the open
+graphs and a small *Live* / *Static* indicator (the graph follows the code on disk through the server, or not). The
+panels open on the left from the menus, each also on a key (`(`, `é`, `"`, `'`, `-`), the table of the nodes on `&`:
 
 1. **Catalogue** (`(`): the graphs listed by the REST server of `code-parser` (`just api`, also started by `just viz`;
    127.0.0.1:4201, local only, see `apps/code-parser/README.md`); the viewer never reads the files itself. Click a
