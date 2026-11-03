@@ -37,8 +37,8 @@ table, the statistics, the clusters panel and the renderer; fit to the screen; r
 at any time: *Placement*, *Filter* and *Style* list the templates of each axis, one click sets the view to one.
 The view has three independent axes: the **placement** (where the nodes and clusters stand in 3D), the **filter**
 (which nodes, links and labels are shown) and the **style** (colours, shapes, sizes, labels, links, as with css). Each
-axis has its own catalogue of yaml templates, with the same three readings of the code (*Data oriented*, *Hierarchy*,
-*Usage*) so that they can be mixed: a project starts with *Data oriented* on the three. The legend holds the three
+axis has its own catalogue of yaml templates, with the same four readings of the code (*Data oriented*, *Hierarchy*,
+*Usage*, *Data flow*) so that they can be mixed: a project starts with *Data oriented* on the three. The clusters side by side are laid out in a plane (2D) at every level, and a new catalogue also ships the *Data flow* reading (an existing catalogue keeps its files: copy `layouts/dataflow.yaml`, `filters/dataflow.yaml` and `styles/dataflow.yaml` of `apps/code-parser` into it). The legend holds the three
 lists at its top.
 The **menu bar** along the top (File, and View, which opens the panels and the overlays: the toggles keep the menu open) shares its row with the tabs of the open
 graphs and a small *Live* / *Static* indicator (the graph follows the code on disk through the server, or not). The
@@ -72,7 +72,7 @@ panels open on the left from the menus, each also on a key (`(`, `é`, `"`, `'`,
    yellow and orange to red, and hovering a node lists its findings. The reading judged is that of the filter, or the one
    picked in the explanation. *View › Table of the problems* lists every finding, heaviest first, cut by level, rule or words;
    a click goes to the node. The colours of the kinds of link are the Okabe-Ito palette, kept far apart in perceived colour (a spec measures it). Click one to set the view to it (or use the *Placement* menu). **Save the current view** stores the view as it is under a name; only
-   the settings that differ from the defaults are written. The catalogue is kept small on purpose, with the same three readings of the code in the layouts, the styles and the filters, so that they can be set against one another: *Data oriented* (data and operations kept apart, the strongly coupled ones gathered in clusters named after what they hold; each cluster is a sphere, data on the inner layer and operations on the outer one: where the code could be reorganised), *Hierarchy* (the real organisation: folders, files, classes nested as spheres, layers by level of detail, imports and inheritance drawn over it) and *Usage* (who uses whom: the clusters are the folders and files, and in each the most used elements sit on the inner layer); a seed is never rewritten once the folder exists (older entries can be moved out of the folder). Loading keeps the filters you set unless the layout
+   the settings that differ from the defaults are written. The catalogue is kept small on purpose, with the same four readings of the code in the layouts, the styles and the filters, so that they can be set against one another: *Data oriented* (data and operations kept apart, the strongly coupled ones gathered in clusters named after what they hold; each cluster is a sphere, data on the inner layer and operations on the outer one: where the code could be reorganised), *Hierarchy* (the real organisation: folders, files, classes nested as spheres, layers by level of detail, imports and inheritance drawn over it) *Usage* (who uses whom: the clusters are the folders and files, and in each the most used elements sit on the inner layer) and *Data flow* (how data is processed: data and operations in clusters as in *Data oriented*, the clusters laid out in the way the data goes, left to right then down, each node coloured by its stage in the flow from where data enters to where it ends, and every link going the way the data does: the reads are turned round by the *Data flow* block); a seed is never rewritten once the folder exists (older entries can be moved out of the folder). Loading keeps the filters you set unless the layout
    brings its own.
    The catalogue hides the details: **✎ Edit** opens a popup with the relations, the placement and the yaml of the
    layout (**⚙ Customize** opens the first two alone), and **Save this view in the layout** writes the result in its
@@ -169,7 +169,7 @@ panels open on the left from the menus, each also on a key (`(`, `é`, `"`, `'`,
 4. **Style** (`'`): the catalogue of styles. A style is a look of the graph (colours, shapes, sizes,
    labels, links) kept as a yaml file by the server in `data/styles` (option `--styles`), like the
    layouts. Click one to set the look to it (or use the *Style* menu). *Save the current look* stores it under a name. The folder starts with
-   the same three readings: *Data oriented* (two looks only, data and operations), *Hierarchy* (a colour and a shape per kind of object, the hierarchy, inheritance and import links standing out) and *Usage* (size and colour by number of users, links thickened by uses).
+   the same readings: *Data oriented* (two looks only, data and operations), *Hierarchy* (a colour and a shape per kind of object, the hierarchy, inheritance and import links standing out) *Usage* (size and colour by number of users, links thickened by uses) and *Data flow* (colour by stage in the flow of data).
    **✎ Edit** opens a popup with the precise settings (**Settings** tab) and the yaml of the profile (**YAML** tab); **⚙ Customize** opens the settings alone.
    - *Types*: colour, shape (sphere, square, diamond, triangle, hexagon, ring) and size of each kind of object
      (package, module, class, interface, enum, field, variable, constant, function, method). Tick or untick
@@ -185,7 +185,7 @@ panels open on the left from the menus, each also on a key (`(`, `é`, `"`, `'`,
    lines of the node put forward and scrolled into view (CodeMirror: highlighting, line numbers of the file). It is read
    only: the code is never written back. The text comes from the server, and follows the file on disk.
 6. **Configuration** and **Legend**, together in one panel at the right of the graph. The configuration is what to study and show: the
-   three lists (placement, filter, style: the three readings *Data oriented*, *Hierarchy*, *Usage*), a checkbox for each kind
+   three lists (placement, filter, style: the four readings *Data oriented*, *Hierarchy*, *Usage*, *Data flow*), a checkbox for each kind
    of node and of link (with the number that can be drawn; a link kind that joins hidden kinds of node shows its nodes when
    ticked), the particles, the summary arrows between clusters (the main lines between clusters, on by default) and the links between clusters drawn one by one (off by default)
    (thickness between the weakest and the strongest drawn, *Arrow threshold* to keep only the strongest), and the settings

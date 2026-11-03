@@ -149,8 +149,10 @@ export function solarSystem(ids: readonly string[], links: Iterable<NodeLink>, o
  */
 function size(built: Built, options: SolarOptions, uses: Uses, outermost = false): void {
   built.subs.forEach((sub) => size(sub, options, uses));
-  // only the clusters side by side are kept in a plane: each one stays a sphere holding its sub-clusters
-  const flat = outermost && options.flat;
+  // the clusters side by side are kept in a plane at every level, each one still a sphere holding its sub-clusters; only the
+  // outermost level takes the shape of the screen
+  const flat = options.flat;
+  const aspect = outermost ? options.aspect : undefined;
   const margin = options.unit * MARGIN;
   const discs = built.subs.map((sub) => ({ id: sub.id, radius: sub.radius }));
   const pull = uses.pull.get(built.id) ?? new Map<string, number>();
@@ -163,7 +165,7 @@ function size(built: Built, options: SolarOptions, uses: Uses, outermost = false
     return;
   }
   if (direct === 0) {
-    const packed = packSpheres(discs, pull, options.gap, 0, flat, flow, options.aspect);
+    const packed = packSpheres(discs, pull, options.gap, 0, flat, flow, aspect);
     built.subs.forEach((sub) => built.offsets.set(sub.id, packed.centers.get(sub.id) ?? ORIGIN));
     built.radius = packed.radius + margin;
     return;
@@ -171,8 +173,8 @@ function size(built: Built, options: SolarOptions, uses: Uses, outermost = false
 
   const centre = ownLayers(direct, 0, options);
   const sun = centre[centre.length - 1] + margin;
-  const around = packSpheres(discs, pull, options.gap, sun, flat, flow, options.aspect);
-  const outside = packSpheres(discs, pull, options.gap, 0, flat, flow, options.aspect);
+  const around = packSpheres(discs, pull, options.gap, sun, flat, flow, aspect);
+  const outside = packSpheres(discs, pull, options.gap, 0, flat, flow, aspect);
   const outer = ownLayers(direct, outside.radius, options);
   const radiusAround = Math.max(sun, around.radius) + margin;
   const radiusOutside = outer[outer.length - 1] + margin;

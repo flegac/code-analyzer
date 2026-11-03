@@ -22,7 +22,9 @@ describe('ProblemIndex', () => {
   it('gives the weight of a node or a link, 0 when it has none', () => {
     expect(index.nodeWeight('p.m::a')).toBe(0.8);
     expect(index.linkWeight('p.m::a', 'p.m::b')).toBe(0.6);
-    expect(index.linkWeight('p.m::b', 'p.m::a')).toBe(0);
+    // turned round (a reading where links go the way the data does) it is the same link
+    expect(index.linkWeight('p.m::b', 'p.m::a')).toBe(0.6);
+    expect(index.linkWeight('p.m::a', 'p.m::zzz')).toBe(0);
     expect(index.nodeWeight('elsewhere')).toBe(0);
   });
 

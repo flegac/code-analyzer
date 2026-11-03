@@ -99,7 +99,7 @@ export class NodeAttributesService {
       if (types.colorBy === 'type' || mesh.color !== null) node.write('color', style.color);
     }
     if (mesh.color !== null) {
-      const colors = colorsByValue(nodes.map((node) => node.read(mesh.color)));
+      const colors = colorsByValue(nodes.map((node) => node.read(mesh.color)), mesh.color);
       nodes.forEach((node, index) => node.write('color', colors[index] ?? FALLBACK_COLOR));
       return;
     }

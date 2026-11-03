@@ -1,6 +1,6 @@
 import type { NodeKind } from '../graph/code-graph';
 import type { VisualConfig } from '../visual-config';
-import { HEAT } from './attribute-colors';
+import { FLOW, HEAT } from './attribute-colors';
 import { PROBLEM_GRADIENT } from '../problems/problem-color';
 import { EDGE_COLORS } from './edge-colors';
 import { type NodeShape, STYLE_LABELS, styleKey } from './node-style';
@@ -55,6 +55,7 @@ const METRIC_LABELS: Record<string, string> = {
   hub: 'hub',
   problem: 'problem',
   members: 'nodes inside',
+  stage: 'stage in the data flow',
 };
 
 /** How a kind of link is named in the legend. */
@@ -89,8 +90,14 @@ function nodesSection({ visual, clusters, problems }: LegendInput): LegendSectio
   const byCluster = mesh.color === 'group' || mesh.color === 'cluster' || (mesh.color === null && types.colorBy === 'group');
   if (mesh.color !== null && !byCluster) {
     if (CATEGORICAL.has(mesh.color)) return { title: `Colour: ${metricLabel(mesh.color)}`, swatches: [], gradient: null, notes: ['One colour per value', ...notes] };
-    const [from, through, to] = HEAT;
-    return { title: `Colour: ${metricLabel(mesh.color)}`, swatches: [], gradient: { from, through, to, low: 'low', high: 'high' }, notes };
+    const flow = mesh.color === 'stage';
+    const [from, through, to] = flow ? FLOW : HEAT;
+    return {
+      title: `Colour: ${metricLabel(mesh.color)}`,
+      swatches: [],
+      gradient: { from, through, to, low: flow ? 'source' : 'low', high: flow ? 'sink' : 'high' },
+      notes: flow ? ['Links go the way the data does: reads from the data to the operation', ...notes] : notes,
+    };
   }
   if (byCluster) {
     const swatches = clusters.slice(0, MAX_CLUSTERS).map(({ label, color }): LegendSwatch => ({ label, color, shape: 'sphere' }));

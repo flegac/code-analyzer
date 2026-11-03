@@ -87,7 +87,8 @@ export class ProblemIndex {
   }
 
   linkWeight(source: string, target: string): number {
-    return this.linkWeights.get(linkKey(source, target)) ?? 0;
+    // a reading that turns the links round (the flow of data) still finds the weight of the link
+    return this.linkWeights.get(linkKey(source, target)) ?? this.linkWeights.get(linkKey(target, source)) ?? 0;
   }
 
   /** What was found about a node, itself or one of its links, heaviest first. */

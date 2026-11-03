@@ -16,8 +16,8 @@ const MAX_BYTES: usize = 256 * 1024;
 /// A file the catalogue starts with: its id and its yaml text.
 pub type Seed = (&'static str, &'static str);
 
-/// The placements (`layouts` folder) a fresh installation starts with: the three readings of code, each meant to be
-/// useful as it is.
+/// The placements (`layouts` folder) a fresh installation starts with: the readings of code (data oriented, hierarchy,
+/// usage, data flow), each meant to be useful as it is.
 pub const LAYOUT_SEEDS: &[Seed] = &[
     (
         "data-oriented",
@@ -25,9 +25,10 @@ pub const LAYOUT_SEEDS: &[Seed] = &[
     ),
     ("hierarchy", include_str!("../../layouts/hierarchy.yaml")),
     ("usage", include_str!("../../layouts/usage.yaml")),
+    ("dataflow", include_str!("../../layouts/dataflow.yaml")),
 ];
 
-/// The filters a fresh installation starts with: the same three readings.
+/// The filters a fresh installation starts with: the same readings.
 pub const FILTER_SEEDS: &[Seed] = &[
     (
         "data-oriented",
@@ -35,9 +36,10 @@ pub const FILTER_SEEDS: &[Seed] = &[
     ),
     ("hierarchy", include_str!("../../filters/hierarchy.yaml")),
     ("usage", include_str!("../../filters/usage.yaml")),
+    ("dataflow", include_str!("../../filters/dataflow.yaml")),
 ];
 
-/// The styles a fresh installation starts with: the same three readings.
+/// The styles a fresh installation starts with: the same readings.
 pub const PROFILE_SEEDS: &[Seed] = &[
     (
         "data-oriented",
@@ -45,6 +47,7 @@ pub const PROFILE_SEEDS: &[Seed] = &[
     ),
     ("hierarchy", include_str!("../../styles/hierarchy.yaml")),
     ("usage", include_str!("../../styles/usage.yaml")),
+    ("dataflow", include_str!("../../styles/dataflow.yaml")),
 ];
 
 #[derive(Debug, PartialEq, Eq)]
