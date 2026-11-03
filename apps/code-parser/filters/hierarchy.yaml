@@ -1,0 +1,7 @@
+name: Hierarchy
+description: >-
+  Folders, files, types and operations, with what contains what, imports and inheritance.
+nodeKinds: [package, module, class, interface, enum, function, method]
+edgeKinds: [imports, extends, implements]
+hierarchyLinks: true
+labels: { nodes: true, clusters: true }

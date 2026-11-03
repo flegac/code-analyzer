@@ -5,4 +5,4 @@ description: >-
 visual:
   links:
     opacity: 0.5
-    hierarchy: { isVisible: true, color: '#ffffff' }
+    hierarchy: { color: '#ffffff' }

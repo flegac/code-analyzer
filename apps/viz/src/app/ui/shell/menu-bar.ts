@@ -4,6 +4,7 @@ import { DETAIL_PRESETS } from '../../core/pipeline/detail';
 import { CameraService } from '../../services/camera.service';
 import { StyleProfileService } from '../../services/style-profile.service';
 import { ACTIVITIES, LayoutService } from '../../services/layout.service';
+import { FilterCatalogService } from '../../services/filter-catalog.service';
 import { LayoutCatalogService } from '../../services/layout-catalog.service';
 import { PipelineService } from '../../services/pipeline.service';
 import { SceneService } from '../../services/scene.service';
@@ -64,6 +65,7 @@ export class MenuBar {
   private readonly tabs = inject(TabsService);
   private readonly camera = inject(CameraService);
   private readonly layouts = inject(LayoutCatalogService);
+  private readonly filters = inject(FilterCatalogService);
   private readonly profiles = inject(StyleProfileService);
   private readonly pipeline = inject(PipelineService);
 
@@ -74,12 +76,14 @@ export class MenuBar {
   protected readonly menus = computed<Menu[]>(() => [
     this.fileMenu(),
     this.viewMenu(),
-    this.choiceMenu('Layout', this.layouts, 'layouts', 'Manage the layouts…'),
+    this.choiceMenu('Placement', this.layouts, 'layouts', 'Manage the placements…'),
+    this.choiceMenu('Filter', this.filters, 'filter', 'Manage the filters…'),
     this.choiceMenu('Style', this.profiles, 'style', 'Manage the styles…'),
   ]);
 
   constructor() {
     if (!this.layouts.loaded()) void this.layouts.refresh();
+    if (!this.filters.loaded()) void this.filters.refresh();
     if (!this.profiles.loaded()) void this.profiles.refresh();
   }
 
@@ -157,7 +161,7 @@ export class MenuBar {
   }
 
   /** The entries of a catalogue to switch between in one click, then the way to its panel. */
-  private choiceMenu(label: string, catalog: LayoutCatalogService | StyleProfileService, panel: 'layouts' | 'style', manage: string): Menu {
+  private choiceMenu(label: string, catalog: LayoutCatalogService | FilterCatalogService | StyleProfileService, panel: 'layouts' | 'filter' | 'style', manage: string): Menu {
     const entries = catalog.entries().map((entry): MenuItem => ({
       label: entry.name,
       checked: catalog.applied() === entry.id,

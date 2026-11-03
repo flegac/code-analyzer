@@ -18,7 +18,7 @@ use super::jobs::{Job, Jobs, ParseRequest, StartError};
 use super::live::{Live, LiveError, LiveProject};
 use super::refresh::Refresher;
 use super::ws;
-use super::yaml_store::{LAYOUT_SEEDS, PROFILE_SEEDS, YamlError, YamlStore, YamlSummary};
+use super::yaml_store::{FILTER_SEEDS, LAYOUT_SEEDS, PROFILE_SEEDS, YamlError, YamlStore, YamlSummary};
 use crate::incremental::{
     Change, CstNode, Diagnostic, FileInfo, NodeSource, TextEdit, WorkspaceError,
 };
@@ -73,6 +73,8 @@ type ApiResult<T> = Result<T, ApiError>;
 pub fn router(settings: Settings) -> Router {
     let layouts = YamlStore::open(&settings.layouts_dir, LAYOUT_SEEDS)
         .expect("the layouts folder cannot be created");
+    let filters = YamlStore::open(&settings.filters_dir, FILTER_SEEDS)
+        .expect("the filters folder cannot be created");
     let profiles = YamlStore::open(&settings.profiles_dir, PROFILE_SEEDS)
         .expect("the display profiles folder cannot be created");
     let live = Live::new(settings.data_dir.clone());
@@ -123,6 +125,7 @@ pub fn router(settings: Settings) -> Router {
         .route("/api/projects/{name}/files/{*path}", get(project_file))
         .with_state(state)
         .nest_service("/api/layouts", yaml_routes(layouts))
+        .nest_service("/api/filters", yaml_routes(filters))
         .nest_service("/api/styles", yaml_routes(profiles))
         .layer(middleware::from_fn(local_hosts_only))
 }
@@ -198,9 +201,9 @@ async fn index() -> Json<Value> {
             "PATCH|PUT|POST /api/live/{name}/files/{path}",
             "GET|PUT /api/live/{name}/node?id=",
             "POST /api/live/{name}/check",
-            "GET /api/layouts, /api/styles",
-            "GET|PUT|DELETE /api/layouts/{id}, /api/styles/{id}",
-            "GET|PUT /api/layouts/{id}/yaml, /api/styles/{id}/yaml",
+            "GET /api/layouts, /api/filters, /api/styles",
+            "GET|PUT|DELETE /api/layouts/{id}, /api/filters/{id}, /api/styles/{id}",
+            "GET|PUT /api/layouts/{id}/yaml, /api/filters/{id}/yaml, /api/styles/{id}/yaml",
             "GET /api/browse?path=",
             "GET /api/places",
             "POST /api/parse",
@@ -684,6 +687,7 @@ mod tests {
         let app = router(Settings {
             data_dir: root.join("projects"),
             layouts_dir: root.join("layouts"),
+            filters_dir: root.join("filters"),
             profiles_dir: root.join("styles"),
             repo_root: root.clone(),
         });
@@ -864,6 +868,16 @@ mod tests {
         assert_eq!(invalid.0, StatusCode::BAD_REQUEST);
         assert_eq!(deleted.0, StatusCode::NO_CONTENT);
         assert_eq!(gone.0, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn serves_the_shipped_filters() {
+        let space = workspace();
+
+        let (status, filter) = call(&space.app, Method::GET, "/api/filters/hierarchy", None).await;
+
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(filter["hierarchyLinks"], true);
     }
 
     #[tokio::test]

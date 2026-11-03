@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { NODE_KINDS, type NodeKind } from '../../core/graph/code-graph';
-import { FILTER_PRESETS, type FilterPreset } from '../../core/pipeline/filter-presets';
 import { EDGE_COLORS } from '../../core/render/edge-colors';
 import { EDGE_LABELS, type LegendSection, type LegendSwatch, buildLegend } from '../../core/render/legend';
 import { styleOf } from '../../core/render/node-style';
 import { ClusterShellService } from '../../services/cluster-shell.service';
+import { FilterCatalogService } from '../../services/filter-catalog.service';
 import { GraphService } from '../../services/graph.service';
 import { LayoutCatalogService } from '../../services/layout-catalog.service';
 import { PhysicsService } from '../../services/physics.service';
@@ -29,16 +29,16 @@ const NEUTRAL = '#8a94a6';
     </header>
     @if (!folded()) {
       <div class="pickers">
-        <select title="Layout: where the nodes and clusters stand" (change)="chooseLayout($any($event.target).value)">
-          <option value="" [selected]="layouts.applied() === null" disabled>Layout</option>
+        <select title="Placement: where the nodes and clusters stand" (change)="chooseLayout($any($event.target).value)">
+          <option value="" [selected]="layouts.applied() === null" disabled>Placement</option>
           @for (entry of layouts.entries(); track entry.id) {
             <option [value]="entry.id" [selected]="entry.id === layouts.applied()">{{ entry.name }}</option>
           }
         </select>
-        <select title="Filter: what to show of the code" (change)="choosePreset($any($event.target).value)">
-          <option value="custom" [selected]="currentPreset() === 'custom'" disabled>Filter</option>
-          @for (preset of presets; track preset.id) {
-            <option [value]="preset.id" [selected]="preset.id === currentPreset()">{{ preset.label }}</option>
+        <select title="Filter: what to show of the code" (change)="chooseFilter($any($event.target).value)">
+          <option value="" [selected]="filters.applied() === null" disabled>Filter</option>
+          @for (entry of filters.entries(); track entry.id) {
+            <option [value]="entry.id" [selected]="entry.id === filters.applied()">{{ entry.name }}</option>
           }
         </select>
         <select title="Style: colours, shapes and sizes" (change)="choose($any($event.target).value)">
@@ -53,7 +53,7 @@ const NEUTRAL = '#8a94a6';
         <div class="group">Nodes</div>
         @for (entry of nodeEntries(); track entry.key) {
           <label class="entry check">
-            <input type="checkbox" [checked]="entry.checked" (change)="pipeline.toggleKind('node-kinds', entry.key)" />
+            <input type="checkbox" [checked]="entry.checked" (change)="toggleKind('node-kinds', entry.key)" />
             <span [class]="'glyph ' + entry.swatch.shape" [style.--color]="entry.swatch.color"></span>
             <span>{{ entry.label }}</span>
             <span class="count">{{ entry.count }}</span>
@@ -62,7 +62,7 @@ const NEUTRAL = '#8a94a6';
         <div class="group">Links</div>
         @for (entry of linkEntries(); track entry.key) {
           <label class="entry check">
-            <input type="checkbox" [checked]="entry.checked" (change)="pipeline.toggleKind('edge-kinds', entry.key)" />
+            <input type="checkbox" [checked]="entry.checked" (change)="toggleKind('edge-kinds', entry.key)" />
             <span [class]="'glyph ' + entry.swatch.shape" [style.--color]="entry.swatch.color"></span>
             <span>{{ entry.label }}</span>
           </label>
@@ -225,7 +225,7 @@ export class LegendPanel {
   protected readonly styles = inject(StyleProfileService);
   protected readonly layouts = inject(LayoutCatalogService);
   protected readonly pipeline = inject(PipelineService);
-  protected readonly presets = FILTER_PRESETS;
+  protected readonly filters = inject(FilterCatalogService);
 
   protected readonly folded = signal(false);
 
@@ -244,17 +244,6 @@ export class LegendPanel {
       clusters: this.shells.clusters().map(({ label, color }) => ({ label, color })),
       subProjects: this.physics.systemsKind() === 'project',
     });
-  });
-
-  /** The reading of the code the shown kinds amount to, `custom` for any other. */
-  protected readonly currentPreset = computed(() => {
-    const nodes = new Set(this.pipeline.shownNodeKinds());
-    const edges = new Set(this.pipeline.shownEdgeKinds());
-    const same = (shown: ReadonlySet<string>, wanted: readonly string[], present: readonly string[]) => present.every((kind) => shown.has(kind) === wanted.includes(kind));
-    const found = FILTER_PRESETS.find(
-      (preset) => same(nodes, preset.nodeKinds, [...this.pipeline.nodeKinds().keys()]) && same(edges, preset.edgeKinds, this.pipeline.edgeKinds()) && preset.hierarchyLinks === this.hierarchyShown(),
-    );
-    return found?.id ?? 'custom';
   });
 
   protected readonly nodeEntries = computed(() => {
@@ -287,13 +276,17 @@ export class LegendPanel {
   constructor() {
     if (!this.styles.loaded()) void this.styles.refresh();
     if (!this.layouts.loaded()) void this.layouts.refresh();
+    if (!this.filters.loaded()) void this.filters.refresh();
   }
 
-  protected choosePreset(id: string): void {
-    const preset: FilterPreset | undefined = FILTER_PRESETS.find((candidate) => candidate.id === id);
-    if (!preset) return;
-    this.pipeline.applyFilterPreset(preset);
-    this.visual.patch({ links: { hierarchy: { isVisible: preset.hierarchyLinks } } });
+  protected chooseFilter(id: string): void {
+    if (id !== '') void this.filters.load(id);
+  }
+
+  /** Picking kinds by hand leaves the template: the filter is no longer the one that was loaded. */
+  protected toggleKind(type: 'node-kinds' | 'edge-kinds', kind: string): void {
+    this.pipeline.toggleKind(type, kind);
+    this.filters.applied.set(null);
   }
 
   protected toggleParticles(): void {
@@ -302,6 +295,7 @@ export class LegendPanel {
 
   protected toggleHierarchy(): void {
     this.visual.patch({ links: { hierarchy: { isVisible: !this.hierarchyShown() } } });
+    this.filters.applied.set(null);
   }
 
   protected chooseLayout(id: string): void {

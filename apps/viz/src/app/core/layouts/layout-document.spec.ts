@@ -1,84 +1,67 @@
 import { describe, expect, it } from 'vitest';
 
-import { createBlock } from '../pipeline/registry';
-import { DEFAULT_LIBRARIES } from '../pipeline/libraries';
 import { DEFAULT_CLUSTER_STATE } from '../cluster/cluster-state';
-import { DEFAULT_PHYSICS_CONFIG, DEFAULT_VISUAL_CONFIG } from '../visual-config';
+import { createBlock } from '../pipeline/registry';
+import { DEFAULT_PHYSICS_CONFIG } from '../visual-config';
 import { applyLayout, captureLayout } from './layout-document';
 
 describe('applyLayout', () => {
-  it('builds the blocks and resets the settings it does not mention', () => {
-    const applied = applyLayout(
-      { name: 'x', blocks: [{ type: 'node-kinds', params: { kinds: ['function'] } }], physics: { layout: 'radial' } },
-      [],
-    );
-    expect(applied.blocks.map((block) => block.type)).toEqual(['node-kinds']);
-    expect(applied.blocks[0].params['kinds']).toEqual(['function']);
+  it('builds the analysis blocks and resets the placement settings it does not mention', () => {
+    const applied = applyLayout({ name: 'x', blocks: [{ type: 'usage-metrics' }], physics: { layout: 'radial' } }, []);
+
+    expect(applied.blocks.map((block) => block.type)).toEqual(['usage-metrics']);
     expect(applied.physics.layout).toBe('radial');
-    expect(applied.visual).toEqual(DEFAULT_VISUAL_CONFIG);
-    expect(applied.libraries).toEqual(DEFAULT_LIBRARIES);
+    expect(applied.physics.friction).toBe(DEFAULT_PHYSICS_CONFIG.friction);
   });
 
-  it('keeps the current filters when the layout has none, and puts them after the relations', () => {
-    const filter = createBlock('min-degree', { minDegree: 3 });
-    const applied = applyLayout({ name: 'x', blocks: [{ type: 'node-kinds' }, { type: 'usage-metrics' }] }, [filter]);
-    expect(applied.blocks.map((block) => block.type)).toEqual(['node-kinds', 'usage-metrics', 'min-degree']);
+  it('keeps every filter of the view, after the analysis blocks', () => {
+    const filters = [createBlock('node-kinds', { kinds: ['function'] }), createBlock('auto-detail', { budget: 300 })];
+
+    const applied = applyLayout({ name: 'x', blocks: [{ type: 'usage-metrics' }] }, [createBlock('communities'), ...filters]);
+
+    expect(applied.blocks.map((block) => block.type)).toEqual(['usage-metrics', 'node-kinds', 'auto-detail']);
   });
 
-  it('replaces the filters when the layout brings its own', () => {
-    const filter = createBlock('min-degree');
-    const applied = applyLayout({ name: 'x', blocks: [{ type: 'with-attribute', params: { attribute: 'hub' } }] }, [filter]);
-    expect(applied.blocks.map((block) => block.type)).toEqual(['with-attribute']);
+  it('ignores a filter block written in a placement', () => {
+    const applied = applyLayout({ name: 'x', blocks: [{ type: 'node-kinds' }] }, []);
+
+    expect(applied.blocks).toEqual([]);
   });
 
-  it('keeps the current level of detail, whatever filters the layout brings', () => {
-    const detail = createBlock('auto-detail', { budget: 300 });
-    const kept = applyLayout({ name: 'x', blocks: [{ type: 'node-kinds' }] }, [createBlock('min-degree'), detail]);
-    expect(kept.blocks.map((block) => block.type)).toEqual(['node-kinds', 'min-degree', 'auto-detail']);
+  it('leaves the labels of the clusters to the filter', () => {
+    const applied = applyLayout({ name: 'x', physics: { showClusterNames: true } }, [], { ...DEFAULT_PHYSICS_CONFIG, showClusterNames: false });
 
-    const replaced = applyLayout({ name: 'x', blocks: [{ type: 'with-attribute', params: { attribute: 'hub' } }] }, [detail]);
-    expect(replaced.blocks.map((block) => block.type)).toEqual(['with-attribute', 'auto-detail']);
-    expect(replaced.blocks[1].params['budget']).toBe(300);
-  });
-
-  it('takes the level of detail of the layout when it has one', () => {
-    const applied = applyLayout({ name: 'x', blocks: [{ type: 'auto-detail', params: { budget: 50 } }] }, [createBlock('auto-detail', { budget: 300 })]);
-    expect(applied.blocks).toHaveLength(1);
-    expect(applied.blocks[0].params['budget']).toBe(50);
+    expect(applied.physics.showClusterNames).toBe(false);
   });
 
   it('honours disabled blocks', () => {
-    const applied = applyLayout({ name: 'x', blocks: [{ type: 'node-kinds', enabled: false }] }, []);
+    const applied = applyLayout({ name: 'x', blocks: [{ type: 'usage-metrics', enabled: false }] }, []);
+
     expect(applied.blocks[0].enabled).toBe(false);
   });
 });
 
 describe('captureLayout', () => {
-  it('round-trips through applyLayout', () => {
+  it('round-trips through applyLayout and leaves the filters out', () => {
     const state = {
-      blocks: [createBlock('edge-kinds', { kinds: ['calls'] })],
-      libraries: { include: true, standard: false },
+      blocks: [createBlock('usage-metrics'), createBlock('edge-kinds', { kinds: ['calls'] })],
       cluster: { ...DEFAULT_CLUSTER_STATE, groupBy: 'attribute' as const, attribute: 'cluster' },
-      visual: { ...DEFAULT_VISUAL_CONFIG, mesh: { ...DEFAULT_VISUAL_CONFIG.mesh, size: 'uses' } },
       physics: { ...DEFAULT_PHYSICS_CONFIG, layout: 'layers' as const },
     };
+
     const layout = captureLayout('Mine', 'about', state);
 
-    expect(layout.visual).toEqual({ mesh: { size: 'uses' } });
+    expect(layout.blocks?.map((block) => block.type)).toEqual(['usage-metrics']);
     expect(layout.physics).toEqual({ layout: 'layers' });
-    expect(layout.libraries).toEqual({ include: true });
     expect(layout.cluster).toEqual({ groupBy: 'attribute', attribute: 'cluster' });
-
-    const applied = applyLayout(layout, []);
-    expect(applied.visual).toEqual(state.visual);
+    const applied = applyLayout(layout, [], state.physics);
     expect(applied.physics).toEqual(state.physics);
-    expect(applied.libraries).toEqual(state.libraries);
     expect(applied.cluster).toEqual(state.cluster);
-    expect(applied.blocks[0].params['kinds']).toEqual(['calls']);
   });
 
   it('writes nothing for the settings left at their defaults', () => {
-    const layout = captureLayout('Plain', '', { blocks: [], libraries: DEFAULT_LIBRARIES, cluster: DEFAULT_CLUSTER_STATE, visual: DEFAULT_VISUAL_CONFIG, physics: DEFAULT_PHYSICS_CONFIG });
+    const layout = captureLayout('Plain', '', { blocks: [], cluster: DEFAULT_CLUSTER_STATE, physics: DEFAULT_PHYSICS_CONFIG });
+
     expect(layout).toEqual({ name: 'Plain', blocks: [] });
   });
 });

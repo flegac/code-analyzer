@@ -12,7 +12,7 @@ export class StyleProfileService extends YamlCatalog<StyleProfile> {
   private readonly visual = inject(VisualService);
 
   protected show(profile: StyleProfile): void {
-    this.visual.config.set(applyProfile(profile));
+    this.visual.config.set(applyProfile(profile, this.visual.config()));
   }
 
   protected capturing(name: string, description: string | undefined): StyleProfile {

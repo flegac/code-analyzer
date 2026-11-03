@@ -33,8 +33,13 @@ just editor                 # run the code editor (experimental)
 
 The viewer is laid out like a desktop application. A **menu bar** runs along the top: *File* (open from the
 catalogue, parse a code base, open a local folder, refresh, close the tab), *View* (show or hide the panels, the
-table, the statistics, the clusters panel and the renderer; fit to the screen; reset the render), and two menus to switch
-at any time: *Layout* and *Style* list the layouts and the styles, one click sets the view to one.
+table, the statistics, the clusters panel and the renderer; fit to the screen; reset the render), and three menus to switch
+at any time: *Placement*, *Filter* and *Style* list the templates of each axis, one click sets the view to one.
+The view has three independent axes: the **placement** (where the nodes and clusters stand in 3D), the **filter**
+(which nodes, links and labels are shown) and the **style** (colours, shapes, sizes, labels, links, as with css). Each
+axis has its own catalogue of yaml templates, with the same three readings of the code (*Data oriented*, *Hierarchy*,
+*Usage*) so that they can be mixed: a project starts with *Data oriented* on the three. The legend holds the three
+lists at its top.
 An **activity bar** of icons along the left edge opens the panels, each also on a key (`(`, `é`, `"`, `'`, `-`),
 with the table of the nodes (`&`) and the renderer at the bottom:
 
@@ -51,9 +56,10 @@ with the table of the nodes (`&`) and the renderer at the bottom:
    is parsed again from its folder by the server, in the background as soon as the catalogue is listed and, if you
    open it first, before it is served, so a project is never shown in an outdated format (the catalogue says
    *updating to the new format* meanwhile). The options of the parse are those recorded with the project.
-2. **Layouts** (`é`): the catalogue of layouts. A layout is a whole configuration of the view (blocks, style,
-   placement) kept as a yaml file by the server in `data/layouts` (option `--layouts`), like the catalogue of
-   projects. Click one to set the view to it (or use the *Layout* menu). **Save the current view** stores the view as it is under a name; only
+2. **Placement** (`é`): the catalogue of placements. A placement is where the nodes and clusters stand (the
+   analysis blocks it relies on, the grouping, the placement settings) kept as a yaml file by the server in
+   `data/layouts` (option `--layouts`), like the catalogue of projects. It leaves the filter and the style as they
+   are. Click one to set the view to it (or use the *Placement* menu). **Save the current view** stores the view as it is under a name; only
    the settings that differ from the defaults are written. The catalogue is kept small on purpose, with the same three readings of the code in the layouts, the styles and the filters, so that they can be set against one another: *Data oriented* (data and operations kept apart, the strongly coupled ones gathered in clusters named after what they hold; each cluster is a sphere, data on the inner layer and operations on the outer one: where the code could be reorganised), *Hierarchy* (the real organisation: folders, files, classes nested as spheres, layers by level of detail, imports and inheritance drawn over it) and *Usage* (who uses whom: the clusters are the folders and files, and in each the most used elements sit on the inner layer); a seed is never rewritten once the folder exists (older entries can be moved out of the folder). Loading keeps the filters you set unless the layout
    brings its own.
    The catalogue hides the details: **✎ Edit** opens a popup with the relations, the placement and the yaml of the
@@ -144,6 +150,10 @@ with the table of the nodes (`&`) and the renderer at the bottom:
    each node, only its N most used links. For the drawing itself a big graph is made lighter: past a few
    thousand nodes and links only the nodes that deserve a label get one, the cluster force and the moving dots
    on the links are switched off, and the simulation stops earlier.
+3b. **Filters** (at the top of the *Filter* panel, `"`): the catalogue of filters, kept in `data/filters` (option
+   `--filters`). A filter names the kinds of node and of link kept, whether the links of the hierarchy and the labels
+   (of the nodes, of the clusters) are shown, and may add filter blocks; it leaves the placement and the style as they
+   are. Picking kinds by hand in the legend leaves the template.
 4. **Style** (`'`): the catalogue of styles. A style is a look of the graph (colours, shapes, sizes,
    labels, links) kept as a yaml file by the server in `data/styles` (option `--styles`), like the
    layouts. Click one to set the look to it (or use the *Style* menu). *Save the current look* stores it under a name. The folder starts with

@@ -5,6 +5,7 @@ import { PipelineService } from '../../services/pipeline.service';
 import { ProjectService } from '../../services/project.service';
 import { BlockList } from '../pipeline/block-list';
 import { FilterPanel } from './filter-panel';
+import { FilterTemplates } from './filter-templates';
 
 /** Stage 3 of the workflow: which nodes and links to keep among those of the active relations. */
 @Component({
@@ -21,8 +22,9 @@ import { FilterPanel } from './filter-panel';
       background: rgba(79, 140, 255, 0.28);
     }
   `,
-  imports: [BlockList, FilterPanel],
+  imports: [BlockList, FilterPanel, FilterTemplates],
   template: `
+    <cv-filter-templates />
     @if (project()) {
       <p class="muted summary">
         Kept: <strong>{{ nodes() }} nodes · {{ edges() }} links</strong>

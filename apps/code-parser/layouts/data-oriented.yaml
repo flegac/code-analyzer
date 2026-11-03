@@ -2,16 +2,8 @@ name: Data oriented
 description: >-
   Data (fields, variables, constants) and operations (functions, methods) kept apart, the strongly coupled ones
   gathered in clusters named after what they hold. Each cluster is a sphere with data on the inner layer and
-  operations on the outer one. It shows where the code could be reorganised: data and operations that belong
-  together but sit in different places.
+  operations on the outer one.
 blocks:
-  - type: node-kinds
-    params:
-      kinds: [field, variable, constant, function, method]
-  - type: edge-kinds
-    params:
-      kinds: [calls, reads, writes]
-      exactOnly: false
   - type: usage-metrics
     params: { hubFanIn: 8, godMembers: 25, unused: true }
   - type: communities
@@ -19,12 +11,6 @@ blocks:
 cluster:
   groupBy: attribute
   attribute: cluster
-visual:
-  mesh: { size: uses }
-  types: { colorBy: group }
-  links:
-    widthByCount: true
-    hierarchy: { isVisible: false }
 physics:
   layout: force
   showClusters: true

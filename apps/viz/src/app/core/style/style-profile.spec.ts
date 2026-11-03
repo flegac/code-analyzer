@@ -20,4 +20,14 @@ describe('display profiles', () => {
   it('write an empty look for the defaults', () => {
     expect(captureProfile('Plain', undefined, DEFAULT_VISUAL_CONFIG)).toEqual({ name: 'Plain', visual: {} });
   });
+
+  it('leaves the labels and the links of the hierarchy to the filter', () => {
+    const current = { ...DEFAULT_VISUAL_CONFIG, text: { ...DEFAULT_VISUAL_CONFIG.text, isVisible: false } };
+
+    const visual = applyProfile({ name: 'x', visual: { text: { fontSize: 20 } } }, current);
+
+    expect(visual.text.isVisible).toBe(false);
+    expect(visual.text.fontSize).toBe(20);
+    expect(captureProfile('x', undefined, current).visual).toEqual({});
+  });
 });

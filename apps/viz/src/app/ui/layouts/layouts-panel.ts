@@ -62,19 +62,19 @@ type DialogTab = 'relations' | 'placement' | 'yaml';
   `,
   template: `
     <div class="catalog-search">
-      <h3>Layouts</h3>
+      <h3>Placements</h3>
       <button type="button" title="Reload the list" (click)="layouts.refresh()">🔄</button>
     </div>
 
     @for (entry of layouts.entries(); track entry.id) {
       <div class="card layout-entry" [class.active]="layouts.applied() === entry.id">
-        <button type="button" class="load" title="Set the view to this layout" [disabled]="layouts.busy()" (click)="layouts.load(entry.id)">
+        <button type="button" class="load" title="Set the placement of the view to this one" [disabled]="layouts.busy()" (click)="layouts.load(entry.id)">
           <strong>{{ entry.name }}@if (layouts.applied() === entry.id) { <span class="tag">loaded</span> }</strong>
           @if (entry.description) {
             <span class="muted">{{ entry.description }}</span>
           }
         </button>
-        <button type="button" class="edit" title="Relations, placement and yaml of this layout" (click)="edit(entry.id)">✎ Edit</button>
+        <button type="button" class="edit" title="Relations, placement and yaml" (click)="edit(entry.id)">✎ Edit</button>
       </div>
     } @empty {
       <p class="muted">
@@ -83,7 +83,7 @@ type DialogTab = 'relations' | 'placement' | 'yaml';
         } @else if (layouts.unreachable()) {
           The code-parser server is unreachable: start it with <code>just api</code>.
         } @else {
-          No layout yet. Save the current view below.
+          No placement yet. Save the current view below.
         }
       </p>
     }
@@ -94,8 +94,8 @@ type DialogTab = 'relations' | 'placement' | 'yaml';
         <button type="button" title="Relations and placement in detail" (click)="customize()">⚙ Customize</button>
       </div>
       <div class="row">
-        <input #name class="grow" type="text" placeholder="Name of the layout" (keydown.enter)="capture(name)" />
-        <button type="button" [disabled]="layouts.busy()" title="Store the relations and the placement as they are" (click)="capture(name)">Save</button>
+        <input #name class="grow" type="text" placeholder="Name of the placement" (keydown.enter)="capture(name)" />
+        <button type="button" [disabled]="layouts.busy()" title="Store the placement as it is" (click)="capture(name)">Save</button>
       </div>
     </section>
 
@@ -104,7 +104,7 @@ type DialogTab = 'relations' | 'placement' | 'yaml';
     }
 
     @if (editing()) {
-      <cv-dialog [title]="layouts.selected() === null ? 'Layout' : 'Layout · ' + layouts.selected()" (closed)="editing.set(false)">
+      <cv-dialog [title]="layouts.selected() === null ? 'Placement' : 'Placement · ' + layouts.selected()" (closed)="editing.set(false)">
         <div class="tabs">
           <button type="button" [class.active]="shownTab() === 'relations'" (click)="tab.set('relations')">Relations</button>
           <button type="button" [class.active]="shownTab() === 'placement'" (click)="tab.set('placement')">Placement</button>
@@ -125,7 +125,7 @@ type DialogTab = 'relations' | 'placement' | 'yaml';
         }
         @if (shownTab() !== 'yaml' && layouts.selected(); as id) {
           <div class="actions">
-            <button type="button" class="primary" [disabled]="layouts.busy()" title="Write this view in the layout file" (click)="layouts.saveViewTo(id)">Save this view in the layout</button>
+            <button type="button" class="primary" [disabled]="layouts.busy()" title="Write this placement in the file" (click)="layouts.saveViewTo(id)">Save this placement in the file</button>
           </div>
           @if (layouts.message(); as message) {
             <p [class]="message.kind">{{ message.text }}</p>

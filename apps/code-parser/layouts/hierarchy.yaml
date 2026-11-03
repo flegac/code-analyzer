@@ -1,19 +1,7 @@
 name: Hierarchy
 description: >-
   The real organisation of the code: folders, files, classes and what they hold, nested as spheres. The layers of
-  a sphere are the levels of detail: files, types, operations. Imports and inheritance are drawn over the
-  nesting, to set against the data oriented view.
-blocks:
-  - type: node-kinds
-    params:
-      kinds: [package, module, class, interface, enum, function, method]
-  - type: edge-kinds
-    params:
-      kinds: [imports, extends, implements]
-      exactOnly: false
-visual:
-  links:
-    hierarchy: { isVisible: true }
+  a sphere are the levels of detail: files, types, operations.
 physics:
   layout: force
   showClusters: true

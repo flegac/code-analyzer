@@ -5,6 +5,7 @@ import { type Observable, firstValueFrom } from 'rxjs';
 import type { CatalogEntry } from '../core/catalog/catalog';
 import type { ProjectConfig } from '../core/graph/project';
 import type { StyleProfile } from '../core/style/style-profile';
+import type { FilterDocument } from '../core/filters/filter-document';
 import type { LayoutDocument } from '../core/layouts/layout-document';
 import type { CatalogSummary } from '../core/util/catalog-entry';
 
@@ -116,6 +117,7 @@ export class ApiService {
   private readonly http = inject(HttpClient);
 
   readonly layouts = new YamlApi<LayoutDocument>(this.http, 'api/layouts');
+  readonly filters = new YamlApi<FilterDocument>(this.http, 'api/filters');
   readonly styleProfiles = new YamlApi<StyleProfile>(this.http, 'api/styles');
 
   projects(): Promise<CatalogEntry[]> {

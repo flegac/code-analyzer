@@ -1,4 +1,4 @@
-//! The catalogues the viewer keeps on disk (layouts, styles): one yaml file each, a mapping with a
+//! The catalogues the viewer keeps on disk (placements, filters, styles): one yaml file each, a mapping with a
 //! `name`. The server stores them and checks they are yaml; what they mean is the viewer's business.
 
 use std::fmt;
@@ -16,7 +16,8 @@ const MAX_BYTES: usize = 256 * 1024;
 /// A file the catalogue starts with: its id and its yaml text.
 pub type Seed = (&'static str, &'static str);
 
-/// The layouts a fresh installation starts with: the three readings of code, each meant to be useful as it is.
+/// The placements (`layouts` folder) a fresh installation starts with: the three readings of code, each meant to be
+/// useful as it is.
 pub const LAYOUT_SEEDS: &[Seed] = &[
     (
         "data-oriented",
@@ -24,6 +25,16 @@ pub const LAYOUT_SEEDS: &[Seed] = &[
     ),
     ("hierarchy", include_str!("../../layouts/hierarchy.yaml")),
     ("usage", include_str!("../../layouts/usage.yaml")),
+];
+
+/// The filters a fresh installation starts with: the same three readings.
+pub const FILTER_SEEDS: &[Seed] = &[
+    (
+        "data-oriented",
+        include_str!("../../filters/data-oriented.yaml"),
+    ),
+    ("hierarchy", include_str!("../../filters/hierarchy.yaml")),
+    ("usage", include_str!("../../filters/usage.yaml")),
 ];
 
 /// The styles a fresh installation starts with: the same three readings.
@@ -203,9 +214,22 @@ mod tests {
         for (id, text) in LAYOUT_SEEDS {
             let document = parse(text).unwrap_or_else(|error| panic!("{id}: {error}"));
             assert!(
-                document.get("blocks").is_some_and(Value::is_array),
-                "{id} has no blocks"
+                document.get("physics").is_some_and(Value::is_object),
+                "{id} has no placement settings"
             );
+        }
+    }
+
+    #[test]
+    fn every_shipped_filter_is_a_valid_document() {
+        for (id, text) in FILTER_SEEDS {
+            let document = parse(text).unwrap_or_else(|error| panic!("{id}: {error}"));
+            for kinds in ["nodeKinds", "edgeKinds"] {
+                assert!(
+                    document.get(kinds).is_some_and(Value::is_array),
+                    "{id} has no {kinds}"
+                );
+            }
         }
     }
 

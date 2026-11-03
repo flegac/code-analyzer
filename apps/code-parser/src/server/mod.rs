@@ -17,8 +17,10 @@ pub use api::router;
 pub struct Settings {
     /// Folder holding one sub-folder per project.
     pub data_dir: PathBuf,
-    /// Folder holding one yaml file per layout (a saved configuration of the view).
+    /// Folder holding one yaml file per placement (how the nodes and the clusters are laid out).
     pub layouts_dir: PathBuf,
+    /// Folder holding one yaml file per filter (which nodes, links and labels are shown).
+    pub filters_dir: PathBuf,
     /// Folder holding one yaml file per style (a saved look of the nodes, links and labels).
     pub profiles_dir: PathBuf,
     /// Base of the relative folders given to `/api/parse`.

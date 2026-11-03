@@ -3,7 +3,6 @@ import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 
 import { GraphNode } from '../core/graph/graph-node';
 import { type GraphModel, endpointId } from '../core/graph/graph.model';
-import { FILTER_PRESETS } from '../core/pipeline/filter-presets';
 import { DEFAULT_LIBRARIES } from '../core/pipeline/libraries';
 import { DEFAULT_PHYSICS_CONFIG, DEFAULT_VISUAL_CONFIG } from '../core/visual-config';
 import { startBillboardOrientation } from '../core/render/billboard';
@@ -15,6 +14,7 @@ import { GraphService } from './graph.service';
 import { KeyboardService } from './keyboard.service';
 import { ACTIVITIES, LayoutService } from './layout.service';
 import { LabelService } from './label.service';
+import { FilterCatalogService } from './filter-catalog.service';
 import { LayoutCatalogService } from './layout-catalog.service';
 import { StyleProfileService } from './style-profile.service';
 import { ClusterShellService } from './cluster-shell.service';
@@ -28,6 +28,9 @@ import { RenderService } from './render.service';
 import { type LoadedProject, ProjectService } from './project.service';
 import { type SavedTabState, TabsService } from './tabs.service';
 import { VisualService } from './visual.service';
+
+/** The template of each axis (placement, filter, style) a project starts with. */
+const DEFAULT_TEMPLATE = 'data-oriented';
 
 const asNode = (node: object) => node as GraphNode;
 
@@ -54,6 +57,7 @@ export class SceneService {
   private readonly pipeline = inject(PipelineService);
   private readonly catalog = inject(CatalogService);
   private readonly layouts = inject(LayoutCatalogService);
+  private readonly filters = inject(FilterCatalogService);
   private readonly styles = inject(StyleProfileService);
   private readonly document = inject(DOCUMENT);
 
@@ -254,15 +258,12 @@ export class SceneService {
     if (!saved) void this.applyDefaultViews();
   }
 
-  /** A project opened for the first time reads as data and the operations on it: that layout, filter and style. */
+  /** A project opened for the first time reads as data and the operations on it: that placement, filter and style. */
   private async applyDefaultViews(): Promise<void> {
-    const id = FILTER_PRESETS[0].id;
-    for (const catalog of [this.layouts, this.styles]) {
+    for (const catalog of [this.layouts, this.filters, this.styles]) {
       if (!catalog.loaded()) await catalog.refresh();
-      if (catalog.entries().some((entry) => entry.id === id)) await catalog.load(id);
+      if (catalog.entries().some((entry) => entry.id === DEFAULT_TEMPLATE)) await catalog.load(DEFAULT_TEMPLATE);
     }
-    this.pipeline.applyFilterPreset(FILTER_PRESETS[0]);
-    this.visual.patch({ links: { hierarchy: { isVisible: FILTER_PRESETS[0].hierarchyLinks } } });
   }
 
   /** Visual, physics and cluster settings: those saved with the tab, else the preset over the defaults. */

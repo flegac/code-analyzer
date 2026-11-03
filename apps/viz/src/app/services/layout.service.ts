@@ -17,8 +17,8 @@ export interface Activity {
 /** In the order of the activity bar. */
 export const ACTIVITIES: readonly Activity[] = [
   { id: 'catalog', label: 'Catalogue', icon: 'folder', key: '(', hint: 'Pick a project, or parse a code base' },
-  { id: 'layouts', label: 'Layouts', icon: 'layout', key: 'é', hint: 'How the code is read and placed: relations, placement' },
-  { id: 'filter', label: 'Filter', icon: 'filter', key: '"', hint: 'The nodes and links to keep among the active relations' },
+  { id: 'layouts', label: 'Placement', icon: 'layout', key: 'é', hint: 'Where the nodes and the clusters stand in 3D' },
+  { id: 'filter', label: 'Filter', icon: 'filter', key: '"', hint: 'What is shown: nodes, links, labels' },
   { id: 'style', label: 'Style', icon: 'eye', key: "'", hint: 'The look: colours, shapes, sizes, labels, links' },
   { id: 'editor', label: 'Editor', icon: 'code', key: '-', hint: 'Read and edit the code of the selected node' },
 ];
