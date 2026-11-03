@@ -80,7 +80,7 @@ import { ProblemsDialog } from './problems-dialog';
           <cv-check label="Colour by design problems" help="problems" [checked]="problems.enabled()" (checkedChange)="problems.enabled.set($event)" />
           <button type="button" title="How the problems are measured, rule by rule" (click)="explaining.set(true)">Rules…</button>
         </div>
-        <cv-check label="Show the spheres" help="spheres" [checked]="constraints().showSpheres" (checkedChange)="physics.patch({ constraints: { showSpheres: $event } })" />
+        <cv-check label="Cluster boundaries" help="boundaries" [checked]="constraints().showSpheres" (checkedChange)="physics.patch({ constraints: { showSpheres: $event } })" />
       </div>
     }
   `,

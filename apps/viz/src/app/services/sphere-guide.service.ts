@@ -7,7 +7,7 @@ import { SphereGuides } from '../core/render/sphere-guides';
 import { GraphService } from './graph.service';
 import { PhysicsService } from './physics.service';
 
-/** Draws the spheres of the spherical layout in the scene, so it is visible which one each node sits on. */
+/** Names the sub-projects over their systems of spheres in the scene. */
 @Injectable({ providedIn: 'root' })
 export class SphereGuideService {
   private readonly graphs = inject(GraphService);
@@ -45,11 +45,9 @@ export class SphereGuideService {
     if (camera) this.guides?.scaleNames(2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     const systems = this.physics.sphereSystems();
     const names = this.shells.clusterNames();
-    const visible = this.physics.config().constraints.showSpheres;
     // the clusters carry their own names when they are written over them
     const kind = this.physics.systemsKind();
     const named = systems.length > 1 && kind !== 'hierarchy' && !(kind === 'cluster' && this.physics.config().showClusterNames);
-    const shells = visible ? this.physics.solarClusters().filter((cluster) => !cluster.id.startsWith('\u0000')).map((cluster) => ({ center: cluster.center, radius: cluster.radius, depth: cluster.depth })) : [];
-    this.guides?.show(visible ? systems.map((system) => ({ center: system.center, radii: system.radii, name: named ? (names.get(system.id ?? '') ?? systemLabel(system.id)) : undefined })) : [], shells);
+    this.guides?.show(systems.map((system) => ({ center: system.center, radii: system.radii, name: named ? (names.get(system.id ?? '') ?? systemLabel(system.id)) : undefined })));
   }
 }

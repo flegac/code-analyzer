@@ -22,7 +22,7 @@ import { SliderField } from '../fields/slider-field';
     }
   `,
   template: `
-    <cv-check label="Show the spheres" [checked]="constraints().showSpheres" (checkedChange)="physics.patch({ constraints: { showSpheres: $event } })" />
+    <cv-check label="Cluster boundaries" [checked]="constraints().showSpheres" (checkedChange)="physics.patch({ constraints: { showSpheres: $event } })" />
     <label class="layer-row">
       <span>Spheres for</span>
       <select (change)="physics.patch({ constraints: { systems: $any($event.target).value } })">

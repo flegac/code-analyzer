@@ -1,6 +1,7 @@
 import { DEFAULT_MIN_SIZE } from '../cluster/cluster-bounds';
 import { type NodeLink, clusterLinks, pairKey } from '../cluster/cluster-links';
 import type { GraphNode } from '../graph/graph-node';
+import { directedKey } from './flow';
 
 /** The clusters that get spheres of their own, and how related they are. */
 export interface ClusterSystems {
@@ -9,6 +10,8 @@ export interface ClusterSystems {
   counts: Map<string | null, number>;
   /** Uses between two clusters, by `pairKey`. */
   weights: Map<string, number>;
+  /** Uses from one cluster to another, by `directedKey`. */
+  flow: Map<string, number>;
 }
 
 /** Most clusters given spheres of their own: past that the smallest ones share the middle. */
@@ -46,7 +49,12 @@ export function clusterSystems(
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   const weights = new Map<string, number>();
-  for (const pair of clusterLinks(links, clusterOf, Infinity)) weights.set(pairKey(pair.from, pair.to), pair.forward + pair.backward);
+  const flow = new Map<string, number>();
+  for (const pair of clusterLinks(links, clusterOf, Infinity)) {
+    weights.set(pairKey(pair.from, pair.to), pair.forward + pair.backward);
+    if (pair.forward > 0) flow.set(directedKey(pair.from, pair.to), pair.forward);
+    if (pair.backward > 0) flow.set(directedKey(pair.to, pair.from), pair.backward);
+  }
 
-  return { keyOf: (node) => clusterOf.get(node.id) ?? null, counts, weights };
+  return { keyOf: (node) => clusterOf.get(node.id) ?? null, counts, weights, flow };
 }

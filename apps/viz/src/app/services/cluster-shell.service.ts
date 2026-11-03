@@ -226,7 +226,8 @@ export class ClusterShellService {
       this.select(id);
       return;
     }
-    const region = this.regionOf(id);
+    // a sub-cluster is a sphere of its own, whatever it is made of
+    const region = this.physics.solarClusters().find((solar) => solar.id === id) ?? this.regionOf(id);
     if (!region) return;
     this.selected.set(null);
     this.camera.fitSphere(region.center, region.radius * FIT_PADDING);
@@ -282,7 +283,8 @@ export class ClusterShellService {
     const sub = hit ? null : this.subLabels?.nameAt(pointer, camera);
     const found = hit ? { id: hit.key, onTick: hit.onTick } : sub;
     if (!found) return false;
-    if (found.onTick) {
+    // only the clusters that are drawn as such can be ticked; a sub-cluster is brought into view
+    if (found.onTick && (this.byKey.has(found.id) || this.grouping.state().groupBy === 'hierarchy')) {
       this.toggleChecked(found.id);
       return true;
     }
@@ -371,12 +373,14 @@ export class ClusterShellService {
     const camera = this.graphs.graph.camera() as THREE.PerspectiveCamera;
     const screen = this.graphs.graph.renderer().domElement;
     const focused = this.selected() !== null || this.focus.scope().length > 0;
+    const boundaries = showClusters && this.physics.config().constraints.showSpheres;
     shells.update(this.bounds, this.colors, this.selected(), this.checked(), {
-      spheres: showClusters,
+      spheres: boundaries,
       names: showClusterNames,
       view: { camera, width: Math.max(1, screen.clientWidth), height: Math.max(1, screen.clientHeight) },
       focused,
     });
+    shells.showSubBubbles(boundaries ? this.subLabelsOf() : []);
     if (showClusterNames) this.subLabels?.update(this.subLabelsOf(), { camera, width: Math.max(1, screen.clientWidth), height: Math.max(1, screen.clientHeight), focused }, this.checked());
     else this.subLabels?.clear();
     if (showClusters && this.visual.config().links.betweenClusters) linkMeshes.update(this.linksBetweenClusters(), this.byKey, this.checked());

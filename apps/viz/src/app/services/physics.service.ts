@@ -216,7 +216,7 @@ export class PhysicsService {
         if ([...clusters.counts.keys()].filter((key) => key !== null).length >= 2) {
           keyOf = clusters.keyOf;
           counts = clusters.counts;
-          arrangement = { weights: clusters.weights };
+          arrangement = { weights: clusters.weights, flow: clusters.flow };
         } else {
           by = 'whole';
         }

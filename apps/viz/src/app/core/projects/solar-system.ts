@@ -2,6 +2,7 @@ import type { Point } from '../cluster/cluster-bounds';
 import { type NodeLink, pairKey } from '../cluster/cluster-links';
 import { idTree } from '../pipeline/detail-cut';
 import type { SphereSystem } from './sphere-systems';
+import { directedKey } from './flow';
 import { MARGIN, ownLayers } from './layers';
 import { packSpheres } from './system-pack';
 
@@ -128,9 +129,9 @@ export function solarSystem(ids: readonly string[], links: Iterable<NodeLink>, o
     for (const sub of built.subs) register(sub, built.id);
   };
   register(top, null);
-  const weights = neighbourWeights(links, clusterOf, parentOf);
+  const uses = neighbourWeights(links, clusterOf, parentOf);
 
-  size(top, options, weights, true);
+  size(top, options, uses, true);
 
   const clusters: SolarCluster[] = [];
   const systems: SphereSystem[] = [];
@@ -144,13 +145,14 @@ export function solarSystem(ids: readonly string[], links: Iterable<NodeLink>, o
  * use), or around the sub-clusters when that makes a much smaller sphere. A cluster is never much bigger than what
  * it holds, however deep the hierarchy goes.
  */
-function size(built: Built, options: SolarOptions, weights: ReadonlyMap<string, ReadonlyMap<string, number>>, outermost = false): void {
-  built.subs.forEach((sub) => size(sub, options, weights));
+function size(built: Built, options: SolarOptions, uses: Uses, outermost = false): void {
+  built.subs.forEach((sub) => size(sub, options, uses));
   // only the clusters side by side are kept in a plane: each one stays a sphere holding its sub-clusters
   const flat = outermost && options.flat;
   const margin = options.unit * MARGIN;
   const discs = built.subs.map((sub) => ({ id: sub.id, radius: sub.radius }));
-  const pull = weights.get(built.id) ?? new Map();
+  const pull = uses.pull.get(built.id) ?? new Map<string, number>();
+  const flow = uses.flow.get(built.id);
   const direct = built.direct.length;
 
   if (discs.length === 0) {
@@ -159,7 +161,7 @@ function size(built: Built, options: SolarOptions, weights: ReadonlyMap<string, 
     return;
   }
   if (direct === 0) {
-    const packed = packSpheres(discs, pull, options.gap, 0, flat);
+    const packed = packSpheres(discs, pull, options.gap, 0, flat, flow);
     built.subs.forEach((sub) => built.offsets.set(sub.id, packed.centers.get(sub.id) ?? ORIGIN));
     built.radius = packed.radius + margin;
     return;
@@ -167,8 +169,8 @@ function size(built: Built, options: SolarOptions, weights: ReadonlyMap<string, 
 
   const centre = ownLayers(direct, 0, options);
   const sun = centre[centre.length - 1] + margin;
-  const around = packSpheres(discs, pull, options.gap, sun, flat);
-  const outside = packSpheres(discs, pull, options.gap, 0, flat);
+  const around = packSpheres(discs, pull, options.gap, sun, flat, flow);
+  const outside = packSpheres(discs, pull, options.gap, 0, flat, flow);
   const outer = ownLayers(direct, outside.radius, options);
   const radiusAround = Math.max(sun, around.radius) + margin;
   const radiusOutside = outer[outer.length - 1] + margin;
@@ -189,12 +191,18 @@ function place(built: Built, parent: string | null, center: Point, depth: number
   }
 }
 
+/** How much the sub-clusters of each cluster use one another: as pairs (`pull`), and one way or the other (`flow`, by `directedKey`). */
+interface Uses {
+  pull: Map<string, Map<string, number>>;
+  flow: Map<string, Map<string, number>>;
+}
+
 /** For each cluster, how much its sub-clusters use one another: by the cluster, then the pair of sub-clusters. */
 function neighbourWeights(
   links: Iterable<NodeLink>,
   clusterOf: ReadonlyMap<string, string>,
   parentOf: ReadonlyMap<string, string | null>,
-): Map<string, Map<string, number>> {
+): Uses {
   const chain = (id: string): string[] => {
     const found: string[] = [];
     for (let current: string | null = id; current !== null && found.length < MAX_LEVELS * 2; current = parentOf.get(current) ?? null) found.unshift(current);
@@ -203,7 +211,12 @@ function neighbourWeights(
   const chains = new Map<string, string[]>();
   const chainOf = (id: string) => chains.get(id) ?? chains.set(id, chain(id)).get(id)!;
 
-  const weights = new Map<string, Map<string, number>>();
+  const pull = new Map<string, Map<string, number>>();
+  const flow = new Map<string, Map<string, number>>();
+  const add = (all: Map<string, Map<string, number>>, parent: string, key: string, weight: number) => {
+    const pairs = all.get(parent) ?? all.set(parent, new Map()).get(parent)!;
+    pairs.set(key, (pairs.get(key) ?? 0) + weight);
+  };
   for (const { source, target, weight } of links) {
     const from = clusterOf.get(source);
     const to = clusterOf.get(target);
@@ -214,9 +227,8 @@ function neighbourWeights(
     while (k < a.length && k < b.length && a[k] === b[k]) k++;
     if (k === 0 || k >= a.length || k >= b.length) continue;
     const parent = a[k - 1];
-    const pairs = weights.get(parent) ?? weights.set(parent, new Map()).get(parent)!;
-    const key = pairKey(a[k], b[k]);
-    pairs.set(key, (pairs.get(key) ?? 0) + weight);
+    add(pull, parent, pairKey(a[k], b[k]), weight);
+    add(flow, parent, directedKey(a[k], b[k]), weight);
   }
-  return weights;
+  return { pull, flow };
 }

@@ -82,7 +82,7 @@ export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placeme
   let systems: SphereSystem[] | null = null;
   let solarClusters: readonly SolarCluster[] = [];
   let counts = new Map<string | null, number>([[null, nodes.length]]);
-  let weights: ReadonlyMap<string, number> | null = null;
+  let arrangement: { weights: ReadonlyMap<string, number>; flow: ReadonlyMap<string, number> } | null = null;
 
   if (kind === 'hierarchy') {
     const solar = solarSystem(nodes.map((node) => node.id), usage, { depth, unit, gap, minSize: options.minSize, fixedLayers, flat: options.flat });
@@ -101,7 +101,7 @@ export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placeme
     if ([...clusters.counts.keys()].filter((key) => key !== null).length >= 2) {
       keyOf = clusters.keyOf;
       counts = clusters.counts;
-      weights = clusters.weights;
+      arrangement = { weights: clusters.weights, flow: clusters.flow };
       if (options.subgroupAttribute && nodes.some((node) => node.read('subgroup') !== null)) {
         const subOf = (node: GraphNode) => (node.read<string>('subgroup') ?? null);
         const nested = nestedClusters(nodes, clusters.keyOf, subOf, usage, { depth, unit, gap, minSize: options.minSize, fixedLayers, flat: options.flat });
@@ -114,7 +114,7 @@ export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placeme
     }
   }
 
-  systems ??= buildSystems(counts, { depth, unit, gap, fixedLayers, arrangement: weights ? { weights } : 'ring', flat: options.flat });
+  systems ??= buildSystems(counts, { depth, unit, gap, fixedLayers, arrangement: arrangement ?? 'ring', flat: options.flat });
   const lookup = systemLookup(systems, keyOf);
   const systemById = new Map<string, SphereSystem | undefined>(nodes.map((node) => [node.id, lookup(node)]));
   const first = systems[0];

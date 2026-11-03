@@ -132,11 +132,12 @@ const NEUTRAL = '#8a94a6';
         </section>
       }
       <section>
-        <h4>Spheres</h4>
+        <h4>Layers and boundaries</h4>
         @for (line of legend().layers; track line) {
           <div class="note">{{ line }}</div>
         }
-        <div class="note">Name of a cluster: at the centre of its sphere</div>
+        <div class="note">Bubbles: the coloured ones bound the clusters, the white ones the clusters inside them</div>
+        <div class="note">Name of a cluster: at the centre of its bubble</div>
       </section>
       </div>
     }

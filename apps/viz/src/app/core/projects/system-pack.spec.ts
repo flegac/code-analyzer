@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { layoutOnSphere } from './system-layout';
+import { alongAxis, directedKey } from './flow';
 import { packSpheres } from './system-pack';
 
 const distance = (a: { x: number; y: number; z: number }, b: typeof a) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -97,5 +98,48 @@ describe('packSpheres in a plane', () => {
 
     expect(packed.planar).toBe(true);
     for (const centre of packed.centers.values()) expect(centre.z).toBe(0);
+  });
+});
+
+describe('packSpheres with a flow', () => {
+  const chain = ['a', 'b', 'c', 'd', 'e', 'f'];
+  const list = chain.map((id) => ({ id, radius: 10 }));
+  const pull = new Map(chain.slice(1).map((id, at) => [key(chain[at], id), 1] as const));
+  const flow = new Map(chain.slice(1).map((id, at) => [directedKey(chain[at], id), 1] as const));
+  const forwards = (packed: ReturnType<typeof packSpheres>): number => {
+    let count = 0;
+    chain.slice(1).forEach((id, at) => {
+      const from = packed.centers.get(chain[at])!;
+      const to = packed.centers.get(id)!;
+      if (alongAxis(to.x - from.x, to.y - from.y) > 0) count++;
+    });
+    return count;
+  };
+
+  it('makes the uses go to the right and down', () => {
+    expect(forwards(packSpheres(list, pull, GAP, 0, true, flow))).toBe(chain.length - 1);
+  });
+
+  it('does it whichever way the uses are given', () => {
+    const reversed = new Map(chain.slice(1).map((id, at) => [directedKey(id, chain[at]), 1] as const));
+    const packed = packSpheres(list, pull, GAP, 0, true, reversed);
+    let backwards = 0;
+    chain.slice(1).forEach((id, at) => {
+      const from = packed.centers.get(id)!;
+      const to = packed.centers.get(chain[at])!;
+      if (alongAxis(to.x - from.x, to.y - from.y) > 0) backwards++;
+    });
+    expect(backwards).toBe(chain.length - 1);
+  });
+
+  it('keeps the spheres apart and costs little room', () => {
+    const plain = packSpheres(list, pull, GAP, 0, true);
+    const flowing = packSpheres(list, pull, GAP, 0, true, flow);
+    noOverlap(flowing, list);
+    expect(flowing.radius).toBeLessThan(plain.radius * 1.25);
+  });
+
+  it('is the same every time', () => {
+    expect(packSpheres(list, pull, GAP, 0, true, flow)).toEqual(packSpheres(list, pull, GAP, 0, true, flow));
   });
 });

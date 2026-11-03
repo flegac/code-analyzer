@@ -69,10 +69,10 @@ describe('buildLegend', () => {
   it('says what each sphere holds when kinds are bound to them', () => {
     const { layers } = buildLegend(input({ layerOf: { field: 1, method: 2, class: 2 } }));
 
-    expect(layers).toEqual(['Sphere 1 (inner): Field', 'Sphere 2: Class, Method']);
+    expect(layers).toEqual(['Layer 1 (inner): Field', 'Layer 2: Class, Method']);
   });
 
   it('says the inner spheres are the most used when no kind is bound', () => {
-    expect(buildLegend(input()).layers).toEqual(['Inner spheres: the most used, outer ones: the least used']);
+    expect(buildLegend(input()).layers).toEqual(['Inner layers: the most used, outer ones: the least used']);
   });
 });

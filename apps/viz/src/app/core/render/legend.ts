@@ -121,6 +121,6 @@ function layersOf({ layerOf, nodeKinds, visual }: LegendInput): string[] {
     const label = STYLE_LABELS[styleKey(kind as NodeKind, visual.types.merge)] ?? kind;
     byLayer.set(layer, new Set([...(byLayer.get(layer) ?? []), label]));
   }
-  if (byLayer.size === 0) return ['Inner spheres: the most used, outer ones: the least used'];
-  return [...byLayer].sort(([a], [b]) => a - b).map(([layer, labels]) => `Sphere ${layer}${layer === 1 ? ' (inner)' : ''}: ${[...labels].join(', ')}`);
+  if (byLayer.size === 0) return ['Inner layers: the most used, outer ones: the least used'];
+  return [...byLayer].sort(([a], [b]) => a - b).map(([layer, labels]) => `Layer ${layer}${layer === 1 ? ' (inner)' : ''}: ${[...labels].join(', ')}`);
 }

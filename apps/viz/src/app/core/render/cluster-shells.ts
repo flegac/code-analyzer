@@ -8,6 +8,9 @@ import { TIER_SHARE } from './sub-cluster-labels';
 
 const IDLE_OPACITY = 0.1;
 const SELECTED_OPACITY = 0.28;
+/** The bubbles of the sub-clusters are white and fainter, so that the colours of the clusters around them stay the only ones. */
+const SUB_COLOR = '#ffffff';
+const SUB_OPACITY = 0.07;
 /** Height of a name on the screen, as a share of the screen: it stays readable at any distance. */
 const NAME_SCREEN_SHARE = TIER_SHARE[1];
 const NAME_FONT_PX = 64;
@@ -44,6 +47,7 @@ export class ClusterShells {
 
   private readonly geometry = new THREE.SphereGeometry(1, 32, 16);
   private readonly meshes = new Map<string, THREE.Mesh>();
+  private readonly subMeshes = new Map<string, THREE.Mesh>();
   private readonly names = new Map<string, THREE.Sprite>();
   private readonly raycaster = new THREE.Raycaster();
 
@@ -89,6 +93,29 @@ export class ClusterShells {
       }
     }
     if (!mode.focused) this.keepApart(placed, mode.view);
+  }
+
+  /** The faint white bubbles around the clusters inside the clusters; none removes them. */
+  showSubBubbles(subs: readonly { id: string; center: { x: number; y: number; z: number }; radius: number }[]): void {
+    const alive = new Set(subs.map((sub) => sub.id));
+    for (const [id, mesh] of this.subMeshes) {
+      if (alive.has(id)) continue;
+      this.group.remove(mesh);
+      (mesh.material as THREE.Material).dispose();
+      this.subMeshes.delete(id);
+    }
+    for (const sub of subs) {
+      let mesh = this.subMeshes.get(sub.id);
+      if (!mesh) {
+        const material = new THREE.MeshBasicMaterial({ color: SUB_COLOR, transparent: true, opacity: SUB_OPACITY, depthWrite: false, side: THREE.DoubleSide });
+        mesh = new THREE.Mesh(this.geometry, material);
+        mesh.renderOrder = -1;
+        this.subMeshes.set(sub.id, mesh);
+        this.group.add(mesh);
+      }
+      mesh.position.set(sub.center.x, sub.center.y, sub.center.z);
+      mesh.scale.setScalar(sub.radius);
+    }
   }
 
   /**
@@ -157,6 +184,7 @@ export class ClusterShells {
 
   clear(): void {
     this.update([], new Map(), null, new Set(), { spheres: false, names: false, view: { camera: new THREE.PerspectiveCamera(), width: 1, height: 1 } });
+    this.showSubBubbles([]);
   }
 
   dispose(): void {

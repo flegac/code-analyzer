@@ -33,7 +33,11 @@ export const HELP = {
     'The most nodes drawn at once. Beyond it the folders, files and classes that hold the detail stay closed, so a big project stays readable and fast. 0 removes the limit.',
   ),
   flatClusters: topic('Clusters in a plane', 'Lays the clusters out on one plane (2D) instead of all around in 3D. Their insides stay in 3D.'),
-  spheres: topic('Show the spheres', 'The translucent spheres around the clusters and their layers. Without them only the nodes and the names remain.'),
+  boundaries: topic(
+    'Cluster boundaries',
+    'The translucent bubbles that bound the clusters: coloured for the main clusters, white for the clusters inside them. Without them only the nodes and the names remain.',
+    'Click a coloured bubble to follow its cluster. The layers a cluster is made of (data inside, operations around it) are no longer drawn: the legend tells which kinds sit on which layer.',
+  ),
   particles: topic('Particles', 'Moving dots along the links. A link goes from the code that uses to what it uses: a call from caller to callee, a read or a write from the operation to the data.'),
   betweenClusters: topic(
     'Arrows between clusters',

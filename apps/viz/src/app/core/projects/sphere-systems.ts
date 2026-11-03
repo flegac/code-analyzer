@@ -34,7 +34,7 @@ export interface SystemOptions {
   /** Every system gets `depth` spheres, whatever its size. */
   fixedLayers?: boolean;
   /** `ring`: side by side on a ring; `sphere`: on a global sphere, related ones close (with the weight of each pair). */
-  arrangement?: 'ring' | { weights: ReadonlyMap<string, number> };
+  arrangement?: 'ring' | { weights: ReadonlyMap<string, number>; flow?: ReadonlyMap<string, number> };
   /** The centres of the systems are kept in one plane. */
   flat?: boolean;
 }
@@ -67,6 +67,7 @@ export function buildSystems(counts: ReadonlyMap<string | null, number>, { depth
       gap,
       centre ? reach(centre) : 0,
       flat,
+      arrangement.flow,
     );
     const placed = named.map(([id, count]) => make(id, count, packed.centers.get(id) ?? origin));
     return centre ? [centre, ...placed] : placed;
