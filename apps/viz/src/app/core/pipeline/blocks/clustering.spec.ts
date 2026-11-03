@@ -40,3 +40,29 @@ describe('communities', () => {
     expect(clusterOf(result, 'alone')).toBe('isolated');
   });
 });
+
+describe('communities inside communities', () => {
+  const chain = (prefix: string, count: number): CodeNode[] => Array.from({ length: count }, (_, index) => node(`${prefix}${index}`));
+  const nodes = [...chain('p', 12), ...chain('q', 12), ...chain('r', 12)];
+  const ring = (ids: CodeNode[]): CodeEdge[] => ids.flatMap((from, index) => ids.slice(index + 1).map((to) => edge(from.id, to.id)));
+  const graph: CodeGraph = {
+    schema: SCHEMA,
+    meta: { name: 't' },
+    nodes,
+    // three tight groups, the first two joined by a few links into one community
+    edges: [...ring(nodes.slice(0, 12)), ...ring(nodes.slice(12, 24)), ...ring(nodes.slice(24)), edge('p0', 'q0'), edge('p1', 'q1'), edge('p2', 'q2'), edge('p3', 'q3'), edge('p4', 'q4'), edge('p5', 'q5')],
+  };
+  const output = definitionOf('communities')!.apply(graph, { resolution: 0.05, subResolution: 1 });
+  const result = 'graph' in output ? output.graph : output;
+  const sub = (id: string) => result.nodes.find((candidate) => candidate.id === id)?.attrs?.['subcluster'];
+
+  it('names the sub-clusters after their cluster', () => {
+    const cluster = result.nodes.find((candidate) => candidate.id === 'p0')?.attrs?.['cluster'];
+    expect(String(sub('p0'))).toMatch(new RegExp(`^${cluster}\\.s\\d+$`));
+  });
+
+  it('gives the nodes of one tight group the same sub-cluster', () => {
+    expect(sub('p0')).toBe(sub('p5'));
+  });
+});
+

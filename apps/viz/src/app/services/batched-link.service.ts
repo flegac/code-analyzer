@@ -38,7 +38,7 @@ export class BatchedLinkService {
   }
 
   /** Draws `shown`, each in the colour `colorOf` gives it. */
-  show(shown: readonly GraphLink[], colorOf: (link: GraphLink) => string, opacity: number, flow: { perLink: number; size: number }): void {
+  show(shown: readonly GraphLink[], colorOf: (link: GraphLink) => string, opacity: number, perLink: number): void {
     const ends: LinkEnds[] = [];
     const directed: LinkEnds[] = [];
     for (const link of shown) {
@@ -56,11 +56,11 @@ export class BatchedLinkService {
       if (link.label === 'relation') directed.push(end);
     }
     this.links?.set(ends, opacity);
-    this.particles?.set(directed, flow.perLink, flow.size);
+    this.particles?.set(directed, perLink);
   }
 
   clear(): void {
     this.links?.set([], 1);
-    this.particles?.set([], 0, 1);
+    this.particles?.set([], 0);
   }
 }

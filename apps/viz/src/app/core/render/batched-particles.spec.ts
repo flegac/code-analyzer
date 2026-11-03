@@ -7,7 +7,7 @@ const node = (x: number) => ({ x, y: 0, z: 0 });
 describe('BatchedParticles', () => {
   it('keeps every dot between the surfaces of the two ends, moving towards the target', () => {
     const particles = new BatchedParticles();
-    particles.set([{ source: node(0), target: node(100), color: '#ffffff', sourceRadius: 10, targetRadius: 10 }], 2, 1);
+    particles.set([{ source: node(0), target: node(100), color: '#ffffff', sourceRadius: 10, targetRadius: 10 }], 2);
 
     particles.update(0);
     const first = [...particles.object.geometry.getAttribute('position').array];
@@ -23,7 +23,7 @@ describe('BatchedParticles', () => {
 
   it('draws nothing without links', () => {
     const particles = new BatchedParticles();
-    particles.set([], 2, 1);
+    particles.set([], 2);
     expect(particles.object.visible).toBe(false);
   });
 });

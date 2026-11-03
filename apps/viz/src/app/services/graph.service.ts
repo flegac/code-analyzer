@@ -1,3 +1,4 @@
+import { keepTooltipInside } from '../core/render/tooltip-fit';
 import { Injectable, computed, signal } from '@angular/core';
 import ForceGraph3D, { type ForceGraph3DInstance } from '3d-force-graph';
 
@@ -51,6 +52,7 @@ export class GraphService {
       }
     });
 
+    const stopTooltipFit = keepTooltipInside(container);
     const resizeObserver = new ResizeObserver(() => {
       graph.width(container.clientWidth).height(container.clientHeight);
     });
@@ -60,6 +62,7 @@ export class GraphService {
     return () => {
       this.cancelReveal();
       resizeObserver.disconnect();
+      stopTooltipFit();
       graph._destructor();
       this.instance.set(null);
     };

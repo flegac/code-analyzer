@@ -2,12 +2,12 @@ name: Data oriented
 description: >-
   Data (fields, variables, constants) and operations (functions, methods) kept apart, the strongly coupled ones
   gathered in clusters named after what they hold. Each cluster is a sphere with data on the inner layer and
-  operations on the outer one.
+  operations on the outer one, and holds spheres of its own for the groups inside it.
 blocks:
   - type: usage-metrics
     params: { hubFanIn: 8, godMembers: 25, unused: true }
   - type: communities
-    params: { resolution: 1 }
+    params: { resolution: 1, subResolution: 1 }
 cluster:
   groupBy: attribute
   attribute: cluster
@@ -18,5 +18,6 @@ physics:
     spherical: true
     sphericalDepth: 2
     systems: cluster
+    subAttribute: subcluster
     showSpheres: true
     layerOf: { field: 1, variable: 1, constant: 1, function: 2, method: 2 }

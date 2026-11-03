@@ -121,6 +121,8 @@ export interface PhysicsConfig {
     clusterSpacing: number;
     /** The centres of the clusters are kept in one plane (the clusters stay 3D spheres). */
     flatClusters: boolean;
+    /** The attribute naming the sub-cluster of a node: the clusters then hold spheres of their own (none: no sub-clusters). */
+    subAttribute: string | null;
     /** Concentric sphere (1 = innermost) each kind of node is kept on; 0 shares the kind among all the spheres. */
     layerOf: Record<string, number>;
   };
@@ -144,7 +146,7 @@ export const DEFAULT_PHYSICS_CONFIG: PhysicsConfig = {
   layout: 'force',
   levelDistance: 120,
   friction: 0.25,
-  constraints: { planar: false, spherical: true, sphericalDepth: 1, systems: 'auto', showSpheres: true, clusterSpacing: 3, flatClusters: true, layerOf: freeLayers() },
+  constraints: { planar: false, spherical: true, sphericalDepth: 1, systems: 'auto', showSpheres: true, clusterSpacing: 3, flatClusters: true, subAttribute: null, layerOf: freeLayers() },
   repulsionFactor: 0.5,
   attractionFactor: 0.5,
   link: { relationStrengthFactor: 0.1 },

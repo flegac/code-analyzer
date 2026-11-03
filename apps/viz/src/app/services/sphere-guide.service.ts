@@ -49,7 +49,7 @@ export class SphereGuideService {
     // the clusters carry their own names when they are written over them
     const kind = this.physics.systemsKind();
     const named = systems.length > 1 && kind !== 'hierarchy' && !(kind === 'cluster' && this.physics.config().showClusterNames);
-    const shells = visible ? this.physics.solarClusters().map((cluster) => ({ center: cluster.center, radius: cluster.radius, depth: cluster.depth })) : [];
+    const shells = visible ? this.physics.solarClusters().filter((cluster) => !cluster.id.startsWith('\u0000')).map((cluster) => ({ center: cluster.center, radius: cluster.radius, depth: cluster.depth })) : [];
     this.guides?.show(visible ? systems.map((system) => ({ center: system.center, radii: system.radii, name: named ? (names.get(system.id ?? '') ?? systemLabel(system.id)) : undefined })) : [], shells);
   }
 }

@@ -5,6 +5,7 @@ import { GraphNode } from '../graph/graph-node';
 import type { CodeGraph } from '../graph/code-graph';
 import { idTree } from '../pipeline/detail-cut';
 import { clusterSystems } from '../projects/cluster-systems';
+import { nestedClusters } from '../projects/nested-clusters';
 import { type SolarCluster, solarSystem } from '../projects/solar-system';
 import { type SphereSystem, type SystemsBy, type SystemsKind, buildSystems, countSystems, projectOf, systemLookup } from '../projects/sphere-systems';
 
@@ -24,6 +25,8 @@ export interface PlacementOptions {
   layerOf: Readonly<Record<string, number>>;
   /** The attribute naming the cluster of a node when the clusters are the communities of the relations. */
   groupAttribute: string | null;
+  /** The attribute naming the sub-cluster of a node, when the clusters hold sub-clusters. */
+  subgroupAttribute?: string | null;
 }
 
 /** Where every node of a graph stands, worked out from the graph alone: the same graph always gets the same places. */
@@ -56,6 +59,7 @@ export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placeme
     node.write('kind', source.kind);
     const attrs = source.attrs ?? {};
     if (options.groupAttribute !== null && attrs[options.groupAttribute] !== undefined) node.write('group', attrs[options.groupAttribute]);
+    if (options.subgroupAttribute && attrs[options.subgroupAttribute] !== undefined) node.write('subgroup', attrs[options.subgroupAttribute]);
     if (attrs['project'] !== undefined) node.write('project', attrs['project']);
     return node;
   });
@@ -98,6 +102,13 @@ export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placeme
       keyOf = clusters.keyOf;
       counts = clusters.counts;
       weights = clusters.weights;
+      if (options.subgroupAttribute && nodes.some((node) => node.read('subgroup') !== null)) {
+        const subOf = (node: GraphNode) => (node.read<string>('subgroup') ?? null);
+        const nested = nestedClusters(nodes, clusters.keyOf, subOf, usage, { depth, unit, gap, minSize: options.minSize, fixedLayers, flat: options.flat });
+        systems = nested.systems;
+        keyOf = nested.keyOf;
+        solarClusters = nested.clusters;
+      }
     } else {
       kind = 'whole';
     }

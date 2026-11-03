@@ -4,6 +4,8 @@ import type { LinkEnds } from './batched-links';
 
 const MAX_POINTS = 8000;
 const FULL_TURN_MS = 3000;
+/** Size of a dot on the screen, whatever the distance: they stay visible when zoomed out. */
+const PARTICLE_PX = 4;
 
 const finite = (value: number): number => (Number.isFinite(value) ? value : 0);
 
@@ -16,14 +18,14 @@ export class BatchedParticles {
   private positions = new Float32Array(0);
 
   constructor() {
-    this.material = new THREE.PointsMaterial({ vertexColors: true, size: 1, sizeAttenuation: true, transparent: true, depthWrite: false });
+    this.material = new THREE.PointsMaterial({ vertexColors: true, size: PARTICLE_PX, sizeAttenuation: false, transparent: true, depthWrite: false });
     this.object = new THREE.Points(new THREE.BufferGeometry(), this.material);
     this.object.frustumCulled = false;
     this.object.renderOrder = -1;
   }
 
-  /** Replaces the links followed: `perLink` dots on each (fewer when they would be too many), of `size` world units. */
-  set(links: readonly LinkEnds[], perLink: number, size: number): void {
+  /** Replaces the links followed: `perLink` dots on each (fewer when they would be too many). */
+  set(links: readonly LinkEnds[], perLink: number): void {
     this.ends = links;
     this.perLink = links.length === 0 ? 0 : Math.min(Math.floor(perLink), Math.floor(MAX_POINTS / links.length));
     const count = links.length * this.perLink;
@@ -39,7 +41,6 @@ export class BatchedParticles {
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     this.object.geometry.dispose();
     this.object.geometry = geometry;
-    this.material.size = size;
     this.object.visible = count > 0;
   }
 

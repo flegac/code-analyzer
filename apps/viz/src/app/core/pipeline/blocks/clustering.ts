@@ -30,7 +30,7 @@ function inheritFromContents(graph: CodeGraph, own: ReadonlyMap<string, string>)
 }
 
 /** Names `c1`, `c2`... by decreasing size, written to the `cluster` attribute of every node. */
-function communities(graph: CodeGraph, resolution: number): BlockOutput {
+function communities(graph: CodeGraph, resolution: number, subResolution: number): BlockOutput {
   const index = new Map<string, number>();
   const linked = new Set<string>();
   for (const edge of graph.edges) {
@@ -57,10 +57,60 @@ function communities(graph: CodeGraph, resolution: number): BlockOutput {
 
   const own = new Map<string, string>();
   for (const [id, position] of index) own.set(id, names.get(partition[position]) ?? ISOLATED);
+  const subOf = subCommunities(graph, index, partition, names, subResolution);
   const inherited = inheritFromContents(graph, own);
-  const nodes = graph.nodes.map((node): CodeNode => ({ ...node, attrs: { ...node.attrs, cluster: own.get(node.id) ?? inherited(node.id) } }));
+  const nodes = graph.nodes.map((node): CodeNode => {
+    const sub = subOf.get(node.id);
+    return { ...node, attrs: { ...node.attrs, cluster: own.get(node.id) ?? inherited(node.id), ...(sub === undefined ? {} : { subcluster: sub }) } };
+  });
   const quality = links.modularity(partition, resolution);
   return { graph: { ...graph, nodes }, info: `${sizes.length} clusters, modularity ${quality.toFixed(2)}` };
+}
+
+/** Communities below this many nodes are not cut into sub-communities. */
+const MIN_TO_SPLIT = 12;
+
+/**
+ * The communities inside each community: the nodes that use one another most within it, named `c3.s1`, `c3.s2`... by
+ * decreasing size. A community that stays whole has none.
+ */
+function subCommunities(graph: CodeGraph, index: ReadonlyMap<string, number>, partition: readonly number[], names: ReadonlyMap<number, string>, resolution: number): Map<string, string> {
+  const members = new Map<number, string[]>();
+  for (const [id, position] of index) {
+    const list = members.get(partition[position]);
+    if (list) list.push(id);
+    else members.set(partition[position], [id]);
+  }
+  const edgesOf = new Map<string, [string, number][]>();
+  for (const edge of graph.edges) {
+    if (edge.kind === 'contains') continue;
+    for (const [from, to] of [[edge.source, edge.target], [edge.target, edge.source]] as const) {
+      const list = edgesOf.get(from);
+      if (list) list.push([to, edge.count ?? 1]);
+      else edgesOf.set(from, [[to, edge.count ?? 1]]);
+    }
+  }
+
+  const result = new Map<string, string>();
+  for (const [community, ids] of members) {
+    if (ids.length < MIN_TO_SPLIT) continue;
+    const local = new Map(ids.map((id, position) => [id, position] as const));
+    const links = new WeightedGraph(ids.length);
+    for (const id of ids) {
+      for (const [other, weight] of edgesOf.get(id) ?? []) {
+        const to = local.get(other);
+        if (to !== undefined && local.get(id)! < to) links.addEdge(local.get(id)!, to, weight);
+      }
+    }
+    const parts = links.communities(resolution);
+    const sizes = new Array<number>(communityCount(parts)).fill(0);
+    for (const part of parts) sizes[part]++;
+    if (sizes.length < 2) continue;
+    const rank = sizes.map((size, part) => [part, size] as const).sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+    const label = new Map(rank.map(([part], position) => [part, `${names.get(community) ?? ISOLATED}.s${position + 1}`] as const));
+    ids.forEach((id, position) => result.set(id, label.get(parts[position])!));
+  }
+  return result;
 }
 
 const communitiesBlock: BlockDefinition = {
@@ -70,9 +120,12 @@ const communitiesBlock: BlockDefinition = {
   description:
     'Finds densely linked groups of nodes (Louvain) and stores them in the `cluster` attribute: ' +
     'colour or collapse by it afterwards.',
-  defaults: { resolution: 1 },
-  fields: [{ key: 'resolution', label: 'Resolution (higher: more, smaller groups)', kind: 'number', min: 0.1, max: 5, step: 0.1 }],
-  apply: (graph, params) => communities(graph, numberParam(params, 'resolution', 1)),
+  defaults: { resolution: 1, subResolution: 1 },
+  fields: [
+    { key: 'resolution', label: 'Resolution (higher: more, smaller groups)', kind: 'number', min: 0.1, max: 5, step: 0.1 },
+    { key: 'subResolution', label: 'Resolution inside a group (sub-clusters)', kind: 'number', min: 0.1, max: 5, step: 0.1 },
+  ],
+  apply: (graph, params) => communities(graph, numberParam(params, 'resolution', 1), numberParam(params, 'subResolution', 1)),
 };
 
 const GROUPING = [

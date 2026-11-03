@@ -14,6 +14,8 @@ export interface SolarCluster {
   center: Point;
   /** Radius of the sphere holding everything in it. */
   radius: number;
+  /** What to call it when its id is not a name (the sub-clusters of a community). */
+  name?: string;
 }
 
 export interface SolarSystem {
@@ -128,7 +130,7 @@ export function solarSystem(ids: readonly string[], links: Iterable<NodeLink>, o
   register(top, null);
   const weights = neighbourWeights(links, clusterOf, parentOf);
 
-  size(top, options, weights);
+  size(top, options, weights, true);
 
   const clusters: SolarCluster[] = [];
   const systems: SphereSystem[] = [];
@@ -142,8 +144,10 @@ export function solarSystem(ids: readonly string[], links: Iterable<NodeLink>, o
  * use), or around the sub-clusters when that makes a much smaller sphere. A cluster is never much bigger than what
  * it holds, however deep the hierarchy goes.
  */
-function size(built: Built, options: SolarOptions, weights: ReadonlyMap<string, ReadonlyMap<string, number>>): void {
+function size(built: Built, options: SolarOptions, weights: ReadonlyMap<string, ReadonlyMap<string, number>>, outermost = false): void {
   built.subs.forEach((sub) => size(sub, options, weights));
+  // only the clusters side by side are kept in a plane: each one stays a sphere holding its sub-clusters
+  const flat = outermost && options.flat;
   const margin = options.unit * MARGIN;
   const discs = built.subs.map((sub) => ({ id: sub.id, radius: sub.radius }));
   const pull = weights.get(built.id) ?? new Map();
@@ -155,7 +159,7 @@ function size(built: Built, options: SolarOptions, weights: ReadonlyMap<string, 
     return;
   }
   if (direct === 0) {
-    const packed = packSpheres(discs, pull, options.gap, 0, options.flat);
+    const packed = packSpheres(discs, pull, options.gap, 0, flat);
     built.subs.forEach((sub) => built.offsets.set(sub.id, packed.centers.get(sub.id) ?? ORIGIN));
     built.radius = packed.radius + margin;
     return;
@@ -163,8 +167,8 @@ function size(built: Built, options: SolarOptions, weights: ReadonlyMap<string, 
 
   const centre = ownLayers(direct, 0, options);
   const sun = centre[centre.length - 1] + margin;
-  const around = packSpheres(discs, pull, options.gap, sun, options.flat);
-  const outside = packSpheres(discs, pull, options.gap, 0, options.flat);
+  const around = packSpheres(discs, pull, options.gap, sun, flat);
+  const outside = packSpheres(discs, pull, options.gap, 0, flat);
   const outer = ownLayers(direct, outside.radius, options);
   const radiusAround = Math.max(sun, around.radius) + margin;
   const radiusOutside = outer[outer.length - 1] + margin;

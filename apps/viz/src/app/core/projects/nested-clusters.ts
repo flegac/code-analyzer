@@ -1,0 +1,70 @@
+import { nameClusters } from '../cluster/cluster-names';
+import type { NodeLink } from '../cluster/cluster-links';
+import type { GraphNode } from '../graph/graph-node';
+import { type SolarCluster, type SolarOptions, solarSystem } from './solar-system';
+import type { SphereSystem } from './sphere-systems';
+
+export interface NestedClusters {
+  systems: SphereSystem[];
+  /** The clusters and the sub-clusters inside them, outermost first. */
+  clusters: SolarCluster[];
+  /** The id of the system a node lives in. */
+  keyOf: (node: GraphNode) => string | null;
+}
+
+/** Ids are cut at dots, colons and slashes to find the nesting: a name must not hold any. */
+const tokenOf = (name: string): string => name.replace(/[.:/\s]+/g, '_');
+
+/**
+ * Clusters that hold sub-clusters, laid out like the folders of the hierarchy: each cluster is a sphere, its
+ * sub-clusters are spheres inside it, and its own nodes sit on layers around them. `clusterOf` says the cluster of a
+ * node (null for none), `subOf` its sub-cluster.
+ */
+export function nestedClusters(
+  nodes: readonly GraphNode[],
+  clusterOf: (node: GraphNode) => string | null,
+  subOf: (node: GraphNode) => string | null,
+  usage: readonly NodeLink[],
+  options: SolarOptions,
+): NestedClusters {
+  const stand = new Map<string, string>();
+  const real = new Map<string, string>();
+  const subMembers = new Map<string, Map<string, string[]>>();
+  nodes.forEach((node, index) => {
+    const cluster = clusterOf(node);
+    const sub = cluster === null ? null : subOf(node);
+    const id =
+      cluster === null
+        ? `~${index}`
+        : sub === null
+          ? `${tokenOf(cluster)}::${index}`
+          : `${tokenOf(cluster)}.${tokenOf(sub)}::${index}`;
+    stand.set(node.id, id);
+    real.set(id, node.id);
+    if (cluster !== null && sub !== null) {
+      const subs = subMembers.get(tokenOf(cluster)) ?? new Map<string, string[]>();
+      subs.set(tokenOf(sub), [...(subs.get(tokenOf(sub)) ?? []), node.id]);
+      subMembers.set(tokenOf(cluster), subs);
+    }
+  });
+
+  const links = usage.flatMap(({ source, target, weight }) => {
+    const from = stand.get(source);
+    const to = stand.get(target);
+    return from !== undefined && to !== undefined ? [{ source: from, target: to, weight }] : [];
+  });
+  const solar = solarSystem([...stand.values()], links, options);
+
+  // the sub-clusters are named after what they hold, apart from the words their cluster is made of
+  const names = new Map<string, string>();
+  for (const [cluster, subs] of subMembers) {
+    for (const [sub, name] of nameClusters(subs)) names.set(`${cluster}.${sub}`, name);
+  }
+  const clusters = solar.clusters.map((cluster) => (names.has(cluster.id) ? { ...cluster, name: names.get(cluster.id) } : cluster));
+
+  return {
+    systems: solar.systems,
+    clusters,
+    keyOf: (node) => solar.clusterOf.get(stand.get(node.id) ?? '') ?? null,
+  };
+}

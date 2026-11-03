@@ -37,6 +37,7 @@ export class PlacementService {
       minSize: config.clusterMinSize,
       layerOf: config.constraints.layerOf,
       groupAttribute: groupBy === 'attribute' ? attribute : null,
+      subgroupAttribute: groupBy === 'attribute' ? config.constraints.subAttribute : null,
     };
     const signature = JSON.stringify(options);
     if (this.memo?.graph === graph && this.memo.signature === signature) return this.memo.placement;

@@ -1,3 +1,4 @@
+import type { SolarCluster } from '../core/projects/solar-system';
 import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 import * as THREE from 'three';
 
@@ -394,6 +395,7 @@ export class ClusterShellService {
     const solar = this.physics.solarClusters();
     const frontier = this.focus.frontier();
     if (this.subs.solar === solar && this.subs.frontier === frontier) return this.subs.list;
+    if (this.physics.systemsKind() === 'cluster') return this.communityLabels(solar, frontier);
 
     const byId = new Map(solar.map((cluster) => [cluster.id, cluster]));
     const list: SubLabel[] = [];
@@ -408,6 +410,23 @@ export class ClusterShellService {
       if (above === null) continue;
       list.push({ id: cluster.id, text: shortName(cluster.id), center: cluster.center, radius: cluster.radius, tier: hops === 1 ? 2 : 3, color: this.colors.get(above) ?? '#6b7a99' });
     }
+    this.subs = { solar, frontier, list };
+    return list;
+  }
+
+  /** The sub-clusters of the communities are named once they are big enough on the screen, in the colour of the cluster around them. */
+  private communityLabels(solar: readonly SolarCluster[], frontier: unknown): readonly SubLabel[] {
+    const byId = new Map(solar.map((cluster) => [cluster.id, cluster]));
+    const list = solar
+      .filter((cluster) => cluster.depth >= 2 && cluster.parent !== null && cluster.name !== undefined)
+      .map((cluster): SubLabel => ({
+        id: cluster.id,
+        text: cluster.name ?? '',
+        center: cluster.center,
+        radius: cluster.radius,
+        tier: 3,
+        color: this.colors.get(byId.get(cluster.parent ?? '')?.id ?? '') ?? '#6b7a99',
+      }));
     this.subs = { solar, frontier, list };
     return list;
   }

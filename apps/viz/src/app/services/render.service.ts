@@ -189,10 +189,7 @@ export class RenderService {
       .linkColor((link) => this.visual.linkColor(asLink(link)))
       .linkVisibility((link) => !batched && isShown(asLink(link)))
       .linkOpacity(links.opacity);
-    if (batched) this.batchedLinks.show(this.graphs.links().filter(isShown), (link) => this.visual.linkColor(link), links.opacity, {
-        perLink: links.particles,
-        size: this.visual.expectedRadius() * PARTICLE_SIZE * 2,
-      });
+    if (batched) this.batchedLinks.show(this.graphs.links().filter(isShown), (link) => this.visual.linkColor(link), links.opacity, links.particles);
     else this.batchedLinks.clear();
   }
 }
