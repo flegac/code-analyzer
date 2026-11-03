@@ -30,8 +30,8 @@ export const HELP = {
   ),
   bundling: topic(
     'Link curves',
-    'The links between nodes are drawn as curves pulled towards the middle of the clusters they go through: from the cluster of the user, up to the cluster both share, and down to the used one. Links that go through the same clusters run side by side, so a crowd of links reads as a few bundles.',
-    'At 0 the links are straight; at 1 they go through the middle of the clusters. A link inside one cluster is pulled less.',
+    'Each link between nodes is one smooth curve, bowed towards a point: the middle of the cluster when both ends are in it, the middle of the smallest cluster that holds both ends, or the middle of the whole drawing for links between far clusters. Links bowed towards the same point and going the same way run side by side, so a crowd of links reads as a few bundles.',
+    'The longer a link is compared with what holds it, the harder it is bowed: close neighbours stay nearly straight. At 0 all the links are straight; the slider sets how far they bow.',
   ),
   spacing: topic('Spacing', 'The room kept between clusters. More space reads better but spreads the graph wider.'),
   maxNodes: topic(

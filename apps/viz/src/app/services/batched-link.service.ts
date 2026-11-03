@@ -8,17 +8,10 @@ import type { Vec } from '../core/render/link-curve';
 import { BatchedParticles } from '../core/render/batched-particles';
 import { GraphService } from './graph.service';
 
-/** Where the curved links are pulled to: the middle of the clusters they go through. */
+/** Where the curved links are pulled to, and how hard. */
 export interface Bundling {
-  /** From 0 (straight) to 1 (through the middle of the clusters). */
-  tension: number;
-  bendsOf(source: GraphNode, target: GraphNode): readonly Vec[];
-  /** Both ends are in the same cluster. */
-  isOwn(source: GraphNode, target: GraphNode): boolean;
+  pullOf(source: GraphNode, target: GraphNode): { point: Vec; strength: number } | null;
 }
-
-/** A link inside one cluster is pulled less than one between clusters. */
-const INSIDE_SHARE = 0.5;
 
 /** Draws the links of a big graph as thin lines, and the dots running along them, each in one call. */
 @Injectable({ providedIn: 'root' })
@@ -59,14 +52,14 @@ export class BatchedLinkService {
       const source = this.graphs.findNode(endpointId(link.source));
       const target = this.graphs.findNode(endpointId(link.target));
       if (!source || !target) continue;
-      const bends = bundling && link.label === 'relation' ? bundling.bendsOf(source, target) : undefined;
+      const pull = bundling && link.label === 'relation' ? bundling.pullOf(source, target) : null;
       const end: LinkEnds = {
         source,
         target,
         color: colorOf(link),
         sourceRadius: source.read<number>('radius') ?? 0,
         targetRadius: target.read<number>('radius') ?? 0,
-        ...(bends && bends.length > 0 ? { bends, tension: bundling!.tension * (bends.length === 1 && bundling!.isOwn(source, target) ? INSIDE_SHARE : 1) } : {}),
+        ...(pull ? { pull: pull.point, strength: pull.strength } : {}),
       };
       ends.push(end);
       if (link.label === 'relation') directed.push(end);

@@ -10,6 +10,7 @@ import { endpointId, type GraphLink } from '../core/graph/graph.model';
 import { ClusterLinkMeshes } from '../core/render/cluster-link-meshes';
 import type { SolarCluster } from '../core/projects/solar-system';
 import type { Bundling } from './batched-link.service';
+import { type Vec, pullStrength } from '../core/render/link-curve';
 import { ClusterShells } from '../core/render/cluster-shells';
 import { SubClusterLabels, type SubLabel } from '../core/render/sub-cluster-labels';
 import { shortName } from '../core/cluster/cluster-bounds';
@@ -222,39 +223,32 @@ export class ClusterShellService {
     return { center, radius: Math.max(radius, 1) };
   }
 
-  private hubs: { solar: readonly SolarCluster[]; byId: ReadonlyMap<string, SolarCluster> } | null = null;
+  private hubs: { solar: readonly SolarCluster[]; byId: ReadonlyMap<string, SolarCluster>; drawing: { centre: Vec; reach: number } } | null = null;
 
   /**
-   * Where the links are pulled to: from a node, up through the clusters that hold it to the one both ends share, and down
-   * to the other. The middle of those clusters are the bends. None when the clusters are not nested spheres.
+   * Where the links are pulled to: a link inside a cluster towards the middle of that cluster, a link between two clusters
+   * towards the middle of the smallest cluster that holds both, and towards the middle of the whole drawing when there is
+   * none. The longer the link compared with what holds it, the harder it is pulled. None when the clusters are not nested spheres.
    */
   bundling(tension: number): Bundling | null {
     const solar = this.physics.solarClusters();
     if (tension <= 0 || solar.length === 0) return null;
-    if (this.hubs?.solar !== solar) this.hubs = { solar, byId: new Map(solar.map((cluster) => [cluster.id, cluster])) };
-    const { byId } = this.hubs;
+    if (this.hubs?.solar !== solar) this.hubs = { solar, byId: new Map(solar.map((cluster) => [cluster.id, cluster])), drawing: drawingOf(solar) };
+    const { byId, drawing } = this.hubs;
     const real = (id: string | null | undefined): id is string => id !== null && id !== undefined && !id.startsWith('\u0000') && byId.has(id);
     const chainOf = (node: GraphNode): string[] => {
       const chain: string[] = [];
       for (let id = this.physics.systemOf(node)?.id ?? null; real(id); id = byId.get(id)?.parent ?? null) chain.push(id);
       return chain;
     };
-    const middle = (id: string) => byId.get(id)!.center;
     return {
-      tension,
-      isOwn: (source, target) => {
-        const a = this.physics.systemOf(source)?.id;
-        return a !== undefined && a === this.physics.systemOf(target)?.id;
-      },
-      bendsOf: (source, target) => {
-        const up = chainOf(source);
+      pullOf: (source, target) => {
         const down = chainOf(target);
-        if (up.length === 0 || down.length === 0) return [];
-        if (up[0] === down[0]) return [middle(up[0])];
-        const shared = up.find((id) => down.includes(id));
-        const climb = shared === undefined ? up : up.slice(0, up.indexOf(shared) + 1);
-        const descend = shared === undefined ? down : down.slice(0, down.indexOf(shared));
-        return [...climb, ...descend.reverse()].map(middle);
+        const shared = chainOf(source).find((id) => down.includes(id));
+        const holder = shared === undefined ? null : byId.get(shared)!;
+        const point = holder ? holder.center : drawing.centre;
+        const chord = Math.hypot(source.x - target.x, source.y - target.y, source.z - target.z);
+        return { point, strength: pullStrength(chord, holder ? holder.radius : drawing.reach, tension) };
       },
     };
   }
@@ -517,4 +511,21 @@ export class ClusterShellService {
     this.listSignature = signature;
     this.clusters.set(entries);
   }
+}
+
+/** The middle of everything drawn, and how far it reaches from there: where the links between far clusters are pulled to. */
+function drawingOf(solar: readonly SolarCluster[]): { centre: Vec; reach: number } {
+  const spheres = solar.filter((cluster) => !cluster.id.startsWith('\u0000'));
+  const [first] = spheres;
+  if (!first) return { centre: { x: 0, y: 0, z: 0 }, reach: 1 };
+  const low = { x: Infinity, y: Infinity, z: Infinity };
+  const high = { x: -Infinity, y: -Infinity, z: -Infinity };
+  for (const { center, radius } of spheres) {
+    for (const axis of ['x', 'y', 'z'] as const) {
+      low[axis] = Math.min(low[axis], center[axis] - radius);
+      high[axis] = Math.max(high[axis], center[axis] + radius);
+    }
+  }
+  const centre = { x: (low.x + high.x) / 2, y: (low.y + high.y) / 2, z: (low.z + high.z) / 2 };
+  return { centre, reach: Math.max(high.x - low.x, high.y - low.y, high.z - low.z) / 2 };
 }

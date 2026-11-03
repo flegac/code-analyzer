@@ -39,10 +39,10 @@ describe('BatchedLinks', () => {
   });
 });
 
-describe('BatchedLinks with bends', () => {
-  it('draws a link that goes through a cluster as a curve of several segments, ends included', () => {
+describe('BatchedLinks with a pull', () => {
+  it('draws a link pulled towards a point as a curve of several segments, ends included', () => {
     const links = new BatchedLinks();
-    const link = { source: node(0, 0, 0), target: node(10, 0, 0), color: '#ffffff', bends: [node(5, 8, 0)], tension: 0.8 };
+    const link = { source: node(0, 0, 0), target: node(10, 0, 0), color: '#ffffff', pull: node(5, 8, 0), strength: 0.8 };
 
     links.set([link], 1);
 
@@ -56,12 +56,12 @@ describe('BatchedLinks with bends', () => {
 
   it('keeps the curve it draws for the dots that run along it', () => {
     const links = new BatchedLinks();
-    const link: { source: ReturnType<typeof node>; target: ReturnType<typeof node>; color: string; bends: ReturnType<typeof node>[]; tension: number; curve?: Float32Array } = {
+    const link: { source: ReturnType<typeof node>; target: ReturnType<typeof node>; color: string; pull: ReturnType<typeof node>; strength: number; curve?: Float32Array } = {
       source: node(0, 0, 0),
       target: node(10, 0, 0),
       color: '#ffffff',
-      bends: [node(5, 8, 0)],
-      tension: 1,
+      pull: node(5, 8, 0),
+      strength: 1,
     };
 
     links.set([link], 1);
@@ -69,10 +69,10 @@ describe('BatchedLinks with bends', () => {
     expect(link.curve).toHaveLength((CURVE_SEGMENTS + 1) * 3);
   });
 
-  it('stays straight without a tension', () => {
+  it('stays straight without a strength', () => {
     const links = new BatchedLinks();
 
-    links.set([{ source: node(0, 0, 0), target: node(10, 0, 0), color: '#ffffff', bends: [node(5, 8, 0)], tension: 0 }], 1);
+    links.set([{ source: node(0, 0, 0), target: node(10, 0, 0), color: '#ffffff', pull: node(5, 8, 0), strength: 0 }], 1);
 
     expect(links.object.geometry.drawRange.count).toBe(2);
   });

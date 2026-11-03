@@ -30,4 +30,14 @@ describe('bundledCurve', () => {
     const apart = Math.hypot(middle(at(10, 0)).x - middle(at(10, 4)).x, middle(at(10, 0)).y - middle(at(10, 4)).y);
     expect(apart).toBeLessThan(4);
   });
+
+  it('has no corner: the direction turns little from one piece to the next', () => {
+    const curve = bundledCurve(at(0, 0), at(20, 0), [at(4, 10), at(10, 12), at(16, 10)], 1, 16);
+    const turns = curve.slice(2).map((point, index) => {
+      const a = at(curve[index + 1].x - curve[index].x, curve[index + 1].y - curve[index].y);
+      const b = at(point.x - curve[index + 1].x, point.y - curve[index + 1].y);
+      return Math.acos(Math.max(-1, Math.min(1, (a.x * b.x + a.y * b.y) / (Math.hypot(a.x, a.y) * Math.hypot(b.x, b.y) || 1))));
+    });
+    expect(Math.max(...turns)).toBeLessThan(Math.PI / 6);
+  });
 });

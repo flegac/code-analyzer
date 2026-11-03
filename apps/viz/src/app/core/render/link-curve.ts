@@ -28,25 +28,31 @@ export function bundledCurve(from: Vec, to: Vec, bends: readonly Vec[], tension:
 
 const lerp = (a: number, b: number, share: number): number => a + (b - a) * share;
 
-/** Catmull-Rom spline through the points, `segments` pieces of it in all. */
+/**
+ * Uniform cubic B-spline whose control polygon is `points`, the ends repeated so that the curve starts and ends on
+ * them. Smooth all along (no corner where two pieces meet) and kept inside the polygon: the control points pull the
+ * curve without being on it, like the handles of a Bézier curve.
+ */
 function sample(points: readonly Vec[], segments: number): Vec[] {
-  const spans = points.length - 1;
+  const first = points[0];
+  const last = points[points.length - 1];
+  const polygon = [first, first, ...points, last, last];
+  const pieces = polygon.length - 3;
   const out: Vec[] = [];
   for (let step = 0; step <= segments; step++) {
-    const position = (step / segments) * spans;
-    const span = Math.min(spans - 1, Math.floor(position));
-    const t = position - span;
-    const p0 = points[Math.max(0, span - 1)];
-    const p1 = points[span];
-    const p2 = points[span + 1];
-    const p3 = points[Math.min(points.length - 1, span + 2)];
-    out.push({ x: catmull(p0.x, p1.x, p2.x, p3.x, t), y: catmull(p0.y, p1.y, p2.y, p3.y, t), z: catmull(p0.z, p1.z, p2.z, p3.z, t) });
+    const position = (step / segments) * pieces;
+    const piece = Math.min(pieces - 1, Math.floor(position));
+    const t = position - piece;
+    const [p0, p1, p2, p3] = [polygon[piece], polygon[piece + 1], polygon[piece + 2], polygon[piece + 3]];
+    out.push({ x: basis(p0.x, p1.x, p2.x, p3.x, t), y: basis(p0.y, p1.y, p2.y, p3.y, t), z: basis(p0.z, p1.z, p2.z, p3.z, t) });
   }
   return out;
 }
 
-function catmull(p0: number, p1: number, p2: number, p3: number, t: number): number {
+function basis(p0: number, p1: number, p2: number, p3: number, t: number): number {
   const t2 = t * t;
   const t3 = t2 * t;
-  return 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
+  return (
+    ((1 - t) ** 3 * p0 + (3 * t3 - 6 * t2 + 4) * p1 + (-3 * t3 + 3 * t2 + 3 * t + 1) * p2 + t3 * p3) / 6
+  );
 }

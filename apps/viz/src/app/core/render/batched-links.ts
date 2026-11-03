@@ -18,7 +18,7 @@ export interface LinkEnds {
 }
 
 /** Pieces a curved link is drawn in. */
-export const CURVE_SEGMENTS = 8;
+export const CURVE_SEGMENTS = 16;
 
 const segmentsOf = (link: LinkEnds): number => ((link.bends?.length ?? 0) > 0 && (link.tension ?? 0) > 0 ? CURVE_SEGMENTS : 1);
 
