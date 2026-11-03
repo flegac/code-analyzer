@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { GraphNode } from '../graph/graph-node';
-import { idTree } from '../pipeline/detail-cut';
+import { idTree } from '../graph/detail-cut';
 import { HierarchyClusterStrategy, frontierOf, pathTo, upScope } from './cluster-tree';
 
 /** `organism` holds `core` (two files, four functions each) and `web` (one file, three functions), under a lone `organism`. */

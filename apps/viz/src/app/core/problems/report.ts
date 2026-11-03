@@ -1,4 +1,4 @@
-import { ancestorIds } from '../pipeline/detail-cut';
+import { ancestorIds } from '../graph/detail-cut';
 import { linkKey } from '../graph/graph.model';
 
 /**

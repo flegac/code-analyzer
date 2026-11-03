@@ -3,7 +3,7 @@ import type { NodeLink } from '../cluster/cluster-links';
 import { seedPositions } from '../forces/seed-positions';
 import { GraphNode } from '../graph/graph-node';
 import type { CodeGraph } from '../graph/code-graph';
-import { idTree } from '../pipeline/detail-cut';
+import { idTree } from '../graph/detail-cut';
 import { clusterSystems } from '../projects/cluster-systems';
 import { nestedClusters } from '../projects/nested-clusters';
 import { type SolarCluster, solarSystem } from '../projects/solar-system';

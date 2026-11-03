@@ -1,7 +1,7 @@
 import type { CodeNode } from '../../graph/code-graph';
 import { type BlockDefinition, type BlockOutput, listParam, numberParam } from '../block';
 import { DEFAULT_DETAIL, DETAIL_PRESETS } from '../detail';
-import { ancestorIds, detailCut } from '../detail-cut';
+import { ancestorIds, detailCut } from '../../graph/detail-cut';
 import { keepEdges, keepNodes, mergeNodes } from '../graph-ops';
 
 /** The cluster most of what each closed node stands for belongs to: a folder stays with its content, not in no cluster. */

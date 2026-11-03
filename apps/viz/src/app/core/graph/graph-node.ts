@@ -1,4 +1,10 @@
-import type { NodeMeshModel } from '../render/node-mesh';
+/** What the scene keeps of a node, as the graph sees it: the render layer provides it. */
+export interface NodeMeshes {
+  setLabelVisible(visible: boolean): void;
+  labelSize(): { width: number; height: number } | null;
+  recolor(color: string): void;
+  resize(radius: number): void;
+}
 
 export class GraphNode {
   x = NaN;
@@ -11,7 +17,7 @@ export class GraphNode {
   vx?: number | undefined;
   vy?: number | undefined;
   vz?: number | undefined;
-  meshes: NodeMeshModel | null = null;
+  meshes: NodeMeshes | null = null;
   /** False until the node has a position of its own (kept from before, or laid out). */
   placed = false;
 

@@ -172,6 +172,19 @@ export class CameraService {
     this.controls.update();
   }
 
+  /** Looks at the origin along the z axis with y up: the plane the clusters are drawn in faces the screen, whatever the camera was doing. */
+  faceScreen(): void {
+    const camera = this.camera;
+    const { direction, up } = AXIS_VIEWS.z;
+    const distance = Math.max(camera.position.distanceTo(this.target), 1);
+    this.target.set(0, 0, 0);
+    camera.position.copy(direction).multiplyScalar(distance);
+    camera.up.copy(up);
+    camera.lookAt(this.target);
+    this.controls.target.copy(this.target);
+    this.controls.update();
+  }
+
   alignFrontToAxis(axis: Axis, delayMs = 250): void {
     setTimeout(() => {
       const camera = this.camera;

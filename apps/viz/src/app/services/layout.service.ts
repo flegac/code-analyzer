@@ -1,6 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 
-import type { IconName } from '../ui/shell/icon';
+import type { IconName } from '../core/util/icon-paths';
 
 /** The panels of the side bar; each one opens on the left. */
 export type SidePanel = 'catalog' | 'layouts' | 'filter' | 'style' | 'code';

@@ -1,6 +1,6 @@
 import type { Point } from '../cluster/cluster-bounds';
 import { type NodeLink, pairKey } from '../cluster/cluster-links';
-import { idTree } from '../pipeline/detail-cut';
+import { idTree } from '../graph/detail-cut';
 import type { SphereSystem } from './sphere-systems';
 import { directedKey } from './flow';
 import { MARGIN, ownLayers } from './layers';

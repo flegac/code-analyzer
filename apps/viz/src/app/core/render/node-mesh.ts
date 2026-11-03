@@ -1,16 +1,16 @@
 import * as THREE from 'three';
 
-import type { GraphNode } from '../graph/graph-node';
-import type { VisualService } from '../../services/visual.service';
+import type { GraphNode, NodeMeshes } from '../graph/graph-node';
+import type { NodeAppearance } from './node-appearance';
 import { Billboard } from './billboard';
 import { TextSprite } from './text-sprite';
 
-export class NodeMeshModel {
+export class NodeMeshModel implements NodeMeshes {
   readonly group = new THREE.Group();
   private readonly billboard: Billboard | null;
   private readonly text: TextSprite | null;
 
-  constructor(node: GraphNode, visual: VisualService, cameraPosition: THREE.Vector3) {
+  constructor(node: GraphNode, visual: NodeAppearance, cameraPosition: THREE.Vector3) {
     this.billboard = visual.visibleMesh(node) ? new Billboard(node, cameraPosition) : null;
     this.text = visual.visibleText(node) ? new TextSprite(node, visual) : null;
 

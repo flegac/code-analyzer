@@ -1,7 +1,7 @@
 import type { GraphNode } from '../graph/graph-node';
 import { fibonacciSphere } from '../projects/system-layout';
 import type { SphereSystem } from '../projects/sphere-systems';
-import { type RelaxLink, relaxOnSphere } from '../layout/sphere-relax';
+import { type RelaxLink, relaxOnSphere } from './sphere-relax';
 import { assignRadii } from './spherical-constraint-force';
 
 /** A use of one node by another, as far as the places are concerned. */

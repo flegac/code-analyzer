@@ -5,7 +5,7 @@ import ForceGraph3D, { type ForceGraph3DInstance } from '3d-force-graph';
 import type { GraphNode } from '../core/graph/graph-node';
 import { type GraphLink, endpointId } from '../core/graph/graph.model';
 import { REVEAL_FROM, REVEAL_STEPS, revealCount, revealOrder } from '../core/graph/reveal';
-import { ancestorIds } from '../core/pipeline/detail-cut';
+import { ancestorIds } from '../core/graph/detail-cut';
 
 const NAN_REPAIR_RADIUS = 1000;
 /** Pause between two steps of a graph appearing piece by piece. */

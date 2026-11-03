@@ -16,7 +16,7 @@ import { shortName } from '../core/cluster/cluster-bounds';
 import { CameraService } from './camera.service';
 import { ClusterFocusService } from './cluster-focus.service';
 import { ClusterService } from './cluster.service';
-import { ancestorIds } from '../core/pipeline/detail-cut';
+import { ancestorIds } from '../core/graph/detail-cut';
 import { GraphService } from './graph.service';
 import { PhysicsService } from './physics.service';
 import { VisualService } from './visual.service';
@@ -153,8 +153,9 @@ export class ClusterShellService {
     this.fitScene();
   }
 
-  /** Brings the whole scene into view: the sphere holding every cluster when there are some, else the nodes. */
+  /** Resets the view: the drawing plane faces the screen and the whole scene is in view (the sphere holding every cluster when there are some, else the nodes). */
   fitScene(durationMs = 25): void {
+    this.camera.faceScreen();
     const root = this.physics.solarClusters().find((cluster) => cluster.parent === null);
     if (root) this.camera.fitSphere(root.center, root.radius);
     else this.camera.zoomToFit(durationMs);

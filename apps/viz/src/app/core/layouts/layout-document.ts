@@ -1,17 +1,12 @@
 import { type ClusterState, DEFAULT_CLUSTER_STATE } from '../cluster/cluster-state';
-import type { Block, Params } from '../pipeline/block';
+import type { Block, BlockSpec } from '../pipeline/block';
 import { isFilterBlock, withoutFilterPhysics } from '../filters/filter-document';
 import { createBlock } from '../pipeline/registry';
 import { type DeepPartial, deepMerge } from '../util/deep-merge';
 import { diffFrom } from '../util/diff';
 import { DEFAULT_PHYSICS_CONFIG, type PhysicsConfig } from '../visual-config';
 
-export interface LayoutBlock {
-  type: string;
-  params?: Params;
-  /** Defaults to true. */
-  enabled?: boolean;
-}
+export type LayoutBlock = BlockSpec;
 
 /**
  * Where the nodes and the clusters stand, as stored in a yaml file by the server: the analysis blocks the placement

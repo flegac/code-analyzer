@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 import type { GraphNode } from '../graph/graph-node';
-import type { VisualService } from '../../services/visual.service';
+import type { NodeAppearance } from './node-appearance';
 
 /** After everything the nodes and links are drawn with; the area labels come next. */
 export const LABEL_RENDER_ORDER = 900;
@@ -14,7 +14,7 @@ export class TextSprite {
 
   constructor(
     node: GraphNode,
-    private readonly visual: VisualService,
+    private readonly visual: NodeAppearance,
   ) {
     this.baseSize = visual.textSize(node);
     const { sprite, aspect } = this.createSprite(node);

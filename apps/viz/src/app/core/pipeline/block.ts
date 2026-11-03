@@ -3,6 +3,14 @@ import type { CodeGraph } from '../graph/code-graph';
 export type ParamValue = number | boolean | string | string[] | Record<string, string[]>;
 export type Params = Record<string, ParamValue>;
 
+/** A block as written in a placement or a filter file: its type, its settings and whether it is on (the default). */
+export interface BlockSpec {
+  type: string;
+  params?: Params;
+  /** Defaults to true. */
+  enabled?: boolean;
+}
+
 export interface SelectOption {
   value: string;
   label: string;

@@ -1,7 +1,6 @@
-import type { Block } from '../pipeline/block';
+import type { Block, BlockSpec } from '../pipeline/block';
 import { keptKinds, withKinds } from '../pipeline/filter-presets';
 import { createBlock, stageOfBlock } from '../pipeline/registry';
-import type { LayoutBlock } from '../layouts/layout-document';
 import type { DeepPartial } from '../util/deep-merge';
 import { DEFAULT_PHYSICS_CONFIG, DEFAULT_VISUAL_CONFIG, type PhysicsConfig, type VisualConfig } from '../visual-config';
 
@@ -20,7 +19,7 @@ export interface FilterDocument {
   /** Which labels are written: those of the nodes, those of the clusters. */
   labels?: { nodes?: boolean; clusters?: boolean };
   /** Further filter blocks, replacing the other filters of the view. */
-  blocks?: LayoutBlock[];
+  blocks?: BlockSpec[];
 }
 
 export interface FilterLabels {

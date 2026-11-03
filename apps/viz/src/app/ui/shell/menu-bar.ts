@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, HostListener, computed, inject, signal, viewChild } from '@angular/core';
 
-import { CameraService } from '../../services/camera.service';
+import { ClusterShellService } from '../../services/cluster-shell.service';
 import { StyleProfileService } from '../../services/style-profile.service';
 import { ACTIVITIES, LayoutService } from '../../services/layout.service';
 import { FilterCatalogService } from '../../services/filter-catalog.service';
@@ -63,7 +63,7 @@ export class MenuBar {
   private readonly layout = inject(LayoutService);
   private readonly scene = inject(SceneService);
   private readonly tabs = inject(TabsService);
-  private readonly camera = inject(CameraService);
+  private readonly shells = inject(ClusterShellService);
   private readonly layouts = inject(LayoutCatalogService);
   private readonly filters = inject(FilterCatalogService);
   private readonly profiles = inject(StyleProfileService);
@@ -145,7 +145,7 @@ export class MenuBar {
         { label: 'Clusters list', checked: this.layout.clustersVisible(), keepOpen: true, run: () => this.layout.toggleClusters() },
         { label: 'Statistics…', run: () => this.layout.statsOpen.set(true) },
         SEPARATOR,
-        { label: 'Fit to the screen', hint: 'Space', run: () => this.camera.zoomToFit() },
+        { label: 'Reset the view', hint: 'Space', run: () => this.shells.showAll() },
         { label: 'Reset the render', run: () => this.scene.resetRender() },
       ],
     };

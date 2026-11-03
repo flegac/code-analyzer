@@ -1,5 +1,5 @@
 import type { GraphNode } from '../graph/graph-node';
-import { type Entry, ancestorIds } from '../pipeline/detail-cut';
+import { type Entry, ancestorIds } from '../graph/detail-cut';
 import type { ClusterStrategy } from './cluster-strategy';
 
 export type IdTree = ReadonlyMap<string, Entry>;

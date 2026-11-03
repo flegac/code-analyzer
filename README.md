@@ -252,3 +252,10 @@ A project lives in `data/projects/<name>/`:
 
 Each entry is an exact id (`a.b.c`), a prefix (`a.b.*`), a suffix (`*.b.c`) or a reference to a group (`@name`).
 `selected` defaults to everything when empty and `excluded` wins over `selected`.
+
+## Layers
+
+Two tests keep the layers apart; a new dependency between layers fails them, and the table in the test is where the decision is written.
+
+- **Front end** (`apps/viz`, `src/app/architecture.spec.ts`): `core` (the model: graph, pipeline, clusters, placement, rendering rules) knows neither the services nor the interface; `services` (state, the scene, the server) never import `ui`; and each part of `core` may import only the parts its row of the table lists (`util` and `graph` at the bottom). Two interfaces keep the model clear of what is above it: `NodeMeshes` (what the scene keeps of a node) and `NodeAppearance` (how nodes are drawn).
+- **Parser** (`apps/code-parser`, `tests/architecture.rs`): `graph` at the bottom, then `facts`, `lang`, `resolve`, `walk`, `projects`, `audit`, `incremental`, and `server` on top, each module using only the ones listed in the test; only `server` knows `server`; and in the server only `api.rs` and `ws.rs` speak HTTP (`axum`), the other files (`catalog`, `jobs`, `live`, `refresh`, `yaml_store`, `browse`) are services that know nothing of it.
