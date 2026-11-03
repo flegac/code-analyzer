@@ -149,7 +149,7 @@ export const DEFAULT_PHYSICS_CONFIG: PhysicsConfig = {
   layout: 'force',
   levelDistance: 120,
   friction: 0.25,
-  constraints: { planar: false, spherical: true, sphericalDepth: 1, systems: 'auto', showSpheres: true, clusterSpacing: 3, flatClusters: true, subAttribute: null, layerOf: freeLayers() },
+  constraints: { planar: false, spherical: true, sphericalDepth: 1, systems: 'auto', showSpheres: true, clusterSpacing: 6, flatClusters: true, subAttribute: null, layerOf: freeLayers() },
   repulsionFactor: 0.5,
   attractionFactor: 0.5,
   link: { relationStrengthFactor: 0.1 },

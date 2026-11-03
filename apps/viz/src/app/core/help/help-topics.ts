@@ -51,6 +51,11 @@ export const HELP = {
     'Colours every node and link by how wrong its design looks, from green (correct) through yellow and orange to red (a problem). The measure is made by the parser, rule by rule, for the reading you picked.',
     'Click Rules… next to the checkbox for the rules and the heaviest findings.',
   ),
+  labelLines: topic(
+    'Names set out at the edge',
+    'A cluster too small on the screen to hold its name would only be hidden by it. Its name is set out around the drawing, on the side where the cluster is, like the labels of a diagram, and a thin white line ending in a dot of the cluster\'s colour joins the two.',
+    'These lines are not links of the code. From afar only the names of the biggest clusters are set out; zooming in brings the others, and a name moves over its cluster once the cluster is big enough to hold it.',
+  ),
   weight: topic(
     'Weight',
     'The measure of a problem, from 0.0 (correct) to 1.0 (a design problem). Each finding has a weight; a node or a link takes those of its findings put together so that it never passes 1 (two findings of 0.5 make 0.75). A node also takes half the weight of its worst link.',

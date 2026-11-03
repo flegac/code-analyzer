@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 import { type ClusterBounds, clusterTitle } from '../cluster/cluster-bounds';
-import { type LabelBox, separateLabels } from './label-separation';
+import { type LabelSpot, placeLabels } from './label-callouts';
 import { legible } from './contrast';
 import { pillTexture } from './pill-label';
 import { TIER_SHARE } from './sub-cluster-labels';
@@ -27,8 +27,6 @@ export interface ShellMode {
   focused?: boolean;
 }
 
-/** How far, in label heights, a name may be pushed from the middle of its cluster to clear the others. */
-const MAX_SHIFT_HEIGHTS = 3;
 
 interface NamePlace {
   key: string;
@@ -36,6 +34,10 @@ interface NamePlace {
   /** Height of the name as a share of the screen. */
   share: number;
   weight: number;
+  /** Where the cluster is, and how big. */
+  center: THREE.Vector3;
+  radius: number;
+  color: string;
 }
 
 /** Translucent spheres around the clusters: one mesh per cluster, moved and scaled to its bounds. */
@@ -44,6 +46,10 @@ const EASING = 0.25;
 
 export class ClusterShells {
   readonly group = new THREE.Group();
+
+  constructor() {
+    this.group.add(this.leaderLines, this.leaderDots);
+  }
 
   private readonly geometry = new THREE.SphereGeometry(1, 32, 16);
   private readonly meshes = new Map<string, THREE.Mesh>();
@@ -66,7 +72,7 @@ export class ClusterShells {
       disposeSprite(sprite);
       this.names.delete(key);
     }
-    for (const key of this.shifts.keys()) if (!alive.has(key)) this.shifts.delete(key);
+    for (const key of this.eased.keys()) if (!alive.has(key)) this.eased.delete(key);
 
     const placed: NamePlace[] = [];
     const named = new Set([...bounds].sort((a, b) => b.size - a.size).slice(0, MAX_NAMES).map((cluster) => cluster.key));
@@ -89,10 +95,11 @@ export class ClusterShells {
         sprite.position.set(cluster.center.x, cluster.center.y, cluster.center.z);
         const share = NAME_SCREEN_SHARE;
         sprite.scale.set(share * viewHeight * (sprite.userData['aspect'] as number), share * viewHeight, 1);
-        if (showName) placed.push({ key: cluster.key, sprite, share, weight: cluster.size });
+        if (showName) placed.push({ key: cluster.key, sprite, share, weight: cluster.size, center: new THREE.Vector3(cluster.center.x, cluster.center.y, cluster.center.z), radius: cluster.radius, color: colors.get(cluster.group) ?? '#cccccc' });
       }
     }
-    if (!mode.focused) this.keepApart(placed, mode.view);
+    if (mode.focused) this.drawLeaders([]);
+    else this.arrange(placed, mode.view);
   }
 
   /** The faint white bubbles around the clusters inside the clusters; none removes them. */
@@ -119,46 +126,77 @@ export class ClusterShells {
   }
 
   /**
-   * Names are as big on the screen whatever the distance, so those of clusters that look close overlap. In the screen
-   * plane they are parted a little, the bigger clusters keeping their place, then put back in the scene.
+   * Names are as big on the screen whatever the distance. Those of clusters too small to hold theirs are set out around
+   * the drawing, each joined to its cluster by a thin line; the others stay over their cluster. See `placeLabels`.
    */
-  private keepApart(names: readonly NamePlace[], { camera, width, height }: ShellMode['view']): void {
-    const projected: { place: NamePlace; depth: number }[] = [];
-    const boxes: LabelBox[] = [];
+  private arrange(names: readonly NamePlace[], { camera, width, height }: ShellMode['view']): void {
+    const viewHeight = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const eye = camera.getWorldPosition(new THREE.Vector3());
+    const spots: LabelSpot[] = [];
+    const depths = new Map<string, number>();
     for (const place of names) {
-      const ndc = place.sprite.position.clone().project(camera);
+      const ndc = place.center.clone().project(camera);
       if (ndc.z > 1) {
         place.sprite.visible = false;
         continue;
       }
       const boxHeight = place.share * height;
-      boxes.push({
+      const distance = Math.max(eye.distanceTo(place.center), 1e-6);
+      spots.push({
         id: place.key,
         x: (ndc.x * 0.5 + 0.5) * width,
         y: (-ndc.y * 0.5 + 0.5) * height,
+        radiusPx: (place.radius * height) / (distance * viewHeight),
         width: boxHeight * (place.sprite.userData['aspect'] as number),
         height: boxHeight,
         weight: place.weight,
       });
-      projected.push({ place, depth: ndc.z });
+      depths.set(place.key, ndc.z);
     }
 
-    const maxShift = MAX_SHIFT_HEIGHTS * NAME_SCREEN_SHARE * height;
-    const moved = separateLabels(boxes, { maxShift });
-    const anchors = new Map(boxes.map((box) => [box.id, box]));
-    for (const { place, depth } of projected) {
-      const at = moved.get(place.key);
-      const anchor = anchors.get(place.key);
-      if (!at || !anchor) continue;
-      // the shift eases towards its target, so that names do not jump when the neighbours change
-      const before = this.shifts.get(place.key) ?? { x: 0, y: 0 };
-      const shift = { x: before.x + (at.x - anchor.x - before.x) * EASING, y: before.y + (at.y - anchor.y - before.y) * EASING };
-      this.shifts.set(place.key, shift);
-      place.sprite.position.set(((anchor.x + shift.x) / width) * 2 - 1, -((anchor.y + shift.y) / height) * 2 + 1, depth).unproject(camera);
+    const places = placeLabels(spots, { width, height });
+    const leaders: { from: THREE.Vector3; to: THREE.Vector3; color: string }[] = [];
+    for (const place of names) {
+      const at = places.get(place.key);
+      const depth = depths.get(place.key);
+      if (!at || depth === undefined) continue;
+      if (at.kind === 'hidden') {
+        place.sprite.visible = false;
+        this.eased.delete(place.key);
+        continue;
+      }
+      // the names ease towards their place, so that they do not jump when the others change
+      const before = this.eased.get(place.key);
+      const now = before ? { x: before.x + (at.x - before.x) * EASING, y: before.y + (at.y - before.y) * EASING } : { x: at.x, y: at.y };
+      this.eased.set(place.key, now);
+      place.sprite.position.set((now.x / width) * 2 - 1, -(now.y / height) * 2 + 1, depth).unproject(camera);
+      if (at.kind === 'callout') leaders.push({ from: place.center, to: place.sprite.position.clone(), color: place.color });
     }
+    this.drawLeaders(leaders);
   }
 
-  private readonly shifts = new Map<string, { x: number; y: number }>();
+  private readonly eased = new Map<string, { x: number; y: number }>();
+
+  /** The thin lines joining the names set out to their cluster: pale, ending in a dot of the cluster's colour. */
+  private drawLeaders(leaders: readonly { from: THREE.Vector3; to: THREE.Vector3; color: string }[]): void {
+    const lines = new Float32Array(leaders.length * 6);
+    const dots = new Float32Array(leaders.length * 3);
+    const colors = new Float32Array(leaders.length * 3);
+    const tint = new THREE.Color();
+    leaders.forEach(({ from, to, color }, index) => {
+      from.toArray(lines, index * 6);
+      to.toArray(lines, index * 6 + 3);
+      from.toArray(dots, index * 3);
+      tint.set(color).toArray(colors, index * 3);
+    });
+    this.leaderLines.geometry.setAttribute('position', new THREE.BufferAttribute(lines, 3));
+    this.leaderDots.geometry.setAttribute('position', new THREE.BufferAttribute(dots, 3));
+    this.leaderDots.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    this.leaderLines.visible = this.leaderDots.visible = leaders.length > 0;
+  }
+
+  private readonly leaderLines = leaderLines();
+  private readonly leaderDots = leaderDots();
 
   /**
    * The name under a click (`pointer` in normalised device coordinates), and whether the click is on its tick.
@@ -190,6 +228,8 @@ export class ClusterShells {
   dispose(): void {
     this.clear();
     this.geometry.dispose();
+    this.leaderLines.geometry.dispose();
+    this.leaderDots.geometry.dispose();
   }
 
   private create(key: string): THREE.Mesh {
@@ -239,4 +279,27 @@ function titleSprite(title: string, color: string, checked: boolean, look: strin
 function disposeSprite(sprite: THREE.Sprite): void {
   sprite.material.map?.dispose();
   sprite.material.dispose();
+}
+
+const LEADER_COLOR = '#ffffff';
+const LEADER_OPACITY = 0.5;
+const LEADER_RENDER_ORDER = 1090;
+const LEADER_DOT_PX = 6;
+
+function leaderLines(): THREE.LineSegments {
+  const material = new THREE.LineBasicMaterial({ color: LEADER_COLOR, transparent: true, opacity: LEADER_OPACITY, depthTest: false, depthWrite: false });
+  const lines = new THREE.LineSegments(new THREE.BufferGeometry(), material);
+  lines.frustumCulled = false;
+  lines.renderOrder = LEADER_RENDER_ORDER;
+  lines.visible = false;
+  return lines;
+}
+
+function leaderDots(): THREE.Points {
+  const material = new THREE.PointsMaterial({ vertexColors: true, size: LEADER_DOT_PX, sizeAttenuation: false, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false });
+  const dots = new THREE.Points(new THREE.BufferGeometry(), material);
+  dots.frustumCulled = false;
+  dots.renderOrder = LEADER_RENDER_ORDER;
+  dots.visible = false;
+  return dots;
 }

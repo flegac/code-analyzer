@@ -135,7 +135,7 @@ const NEUTRAL = '#8a94a6';
           <div class="note">{{ line }}</div>
         }
         <div class="note">Bubbles: the coloured ones bound the clusters, the white ones the clusters inside them</div>
-        <div class="note">Name of a cluster: at the centre of its bubble</div>
+        <div class="note">Name of a cluster: over its bubble when it fits, else set out at the edge of the drawing <cv-info topic="labelLines" /></div>
       </section>
       </div>
     }

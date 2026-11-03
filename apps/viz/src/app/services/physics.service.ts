@@ -16,6 +16,7 @@ import type { Placement } from '../core/layout/placement';
 import { ClusterService } from './cluster.service';
 import { GraphService } from './graph.service';
 import { PlacementService } from './placement.service';
+import { ViewportService } from './viewport.service';
 import { VisualService } from './visual.service';
 
 /** Room between the spheres of two sub-projects, in node radii. */
@@ -49,6 +50,7 @@ export class PhysicsService {
   private readonly visual = inject(VisualService);
   private readonly clusters = inject(ClusterService);
   private readonly placements = inject(PlacementService);
+  private readonly viewport = inject(ViewportService);
 
   readonly config = signal<PhysicsConfig>(DEFAULT_PHYSICS_CONFIG);
   private suspendedForces = new Map<string, unknown>();
@@ -183,6 +185,7 @@ export class PhysicsService {
       const { sphericalDepth } = config.constraints;
       const gap = PROJECT_GAP * unit * config.constraints.clusterSpacing;
       const flat = config.constraints.flatClusters;
+      const aspect = this.viewport.aspect();
 
       const usage = this.graphs.links().filter((link) => link.label === 'relation').map((link) => ({ source: endpointId(link.source), target: endpointId(link.target), weight: link.count ?? 1 }));
       const requested = config.constraints.systems;
@@ -195,9 +198,9 @@ export class PhysicsService {
       this.solarClusters.set([]);
       if (by === 'hierarchy') {
         const ids = nodes.map((node) => node.id);
-        const signature = `${ids.length}|${hashOf(ids)}|${usage.length}|${sphericalDepth}|${unit}|${gap}|${config.clusterMinSize}|${flat}`;
+        const signature = `${ids.length}|${hashOf(ids)}|${usage.length}|${sphericalDepth}|${unit}|${gap}|${config.clusterMinSize}|${flat}|${aspect}`;
         if (this.solarMemo?.signature !== signature) {
-          this.solarMemo = { signature, solar: solarSystem(ids, usage, { depth: sphericalDepth, unit, gap, minSize: config.clusterMinSize, flat }) };
+          this.solarMemo = { signature, solar: solarSystem(ids, usage, { depth: sphericalDepth, unit, gap, minSize: config.clusterMinSize, flat, aspect }) };
         }
         const { solar } = this.solarMemo;
         if (solar.systems.length >= 2) {
@@ -222,7 +225,7 @@ export class PhysicsService {
         }
       }
 
-      systems ??= buildSystems(counts, { depth: sphericalDepth, unit, gap, arrangement, flat });
+      systems ??= buildSystems(counts, { depth: sphericalDepth, unit, gap, arrangement, flat, aspect });
       this.sphereSystems.set(systems);
       this.systemsKind.set(systems.length > 1 ? by : 'whole');
       this.centerNodes(forces, systems.length === 1);

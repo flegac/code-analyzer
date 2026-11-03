@@ -19,6 +19,8 @@ export interface PlacementOptions {
   gap: number;
   /** The centres of the clusters are kept in one plane. */
   flat?: boolean;
+  /** Width over height of the screen: the clusters side by side are given that shape. */
+  aspect?: number;
   /** A part with fewer nodes than this is not a cluster. */
   minSize: number;
   /** The sphere (1 = innermost) each kind of object is bound to, 0 for none. */
@@ -85,7 +87,7 @@ export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placeme
   let arrangement: { weights: ReadonlyMap<string, number>; flow: ReadonlyMap<string, number> } | null = null;
 
   if (kind === 'hierarchy') {
-    const solar = solarSystem(nodes.map((node) => node.id), usage, { depth, unit, gap, minSize: options.minSize, fixedLayers, flat: options.flat });
+    const solar = solarSystem(nodes.map((node) => node.id), usage, { depth, unit, gap, minSize: options.minSize, fixedLayers, flat: options.flat, aspect: options.aspect });
     if (solar.systems.length >= 2) {
       systems = solar.systems;
       keyOf = (node) => solar.clusterOf.get(node.id) ?? null;
@@ -104,7 +106,7 @@ export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placeme
       arrangement = { weights: clusters.weights, flow: clusters.flow };
       if (options.subgroupAttribute && nodes.some((node) => node.read('subgroup') !== null)) {
         const subOf = (node: GraphNode) => (node.read<string>('subgroup') ?? null);
-        const nested = nestedClusters(nodes, clusters.keyOf, subOf, usage, { depth, unit, gap, minSize: options.minSize, fixedLayers, flat: options.flat });
+        const nested = nestedClusters(nodes, clusters.keyOf, subOf, usage, { depth, unit, gap, minSize: options.minSize, fixedLayers, flat: options.flat, aspect: options.aspect });
         systems = nested.systems;
         keyOf = nested.keyOf;
         solarClusters = nested.clusters;
@@ -114,7 +116,7 @@ export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placeme
     }
   }
 
-  systems ??= buildSystems(counts, { depth, unit, gap, fixedLayers, arrangement: arrangement ?? 'ring', flat: options.flat });
+  systems ??= buildSystems(counts, { depth, unit, gap, fixedLayers, arrangement: arrangement ?? 'ring', flat: options.flat, aspect: options.aspect });
   const lookup = systemLookup(systems, keyOf);
   const systemById = new Map<string, SphereSystem | undefined>(nodes.map((node) => [node.id, lookup(node)]));
   const first = systems[0];

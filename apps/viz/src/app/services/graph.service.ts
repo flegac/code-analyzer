@@ -1,11 +1,12 @@
 import { keepTooltipInside } from '../core/render/tooltip-fit';
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import ForceGraph3D, { type ForceGraph3DInstance } from '3d-force-graph';
 
 import type { GraphNode } from '../core/graph/graph-node';
 import { type GraphLink, endpointId } from '../core/graph/graph.model';
 import { REVEAL_FROM, REVEAL_STEPS, revealCount, revealOrder } from '../core/graph/reveal';
 import { ancestorIds } from '../core/pipeline/detail-cut';
+import { ViewportService } from './viewport.service';
 
 const NAN_REPAIR_RADIUS = 1000;
 /** Pause between two steps of a graph appearing piece by piece. */
@@ -16,6 +17,7 @@ const REVEAL_STEP_TICKS = 24;
 /** Owns the 3d-force-graph instance and the nodes/links displayed by it. */
 @Injectable({ providedIn: 'root' })
 export class GraphService {
+  private readonly viewport = inject(ViewportService);
   private readonly instance = signal<ForceGraph3DInstance | null>(null);
   private nodeById = new Map<string, GraphNode>();
   private readonly tickHooks = new Set<() => void>();
@@ -55,6 +57,7 @@ export class GraphService {
     const stopTooltipFit = keepTooltipInside(container);
     const resizeObserver = new ResizeObserver(() => {
       graph.width(container.clientWidth).height(container.clientHeight);
+      this.viewport.resize(container.clientWidth, container.clientHeight);
     });
     resizeObserver.observe(container);
 

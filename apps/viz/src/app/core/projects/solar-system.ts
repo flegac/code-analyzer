@@ -42,6 +42,8 @@ export interface SolarOptions {
   maxLevels?: number;
   /** The centres of the clusters are kept in one plane. */
   flat?: boolean;
+  /** Width over height of the screen: the clusters side by side are held in a box of that shape. */
+  aspect?: number;
 }
 
 interface Built {
@@ -161,7 +163,7 @@ function size(built: Built, options: SolarOptions, uses: Uses, outermost = false
     return;
   }
   if (direct === 0) {
-    const packed = packSpheres(discs, pull, options.gap, 0, flat, flow);
+    const packed = packSpheres(discs, pull, options.gap, 0, flat, flow, options.aspect);
     built.subs.forEach((sub) => built.offsets.set(sub.id, packed.centers.get(sub.id) ?? ORIGIN));
     built.radius = packed.radius + margin;
     return;
@@ -169,8 +171,8 @@ function size(built: Built, options: SolarOptions, uses: Uses, outermost = false
 
   const centre = ownLayers(direct, 0, options);
   const sun = centre[centre.length - 1] + margin;
-  const around = packSpheres(discs, pull, options.gap, sun, flat, flow);
-  const outside = packSpheres(discs, pull, options.gap, 0, flat, flow);
+  const around = packSpheres(discs, pull, options.gap, sun, flat, flow, options.aspect);
+  const outside = packSpheres(discs, pull, options.gap, 0, flat, flow, options.aspect);
   const outer = ownLayers(direct, outside.radius, options);
   const radiusAround = Math.max(sun, around.radius) + margin;
   const radiusOutside = outer[outer.length - 1] + margin;
