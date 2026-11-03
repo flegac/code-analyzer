@@ -5,7 +5,7 @@ variables) *and* the **transformations** (functions, methods) of the code, and h
 (`reads`, `writes`, `calls`, `imports`, `extends`...). The 3D viewer in `apps/viz` shows the result.
 
 ```bash
-code-parser <ROOT> [--name NAME] [--out data/projects] [--lang python,rust,typescript,java,cpp,glsl,slang]
+code-parser <ROOT> [--name NAME] [--out data/projects] [--lang python,rust,typescript,java,cpp,glsl,slang,sql]
             [--exclude GLOB]... [--scip index.scip]... [--no-ignore] [--dry-run]
 ```
 
@@ -19,7 +19,12 @@ From the repository root, `just parse path/to/code` builds and runs it.
    function body: a name chain such as `self.items.append` with its kind (read, write, call).
    Python, TypeScript/JavaScript (`.ts .tsx .js .jsx .mjs .cjs`) and Rust are supported.
    Java (`.java`), C/C++ (`.c .h .cc .cpp .cxx .hh .hpp .hxx .ipp .inl .tpp`), GLSL (`.glsl .vert .frag .geom .comp
-   .tesc .tese`) and Slang (`.slang .hlsl .hlsli`) are supported too. Java files are modules named after their path
+   .tesc .tese`) and Slang (`.slang .hlsl .hlsli`) are supported too. SQL (`.sql .psql .pgsql .ddl`) is read as a database: a table is a class and
+   its columns are its fields (`dataType`, `key`: primary, foreign or unique); a foreign key (`REFERENCES`, `FOREIGN KEY`)
+   types the column with the table it points to; views, functions, procedures and triggers are functions that read and
+   write the columns they name (a bare column is matched to the one table that has it, a statement naming a table
+   without columns reads or writes the table as a whole) and call one another (`CALL`, `EXEC`). Procedure headers of MySQL and
+   T-SQL are read from the text in front of their body, which the grammar does not cover. Java files are modules named after their path
    (`src.main.java.com.x.Foo`), imports are matched by package suffix and the standard library is `java.*`/`javax.*`.
    C-like files keep their extension in the module id (`src.foo.h`, `src.foo.cpp`); `#include`s are looked up beside
    the file, then anywhere in the project; namespaces are flattened; a method defined outside its class

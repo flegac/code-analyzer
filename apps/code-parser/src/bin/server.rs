@@ -37,8 +37,7 @@ async fn main() -> Result<()> {
         data_dir: std::path::absolute(&cli.data).context("resolving the data folder")?,
         layouts_dir: std::path::absolute(&cli.layouts).context("resolving the layouts folder")?,
         filters_dir: std::path::absolute(&cli.filters).context("resolving the filters folder")?,
-        profiles_dir: std::path::absolute(&cli.styles)
-            .context("resolving the styles folder")?,
+        profiles_dir: std::path::absolute(&cli.styles).context("resolving the styles folder")?,
         repo_root: std::env::current_dir().context("reading the working directory")?,
     };
 

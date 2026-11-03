@@ -328,7 +328,10 @@ impl<'a> Index<'a> {
             Lang::TypeScript => (self.resolve_typescript(file, raw), Vec::new()),
             Lang::Rust => self.resolve_rust(file, raw),
             Lang::Java => (self.resolve_java(raw), Vec::new()),
-            Lang::Cpp | Lang::Glsl | Lang::Slang => (self.resolve_include(file, raw), Vec::new()),
+            // SQL has no imports: the arm is only here to be total
+            Lang::Cpp | Lang::Glsl | Lang::Slang | Lang::Sql => {
+                (self.resolve_include(file, raw), Vec::new())
+            }
         }
     }
 
@@ -1090,6 +1093,9 @@ fn final_edge(lang: Lang, access: &Access, target: NodeKind, rest: usize) -> Opt
         (AccessKind::Call, kind) if kind.is_type() => Some(EdgeKind::Calls),
         (AccessKind::Call | AccessKind::Read, kind) if kind.is_data() => Some(EdgeKind::Reads),
         (AccessKind::Write, kind) if kind.is_data() => Some(EdgeKind::Writes),
+        // SQL: a statement naming a table without a column reads or writes the whole table
+        (AccessKind::Read, kind) if lang == Lang::Sql && kind.is_type() => Some(EdgeKind::Reads),
+        (AccessKind::Write, kind) if lang == Lang::Sql && kind.is_type() => Some(EdgeKind::Writes),
         _ => None,
     }
 }
@@ -1104,7 +1110,7 @@ fn default_local_name(lang: Lang, raw: &str) -> Option<String> {
             .map(str::to_owned),
         Lang::TypeScript => None,
         Lang::Rust => raw.rsplit("::").next().map(str::to_owned),
-        Lang::Java | Lang::Cpp | Lang::Glsl | Lang::Slang => None,
+        Lang::Java | Lang::Cpp | Lang::Glsl | Lang::Slang | Lang::Sql => None,
     }
 }
 

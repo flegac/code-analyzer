@@ -21,7 +21,7 @@ import {
 
 import { offsetOfByteColumn } from './byte-column';
 
-export type EditorLanguage = 'python' | 'typescript' | 'rust' | 'java' | 'cpp' | 'glsl' | 'slang' | 'yaml';
+export type EditorLanguage = 'python' | 'typescript' | 'rust' | 'java' | 'cpp' | 'glsl' | 'slang' | 'sql' | 'yaml';
 
 /** A problem reported by the server: one-based line of the file, column counted in UTF-8 bytes. */
 export interface EditorProblem {
@@ -48,6 +48,8 @@ const LANGUAGES: Record<EditorLanguage, () => Extension> = {
   cpp: () => cpp(),
   glsl: () => cpp(),
   slang: () => cpp(),
+  // no SQL mode is installed: the text shows without colours
+  sql: () => [],
   yaml: () => yaml(),
 };
 

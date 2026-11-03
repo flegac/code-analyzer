@@ -6,6 +6,7 @@ mod common;
 mod java;
 mod python;
 mod rust;
+mod sql;
 mod typescript;
 
 use std::path::Path;
@@ -28,10 +29,12 @@ pub enum Lang {
     Glsl,
     #[value(name = "slang", aliases = ["hlsl"])]
     Slang,
+    /// SQL scripts: tables, columns, views and stored routines.
+    Sql,
 }
 
 impl Lang {
-    pub const ALL: [Lang; 7] = [
+    pub const ALL: [Lang; 8] = [
         Lang::Python,
         Lang::TypeScript,
         Lang::Rust,
@@ -39,6 +42,7 @@ impl Lang {
         Lang::Cpp,
         Lang::Glsl,
         Lang::Slang,
+        Lang::Sql,
     ];
 
     pub fn name(self) -> &'static str {
@@ -50,6 +54,7 @@ impl Lang {
             Self::Cpp => "cpp",
             Self::Glsl => "glsl",
             Self::Slang => "slang",
+            Self::Sql => "sql",
         }
     }
 
@@ -65,7 +70,7 @@ impl Lang {
 
     /// Languages where a name not imported can still be a definition of another file (same package, header).
     pub fn has_global_scope(self) -> bool {
-        self.is_c_like() || self == Self::Java
+        self.is_c_like() || matches!(self, Self::Java | Self::Sql)
     }
 
     /// Language of a file, from its extension. Declaration files and minified bundles are skipped.
@@ -84,6 +89,7 @@ impl Lang {
             }
             "glsl" | "vert" | "frag" | "geom" | "comp" | "tesc" | "tese" => Some(Self::Glsl),
             "slang" | "hlsl" | "hlsli" => Some(Self::Slang),
+            "sql" | "psql" | "pgsql" | "ddl" => Some(Self::Sql),
             _ => None,
         }
     }
@@ -96,7 +102,7 @@ impl Lang {
             Self::Rust => &["self", "Self"],
             Self::Java => &["this", "super"],
             Self::Cpp | Self::Slang => &["this"],
-            Self::Glsl => &[],
+            Self::Glsl | Self::Sql => &[],
         }
     }
 
@@ -211,7 +217,7 @@ impl Lang {
                 "push",
                 "pop",
             ],
-            Self::Glsl | Self::Slang => &[],
+            Self::Glsl | Self::Slang | Self::Sql => &[],
         };
         names.contains(&method)
     }
@@ -234,6 +240,12 @@ pub fn python_module(rel: &str) -> (String, bool) {
 /// Dotted module id of a Java file: `src/main/java/com/x/Foo.java` -> `src.main.java.com.x.Foo`.
 pub fn java_module(rel: &str) -> String {
     rel.strip_suffix(".java").unwrap_or(rel).replace('/', ".")
+}
+
+/// Dotted module id of a SQL file: `db/schema.sql` -> `db.schema`.
+pub fn sql_module(rel: &str) -> String {
+    let stem = rel.rsplit_once('.').map_or(rel, |(stem, _)| stem);
+    stem.replace('/', ".")
 }
 
 /// Module id of a C-like file: the path with dots, extension kept so `foo.h` and `foo.cpp` stay apart.
@@ -314,6 +326,7 @@ fn grammar(lang: Lang, rel: &str) -> Language {
         Lang::Cpp => tree_sitter_cpp::LANGUAGE.into(),
         Lang::Glsl => tree_sitter_glsl::LANGUAGE_GLSL.into(),
         Lang::Slang => tree_sitter_slang::LANGUAGE_SLANG.into(),
+        Lang::Sql => tree_sitter_sequel::LANGUAGE.into(),
         Lang::TypeScript
             if rel.ends_with(".ts") || rel.ends_with(".mts") || rel.ends_with(".cts") =>
         {
@@ -354,6 +367,7 @@ pub fn facts_of(lang: Lang, rel: &str, source: &[u8], root: &Path, tree: &Tree) 
             facts
         }
         Lang::Java => FileFacts::new(rel.to_owned(), java_module(rel), lang, lines),
+        Lang::Sql => FileFacts::new(rel.to_owned(), sql_module(rel), lang, lines),
         Lang::Cpp | Lang::Glsl | Lang::Slang => {
             FileFacts::new(rel.to_owned(), c_like_module(rel), lang, lines)
         }
@@ -365,6 +379,7 @@ pub fn facts_of(lang: Lang, rel: &str, source: &[u8], root: &Path, tree: &Tree) 
         Lang::TypeScript => typescript::extract(tree.root_node(), &mut cx),
         Lang::Rust => rust::extract(tree.root_node(), &mut cx),
         Lang::Java => java::extract(tree.root_node(), &mut cx),
+        Lang::Sql => sql::extract(tree.root_node(), &mut cx),
         Lang::Cpp | Lang::Glsl | Lang::Slang => c_family::extract(tree.root_node(), &mut cx),
     }
     facts
@@ -415,7 +430,7 @@ mod tests {
     mod languages {
         use super::*;
         use crate::facts::AccessKind;
-        use crate::graph::{CodeGraph, EdgeKind, Generator, Meta, NodeKind};
+        use crate::graph::{AttrValue, CodeGraph, EdgeKind, Generator, Meta, NodeKind};
 
         fn facts(lang: Lang, rel: &str, source: &str) -> FileFacts {
             extract(
@@ -786,6 +801,104 @@ const int LIMIT = 3;
             ));
         }
 
+        const SQL: &str = r#"
+CREATE TABLE customer (id SERIAL PRIMARY KEY, name VARCHAR(50) NOT NULL, email TEXT UNIQUE);
+CREATE TABLE orders (
+  id INT PRIMARY KEY,
+  customer_id INT NOT NULL REFERENCES customer(id),
+  total NUMERIC(10,2)
+);
+CREATE VIEW big AS SELECT c.name, o.total FROM customer c JOIN orders o ON o.customer_id = c.id WHERE o.total > 100;
+CREATE FUNCTION add_order(cid INT, amt NUMERIC) RETURNS INT AS $$
+BEGIN
+  INSERT INTO orders (customer_id, total) VALUES (cid, amt);
+  UPDATE customer SET name = upper(name) WHERE id = cid;
+  RETURN 1;
+END;
+$$ LANGUAGE plpgsql;
+DELIMITER //
+CREATE PROCEDURE bump(IN cid INT)
+BEGIN
+  UPDATE customer SET name = 'x' WHERE id = cid;
+  SELECT COUNT(*) FROM orders o WHERE o.customer_id = cid;
+  CALL add_order(cid, 1);
+END //
+DELIMITER ;
+"#;
+
+        #[test]
+        fn sql_defines_tables_columns_and_routines() {
+            let facts = facts(Lang::Sql, "db/schema.sql", SQL);
+            assert_eq!(facts.module, "db.schema");
+            let kinds: Vec<_> = facts
+                .defs
+                .iter()
+                .map(|d| (d.path.as_str(), d.kind))
+                .collect();
+            assert!(kinds.contains(&("customer", NodeKind::Class)));
+            assert!(kinds.contains(&("customer/name", NodeKind::Field)));
+            assert!(kinds.contains(&("orders/customer_id", NodeKind::Field)));
+            assert!(kinds.contains(&("big", NodeKind::Function)));
+            assert!(kinds.contains(&("add_order", NodeKind::Function)));
+            assert!(kinds.contains(&("bump", NodeKind::Function)));
+            let column = facts.def("orders/customer_id").expect("column");
+            assert_eq!(
+                column.attrs.get("dataType"),
+                Some(&AttrValue::Text("int".into()))
+            );
+            assert_eq!(
+                column.attrs.get("key"),
+                Some(&AttrValue::Text("foreign".into()))
+            );
+            assert_eq!(
+                facts.def("customer/id").and_then(|d| d.attrs.get("key")),
+                Some(&AttrValue::Text("primary".into()))
+            );
+        }
+
+        #[test]
+        fn sql_links_columns_to_the_tables_they_reference_and_routines_to_the_columns_they_use() {
+            let graph = graph(&[(Lang::Sql, "db/schema.sql", SQL)]);
+            let id = |path: &str| format!("db.schema::{path}");
+            let edge =
+                |source: &str, target: &str, kind| has_edge(&graph, &id(source), &id(target), kind);
+            assert!(edge("orders/customer_id", "customer", EdgeKind::TypeOf));
+            assert!(edge("big", "customer/name", EdgeKind::Reads));
+            assert!(edge("big", "orders/total", EdgeKind::Reads));
+            assert!(edge("add_order", "orders/customer_id", EdgeKind::Writes));
+            assert!(edge("add_order", "orders/total", EdgeKind::Writes));
+            assert!(edge("add_order", "customer/name", EdgeKind::Writes));
+            assert!(edge("bump", "customer/name", EdgeKind::Writes));
+            assert!(edge("bump", "orders/customer_id", EdgeKind::Reads));
+            assert!(edge("bump", "add_order", EdgeKind::Calls));
+            // the parameter `cid` is no column
+            assert!(
+                !graph
+                    .edges
+                    .iter()
+                    .any(|e| e.source == id("bump") && e.target.ends_with("/cid"))
+            );
+        }
+
+        #[test]
+        fn sql_reads_t_sql_procedures_and_whole_table_statements() {
+            let source = "CREATE TABLE orders (id INT, total INT);\nCREATE PROCEDURE dbo.Purge @limit INT AS\nBEGIN\n  DELETE FROM orders WHERE total < @limit;\n  SELECT * FROM orders;\nEND";
+            let graph = graph(&[(Lang::Sql, "p.sql", source)]);
+            assert!(
+                graph
+                    .nodes
+                    .iter()
+                    .any(|n| n.id == "p::Purge" && n.kind == NodeKind::Function)
+            );
+            assert!(has_edge(&graph, "p::Purge", "p::orders", EdgeKind::Writes));
+            assert!(has_edge(
+                &graph,
+                "p::Purge",
+                "p::orders/total",
+                EdgeKind::Reads
+            ));
+        }
+
         #[test]
         fn detects_the_new_languages() {
             for (path, lang) in [
@@ -798,6 +911,7 @@ const int LIMIT = 3;
                 ("a/b.glsl", Lang::Glsl),
                 ("a/b.slang", Lang::Slang),
                 ("a/b.hlsl", Lang::Slang),
+                ("db/schema.sql", Lang::Sql),
             ] {
                 assert_eq!(Lang::from_path(Path::new(path)), Some(lang), "{path}");
             }

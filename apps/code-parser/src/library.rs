@@ -51,6 +51,10 @@ pub fn library_of(lang: Lang, module: &str) -> Library {
         }
         Lang::Java => java_library(module),
         Lang::Cpp => cpp_library(module),
+        Lang::Sql => Library {
+            name: first_segment(module, '.').to_owned(),
+            standard: false,
+        },
         Lang::Glsl => Library {
             name: first_segment(module, '/').to_owned(),
             standard: false,

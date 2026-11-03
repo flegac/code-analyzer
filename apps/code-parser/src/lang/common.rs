@@ -62,6 +62,14 @@ impl<'a> Cx<'a> {
         node.utf8_text(src).unwrap_or("")
     }
 
+    /// The source text between two byte offsets.
+    pub fn slice(&self, start: usize, end: usize) -> &'a str {
+        let src: &'a [u8] = self.src;
+        src.get(start..end)
+            .and_then(|bytes| std::str::from_utf8(bytes).ok())
+            .unwrap_or("")
+    }
+
     pub fn scope_kind(&self) -> ScopeKind {
         self.scopes
             .last()

@@ -18,7 +18,9 @@ use super::jobs::{Job, Jobs, ParseRequest, StartError};
 use super::live::{Live, LiveError, LiveProject};
 use super::refresh::Refresher;
 use super::ws;
-use super::yaml_store::{FILTER_SEEDS, LAYOUT_SEEDS, PROFILE_SEEDS, YamlError, YamlStore, YamlSummary};
+use super::yaml_store::{
+    FILTER_SEEDS, LAYOUT_SEEDS, PROFILE_SEEDS, YamlError, YamlStore, YamlSummary,
+};
 use crate::incremental::{
     Change, CstNode, Diagnostic, FileInfo, NodeSource, TextEdit, WorkspaceError,
 };
@@ -885,13 +887,7 @@ mod tests {
         let space = workspace();
 
         let (status, listed) = call(&space.app, Method::GET, "/api/styles", None).await;
-        let (_, profile) = call(
-            &space.app,
-            Method::GET,
-            "/api/styles/data-oriented",
-            None,
-        )
-        .await;
+        let (_, profile) = call(&space.app, Method::GET, "/api/styles/data-oriented", None).await;
 
         assert_eq!(status, StatusCode::OK);
         assert!(
