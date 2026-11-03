@@ -67,6 +67,9 @@ const EDGE_LABELS: Record<string, string> = {
 
 const MAX_CLUSTERS = 8;
 
+/** Attributes whose values are names, not numbers: the colour is one per value, not a gradient. */
+const CATEGORICAL = new Set(['group', 'cluster', 'kind', 'project', 'hub', 'problem', 'library']);
+
 const metricLabel = (metric: string): string => METRIC_LABELS[metric] ?? metric;
 
 export function buildLegend(input: LegendInput): Legend {
@@ -77,11 +80,13 @@ function nodesSection({ visual, nodeKinds, clusters }: LegendInput): LegendSecti
   const { types, mesh } = visual;
   const notes = mesh.size !== null ? [`Size: ${metricLabel(mesh.size)}`] : [];
 
-  if (mesh.color !== null) {
+  const byCluster = mesh.color === 'group' || mesh.color === 'cluster' || (mesh.color === null && types.colorBy === 'group');
+  if (mesh.color !== null && !byCluster) {
+    if (CATEGORICAL.has(mesh.color)) return { title: `Colour: ${metricLabel(mesh.color)}`, swatches: [], gradient: null, notes: ['One colour per value', ...notes] };
     const [from, through, to] = HEAT;
     return { title: `Colour: ${metricLabel(mesh.color)}`, swatches: [], gradient: { from, through, to, low: 'low', high: 'high' }, notes };
   }
-  if (types.colorBy === 'group') {
+  if (byCluster) {
     const swatches = clusters.slice(0, MAX_CLUSTERS).map(({ label, color }): LegendSwatch => ({ label, color, shape: 'sphere' }));
     if (clusters.length > MAX_CLUSTERS) swatches.push({ label: `${clusters.length - MAX_CLUSTERS} more`, color: '#6b7a99', shape: 'sphere' });
     return { title: 'Colour: cluster', swatches, gradient: null, notes };

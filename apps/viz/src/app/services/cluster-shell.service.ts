@@ -1,8 +1,10 @@
 import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 import * as THREE from 'three';
 
-import { type ClusterBounds, clusterBounds, clusterLabel } from '../core/cluster/cluster-bounds';
+import { type ClusterBounds, clusterBounds, clusterLabel, isAnonymous } from '../core/cluster/cluster-bounds';
+import { nameClusters } from '../core/cluster/cluster-names';
 import { type ClusterLink, clusterLinks, showsDetail } from '../core/cluster/cluster-links';
+import type { GraphNode } from '../core/graph/graph-node';
 import { groupColors } from '../core/cluster/group-colors';
 import { endpointId, type GraphLink } from '../core/graph/graph.model';
 import { ClusterLinkMeshes } from '../core/render/cluster-link-meshes';
@@ -308,6 +310,33 @@ export class ClusterShellService {
   }
 
   private measuredAt = 0;
+  private namedFrom = '';
+
+  /** The names of the clusters made of the words that dominate them: by group, for the groups that are only numbers. */
+  readonly clusterNames = signal<ReadonlyMap<string, string>>(new Map());
+
+  /** Gives the clusters that are only a number a name made of what is inside; worked out again only when they change. */
+  private withNames(bounds: ClusterBounds[], nodes: readonly GraphNode[]): ClusterBounds[] {
+    const groups = new Map<string, string[]>();
+    for (const node of nodes) {
+      const group = node.read<string | number>('group');
+      if (group === null || !isAnonymous(group)) continue;
+      const list = groups.get(String(group));
+      if (list) list.push(node.id);
+      else groups.set(String(group), [node.id]);
+    }
+    if (groups.size === 0) {
+      if (this.clusterNames().size > 0) this.clusterNames.set(new Map());
+      return bounds;
+    }
+    const signature = [...groups].map(([key, ids]) => `${key}:${ids.length}:${ids[0]}`).join('|');
+    if (signature !== this.namedFrom) {
+      this.namedFrom = signature;
+      this.clusterNames.set(nameClusters(groups));
+    }
+    const names = this.clusterNames();
+    return bounds.map((cluster) => (isAnonymous(cluster.group) ? { ...cluster, name: names.get(String(cluster.group)) } : cluster));
+  }
 
   private tick(shells: ClusterShells, linkMeshes: ClusterLinkMeshes): void {
     const { showClusters, showClusterNames, clusterMinSize } = this.physics.config();
@@ -327,10 +356,14 @@ export class ClusterShellService {
     const now = performance.now();
     if (now - this.measuredAt >= BOUNDS_EVERY_MS || this.bounds.length === 0) {
       this.measuredAt = now;
-      this.bounds = clusterBounds(nodes, {
-        minSize: clusterMinSize,
-        // nested spheres hold clusters inside clusters: a cluster is not cut by the sphere its nodes sit on
-        spheresOf: this.physics.systemsKind() === 'hierarchy' ? undefined : (node) => this.physics.systemOf(node) });
+      this.bounds = this.withNames(
+        clusterBounds(nodes, {
+          minSize: clusterMinSize,
+          // nested spheres hold clusters inside clusters: a cluster is not cut by the sphere its nodes sit on
+          spheresOf: this.physics.systemsKind() === 'hierarchy' ? undefined : (node) => this.physics.systemOf(node),
+        }),
+        nodes,
+      );
       this.byKey = new Map(this.bounds.map((cluster) => [cluster.key, cluster]));
       this.updateMembership();
       this.colors = groupColors(nodes.map((node) => node.read('group')));

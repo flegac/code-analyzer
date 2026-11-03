@@ -20,6 +20,8 @@ export interface ClusterBounds {
   members: string[];
   center: Point;
   radius: number;
+  /** A name made of the words that dominate the cluster, for the groups that only have a number. */
+  name?: string;
 }
 
 /** Fewer nodes than this inside a group make it a mere folder, not a cluster worth drawing. */
@@ -85,16 +87,21 @@ export function smallestHit(hits: readonly ClusterBounds[]): ClusterBounds | nul
   return hits.reduce<ClusterBounds | null>((best, hit) => (best === null || hit.radius < best.radius ? hit : best), null);
 }
 
-const groupLabel = (group: ClusterKey): string => (typeof group === 'number' ? `cluster ${group}` : group);
+const groupLabel = (group: ClusterKey): string => (typeof group === 'number' || /^\d+$/.test(group) ? `cluster ${group}` : group);
 
 /** The tail of a dotted name, the part that tells clusters apart: `app.core.services` gives `core.services`. */
 export const shortName = (name: string, segments = 2): string => name.split('.').slice(-segments).join('.');
 
 /** A name short enough to float over the cluster; the sphere is added when the spheres split the cluster. */
-export const clusterTitle = ({ group, layer }: Pick<ClusterBounds, 'group' | 'layer'>): string => {
-  const name = typeof group === 'number' ? `cluster ${group}` : shortName(group);
+export const clusterTitle = ({ group, layer, name: given }: Pick<ClusterBounds, 'group' | 'layer' | 'name'>): string => {
+  const name = given ?? (isAnonymous(group) ? `cluster ${group}` : shortName(String(group)));
   return layer === null ? name : `${name} · ${layer}`;
 };
 
-export const clusterLabel = ({ group, layer }: Pick<ClusterBounds, 'group' | 'layer'>): string =>
-  layer === null ? groupLabel(group) : `${groupLabel(group)} · sphere ${layer}`;
+export const clusterLabel = ({ group, layer, name }: Pick<ClusterBounds, 'group' | 'layer' | 'name'>): string => {
+  const base = name ?? groupLabel(group);
+  return layer === null ? base : `${base} · sphere ${layer}`;
+};
+
+/** True for a group that is only a number (the communities of the relations): its name is made from what is inside. */
+export const isAnonymous = (group: ClusterKey): boolean => typeof group === 'number' || /^\d+$/.test(group);

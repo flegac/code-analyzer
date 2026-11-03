@@ -52,6 +52,15 @@ describe('buildLegend', () => {
     expect(nodes.notes).toEqual(['Size: number of uses']);
   });
 
+  it('gives one colour per cluster when the colour follows the group, not a gradient', () => {
+    const visual = { ...DEFAULT_VISUAL_CONFIG, mesh: { ...DEFAULT_VISUAL_CONFIG.mesh, color: 'group' } };
+
+    const { nodes } = buildLegend(input({ visual, clusters: [{ label: 'mesh', color: '#111111' }] }));
+
+    expect(nodes.gradient).toBeNull();
+    expect(nodes.swatches.map((swatch) => swatch.label)).toEqual(['mesh']);
+  });
+
   it('names the kinds of link present, the hierarchy and the thickness', () => {
     const visual = { ...DEFAULT_VISUAL_CONFIG, links: { ...DEFAULT_VISUAL_CONFIG.links, widthByCount: true } };
 
