@@ -97,4 +97,47 @@ describe('placeGraph', () => {
     expect(systems.length).toBeGreaterThan(2);
     for (const system of systems) expect(system.center.z).toBeCloseTo(0);
   });
+
+  describe('with data classes', () => {
+    const clustered = (cluster: string, count: number): CodeNode[] => [
+      { id: `model.${cluster}`, kind: 'model', attrs: { cluster, occupies: 5 } },
+      ...Array.from({ length: count }, (_, index) => node(`${cluster}::op${index}`, 'function', { cluster })),
+    ];
+    const graph = () => graphOf([...clustered('1', 6), ...clustered('2', 6)]);
+    const classOptions: PlacementOptions = { ...options, systems: 'cluster', groupAttribute: 'cluster', layerOf: { model: 1, function: 2 } };
+
+    it('puts a data class at the middle of its system, with the operations around it', () => {
+      const placement = placeGraph(graph(), classOptions);
+
+      for (const cluster of ['1', '2']) {
+        const system = placement.systemOf(`model.${cluster}`)!;
+        expect(placement.positions.get(`model.${cluster}`)).toEqual(system.center);
+        const op = placement.positions.get(`${cluster}::op0`)!;
+        expect(Math.hypot(op.x - system.center.x, op.y - system.center.y, op.z - system.center.z)).toBeGreaterThan(0);
+      }
+    });
+
+    it('keeps the room of the data the class stands for in the spheres', () => {
+      const sized = (occupies: number) => graphOf([...clustered('1', 6), ...clustered('2', 6)].map((n) => (n.kind === 'model' ? { ...n, attrs: { ...n.attrs, occupies } } : n)));
+      const withClass = placeGraph(sized(60), classOptions);
+      const alone = placeGraph(sized(1), classOptions);
+
+      const radius = (placement: ReturnType<typeof placeGraph>) => Math.max(...placement.systemOf('1::op0')!.radii);
+      expect(radius(withClass)).toBeGreaterThan(radius(alone));
+    });
+
+    it('spreads the classes that share a system so that they do not overlap', () => {
+      const shared = graphOf([
+        { id: 'model.1.a', kind: 'model', attrs: { cluster: '1', occupies: 5 } },
+        { id: 'model.1.b', kind: 'model', attrs: { cluster: '1', occupies: 5 } },
+        ...Array.from({ length: 6 }, (_, index) => node(`1::op${index}`, 'function', { cluster: '1' })),
+        ...clustered('2', 6),
+      ]);
+
+      const placement = placeGraph(shared, classOptions);
+      const a = placement.positions.get('model.1.a')!;
+      const b = placement.positions.get('model.1.b')!;
+      expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(0);
+    });
+  });
 });

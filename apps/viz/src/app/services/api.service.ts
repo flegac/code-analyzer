@@ -7,6 +7,7 @@ import type { ProjectConfig } from '../core/graph/project';
 import type { StyleProfile } from '../core/style/style-profile';
 import type { FilterDocument } from '../core/filters/filter-document';
 import type { ProblemReport } from '../core/problems/report';
+import type { Digest } from '../core/report/digest';
 import type { LayoutDocument } from '../core/layouts/layout-document';
 import type { CatalogSummary } from '../core/util/catalog-entry';
 
@@ -112,10 +113,9 @@ export class ApiService {
     return firstValueFrom(this.http.get<ProblemReport>(`${projectUrl(name)}/problems`, { params: { notion } }));
   }
 
-  /** The problems of every notion as plain text, to paste into a prompt. */
-  report(name: string, { top, perRule, external }: { top: number; perRule: number; external: boolean }): Promise<string> {
-    const params = { top, perRule, external };
-    return firstValueFrom(this.http.get(`${projectUrl(name)}/report`, { params, responseType: 'text' }));
+  /** The findings of every notion of a project, as data (a `problem-digest/1`). */
+  report(name: string, { perRule, external }: { perRule: number; external: boolean }): Promise<Digest> {
+    return firstValueFrom(this.http.get<Digest>(`${projectUrl(name)}/report`, { params: { perRule, external } }));
   }
 
   projects(): Promise<CatalogEntry[]> {

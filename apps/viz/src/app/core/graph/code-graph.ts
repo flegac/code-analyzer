@@ -14,6 +14,8 @@ export const NODE_KINDS = [
   'function',
   'method',
   'symbol',
+  /** Not in the parsed graph: the data of a cluster gathered as one class (see the `data-classes` block). */
+  'model',
 ] as const;
 export const EDGE_KINDS = ['contains', 'imports', 'calls', 'reads', 'writes', 'extends', 'implements', 'type_of'] as const;
 
@@ -75,6 +77,7 @@ export const ROLE_OF: Record<NodeKind, Role> = {
   function: 'transformation',
   method: 'transformation',
   symbol: 'unknown',
+  model: 'data',
 };
 
 /** Classes, interfaces and enums: what fields are typed with and what is inherited. */
@@ -93,6 +96,7 @@ const CATEGORY_OF: Record<NodeKind, string> = {
   function: 'Function',
   method: 'Method',
   symbol: 'Other',
+  model: 'Data class',
 };
 
 /** When several edge kinds join the same pair, the first one listed is displayed. */

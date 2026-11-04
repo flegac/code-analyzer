@@ -9,7 +9,7 @@ Where it comes from:
 - `code-audit <graph.json | project folder> --notion usage [--external] [--out report.json]`
 - `GET /api/projects/{name}/problems?notion=data-oriented|hierarchy|usage[&external=true]` (the server audits the graph of the project)
 - `GET /api/audit/rules`: the catalogue of the rules of every notion, with no project
-- `GET /api/projects/{name}/report[?top=25&perRule=8&external=true]`: the audits of the three notions written as one plain text (`text/plain`), for a prompt; see below
+- `GET /api/projects/{name}/report[?perRule=100&external=true]`: the findings of the three notions as one `problem-digest/1` (data, for a viewer to rank, filter and write up); see below
 
 ## Notions and codes
 
@@ -83,10 +83,24 @@ stamps every finding with the code of its rule, sorts, measures and summarises. 
 give it the next code of the notion, and add a test: the catalogue test checks that every rule is documented and that codes
 are unique and carry the prefix.
 
-## The plain-text report
+## The digest (`problem-digest/1`)
 
-`code_parser::audit::text_report` writes the reports of every notion as one text of aligned tables, with no markup, to paste into a
-prompt asking an agent to fix the design. In this order: a header (project, revision, what was audited), the findings by level,
-the rules that found something (heaviest first), the nodes with the most weight (with how many nodes use them and how many they
-use), the links with the most weight, the files with the most weight, and for each rule its explanation and its heaviest findings
-with their place in the code (`file:line`). `top` cuts the rankings, `perRule` the findings under each rule.
+`code_parser::audit::digest` merges the reports of every notion into one document made for a viewer that wants to rank, filter and
+word the problems itself; it writes no text.
+
+```json
+{
+  "schema": "problem-digest/1",
+  "project": { "name": "sim-engine", "revision": "8c503e48", "generatedAt": "2026-11-01T17:15:08Z", "languages": ["python", "rust"] },
+  "audited": { "nodes": 8291, "links": 16058 },
+  "notions": ["data-oriented", "hierarchy", "usage"],
+  "rules": [{ "code": "USE001", "notion": "usage", "title": "Used by very many", "why": "...", "weight": "...", "count": 196, "worst": 1.0 }],
+  "findings": [{ "code": "USE001", "notion": "usage", "weight": 0.81, "level": "critical", "subject": { "kind": "node", "id": "a.m::hub" }, "message": "used by 34 nodes" }],
+  "nodes": { "a.m::hub": { "kind": "function", "file": "src/a.py", "line": 12, "endLine": 40, "usedBy": 34, "uses": 2 } }
+}
+```
+
+- `rules`: the rules that found something, heaviest first, with how many findings they made **in all** (`count`) and the weight of the worst.
+- `findings`: the heaviest `perRule` findings of every rule (default 100, at most 1000), heaviest first; the others are only counted in `rules`.
+- `nodes`: what is known of every node a finding is about, or a link's ends: its place in the code, how many nodes use it (`usedBy`) and how many
+  it uses (`uses`, hierarchy links left out).

@@ -12,6 +12,7 @@ const KIND_RANK: Record<NodeKind, number> = {
   field: 1.5,
   variable: 1.5,
   symbol: 0.5,
+  model: 4,
 };
 
 /** How much a node deserves a label: containers first, then the well connected, the shallow before the deep. */

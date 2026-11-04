@@ -1,23 +1,25 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 
+import type { Digest } from '../core/report/digest';
+import { toMarkdown } from '../core/report/markdown';
+import { DEFAULT_REPORT_FILTER, type ReportFilter, buildReport } from '../core/report/report-model';
 import { ApiService } from './api.service';
 import { ProjectService } from './project.service';
 
 export type ReportStatus = 'idle' | 'loading' | 'ready' | 'error';
 
-/** How much the report holds: it is cut so that it stays short enough for a prompt. */
-export interface ReportOptions {
-  /** Nodes, links and files in the rankings. */
-  top: number;
-  /** Findings listed under each rule. */
+/** What the server is asked: the heaviest findings of every rule, and whether the nodes of libraries count. */
+export interface ReportRequest {
   perRule: number;
-  /** Audit the nodes of libraries too. */
   external: boolean;
 }
 
-export const DEFAULT_REPORT_OPTIONS: ReportOptions = { top: 25, perRule: 8, external: false };
+export const DEFAULT_REPORT_REQUEST: ReportRequest = { perRule: 100, external: false };
 
-/** The plain-text report of the problems of the project, asked of the parser server: shown in a popup, to copy into a prompt. */
+/**
+ * The problems of the project: the server sends the findings as data (a digest), the viewer ranks, filters and writes them up as
+ * markdown, to read in a popup and to copy into a prompt.
+ */
 @Injectable({ providedIn: 'root' })
 export class ReportService {
   private readonly api = inject(ApiService);
@@ -25,45 +27,69 @@ export class ReportService {
 
   readonly open = signal(false);
   readonly status = signal<ReportStatus>('idle');
-  readonly text = signal('');
   readonly message = signal('');
-  readonly options = signal<ReportOptions>(DEFAULT_REPORT_OPTIONS);
+  readonly digest = signal<Digest | null>(null);
+  readonly filter = signal<ReportFilter>(DEFAULT_REPORT_FILTER);
+  readonly request = signal<ReportRequest>(DEFAULT_REPORT_REQUEST);
 
-  private request = 0;
+  readonly model = computed(() => {
+    const digest = this.digest();
+    return digest ? buildReport(digest, this.filter()) : null;
+  });
+  readonly markdown = computed(() => {
+    const model = this.model();
+    return model ? toMarkdown(model) : '';
+  });
+  /** Whether the filter differs from the default: what the button shows. */
+  readonly filtered = computed(() => {
+    const { minLevel, notions, codes, text } = this.filter();
+    return minLevel !== DEFAULT_REPORT_FILTER.minLevel || notions.length > 0 || codes.length > 0 || text.trim() !== '';
+  });
 
-  /** Whether there is a project to report on. */
+  private counter = 0;
+
   hasProject(): boolean {
     return this.projects.project() !== null;
   }
 
   async show(): Promise<void> {
     this.open.set(true);
-    await this.generate();
+    if (this.digest() === null || this.digestOf !== this.projects.project()?.name) await this.generate();
   }
 
   close(): void {
     this.open.set(false);
   }
 
-  setOptions(changes: Partial<ReportOptions>): void {
-    this.options.update((options) => ({ ...options, ...changes }));
+  setFilter(changes: Partial<ReportFilter>): void {
+    this.filter.update((filter) => ({ ...filter, ...changes }));
   }
 
-  /** Asks the server for the report with the current options; an answer that comes after a newer request is dropped. */
+  resetFilter(): void {
+    this.filter.set(DEFAULT_REPORT_FILTER);
+  }
+
+  setRequest(changes: Partial<ReportRequest>): void {
+    this.request.update((request) => ({ ...request, ...changes }));
+  }
+
+  private digestOf = '';
+
+  /** Asks the server for the digest again; an answer that comes after a newer request is dropped. */
   async generate(): Promise<void> {
     const project = this.projects.project();
     if (!project) return;
-    const request = ++this.request;
+    const counter = ++this.counter;
     this.status.set('loading');
     try {
-      const text = await this.api.report(project.name, this.options());
-      if (request !== this.request) return;
-      this.text.set(text);
+      const digest = await this.api.report(project.name, this.request());
+      if (counter !== this.counter) return;
+      this.digest.set(digest);
+      this.digestOf = project.name;
       this.message.set('');
       this.status.set('ready');
     } catch {
-      if (request !== this.request) return;
-      this.text.set('');
+      if (counter !== this.counter) return;
       this.message.set('The report comes from the code-parser server: it could not be made for this project.');
       this.status.set('error');
     }

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { type ClusterBounds, clusterBounds, clusterLabel, isAnonymous } from '../core/cluster/cluster-bounds';
 import { ClusterNamer } from '../core/cluster/cluster-namer';
 import { SUBSTANTIAL, type ClusterLink, clusterLinks, showsDetail, substantialLinks } from '../core/cluster/cluster-links';
+import { NAME_SEPARATOR } from '../core/graph/data-class';
 import type { GraphNode } from '../core/graph/graph-node';
 import { groupColors } from '../core/cluster/group-colors';
 import { endpointId, type GraphLink } from '../core/graph/graph.model';
@@ -341,9 +342,11 @@ export class ClusterShellService {
     for (const node of nodes) {
       const group = node.read<string | number>('group');
       if (group === null || !isAnonymous(group)) continue;
+      // a data class is named as the data it gathers would be
+      const ids = node.read<string>('dataIds')?.split(NAME_SEPARATOR) ?? [node.id];
       const list = groups.get(String(group));
-      if (list) list.push(node.id);
-      else groups.set(String(group), [node.id]);
+      if (list) list.push(...ids);
+      else groups.set(String(group), ids);
     }
     const names = this.namer.of(groups);
     if (this.clusterNames() !== names) this.clusterNames.set(names);

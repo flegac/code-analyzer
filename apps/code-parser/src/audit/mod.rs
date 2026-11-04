@@ -3,19 +3,19 @@
 //! that leaves (`docs/problem-report-format.md`).
 
 mod context;
+mod digest;
 mod engine;
 pub mod louvain;
 mod report;
 mod rules;
 pub mod scc;
-mod text;
 
+pub use digest::{DIGEST_SCHEMA, Digest, DigestOptions, digest};
 pub use engine::{AuditOptions, Findings, FnRule, Rule, audit, catalogue, combined};
 pub use report::{
     AppliesTo, Finding, GraphRef, Level, LinkMeasure, Measures, Notion, REPORT_SCHEMA, Report,
     RuleInfo, Subject, Summary,
 };
-pub use text::{TextOptions, text_report};
 
 #[cfg(test)]
 mod tests {
@@ -236,7 +236,7 @@ mod tests {
     }
 
     #[test]
-    fn writes_the_findings_as_plain_text_tables() {
+    fn digests_the_findings_of_every_notion_as_data() {
         let users: Vec<Node> = (0..12)
             .map(|index| node(&format!("u{index}"), NodeKind::Function, None))
             .collect();
@@ -252,40 +252,46 @@ mod tests {
             .map(|notion| audit(&graph, notion, AuditOptions::default()))
             .collect();
 
-        let text = text_report(
-            &graph,
-            &reports,
-            TextOptions {
-                top: 3,
-                per_rule: 2,
-            },
-        );
+        let digest = digest(&graph, &reports, DigestOptions { per_rule: 2 });
 
-        assert!(text.starts_with("DESIGN PROBLEMS REPORT\nproject: t\n"));
-        for heading in [
-            "\nSEVERITY\n",
-            "\nRULES (heaviest first)\n",
-            "\nTOP NODES",
-            "\nHOTSPOT FILES",
-            "\nRULE USE001",
-        ] {
-            assert!(text.contains(heading), "{heading}");
-        }
-        // the ranking goes from the heaviest subject down, and the lists are cut to the options
-        let ranking = text.split("\nTOP NODES").nth(1).unwrap();
-        let weights: Vec<f64> = ranking
-            .lines()
-            .take_while(|line| !line.starts_with("TOP LINKS"))
-            .filter(|line| line.chars().next().is_some_and(|c| c.is_ascii_digit()))
-            .map(|line| line.split('|').nth(1).unwrap().trim().parse().unwrap())
-            .collect();
-        assert_eq!(weights.len(), 3);
+        assert_eq!(digest.schema, DIGEST_SCHEMA);
+        assert_eq!(digest.notions, ["data-oriented", "hierarchy", "usage"]);
+        // the rules that found something, heaviest first, with how many they found in all
         assert!(
-            weights.windows(2).all(|pair| pair[0] >= pair[1]),
-            "{weights:?}"
+            digest
+                .rules
+                .windows(2)
+                .all(|pair| pair[0].worst >= pair[1].worst)
         );
-        assert!(text.contains("... and "));
-        // plain text: no markup
-        assert!(!text.contains('`') && !text.contains("**"));
+        let unused = digest
+            .rules
+            .iter()
+            .find(|rule| rule.code == "USE003")
+            .unwrap();
+        assert!(unused.count > 2);
+        // each rule keeps at most its heaviest findings, and the digest says what it knows of the nodes concerned
+        assert!(
+            digest
+                .findings
+                .iter()
+                .filter(|finding| finding.code == "USE003")
+                .count()
+                <= 2
+        );
+        assert!(
+            digest
+                .findings
+                .windows(2)
+                .all(|pair| pair[0].weight >= pair[1].weight)
+        );
+        for finding in &digest.findings {
+            if let Subject::Node { id } = &finding.subject {
+                assert!(digest.nodes.contains_key(id), "{id}");
+            }
+        }
+        assert_eq!(digest.nodes["hub"].used_by, 12);
+        let json = serde_json::to_value(&digest).unwrap();
+        assert_eq!(json["project"]["name"], "t");
+        assert!(json["nodes"]["hub"]["usedBy"].is_number());
     }
 }

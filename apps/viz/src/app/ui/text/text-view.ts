@@ -78,6 +78,7 @@ const COPIED_MS = 1500;
     }
   `,
   template: `
+    @if (bar()) {
     <div class="bar">
       <span class="figures">{{ stats().lines }} lines · {{ stats().characters }} characters · about {{ stats().tokens }} tokens</span>
       <button type="button" [attr.aria-pressed]="wrap()" title="Wrap the long lines" (click)="wrap.set(!wrap())">Wrap</button>
@@ -86,6 +87,7 @@ const COPIED_MS = 1500;
         {{ copied() ? 'Copied ✓' : 'Copy' }}
       </button>
     </div>
+    }
     @if (text() === '') {
       <div class="empty">{{ placeholder() }}</div>
     } @else {
@@ -98,6 +100,8 @@ export class TextView {
   /** The name of the file when downloaded. */
   readonly filename = input('text.txt');
   readonly placeholder = input('Nothing to show yet.');
+  /** The bar with the figures and the buttons; the host can draw its own. */
+  readonly bar = input(true);
 
   protected readonly wrap = signal(false);
   protected readonly copied = signal(false);
