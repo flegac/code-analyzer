@@ -22,6 +22,10 @@ describe('visualSteps', () => {
     expect(steps((c) => (c.links.particles = 3))).toEqual(['links']);
   });
 
+  it('rebuilds the meshes when the hierarchy links appear, since they reach nodes of their own', () => {
+    expect(steps((c) => (c.links.hierarchy.isVisible = !c.links.hierarchy.isVisible))).toEqual(['links', 'meshes']);
+  });
+
   it('resizes without rebuilding for the scales and the radius attribute', () => {
     expect(steps((c) => (c.mesh.scaling = 0.8))).toEqual(['sizes']);
     expect(steps((c) => (c.text.scaling = 0.8))).toEqual(['sizes']);

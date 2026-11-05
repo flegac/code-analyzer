@@ -11,3 +11,13 @@ export interface NodeAppearance {
   visibleMesh(node: GraphNode): boolean;
   visibleText(node: GraphNode): boolean;
 }
+
+/** The links a node takes part in, by kind. */
+export interface LinkDegrees {
+  relation: number;
+  hierarchy: number;
+}
+
+/** A node is drawn when a displayed link reaches it: no link ever ends on nothing. */
+export const isReached = ({ relation, hierarchy }: LinkDegrees, hierarchyShown: boolean): boolean =>
+  relation > 0 || (hierarchyShown && hierarchy > 0);

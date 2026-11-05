@@ -36,7 +36,8 @@ const linkStyle = (config: VisualConfig) => ({ ...config.links, metrics: undefin
 export function visualSteps(previous: VisualConfig, next: VisualConfig): Set<RenderStep> {
   const steps = new Set<RenderStep>();
 
-  if (previous.mesh.isVisible !== next.mesh.isVisible) steps.add('meshes');
+  // a node only linked by the hierarchy is drawn while those links are
+  if (previous.mesh.isVisible !== next.mesh.isVisible || previous.links.hierarchy.isVisible !== next.links.hierarchy.isVisible) steps.add('meshes');
   if (previous.mesh.scaling !== next.mesh.scaling || previous.mesh.size !== next.mesh.size) steps.add('sizes');
   if (previous.mesh.color !== next.mesh.color) steps.add('colors');
   for (const step of typeSteps(previous.types, next.types)) steps.add(step);

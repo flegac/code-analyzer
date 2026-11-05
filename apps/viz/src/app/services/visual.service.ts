@@ -4,6 +4,7 @@ import chroma from 'chroma-js';
 import type { GraphNode } from '../core/graph/graph-node';
 import { type GraphLink, endpointId } from '../core/graph/graph.model';
 import { EDGE_COLORS } from '../core/render/edge-colors';
+import { isReached } from '../core/render/node-appearance';
 import { styleOf } from '../core/render/node-style';
 import { nodeTooltipHtml } from '../core/render/node-tooltip';
 import type { NodeVerdict } from '../core/problems/report';
@@ -46,8 +47,11 @@ export class VisualService {
   }
 
   visibleMesh(node: GraphNode): boolean {
-    const degree = node.readList('relation.out').length + node.readList('relation.in').length;
-    return degree > 0 && this.config().mesh.isVisible;
+    const degrees = {
+      relation: node.readList('relation.out').length + node.readList('relation.in').length,
+      hierarchy: node.readList('hierarchy.out').length + node.readList('hierarchy.in').length,
+    };
+    return isReached(degrees, this.config().links.hierarchy.isVisible) && this.config().mesh.isVisible;
   }
 
   textFormatter(parts: string[]): string {
