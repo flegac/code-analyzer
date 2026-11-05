@@ -6,11 +6,9 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
 
-use super::{Catalogue, ProjectFiles};
 use crate::graph::CodeGraph;
-use crate::server::model::{
-    CatalogEntry, GRAPH_SCHEMA, ProjectError, ProjectSource, is_valid_name,
-};
+use crate::server::model::{CatalogEntry, ProjectError, ProjectSource, is_valid_name};
+use crate::server::port::{Catalogue, ProjectFiles};
 
 /// The data directory, with one folder per project.
 #[derive(Debug, Clone)]
@@ -75,6 +73,11 @@ impl Catalogue for FileProjects {
             .map_err(|error| ProjectError::Storage(error.to_string()))
     }
 
+    fn record(&self, _entry: &CatalogEntry) -> Result<(), ProjectError> {
+        // the entries are read from the folders themselves
+        Ok(())
+    }
+
     fn forget(&self, _name: &str) -> Result<(), ProjectError> {
         // the entries are read from the folders themselves: nothing else remembers a project
         Ok(())
@@ -82,6 +85,22 @@ impl Catalogue for FileProjects {
 }
 
 impl ProjectFiles for FileProjects {
+    fn names(&self) -> Vec<String> {
+        let Ok(children) = fs::read_dir(&self.data_dir) else {
+            return Vec::new();
+        };
+        children
+            .filter_map(Result::ok)
+            .filter(|child| child.path().is_dir())
+            .filter_map(|child| child.file_name().into_string().ok())
+            .filter(|name| is_valid_name(name))
+            .collect()
+    }
+
+    fn recorded_source(&self, name: &str) -> Option<ProjectSource> {
+        self.folder(name).ok()?.source()
+    }
+
     fn graph_document(&self, name: &str) -> Result<Vec<u8>, ProjectError> {
         let (folder, _) = self.existing(name)?;
         fs::read(folder.graph_file()).map_err(|_| ProjectError::NotFound(name.to_owned()))
@@ -166,49 +185,7 @@ impl ProjectFolder {
     /// The catalogue entry of the folder, `None` when it holds no graph.
     fn describe(&self) -> Option<CatalogEntry> {
         let id = self.path.file_name()?.to_string_lossy().into_owned();
-        let config = self.config();
-
-        if let Some(Value::Object(graph)) =
-            Self::read_json(&self.config_file(&config, "graph", "graph"))
-            && graph.get("schema").and_then(Value::as_str) == Some(GRAPH_SCHEMA)
-            && let (Some(Value::Array(nodes)), Some(Value::Array(edges))) =
-                (graph.get("nodes"), graph.get("edges"))
-        {
-            let meta = graph.get("meta").and_then(Value::as_object);
-            let text = |key: &str| {
-                meta.and_then(|meta| meta.get(key))
-                    .and_then(Value::as_str)
-                    .map(str::to_owned)
-            };
-            let languages: Vec<String> = meta
-                .and_then(|meta| meta.get("languages"))
-                .and_then(Value::as_array)
-                .map(|items| {
-                    items
-                        .iter()
-                        .filter_map(Value::as_str)
-                        .map(str::to_owned)
-                        .collect()
-                })
-                .unwrap_or_default();
-            return Some(CatalogEntry {
-                name: text("name").unwrap_or_else(|| id.clone()),
-                id,
-                languages,
-                nodes: nodes.len(),
-                edges: edges.len(),
-                generated_at: text("generatedAt"),
-                revision: text("revision"),
-                stale: meta
-                    .and_then(|meta| meta.get("format"))
-                    .and_then(Value::as_u64)
-                    .unwrap_or(0)
-                    < u64::from(crate::graph::FORMAT_REVISION),
-                refreshing: false,
-            });
-        }
-
-        None
+        CatalogEntry::from_document(&id, &Self::read_json(&self.graph_file())?)
     }
 
     /// `project.json`, else the root recorded in the graph by the parser.
@@ -243,6 +220,7 @@ impl ProjectFolder {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::server::model::GRAPH_SCHEMA;
 
     fn write_graph(data_dir: &Path, name: &str, generated_at: &str) {
         let directory = data_dir.join(name);

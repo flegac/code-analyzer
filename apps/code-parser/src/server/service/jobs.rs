@@ -9,10 +9,10 @@ use anyhow::Result;
 use clap::ValueEnum;
 use serde::{Deserialize, Serialize};
 
+use super::library::Library;
 use super::live::Live;
 use crate::lang::Lang;
 use crate::server::model::{ProjectSource, is_valid_name};
-use crate::server::store::{Catalogue, ProjectFiles};
 use crate::walk::WalkOptions;
 use crate::{Options, analyze};
 
@@ -101,23 +101,16 @@ struct State {
 #[derive(Clone)]
 pub struct Jobs {
     state: Arc<Mutex<State>>,
-    catalogue: Arc<dyn Catalogue>,
-    files: Arc<dyn ProjectFiles>,
+    library: Library,
     repo_root: PathBuf,
     live: Live,
 }
 
 impl Jobs {
-    pub fn new(
-        catalogue: Arc<dyn Catalogue>,
-        files: Arc<dyn ProjectFiles>,
-        repo_root: PathBuf,
-        live: Live,
-    ) -> Self {
+    pub fn new(library: Library, repo_root: PathBuf, live: Live) -> Self {
         Self {
             state: Arc::default(),
-            catalogue,
-            files,
+            library,
             repo_root,
             live,
         }
@@ -254,9 +247,9 @@ impl Jobs {
 
     fn analyse(&self, plan: &Plan) -> Result<String> {
         let (graph, stats) = analyze(&plan.root, &plan.name, &plan.options)?;
-        let target = self.files.save_graph(&plan.name, &graph)?;
+        let target = self.library.save_graph(&plan.name, &graph)?;
         let walk = &plan.options.walk;
-        self.catalogue.save_source(
+        self.library.save_source(
             &plan.name,
             &ProjectSource {
                 root: plan.root.to_string_lossy().into_owned(),
@@ -303,12 +296,13 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use super::*;
-    use crate::server::store::FileProjects;
+    use crate::server::adapter::FileProjects;
 
     fn jobs_in(workspace: &Path) -> Jobs {
         let projects = Arc::new(FileProjects::new(workspace.join("projects")));
-        let live = Live::new(projects.clone(), projects.clone());
-        Jobs::new(projects.clone(), projects, workspace.to_path_buf(), live)
+        let library = Library::new(projects.clone(), projects);
+        let live = Live::new(library.clone());
+        Jobs::new(library, workspace.to_path_buf(), live)
     }
 
     fn request(root: &str) -> ParseRequest {

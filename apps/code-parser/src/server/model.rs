@@ -4,6 +4,9 @@
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::graph::{CodeGraph, FORMAT_REVISION};
 
 pub const GRAPH_SCHEMA: &str = crate::graph::SCHEMA;
 const MAX_NAME_LEN: usize = 64;
@@ -24,6 +27,69 @@ pub struct CatalogEntry {
     pub stale: bool,
     /// Being parsed again right now.
     pub refreshing: bool,
+}
+
+impl CatalogEntry {
+    /// The entry of a graph document, `None` when it is not a graph at all. A graph written by an older parser is
+    /// described all the same, as stale.
+    pub fn from_document(id: &str, graph: &Value) -> Option<Self> {
+        let graph = graph.as_object()?;
+        if graph.get("schema").and_then(Value::as_str) != Some(GRAPH_SCHEMA) {
+            return None;
+        }
+        let (Some(Value::Array(nodes)), Some(Value::Array(edges))) =
+            (graph.get("nodes"), graph.get("edges"))
+        else {
+            return None;
+        };
+        let meta = graph.get("meta").and_then(Value::as_object);
+        let text = |key: &str| {
+            meta.and_then(|meta| meta.get(key))
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+        };
+        let languages = meta
+            .and_then(|meta| meta.get("languages"))
+            .and_then(Value::as_array)
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .map(str::to_owned)
+                    .collect()
+            })
+            .unwrap_or_default();
+        let format = meta
+            .and_then(|meta| meta.get("format"))
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        Some(Self {
+            name: text("name").unwrap_or_else(|| id.to_owned()),
+            id: id.to_owned(),
+            languages,
+            nodes: nodes.len(),
+            edges: edges.len(),
+            generated_at: text("generatedAt"),
+            revision: text("revision"),
+            stale: format < u64::from(FORMAT_REVISION),
+            refreshing: false,
+        })
+    }
+
+    /// The entry of a graph the parser has just made: it is in the current format.
+    pub fn of_graph(id: &str, graph: &CodeGraph) -> Self {
+        Self {
+            id: id.to_owned(),
+            name: graph.meta.name.clone(),
+            languages: graph.meta.languages.clone(),
+            nodes: graph.nodes.len(),
+            edges: graph.edges.len(),
+            generated_at: Some(graph.meta.generated_at.clone()).filter(|text| !text.is_empty()),
+            revision: graph.meta.revision.clone(),
+            stale: graph.meta.format < FORMAT_REVISION,
+            refreshing: false,
+        }
+    }
 }
 
 /// Where the code of a project lives and how it is parsed: what a live session needs to open it.
@@ -74,6 +140,37 @@ impl fmt::Display for ProjectError {
 }
 
 impl std::error::Error for ProjectError {}
+
+/// What can go wrong with a catalogue of documents (placements, filters, styles), whatever store holds it.
+#[derive(Debug, PartialEq, Eq)]
+pub enum DocumentError {
+    InvalidName(String),
+    NotFound(String),
+    /// Not a document the viewer can use: for yaml, not yaml or not a mapping with a `name`.
+    Invalid(String),
+    Io(String),
+}
+
+impl fmt::Display for DocumentError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidName(name) => write!(formatter, "{name:?} is not a valid name"),
+            Self::NotFound(name) => write!(formatter, "unknown entry {name:?}"),
+            Self::Invalid(message) | Self::Io(message) => formatter.write_str(message),
+        }
+    }
+}
+
+impl std::error::Error for DocumentError {}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+/// The summary of one document of a catalogue.
+pub struct DocumentSummary {
+    pub id: String,
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+}
 
 /// Names of projects and of catalogue entries are plain names: no separator, no leading dot.
 pub fn is_valid_name(name: &str) -> bool {

@@ -12,11 +12,11 @@ use serde::Serialize;
 use tokio::sync::{broadcast, mpsc};
 
 use super::jobs::MAX_SIZE_BYTES;
+use super::library::Library;
 use crate::Options;
 use crate::incremental::{Change, Workspace, WorkspaceError};
 use crate::lang::Lang;
 use crate::server::model::{ProjectError, ProjectSource};
-use crate::server::store::{Catalogue, ProjectFiles};
 use crate::walk::WalkOptions;
 
 /// The watcher reports bursts (saving a file, switching branch); changes are taken once it is quiet.
@@ -86,7 +86,7 @@ impl LiveEvent {
 /// A project opened in memory. Its workspace is only touched from blocking tasks.
 pub struct LiveProject {
     name: String,
-    files: Arc<dyn ProjectFiles>,
+    library: Library,
     workspace: Mutex<Workspace>,
     /// Kept alive for as long as the session: dropping it stops the watching.
     _watcher: Mutex<Option<RecommendedWatcher>>,
@@ -105,7 +105,7 @@ impl LiveProject {
 
     /// Keeps `graph.json` in line, so the catalogue and a later session start from the latest state.
     fn persist(&self, workspace: &Workspace) {
-        if let Err(error) = self.files.save_graph(&self.name, workspace.graph()) {
+        if let Err(error) = self.library.save_graph(&self.name, workspace.graph()) {
             eprintln!("warning: {error:#}");
         }
     }
@@ -128,18 +128,16 @@ pub struct Live {
 }
 
 struct Inner {
-    catalogue: Arc<dyn Catalogue>,
-    files: Arc<dyn ProjectFiles>,
+    library: Library,
     sessions: Mutex<HashMap<String, Arc<LiveProject>>>,
     events: broadcast::Sender<Arc<LiveEvent>>,
 }
 
 impl Live {
-    pub fn new(catalogue: Arc<dyn Catalogue>, files: Arc<dyn ProjectFiles>) -> Self {
+    pub fn new(library: Library) -> Self {
         Self {
             inner: Arc::new(Inner {
-                catalogue,
-                files,
+                library,
                 sessions: Mutex::default(),
                 events: broadcast::channel(EVENT_BACKLOG).0,
             }),
@@ -157,7 +155,7 @@ impl Live {
         }
         let source = self
             .inner
-            .catalogue
+            .library
             .source(name)?
             .ok_or_else(|| LiveError::NoSource(name.to_owned()))?;
         let project_name = name.to_owned();
@@ -169,7 +167,7 @@ impl Live {
         let watcher = watch(workspace.root(), paths)?;
         let project = Arc::new(LiveProject {
             name: name.to_owned(),
-            files: Arc::clone(&self.inner.files),
+            library: self.inner.library.clone(),
             workspace: Mutex::new(workspace),
             _watcher: Mutex::new(Some(watcher)),
         });
@@ -317,7 +315,7 @@ mod tests {
 
     use super::*;
     use crate::incremental::TextEdit;
-    use crate::server::store::FileProjects;
+    use crate::server::adapter::FileProjects;
 
     struct Fixture {
         _directory: tempfile::TempDir,
@@ -333,7 +331,8 @@ mod tests {
         fs::create_dir_all(data.join("demo")).unwrap();
         fs::write(sources.join("app.py"), "def run():\n    return 1\n").unwrap();
         let projects = Arc::new(FileProjects::new(data));
-        projects
+        let library = Library::new(projects.clone(), projects);
+        library
             .save_source(
                 "demo",
                 &ProjectSource {
@@ -346,7 +345,7 @@ mod tests {
             .unwrap();
         Fixture {
             sources,
-            live: Live::new(projects.clone(), projects),
+            live: Live::new(library),
             _directory: directory,
         }
     }

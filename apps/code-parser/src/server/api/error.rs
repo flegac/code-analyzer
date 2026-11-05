@@ -6,9 +6,9 @@ use axum::response::{IntoResponse, Response};
 use serde_json::json;
 
 use crate::incremental::WorkspaceError;
+use crate::server::model::DocumentError;
 use crate::server::model::ProjectError;
 use crate::server::service::{LiveError, StartError};
-use crate::server::store::YamlError;
 
 /// An error answered as `{"detail": message}`.
 #[derive(Debug)]
@@ -86,12 +86,12 @@ impl From<WorkspaceError> for ApiError {
     }
 }
 
-impl From<YamlError> for ApiError {
-    fn from(error: YamlError) -> Self {
+impl From<DocumentError> for ApiError {
+    fn from(error: DocumentError) -> Self {
         let status = match error {
-            YamlError::InvalidName(_) | YamlError::Invalid(_) => StatusCode::BAD_REQUEST,
-            YamlError::NotFound(_) => StatusCode::NOT_FOUND,
-            YamlError::Io(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            DocumentError::InvalidName(_) | DocumentError::Invalid(_) => StatusCode::BAD_REQUEST,
+            DocumentError::NotFound(_) => StatusCode::NOT_FOUND,
+            DocumentError::Io(_) => StatusCode::INTERNAL_SERVER_ERROR,
         };
         Self::new(status, error.to_string())
     }

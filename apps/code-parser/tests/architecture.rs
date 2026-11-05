@@ -23,12 +23,14 @@ const MAY_USE: &[(&str, &[&str])] = &[
     ("server", &["audit", "graph", "incremental", "lang", "walk"]),
 ];
 
-/// The layers of the REST server, from the bottom: each may use only those listed. Only `api` speaks HTTP.
+/// The parts of the REST server, as a hexagon: each may use only those listed. The services are the core and know
+/// the ports, never the adapters; only `api` speaks HTTP. `server/mod.rs` wires adapters to services and is free.
 const SERVER_LAYERS: &[(&str, &[&str])] = &[
     ("model", &[]),
-    ("store", &["model"]),
-    ("service", &["model", "store"]),
-    ("api", &["model", "service", "store"]),
+    ("port", &["model"]),
+    ("adapter", &["model", "port"]),
+    ("service", &["model", "port"]),
+    ("api", &["model", "port", "service"]),
 ];
 
 const HTTP_LAYER: &str = "api";
@@ -174,7 +176,13 @@ fn each_layer_of_the_server_uses_only_the_layers_below_it() {
             .iter()
             .find(|(name, _)| *name == layer)
             .map_or(&[], |(_, list)| list);
-        for line in fs::read_to_string(&file).unwrap().lines() {
+        let text = fs::read_to_string(&file).unwrap();
+        // the tests of a part may build the adapters they need
+        let code = text.split("#[cfg(test)]").next().unwrap_or_default();
+        if file.file_name().is_some_and(|name| name == "tests.rs") {
+            continue;
+        }
+        for line in code.lines() {
             let line = line.trim_start();
             if line.starts_with("//") {
                 continue;

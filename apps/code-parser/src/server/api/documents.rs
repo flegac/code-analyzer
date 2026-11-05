@@ -11,7 +11,8 @@ use serde_json::Value;
 
 use super::blocking;
 use super::error::{ApiError, ApiResult};
-use crate::server::store::{DocumentStore, YamlSummary};
+use crate::server::model::DocumentSummary;
+use crate::server::port::DocumentStore;
 
 pub(super) fn routes(store: Arc<dyn DocumentStore>) -> Router {
     Router::new()
@@ -21,7 +22,7 @@ pub(super) fn routes(store: Arc<dyn DocumentStore>) -> Router {
         .with_state(store)
 }
 
-async fn list_entries(State(store): State<Arc<dyn DocumentStore>>) -> Json<Vec<YamlSummary>> {
+async fn list_entries(State(store): State<Arc<dyn DocumentStore>>) -> Json<Vec<DocumentSummary>> {
     Json(blocking(move || store.list()).await)
 }
 

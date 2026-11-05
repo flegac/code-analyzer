@@ -9,17 +9,16 @@ use anyhow::{Context, Result, bail};
 use clap::ValueEnum;
 
 use super::jobs::MAX_SIZE_BYTES;
+use super::library::Library;
 use super::live::Live;
 use crate::lang::Lang;
 use crate::server::model::ProjectError;
-use crate::server::store::{Catalogue, ProjectFiles};
 use crate::walk::WalkOptions;
 use crate::{Options, analyze};
 
 #[derive(Clone)]
 pub struct Refresher {
-    catalogue: Arc<dyn Catalogue>,
-    files: Arc<dyn ProjectFiles>,
+    library: Library,
     live: Live,
     /// One lock per project: whoever comes second waits for the parse of the first, then finds it fresh.
     locks: Arc<Mutex<HashMap<String, Arc<Mutex<()>>>>>,
@@ -27,10 +26,9 @@ pub struct Refresher {
 }
 
 impl Refresher {
-    pub fn new(catalogue: Arc<dyn Catalogue>, files: Arc<dyn ProjectFiles>, live: Live) -> Self {
+    pub fn new(library: Library, live: Live) -> Self {
         Self {
-            catalogue,
-            files,
+            library,
             live,
             locks: Arc::default(),
             running: Arc::default(),
@@ -48,7 +46,7 @@ impl Refresher {
         let project_lock = Arc::clone(lock(&self.locks).entry(name.to_owned()).or_default());
         let _turn = lock(&project_lock);
 
-        let entry = match self.catalogue.entry(name) {
+        let entry = match self.library.entry(name) {
             Ok(entry) => entry,
             Err(ProjectError::NotFound(_)) => return Ok(false),
             Err(error) => return Err(error.into()),
@@ -65,12 +63,7 @@ impl Refresher {
 
     /// Parses again, on a thread of their own, every project that needs it.
     pub fn refresh_stale_in_background(&self) {
-        for entry in self
-            .catalogue
-            .list()
-            .into_iter()
-            .filter(|entry| entry.stale)
-        {
+        for entry in self.library.list().into_iter().filter(|entry| entry.stale) {
             if self.is_running(&entry.id) {
                 continue;
             }
@@ -84,7 +77,7 @@ impl Refresher {
     }
 
     fn reparse(&self, name: &str) -> Result<()> {
-        let Some(source) = self.catalogue.source(name)? else {
+        let Some(source) = self.library.source(name)? else {
             bail!("the folder of the project is not recorded");
         };
         let root = PathBuf::from(&source.root);
@@ -107,10 +100,10 @@ impl Refresher {
         };
 
         let (graph, _) = analyze(&root, name, &options)?;
-        self.files
+        self.library
             .save_graph(name, &graph)
             .context("writing the graph")?;
-        self.catalogue.save_source(name, &source)?;
+        self.library.save_source(name, &source)?;
         self.live.close(name);
         Ok(())
     }
@@ -125,7 +118,8 @@ mod tests {
     use std::fs;
 
     use super::*;
-    use crate::server::store::FileProjects;
+    use crate::server::adapter::FileProjects;
+    use crate::server::port::Catalogue;
 
     /// A project in the catalogue whose graph has no format, made from one Python file.
     fn old_project() -> (tempfile::TempDir, tempfile::TempDir, Refresher) {
@@ -144,8 +138,9 @@ mod tests {
         fs::write(directory.join("graph.json"), graph.to_string()).unwrap();
 
         let projects = Arc::new(FileProjects::new(data.path().to_path_buf()));
-        let live = Live::new(projects.clone(), projects.clone());
-        let refresher = Refresher::new(projects.clone(), projects, live);
+        let library = Library::new(projects.clone(), projects);
+        let live = Live::new(library.clone());
+        let refresher = Refresher::new(library, live);
         (data, code, refresher)
     }
 

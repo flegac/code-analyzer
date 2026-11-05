@@ -10,7 +10,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use super::*;
-use crate::server::{Settings, model, router};
+use crate::server::{CatalogueBackend, Settings, model, router};
 
 struct Workspace {
     _directory: tempfile::TempDir,
@@ -24,11 +24,13 @@ fn workspace() -> Workspace {
     fs::create_dir_all(root.join("projects")).unwrap();
     let app = router(Settings {
         data_dir: root.join("projects"),
+        catalogue: CatalogueBackend::Files,
         layouts_dir: root.join("layouts"),
         filters_dir: root.join("filters"),
         profiles_dir: root.join("styles"),
         repo_root: root.clone(),
-    });
+    })
+    .unwrap();
     Workspace {
         _directory: directory,
         root,

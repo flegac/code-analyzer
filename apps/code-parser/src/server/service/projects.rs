@@ -2,18 +2,19 @@
 
 use std::sync::Arc;
 
+use super::library::Library;
 use super::live::Live;
 use super::refresh::Refresher;
 use crate::audit::{AuditOptions, DigestOptions, Notion, audit, digest};
 use crate::graph::CodeGraph;
 use crate::server::model::{CatalogEntry, ProjectError};
-use crate::server::store::{Catalogue, ProjectFiles};
+use crate::server::port::ProjectFiles;
 use serde_json::{Map, Value};
 
 /// The use cases around one project; the HTTP layer maps them to routes and knows nothing else.
 #[derive(Clone)]
 pub struct ProjectService {
-    catalogue: Arc<dyn Catalogue>,
+    library: Library,
     files: Arc<dyn ProjectFiles>,
     refresher: Refresher,
     live: Live,
@@ -21,13 +22,13 @@ pub struct ProjectService {
 
 impl ProjectService {
     pub fn new(
-        catalogue: Arc<dyn Catalogue>,
+        library: Library,
         files: Arc<dyn ProjectFiles>,
         refresher: Refresher,
         live: Live,
     ) -> Self {
         Self {
-            catalogue,
+            library,
             files,
             refresher,
             live,
@@ -37,7 +38,7 @@ impl ProjectService {
     /// The catalogue. A project made by an older parser is parsed again in the background, and listed as refreshing.
     pub fn list(&self) -> Vec<CatalogEntry> {
         self.refresher.refresh_stale_in_background();
-        let mut entries = self.catalogue.list();
+        let mut entries = self.library.list();
         for entry in &mut entries {
             entry.refreshing = self.refresher.is_running(&entry.id);
         }
@@ -45,7 +46,7 @@ impl ProjectService {
     }
 
     pub fn entry(&self, name: &str) -> Result<CatalogEntry, ProjectError> {
-        self.catalogue.entry(name)
+        self.library.entry(name)
     }
 
     /// The graph document; one made by an older parser is parsed again first, so it is never served in an old format.
@@ -96,16 +97,15 @@ impl ProjectService {
     /// Removes a project, closing its live session first.
     pub fn delete(&self, name: &str) -> Result<(), ProjectError> {
         self.live.close(name);
-        self.files.delete(name)?;
-        self.catalogue.forget(name)
+        self.library.delete(name)
     }
 
     fn fresh_graph_document(&self, name: &str) -> Result<Vec<u8>, ProjectError> {
-        self.catalogue.entry(name)?;
+        self.library.entry(name)?;
         if let Err(error) = self.refresher.ensure_fresh(name) {
             eprintln!("could not parse {name} again: {error:#}");
         }
-        self.files.graph_document(name)
+        self.library.graph_document(name)
     }
 
     fn fresh_graph(&self, name: &str) -> Result<CodeGraph, ProjectError> {

@@ -1,9 +1,17 @@
 use std::path::PathBuf;
 
 use anyhow::{Context, Result, bail};
-use clap::Parser;
+use clap::{Parser, ValueEnum};
 
-use code_parser::server::{Settings, router};
+use code_parser::server::{CatalogueBackend, Settings, router};
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum CatalogueKind {
+    /// Read from the project folders (every graph is read to list the projects)
+    Files,
+    /// A SQLite database
+    Sqlite,
+}
 
 /// REST backend of the viewer: parse jobs and the catalogue of graphs.
 #[derive(Debug, Parser)]
@@ -18,6 +26,14 @@ struct Cli {
     /// Folder holding the projects
     #[arg(long, default_value = "data/projects")]
     data: PathBuf,
+
+    /// Where the metadata of the projects is kept
+    #[arg(long, value_enum, default_value = "sqlite")]
+    catalogue: CatalogueKind,
+
+    /// SQLite file of the catalogue (with `--catalogue sqlite`)
+    #[arg(long, default_value = "data/catalogue.db")]
+    database: PathBuf,
 
     /// Folder holding the placements (yaml files); created with the shipped ones when missing
     #[arg(long, default_value = "data/layouts")]
@@ -35,6 +51,12 @@ async fn main() -> Result<()> {
     let cli = Cli::parse();
     let settings = Settings {
         data_dir: std::path::absolute(&cli.data).context("resolving the data folder")?,
+        catalogue: match cli.catalogue {
+            CatalogueKind::Files => CatalogueBackend::Files,
+            CatalogueKind::Sqlite => CatalogueBackend::Sqlite(
+                std::path::absolute(&cli.database).context("resolving the database file")?,
+            ),
+        },
         layouts_dir: std::path::absolute(&cli.layouts).context("resolving the layouts folder")?,
         filters_dir: std::path::absolute(&cli.filters).context("resolving the filters folder")?,
         profiles_dir: std::path::absolute(&cli.styles).context("resolving the styles folder")?,
@@ -57,7 +79,7 @@ async fn main() -> Result<()> {
         settings.data_dir.display()
     );
 
-    axum::serve(listener, router(settings))
+    axum::serve(listener, router(settings).context("opening the catalogue")?)
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;
         })

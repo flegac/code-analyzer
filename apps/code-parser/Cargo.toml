@@ -9,7 +9,7 @@ license = "MIT"
 
 [features]
 # REST backend of the viewer (`code-parser-server`)
-server = ["dep:axum", "dep:notify", "dep:serde_yaml_ng", "dep:tokio"]
+server = ["dep:axum", "dep:notify", "dep:serde_yaml_ng", "dep:tokio", "dep:rusqlite"]
 
 [[bin]]
 name = "code-parser"
@@ -31,6 +31,7 @@ clap = { version = "4", features = ["derive"] }
 ignore = "0.4"
 notify = { version = "8", optional = true }
 protobuf = "3"
+rusqlite = { version = "0.41", optional = true, features = ["bundled"] }
 rayon = "1"
 scip = "0.5"
 serde = { version = "1", features = ["derive"] }

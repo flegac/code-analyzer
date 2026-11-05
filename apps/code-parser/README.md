@@ -115,19 +115,26 @@ The WebSocket (`/api/ws`) carries JSON text frames, `type` selects the message:
 | `delta {project, change: {revision, files, delta: {nodes, removedNodes, edges, removedEdges}}}` | what changed; upsert `nodes`/`edges`, delete the removed ones; ignore a revision not above the snapshot's |
 | `file`, `edited`, `error` | answers |
 
-### Server layers
+### Server architecture (hexagonal)
 
-`src/server` is split in four layers, each using only the ones below it (enforced by `tests/architecture.rs`):
+`src/server` keeps the services at the centre; they meet the outside world only through **ports** (traits), and each
+technology is an **adapter** that implements a port. `tests/architecture.rs` fails on any other dependency.
 
-| Layer | Role |
-| --- | --- |
-| `model` | catalogue entries, project source, errors; no behaviour |
-| `store` | what is remembered, behind the traits `Catalogue` (metadata), `ProjectFiles` (graphs, configs, documents) and `DocumentStore` (yaml); implemented by files today (`FileProjects`, `YamlStore`) |
-| `service` | use cases (`ProjectService`, `Live`, `Jobs`, `Refresher`, `Explorer`); no HTTP |
-| `api` | axum routes, status codes, JSON; the only layer that knows HTTP |
+| Part | Role | May use |
+| --- | --- | --- |
+| `model` | catalogue entries, project source, errors | - |
+| `port` | `Catalogue` (metadata), `ProjectFiles` (graphs, configs, documents), `DocumentStore` (placements, filters, styles) | model |
+| `service` | use cases: `ProjectService`, `Library`, `Live`, `Jobs`, `Refresher`, `Explorer`; no HTTP, no technology | model, port |
+| `adapter` | `FileProjects` (project folders), `SqliteCatalogue`, `YamlStore` | model, port |
+| `api` | axum routes, status codes, JSON; the only part that knows HTTP | model, port, service |
 
-`server/mod.rs` is the composition root: the only place that picks the implementations. A database for the catalogue would be
-one more implementation of `Catalogue`; nothing above `store` changes.
+`server/mod.rs` is the composition root: it picks the adapters from `Settings`. Replacing a technology (Postgres for the
+catalogue, S3 for the graphs, a database for the yaml documents) is one new adapter and one line there.
+
+The catalogue is kept in SQLite by default (`--catalogue sqlite --database data/catalogue.db`), so listing the projects no
+longer reads every graph. Graphs and configs stay in files. At startup the projects that have a folder but no catalogue
+entry are indexed, so an existing data folder is picked up as it is. `--catalogue files` reads the catalogue from the
+folders, as before.
 
 The language servers (LSP) are the next step: this server would be their client, to ask `rust-analyzer`, `pyright`
 or `tsserver` for renames, code actions and refactorings, and apply the resulting edits through the same path.

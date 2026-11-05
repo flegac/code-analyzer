@@ -1,16 +1,14 @@
 //! The catalogues the viewer keeps on disk (placements, filters, styles): one yaml file each, a mapping with a
 //! `name`. The server stores them and checks they are yaml; what they mean is the viewer's business.
 
-use std::fmt;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use serde::Serialize;
 use serde_json::Value;
 
-use super::DocumentStore;
-use crate::server::model::is_valid_name;
+use crate::server::model::{DocumentError, DocumentSummary, is_valid_name};
+use crate::server::port::DocumentStore;
 
 const MAX_BYTES: usize = 256 * 1024;
 
@@ -51,35 +49,6 @@ pub const PROFILE_SEEDS: &[Seed] = &[
     ("dataflow", include_str!("../../../styles/dataflow.yaml")),
 ];
 
-#[derive(Debug, PartialEq, Eq)]
-pub enum YamlError {
-    InvalidName(String),
-    NotFound(String),
-    /// Not yaml, or not the mapping with a `name` a layout must be.
-    Invalid(String),
-    Io(String),
-}
-
-impl fmt::Display for YamlError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidName(name) => write!(formatter, "{name:?} is not a valid name"),
-            Self::NotFound(name) => write!(formatter, "unknown entry {name:?}"),
-            Self::Invalid(message) | Self::Io(message) => formatter.write_str(message),
-        }
-    }
-}
-
-impl std::error::Error for YamlError {}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct YamlSummary {
-    pub id: String,
-    pub name: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub description: Option<String>,
-}
-
 /// A folder of yaml files.
 #[derive(Debug, Clone)]
 pub struct YamlStore {
@@ -100,27 +69,27 @@ impl YamlStore {
         })
     }
 
-    fn path(&self, id: &str) -> Result<PathBuf, YamlError> {
+    fn path(&self, id: &str) -> Result<PathBuf, DocumentError> {
         if is_valid_name(id) {
             Ok(self.dir.join(format!("{id}.yaml")))
         } else {
-            Err(YamlError::InvalidName(id.to_owned()))
+            Err(DocumentError::InvalidName(id.to_owned()))
         }
     }
 
     /// The yaml as a json document, which must be a mapping with a `name`.
-    fn parse(text: &str) -> Result<Value, YamlError> {
+    fn parse(text: &str) -> Result<Value, DocumentError> {
         if text.len() > MAX_BYTES {
-            return Err(YamlError::Invalid(format!(
+            return Err(DocumentError::Invalid(format!(
                 "an entry is limited to {} KiB",
                 MAX_BYTES / 1024
             )));
         }
         let document: Value = serde_yaml_ng::from_str(text)
-            .map_err(|error| YamlError::Invalid(format!("invalid yaml: {error}")))?;
+            .map_err(|error| DocumentError::Invalid(format!("invalid yaml: {error}")))?;
         match document.get("name").and_then(Value::as_str) {
             Some(name) if !name.trim().is_empty() => Ok(document),
-            _ => Err(YamlError::Invalid(
+            _ => Err(DocumentError::Invalid(
                 "an entry is a mapping with a `name`".to_owned(),
             )),
         }
@@ -129,11 +98,11 @@ impl YamlStore {
 
 impl DocumentStore for YamlStore {
     /// Every layout, by name.
-    fn list(&self) -> Vec<YamlSummary> {
+    fn list(&self) -> Vec<DocumentSummary> {
         let Ok(children) = fs::read_dir(&self.dir) else {
             return Vec::new();
         };
-        let mut layouts: Vec<YamlSummary> = children
+        let mut layouts: Vec<DocumentSummary> = children
             .filter_map(Result::ok)
             .map(|child| child.path())
             .filter(|path| {
@@ -143,7 +112,7 @@ impl DocumentStore for YamlStore {
             .filter_map(|path| {
                 let id = path.file_stem()?.to_str()?.to_owned();
                 let document = Self::parse(&fs::read_to_string(&path).ok()?).ok()?;
-                Some(YamlSummary {
+                Some(DocumentSummary {
                     name: document["name"].as_str()?.to_owned(),
                     description: document["description"].as_str().map(str::to_owned),
                     id,
@@ -159,30 +128,30 @@ impl DocumentStore for YamlStore {
         layouts
     }
 
-    fn read_text(&self, id: &str) -> Result<String, YamlError> {
-        fs::read_to_string(self.path(id)?).map_err(|_| YamlError::NotFound(id.to_owned()))
+    fn read_text(&self, id: &str) -> Result<String, DocumentError> {
+        fs::read_to_string(self.path(id)?).map_err(|_| DocumentError::NotFound(id.to_owned()))
     }
 
-    fn read(&self, id: &str) -> Result<Value, YamlError> {
+    fn read(&self, id: &str) -> Result<Value, DocumentError> {
         Self::parse(&self.read_text(id)?)
     }
 
     /// Stores the yaml text as it is, comments included, after checking it is a layout.
-    fn write_text(&self, id: &str, text: &str) -> Result<(), YamlError> {
+    fn write_text(&self, id: &str, text: &str) -> Result<(), DocumentError> {
         let path = self.path(id)?;
         Self::parse(text)?;
-        fs::write(path, text).map_err(|error| YamlError::Io(error.to_string()))
+        fs::write(path, text).map_err(|error| DocumentError::Io(error.to_string()))
     }
 
     /// Stores a layout given as a document (a comment-free yaml is written).
-    fn write(&self, id: &str, document: &Value) -> Result<(), YamlError> {
+    fn write(&self, id: &str, document: &Value) -> Result<(), DocumentError> {
         let text = serde_yaml_ng::to_string(document)
-            .map_err(|error| YamlError::Invalid(error.to_string()))?;
+            .map_err(|error| DocumentError::Invalid(error.to_string()))?;
         self.write_text(id, &text)
     }
 
-    fn delete(&self, id: &str) -> Result<(), YamlError> {
-        fs::remove_file(self.path(id)?).map_err(|_| YamlError::NotFound(id.to_owned()))
+    fn delete(&self, id: &str) -> Result<(), DocumentError> {
+        fs::remove_file(self.path(id)?).map_err(|_| DocumentError::NotFound(id.to_owned()))
     }
 }
 
@@ -267,7 +236,10 @@ mod tests {
                 .any(|layout| layout.id == "mine" && layout.name == "Mine")
         );
         store.delete("mine").unwrap();
-        assert_eq!(store.read("mine"), Err(YamlError::NotFound("mine".into())));
+        assert_eq!(
+            store.read("mine"),
+            Err(DocumentError::NotFound("mine".into()))
+        );
     }
 
     #[test]
@@ -287,20 +259,23 @@ mod tests {
 
         assert!(matches!(
             store.write_text("x", "name: [unclosed"),
-            Err(YamlError::Invalid(_))
+            Err(DocumentError::Invalid(_))
         ));
         assert!(matches!(
             store.write_text("x", "- just\n- a list\n"),
-            Err(YamlError::Invalid(_))
+            Err(DocumentError::Invalid(_))
         ));
         assert!(matches!(
             store.write_text("x", "description: no name\n"),
-            Err(YamlError::Invalid(_))
+            Err(DocumentError::Invalid(_))
         ));
         assert!(matches!(
             store.write_text("../escape", "name: x\n"),
-            Err(YamlError::InvalidName(_))
+            Err(DocumentError::InvalidName(_))
         ));
-        assert!(matches!(store.read("nope"), Err(YamlError::NotFound(_))));
+        assert!(matches!(
+            store.read("nope"),
+            Err(DocumentError::NotFound(_))
+        ));
     }
 }
