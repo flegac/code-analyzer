@@ -176,7 +176,8 @@ impl SqlSyntax {
             .filter(|def| def.kind == NodeKind::Field && !explained.contains(&def.path))
             .filter_map(|def| {
                 let (table, column) = def.path.split_once('/')?;
-                let stem = reference_stem(&column.to_lowercase())?;
+                let column = column.to_lowercase();
+                let stem = reference_stem(&column)?;
                 let target = tables.get(&singular(stem))?;
                 (target != table).then(|| TypeRef {
                     owner: def.path.clone(),
