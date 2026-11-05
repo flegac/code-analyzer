@@ -2,6 +2,7 @@
 //! A language is a plugin (see `plugin`): data loaded by a registry.
 
 mod common;
+mod pg_dump;
 mod plugin;
 
 use std::path::Path;
@@ -125,8 +126,13 @@ impl Lang {
 
     /// Parses one file and extracts its facts; `None` when the grammar cannot be loaded or parsing fails.
     pub fn extract(self, rel: &str, source: &[u8], root: &Path) -> Option<FileFacts> {
-        let tree = self.parse(rel, source, None)?;
-        Some(self.facts_of(rel, source, root, &tree))
+        let source = if self == Lang::Sql {
+            pg_dump::readable(source)
+        } else {
+            std::borrow::Cow::Borrowed(source)
+        };
+        let tree = self.parse(rel, &source, None)?;
+        Some(self.facts_of(rel, &source, root, &tree))
     }
 
     /// The facts of a file whose syntax tree is already built.
@@ -190,6 +196,11 @@ mod tests {
 
         fn facts(lang: Lang, rel: &str, source: &str) -> FileFacts {
             lang.extract(rel, source.as_bytes(), Path::new("/definitely/not/there"))
+                .expect("parsed")
+        }
+
+        fn facts_of_bytes(lang: Lang, rel: &str, source: &[u8]) -> FileFacts {
+            lang.extract(rel, source, Path::new("/definitely/not/there"))
                 .expect("parsed")
         }
 
@@ -677,6 +688,24 @@ DELIMITER ;
                 "p::orders/total",
                 EdgeKind::Reads
             ));
+        }
+
+        #[test]
+        fn sql_scripts_of_queries_give_one_function_per_query_named_after_its_comment() {
+            let source = "-- Who is the senior most employee?\nSELECT title FROM employee ORDER BY levels DESC;\n\nSELECT * FROM invoice;\n";
+            let graph = graph(&[(Lang::Sql, "q.sql", source)]);
+            let query = |name: &str| graph.nodes.iter().any(|n| n.name == name && n.kind == NodeKind::Function);
+            assert!(query("Who is the senior most employee?"));
+            assert!(query("query 2"));
+        }
+
+        #[test]
+        fn sql_reads_the_tables_of_a_postgres_archive() {
+            let mut archive = b"PGDMP\x01\x0e\x00\xff".to_vec();
+            archive.extend_from_slice(b"\x00 CREATE TABLE public.album (\n    album_id integer NOT NULL,\n    title text\n);\n\x00");
+            let facts = facts_of_bytes(Lang::Sql, "music.sql", &archive);
+            assert!(facts.def("album").is_some_and(|d| d.kind == NodeKind::Class));
+            assert!(facts.def("album/title").is_some());
         }
 
         #[test]

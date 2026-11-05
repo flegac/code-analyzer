@@ -40,6 +40,48 @@ impl Tables {
     }
 }
 
+/// The names given to the queries of a script, which stand alone: the comment above one, else its rank.
+#[derive(Default)]
+struct Queries {
+    count: usize,
+    used: HashSet<String>,
+}
+
+impl Queries {
+    fn name(&mut self, title: Option<String>) -> String {
+        self.count += 1;
+        let base = title.unwrap_or_else(|| format!("query {}", self.count));
+        let name = if self.used.contains(&base) {
+            format!("{base} ({})", self.count)
+        } else {
+            base
+        };
+        self.used.insert(name.clone());
+        name
+    }
+}
+
+/// The first line of the comment that ends right above a statement, as a name; `lead` is the text in front of it.
+fn heading(lead: &str) -> Option<String> {
+    fn is_comment(line: &str) -> bool {
+        line.starts_with("--") || line.starts_with("/*") || line.starts_with('*')
+    }
+    let lines: Vec<&str> = lead.lines().map(str::trim).collect();
+    let first = lines
+        .iter()
+        .rev()
+        .copied()
+        .skip_while(|line| line.is_empty())
+        .take_while(|line| is_comment(line))
+        .last()?;
+    let title = first
+        .trim_start_matches(|c: char| matches!(c, '-' | '/' | '*') || c.is_whitespace())
+        .trim_end_matches(|c: char| matches!(c, '*' | '/' | ':' | '.') || c.is_whitespace())
+        .replace(['/', '\\'], "-");
+    let title: String = title.chars().take(60).collect();
+    (!title.is_empty()).then_some(title)
+}
+
 /// Reads the facts of a SQL script.
 pub fn walk(root: Node<'_>, cx: &mut Cx<'_>) {
     SqlSyntax::walk_tree(root, cx);
@@ -52,12 +94,19 @@ impl SqlSyntax {
         let mut columns = Columns::new();
         Self::collect_columns(root, cx, &mut columns);
         let nodes = children(root);
+        let mut queries = Queries::default();
+        let mut previous_end = 0;
         let mut index = 0;
         while index < nodes.len() {
             let node = nodes[index];
             index += 1;
+            let lead = cx.slice(previous_end, node.start_byte());
+            // comments are part of what is in front of the next statement
+            if !node.is_extra() {
+                previous_end = node.end_byte();
+            }
             match node.kind() {
-                "statement" => Self::statement(node, cx, &columns),
+                "statement" => Self::statement(node, cx, &columns, &mut queries, lead),
                 "ERROR" | "block" => {
                     // a procedure the grammar cannot name: its header is the text in front of its body
                     let body = if node.kind() == "block" {
@@ -155,7 +204,7 @@ impl SqlSyntax {
         found
     }
 
-    fn statement(node: Node<'_>, cx: &mut Cx<'_>, columns: &Columns) {
+    fn statement(node: Node<'_>, cx: &mut Cx<'_>, columns: &Columns, queries: &mut Queries, lead: &str) {
         let Some(inner) = children(node).into_iter().next() else {
             return;
         };
@@ -164,9 +213,26 @@ impl SqlSyntax {
             "alter_table" => Self::alter_table(inner, cx),
             "create_view" => Self::view(inner, cx, columns),
             "create_function" => Self::function(inner, cx, columns),
-            "select" | "insert" | "update" | "delete" => Self::analyse(node, cx, columns),
+            "select" | "update" | "delete" => Self::query(node, cx, columns, queries, lead),
+            // the rows of a data script are many: they stay with the script
+            "insert" => Self::analyse(node, cx, columns),
             _ => {}
         }
+    }
+
+    /// A statement of the script that creates nothing is a query of its own: a function reading and writing what it names.
+    fn query(node: Node<'_>, cx: &mut Cx<'_>, columns: &Columns, queries: &mut Queries, lead: &str) {
+        let name = queries.name(heading(lead));
+        let path = cx.define(
+            NodeKind::Function,
+            &name,
+            node,
+            node,
+            Self::attrs(&[("sql", "query")]),
+        );
+        cx.enter(path, ScopeKind::Function);
+        Self::analyse(node, cx, columns);
+        cx.leave();
     }
 
     // ---- tables ----------------------------------------------------------------------------------------------
