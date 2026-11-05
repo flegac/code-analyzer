@@ -20,7 +20,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use self::adapter::{
-    FILTER_SEEDS, FilePlugins, FileProjects, LAYOUT_SEEDS, PROFILE_SEEDS, SqliteCatalogue,
+    FILTER_SEEDS, FilePlugins, FileProjects, GitCli, LAYOUT_SEEDS, PROFILE_SEEDS, SqliteCatalogue,
     YamlStore,
 };
 use self::api::{Catalogues, Router, Services};
@@ -79,7 +79,12 @@ pub fn router(settings: Settings) -> Result<Router, model::ProjectError> {
     let refresher = Refresher::new(library.clone(), live.clone());
     let services = Services {
         projects: ProjectService::new(library.clone(), files, refresher, live.clone()),
-        jobs: Jobs::new(library, settings.repo_root.clone(), live.clone()),
+        jobs: Jobs::new(
+            library,
+            settings.repo_root.clone(),
+            live.clone(),
+            Arc::new(GitCli::new()),
+        ),
         live,
         explorer: Explorer::new(settings.repo_root),
         plugins,

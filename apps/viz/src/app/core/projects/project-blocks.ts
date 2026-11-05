@@ -12,6 +12,8 @@ export interface BlockArrangement {
   layers: ReadonlyMap<string, number>;
   /** Where the middle of each block goes. */
   centers: ReadonlyMap<string, Point>;
+  /** How far a block may move vertically without leaving the height of its row. */
+  slack: ReadonlyMap<string, number>;
 }
 
 const SWEEPS = 6;
@@ -296,6 +298,7 @@ export function arrangeBlocks(sizes: readonly BlockSize[], uses: ReadonlyMap<str
   const heights = rows.map((row) => Math.max(0, ...row.map((id) => size.get(id)!.height)));
   const total = heights.reduce((sum, height) => sum + height, 0) + gap * Math.max(0, rows.length - 1);
   const centers = new Map<string, Point>();
+  const slack = new Map<string, number>();
   let top = total / 2;
   rows.forEach((row, index) => {
     const span = row.reduce((sum, id) => sum + size.get(id)!.width, 0) + gap * Math.max(0, row.length - 1);
@@ -303,9 +306,10 @@ export function arrangeBlocks(sizes: readonly BlockSize[], uses: ReadonlyMap<str
     for (const id of row) {
       const { width } = size.get(id)!;
       centers.set(id, { x: left + width / 2, y: top - heights[index] / 2, z: 0 });
+      slack.set(id, (heights[index] - size.get(id)!.height) / 2);
       left += width + gap;
     }
     top -= heights[index] + gap;
   });
-  return { layers, centers };
+  return { layers, centers, slack };
 }

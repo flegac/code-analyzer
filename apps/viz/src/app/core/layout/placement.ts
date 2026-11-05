@@ -8,6 +8,7 @@ import { idTree } from '../graph/detail-cut';
 import { clusterSystems } from '../projects/cluster-systems';
 import { nestedClusters } from '../projects/nested-clusters';
 import type { ProjectBlock } from '../cluster/project-block';
+import { clearLinks, type ClearanceLink } from './link-clearance';
 import { type BlockSize, arrangeBlocks, blockLabel, captionPieces, languagesOf, layoutCaption, projectUses, projectsOfNodes } from '../projects/project-blocks';
 import { type SolarCluster, solarSystem } from '../projects/solar-system';
 import { type SphereSystem, type SystemsBy, type SystemsKind, buildSystems, countSystems, outerRadius, projectOf, systemLookup } from '../projects/sphere-systems';
@@ -280,12 +281,36 @@ export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placeme
     height: max.y - min.y + 2 * margin + caption.band,
   });
   const sizes: BlockSize[] = parts.map((part) => ({ id: part.project, ...sizeOf(part) }));
-  const arrangement = arrangeBlocks(sizes, projectUses(graph, projectOf), 3 * FRAME_MARGIN * options.unit);
+  const gap = 3 * FRAME_MARGIN * options.unit;
+  const arrangement = arrangeBlocks(sizes, projectUses(graph, projectOf), gap);
+  const partOf = new Map(parts.map((part) => [part.project, part] as const));
+  // where a node stands from the middle of its block, caption band included
+  const inBlock = (id: string): Point | undefined => {
+    const part = partOf.get(projectOf.get(id) ?? '');
+    const at = part?.placement.positions.get(id);
+    return part && at ? { x: at.x - (part.min.x + part.max.x) / 2, y: at.y - (part.min.y + part.max.y) / 2 - part.caption.band / 2, z: 0 } : undefined;
+  };
+  const crossings: ClearanceLink[] = [];
+  for (const edge of graph.edges) {
+    const from = projectOf.get(edge.source);
+    const to = projectOf.get(edge.target);
+    const sourceOffset = inBlock(edge.source);
+    const targetOffset = inBlock(edge.target);
+    if (edge.kind !== 'contains' && from !== undefined && to !== undefined && from !== to && sourceOffset && targetOffset) {
+      crossings.push({ source: from, target: to, sourceOffset, targetOffset });
+    }
+  }
+  // links run beside the blocks, not through them
+  const cleared = clearLinks(
+    sizes.map((size) => ({ ...size, center: arrangement.centers.get(size.id)!, room: arrangement.slack.get(size.id) })),
+    crossings,
+    { clearance: gap / 4, gap },
+  );
 
   const offsets = new Map<string, Point>();
   const blocks: ProjectBlock[] = parts.map((part) => {
     const { project, nodes, min, max, margin, label, languages, caption } = part;
-    const target = arrangement.centers.get(project)!;
+    const target = cleared.get(project)!;
     const middle = { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2, z: (min.z + max.z) / 2 };
     // the rendering sits below the band of the caption
     offsets.set(project, { x: target.x - middle.x, y: target.y - caption.band / 2 - middle.y, z: -middle.z });

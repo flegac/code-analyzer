@@ -12,7 +12,12 @@ import type { LayoutDocument } from '../core/layouts/layout-document';
 import type { CatalogSummary } from '../core/util/catalog-entry';
 
 export interface ParseRequest {
+  /** The folder to parse; not used with `git`. */
   root: string;
+  /** A git repository (an https address) the server downloads to a temporary folder, parses and forgets. */
+  git?: string;
+  /** Branch or tag of the repository, default: the one it offers. */
+  reference?: string;
   /** Empty: named after the folder. */
   name: string;
   /** Empty: every language. */

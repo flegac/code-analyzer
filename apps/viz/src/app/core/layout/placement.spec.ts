@@ -194,4 +194,29 @@ describe('placement of several sub-projects', () => {
     expect(placeGraph(graph, { ...options, projectBlocks: false }).blocks).toEqual([]);
     expect(placeGraph({ ...graph, nodes: graph.nodes.filter((n) => n.attrs?.['project'] === 'api') }, options).blocks).toEqual([]);
   });
+
+  it('keeps the links between blocks from running through other blocks', () => {
+    const layered: CodeGraph = graphOf(
+      [inProject('w1', 'web'), inProject('w2', 'web'), inProject('c1', 'core'), inProject('c2', 'core'), inProject('d1', 'db'), inProject('d2', 'db')],
+      [
+        { source: 'w1', target: 'w2', kind: 'calls' },
+        { source: 'c1', target: 'c2', kind: 'calls' },
+        { source: 'd1', target: 'd2', kind: 'calls' },
+        { source: 'w1', target: 'c1', kind: 'calls' },
+        { source: 'c2', target: 'd1', kind: 'calls' },
+        { source: 'w2', target: 'd2', kind: 'calls' },
+      ],
+    );
+    const placement = placeGraph(layered, options);
+    const edge = layered.edges.find((candidate) => candidate.source === 'w2' && candidate.target === 'd2')!;
+    const from = placement.positionOf(edge.source)!;
+    const to = placement.positionOf(edge.target)!;
+    const middle = placement.blocks.find((block) => block.id === 'core')!;
+    const crosses = [0, 0.25, 0.5, 0.75, 1].some((t) => {
+      const x = from.x + t * (to.x - from.x);
+      const y = from.y + t * (to.y - from.y);
+      return Math.abs(x - middle.center.x) < middle.width / 2 && Math.abs(y - middle.center.y) < middle.height / 2;
+    });
+    expect(crosses).toBe(false);
+  });
 });

@@ -339,6 +339,7 @@ mod tests {
                     langs: vec!["python".into()],
                     exclude: Vec::new(),
                     gitignore: true,
+                    git: None,
                 },
             )
             .unwrap();

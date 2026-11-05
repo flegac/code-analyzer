@@ -2,6 +2,8 @@
 //! (files, SQLite, yaml folders today); the services only know these, so a technology is replaced by writing one
 //! more adapter and choosing it in `server/mod.rs`.
 
+use std::path::Path;
+
 use serde_json::{Map, Value};
 
 use super::model::{
@@ -75,4 +77,11 @@ pub trait PluginStore: Send + Sync {
 
     /// Forgets a plugin; none of that id is not an error.
     fn delete(&self, id: &str) -> Result<(), PluginsError>;
+}
+
+/// Brings the files of a git repository into a folder, so that the parser can read them.
+pub trait GitFetcher: Send + Sync {
+    /// Fetches the last commit of `uri` (of `reference`, a branch or a tag, when given) into `target`, a folder that
+    /// does not exist yet. The message of the error tells what went wrong.
+    fn fetch(&self, uri: &str, reference: Option<&str>, target: &Path) -> Result<(), String>;
 }

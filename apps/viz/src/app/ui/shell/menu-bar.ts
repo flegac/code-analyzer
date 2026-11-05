@@ -114,13 +114,19 @@ export class MenuBar {
     this.open.set(null);
   }
 
+  private openParse(source: 'folder' | 'git'): void {
+    this.layout.parseSource.set(source);
+    this.layout.parseOpen.set(true);
+  }
+
   private fileMenu(): Menu {
     const activeTab = this.tabs.activeId();
     return {
       label: 'File',
       items: [
         { label: 'Open from the catalogue…', hint: '(', run: () => this.layout.openPanel('catalog') },
-        { label: 'Parse a code base…', run: () => this.layout.parseOpen.set(true) },
+        { label: 'Parse a code base…', run: () => this.openParse('folder') },
+        { label: 'Import a git repository…', run: () => this.openParse('git') },
         { label: 'Open a local folder…', run: () => this.folder().nativeElement.click() },
         SEPARATOR,
         { label: 'Refresh the graph', run: () => this.scene.refresh() },

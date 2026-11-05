@@ -102,6 +102,9 @@ pub struct ProjectSource {
     pub exclude: Vec<String>,
     #[serde(default = "ProjectSource::gitignore_by_default")]
     pub gitignore: bool,
+    /// The git repository the project was fetched from, for a project that has no folder of its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub git: Option<String>,
 }
 
 impl ProjectSource {
@@ -116,6 +119,7 @@ impl ProjectSource {
             langs: Vec::new(),
             exclude: Vec::new(),
             gitignore: true,
+            git: None,
         }
     }
 }

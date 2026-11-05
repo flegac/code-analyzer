@@ -77,7 +77,7 @@ export const DEFAULT_VISUAL_CONFIG: VisualConfig = {
   links: {
     opacity: 0.35,
     metrics: 'centrality',
-    particles: 0,
+    particles: 2,
     betweenClusters: true,
     betweenMinShare: 0.2,
     interCluster: false,

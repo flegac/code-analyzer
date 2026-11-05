@@ -83,7 +83,7 @@ just api                   # http://127.0.0.1:4201 (--port, --host, --data <fold
 | `PUT` `POST` | `/api/live/{name}/files/<path>` | replaces the text of a file / creates a file `{text}` |
 | `GET` | `/api/ws` | WebSocket, see below |
 | `GET` | `/api/browse?path=`, `/api/places` | sub-folders of an absolute folder and the places to start from (the viewer's file explorer) |
-| `POST` | `/api/parse` | start a parse job: `{root, name?, langs?, exclude?, gitignore?, scip?}` → `202 {id, name}` |
+| `POST` | `/api/parse` | start a parse job: `{root, name?, langs?, exclude?, gitignore?, scip?}` → `202 {id, name}`; with `git` (an `https://` address, and `reference?` for a branch or tag) in place of `root`, the repository is cloned (last commit only, with the `git` program) into a temporary folder that is deleted once parsed: only the graph is kept |
 | `GET` | `/api/jobs`, `/api/jobs/{id}` | job status (`running` / `done` / `failed`) and log |
 | `GET` | `/api/projects/{name}/files/<path>.json` | other json documents of the project (such as presets) |
 | `GET` `POST` | `/api/plugins` | the languages the parser knows; `POST` a zip archive to add one while the server runs |

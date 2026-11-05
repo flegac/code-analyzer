@@ -34,6 +34,8 @@ export class LayoutService {
   readonly clustersVisible = signal(true);
   /** The popup to parse a code base. */
   readonly parseOpen = signal(false);
+  /** What the parse popup reads: a folder of the machine or a git repository the server downloads. */
+  readonly parseSource = signal<'folder' | 'git'>('folder');
   /** Height of the table dock, in pixels. */
   readonly tableHeight = signal(320);
 

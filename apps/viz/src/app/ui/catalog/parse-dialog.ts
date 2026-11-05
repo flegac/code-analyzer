@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, injec
 import { type Listing, type Place, ApiService } from '../../services/api.service';
 import { AnalysisService } from '../../services/analysis.service';
 import { CatalogService } from '../../services/catalog.service';
+import { LayoutService } from '../../services/layout.service';
 import { CheckField } from '../fields/check-field';
 
 const LANGUAGES = ['python', 'typescript', 'rust', 'java', 'cpp', 'glsl', 'slang', 'sql'] as const;
@@ -16,7 +17,20 @@ const SKIPPABLE = [
 const projectName = (path: string): string =>
   (path.split(/[\\/]/).filter(Boolean).at(-1) ?? '').replace(/[^A-Za-z0-9._-]/g, '-').replace(/^[^A-Za-z0-9]+/, '').slice(0, 64);
 
-/** Popup to parse a folder of the machine: pick it in a file explorer, set the options, run. */
+/** Repositories to try the parser and the rendering on. */
+const EXAMPLES = [
+  { label: 'flask · Python', uri: 'https://github.com/pallets/flask' },
+  { label: 'express · JavaScript', uri: 'https://github.com/expressjs/express' },
+  { label: 'ripgrep · Rust', uri: 'https://github.com/BurntSushi/ripgrep' },
+  { label: 'guava · Java', uri: 'https://github.com/google/guava' },
+] as const;
+
+const HTTPS_REPOSITORY = /^https:\/\/[^\s/?#]+\/\S+$/;
+
+/** Same rule as the server: `https://host/team/app.git` is named `app`. */
+const repositoryName = (uri: string): string => projectName((uri.split(/[?#]/)[0] ?? '').replace(/\/+$/, '').replace(/\.git$/, ''));
+
+/** Popup to parse a code base: a folder of the machine (picked in a file explorer) or a git repository the server downloads. */
 @Component({
   selector: 'cv-parse-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -93,6 +107,18 @@ const projectName = (path: string): string =>
     .selection {
       margin: 0;
     }
+    .sources button.active {
+      border-color: var(--accent, #4f8cff);
+    }
+    .repository {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .repository input[type='text'] {
+      width: 100%;
+      box-sizing: border-box;
+    }
   `,
   template: `
     <dialog #dialog aria-label="Parse a code base" (close)="open.set(false)" (click)="closeOnBackdrop($event)">
@@ -102,29 +128,48 @@ const projectName = (path: string): string =>
           <button type="button" title="Close" (click)="open.set(false)">×</button>
         </header>
 
-        <div class="places">
-          @for (place of places(); track place.path) {
-            <button type="button" (click)="go(place.path)">{{ place.name }}</button>
-          }
+        <div class="options sources">
+          <button type="button" [class.active]="source() === 'folder'" (click)="showFolders()">Folder of this machine</button>
+          <button type="button" [class.active]="source() === 'git'" (click)="source.set('git')">Git repository</button>
         </div>
 
-        <div class="location">
-          <button type="button" title="Parent folder" [disabled]="!listing()?.parent" (click)="go(listing()?.parent ?? undefined)">↑</button>
-          <span class="path" [title]="listing()?.path ?? ''">{{ listing()?.path }}</span>
-        </div>
-
-        <div class="folders">
-          @for (folder of listing()?.folders; track folder.path) {
-            <button type="button" class="folder" (click)="go(folder.path)">
-              <span>📁 {{ folder.name }}</span>
-              @if (folder.project) {
-                <span class="tag">project</span>
+        @if (source() === 'git') {
+          <div class="repository">
+            <input type="text" placeholder="https://github.com/team/app" aria-label="Repository address" [value]="uri()" (input)="uri.set($any($event.target).value)" />
+            <input type="text" placeholder="Branch or tag (default: the one the repository offers)" aria-label="Branch or tag" [value]="reference()" (input)="reference.set($any($event.target).value)" />
+            <div class="options">
+              <span class="muted">Try:</span>
+              @for (example of examples; track example.uri) {
+                <button type="button" (click)="uri.set(example.uri)">{{ example.label }}</button>
               }
-            </button>
-          } @empty {
-            <p class="muted">{{ error() ?? (loading() ? 'Loading…' : 'No sub-folder.') }}</p>
-          }
-        </div>
+            </div>
+            <p class="muted">The server downloads the last commit into a temporary folder, parses it, and deletes it: only the graph is kept.</p>
+          </div>
+        } @else {
+          <div class="places">
+            @for (place of places(); track place.path) {
+              <button type="button" (click)="go(place.path)">{{ place.name }}</button>
+            }
+          </div>
+
+          <div class="location">
+            <button type="button" title="Parent folder" [disabled]="!listing()?.parent" (click)="go(listing()?.parent ?? undefined)">↑</button>
+            <span class="path" [title]="listing()?.path ?? ''">{{ listing()?.path }}</span>
+          </div>
+
+          <div class="folders">
+            @for (folder of listing()?.folders; track folder.path) {
+              <button type="button" class="folder" (click)="go(folder.path)">
+                <span>📁 {{ folder.name }}</span>
+                @if (folder.project) {
+                  <span class="tag">project</span>
+                }
+              </button>
+            } @empty {
+              <p class="muted">{{ error() ?? (loading() ? 'Loading…' : 'No sub-folder.') }}</p>
+            }
+          </div>
+        }
 
         <div class="options">
           @for (language of languages; track language) {
@@ -153,7 +198,7 @@ const projectName = (path: string): string =>
         }
         <footer>
           <button type="button" (click)="open.set(false)">Close</button>
-          <button type="button" class="primary" [disabled]="analysis.busy() || !listing()" (click)="run()">
+          <button type="button" class="primary" [disabled]="analysis.busy() || !ready()" (click)="run()">
             {{ analysis.busy() ? 'Running…' : 'Run' }}
           </button>
         </footer>
@@ -180,15 +225,27 @@ export class ParseDialog {
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
 
-  protected readonly name = computed(() => projectName(this.listing()?.path ?? ''));
+  protected readonly layout = inject(LayoutService);
+  protected readonly source = this.layout.parseSource;
+  protected readonly examples = EXAMPLES;
+  protected readonly uri = signal('');
+  protected readonly reference = signal('');
+
+  protected readonly ready = computed(() => (this.source() === 'git' ? HTTPS_REPOSITORY.test(this.uri().trim()) : !!this.listing()));
+  protected readonly name = computed(() => (this.source() === 'git' ? repositoryName(this.uri().trim()) : projectName(this.listing()?.path ?? '')));
   protected readonly replaces = computed(() => this.catalog.find(this.name()) !== undefined);
+
+  protected showFolders(): void {
+    this.source.set('folder');
+    if (!this.listing()) void this.start();
+  }
 
   constructor() {
     effect(() => {
       const dialog = this.dialog().nativeElement;
       if (this.open()) {
         if (!dialog.open) dialog.showModal();
-        void this.start();
+        if (this.source() === 'folder') void this.start();
       } else if (dialog.open) {
         dialog.close();
       }
@@ -221,9 +278,11 @@ export class ParseDialog {
 
   protected async run(): Promise<void> {
     const folder = this.listing()?.path;
-    if (!folder || this.analysis.busy()) return;
+    const git = this.source() === 'git';
+    if (!this.ready() || this.analysis.busy() || (!git && !folder)) return;
     await this.analysis.start({
-      root: folder,
+      root: git ? '' : (folder ?? ''),
+      ...(git ? { git: this.uri().trim(), ...(this.reference().trim() ? { reference: this.reference().trim() } : {}) } : {}),
       name: '',
       langs: this.selected().length === LANGUAGES.length ? [] : [...this.selected()],
       exclude: SKIPPABLE.filter(({ id }) => this.skipped().includes(id)).flatMap(({ globs }) => globs),

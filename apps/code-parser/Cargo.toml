@@ -9,7 +9,7 @@ license = "MIT"
 
 [features]
 # REST backend of the viewer (`code-parser-server`)
-server = ["dep:zip", "dep:axum", "dep:notify", "dep:serde_yaml_ng", "dep:tokio", "dep:rusqlite"]
+server = ["dep:zip", "dep:axum", "dep:notify", "dep:serde_yaml_ng", "dep:tokio", "dep:rusqlite", "dep:tempfile"]
 
 [[bin]]
 name = "code-parser"
@@ -38,6 +38,7 @@ regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_yaml_ng = { version = "0.10", optional = true }
+tempfile = { version = "3", optional = true }
 zip = { version = "2", optional = true, default-features = false, features = ["deflate"] }
 tokio = { version = "1", optional = true, features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 tree-sitter = { version = "0.25", features = ["wasm"] }

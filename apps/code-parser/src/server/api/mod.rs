@@ -132,7 +132,7 @@ async fn index() -> Json<Value> {
             "GET /api/plugins/{id}/archive",
             "GET /api/browse?path=",
             "GET /api/places",
-            "POST /api/parse",
+            "POST /api/parse (a folder, or a git repository fetched to a temporary folder)",
             "GET /api/jobs",
             "GET /api/jobs/{id}",
             "GET /api/projects/{name}/files/{path}",

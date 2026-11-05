@@ -5,13 +5,14 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 
-use anyhow::Result;
+use anyhow::{Context, Result, anyhow};
 use serde::{Deserialize, Serialize};
 
 use super::library::Library;
 use super::live::Live;
 use crate::lang::Lang;
 use crate::server::model::{ProjectSource, is_valid_name};
+use crate::server::port::GitFetcher;
 use crate::walk::WalkOptions;
 use crate::{Options, analyze};
 
@@ -19,6 +20,8 @@ const MAX_JOBS: usize = 20;
 const MAX_LOG_BYTES: usize = 20_000;
 const MAX_NAME_LEN: usize = 64;
 const MAX_GLOB_LEN: usize = 200;
+const MAX_URI_LEN: usize = 500;
+const MAX_REFERENCE_LEN: usize = 100;
 pub(super) const MAX_SIZE_BYTES: u64 = 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -40,8 +43,13 @@ pub struct Job {
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct ParseRequest {
-    /// Folder to parse, absolute or relative to the repository.
+    /// Folder to parse, absolute or relative to the repository. Not used when `git` is given.
     pub root: String,
+    /// A git repository (an `https://` address) to download, parse and forget: it is cloned into a temporary
+    /// folder that is deleted once the analysis is over, nothing of it is kept but the graph.
+    pub git: Option<String>,
+    /// The branch or tag of the repository to take, default: the one it offers.
+    pub reference: Option<String>,
     /// Project name, default: the folder name.
     pub name: Option<String>,
     /// Empty means every language.
@@ -59,8 +67,19 @@ pub enum StartError {
     Busy,
 }
 
+/// Where the code to analyse comes from.
+enum Origin {
+    Folder,
+    Git {
+        uri: String,
+        reference: Option<String>,
+    },
+}
+
 struct Plan {
+    /// The folder to parse; empty for a git repository, which is fetched when the job runs.
     root: PathBuf,
+    origin: Origin,
     name: String,
     options: Options,
 }
@@ -85,6 +104,13 @@ impl Plan {
             .collect()
     }
 
+    /// The name of a repository, from its address: `https://host/team/app.git` gives `app`.
+    fn repository_name(uri: &str) -> String {
+        let path = uri.split(['?', '#']).next().unwrap_or_default();
+        let last = path.trim_end_matches('/').rsplit('/').next().unwrap_or_default();
+        Self::project_name(last.strip_suffix(".git").unwrap_or(last))
+    }
+
     fn folder_name(root: &Path) -> Option<String> {
         let absolute = root.canonicalize().ok()?;
         Some(absolute.file_name()?.to_string_lossy().into_owned())
@@ -103,15 +129,17 @@ pub struct Jobs {
     library: Library,
     repo_root: PathBuf,
     live: Live,
+    git: Arc<dyn GitFetcher>,
 }
 
 impl Jobs {
-    pub fn new(library: Library, repo_root: PathBuf, live: Live) -> Self {
+    pub fn new(library: Library, repo_root: PathBuf, live: Live, git: Arc<dyn GitFetcher>) -> Self {
         Self {
             state: Arc::default(),
             library,
             repo_root,
             live,
+            git,
         }
     }
 
@@ -150,12 +178,55 @@ impl Jobs {
         self.lock().jobs.iter().rev().cloned().collect()
     }
 
+    /// The address and reference of a repository to fetch, checked: only `https://` addresses are taken.
+    fn repository(request: &ParseRequest) -> Result<Option<Origin>, StartError> {
+        let Some(uri) = request.git.as_deref().map(str::trim).filter(|uri| !uri.is_empty()) else {
+            return Ok(None);
+        };
+        let rest = uri.strip_prefix("https://").unwrap_or_default();
+        let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+        if host.is_empty()
+            || !rest.contains('/')
+            || uri.len() > MAX_URI_LEN
+            || uri.chars().any(|c| c.is_whitespace() || c.is_control())
+        {
+            return Err(StartError::Invalid(
+                "a git repository is an address like https://github.com/team/app".into(),
+            ));
+        }
+        let reference = request
+            .reference
+            .as_deref()
+            .map(str::trim)
+            .filter(|name| !name.is_empty());
+        if let Some(name) = reference
+            && (name.len() > MAX_REFERENCE_LEN
+                || name.starts_with('-')
+                || !name
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | '/')))
+        {
+            return Err(StartError::Invalid(format!("{name:?} is not a branch or a tag")));
+        }
+        Ok(Some(Origin::Git {
+            uri: uri.to_owned(),
+            reference: reference.map(str::to_owned),
+        }))
+    }
+
     fn plan(&self, request: &ParseRequest) -> Result<Plan, StartError> {
-        let root = self.existing(&request.root, Path::is_dir, "folder")?;
+        let origin = Self::repository(request)?;
+        let (root, default_name) = match &origin {
+            Some(Origin::Git { uri, .. }) => (PathBuf::new(), Some(Plan::repository_name(uri))),
+            _ => {
+                let root = self.existing(&request.root, Path::is_dir, "folder")?;
+                let folder = Plan::folder_name(&root).map(|folder| Plan::project_name(&folder));
+                (root, folder)
+            }
+        };
         let name = match request.name.as_deref().map(str::trim) {
             Some(name) if !name.is_empty() => name.to_owned(),
-            _ => Plan::folder_name(&root)
-                .map(|folder| Plan::project_name(&folder))
+            _ => default_name
                 .filter(|name| !name.is_empty())
                 .ok_or_else(|| StartError::Invalid("give the project a name".into()))?,
         };
@@ -190,6 +261,7 @@ impl Jobs {
 
         Ok(Plan {
             root,
+            origin: origin.unwrap_or(Origin::Folder),
             name,
             options: Options {
                 walk: WalkOptions {
@@ -225,8 +297,7 @@ impl Jobs {
     }
 
     fn run(&self, id: &str, plan: &Plan) {
-        self.log(id, &format!("analysing {}\n", plan.root.display()));
-        let outcome = panic::catch_unwind(AssertUnwindSafe(|| self.analyse(plan)));
+        let outcome = panic::catch_unwind(AssertUnwindSafe(|| self.analyse(id, plan)));
         match outcome {
             Ok(Ok(report)) => {
                 self.live.close(&plan.name);
@@ -244,14 +315,41 @@ impl Jobs {
         }
     }
 
-    fn analyse(&self, plan: &Plan) -> Result<String> {
-        let (graph, stats) = analyze(&plan.root, &plan.name, &plan.options)?;
+    /// The folder to parse: the one given, or a fresh clone of the repository in a temporary folder, which is
+    /// deleted when the returned guard is dropped.
+    fn checkout(&self, id: &str, plan: &Plan) -> Result<(PathBuf, Option<tempfile::TempDir>)> {
+        match &plan.origin {
+            Origin::Folder => Ok((plan.root.clone(), None)),
+            Origin::Git { uri, reference } => {
+                self.log(id, &format!("fetching {uri}\n"));
+                let temporary = tempfile::Builder::new()
+                    .prefix("code-analyzer-")
+                    .tempdir()
+                    .context("creating a temporary folder")?;
+                let target = temporary.path().join("repository");
+                self.git
+                    .fetch(uri, reference.as_deref(), &target)
+                    .map_err(|message| anyhow!(message))?;
+                Ok((target, Some(temporary)))
+            }
+        }
+    }
+
+    fn analyse(&self, id: &str, plan: &Plan) -> Result<String> {
+        // `_checkout` keeps the clone until the analysis is over
+        let (root, _checkout) = self.checkout(id, plan)?;
+        self.log(id, &format!("analysing {}\n", root.display()));
+        let (graph, stats) = analyze(&root, &plan.name, &plan.options)?;
         let target = self.library.save_graph(&plan.name, &graph)?;
         let walk = &plan.options.walk;
+        let (recorded_root, git) = match &plan.origin {
+            Origin::Folder => (plan.root.to_string_lossy().into_owned(), None),
+            Origin::Git { uri, .. } => (uri.clone(), Some(uri.clone())),
+        };
         self.library.save_source(
             &plan.name,
             &ProjectSource {
-                root: plan.root.to_string_lossy().into_owned(),
+                root: recorded_root,
                 langs: walk
                     .langs
                     .iter()
@@ -259,6 +357,7 @@ impl Jobs {
                     .collect(),
                 exclude: walk.excludes.clone(),
                 gitignore: walk.respect_ignore_files,
+                git,
             },
         )?;
         Ok(format!("{}\n{}\n", stats.summary(&plan.name), target))
@@ -297,11 +396,41 @@ mod tests {
     use super::*;
     use crate::server::adapter::FileProjects;
 
-    fn jobs_in(workspace: &Path) -> Jobs {
+    /// Stands for the network: "downloads" a folder prepared by the test, and remembers where it put it.
+    struct Prepared {
+        folder: PathBuf,
+        fetched: Mutex<Option<(String, Option<String>, PathBuf)>>,
+    }
+
+    impl GitFetcher for Prepared {
+        fn fetch(&self, uri: &str, reference: Option<&str>, target: &Path) -> Result<(), String> {
+            fs::create_dir_all(target).map_err(|error| error.to_string())?;
+            for entry in fs::read_dir(&self.folder).map_err(|error| error.to_string())? {
+                let path = entry.map_err(|error| error.to_string())?.path();
+                fs::copy(&path, target.join(path.file_name().unwrap())).map_err(|error| error.to_string())?;
+            }
+            *self.fetched.lock().unwrap() = Some((uri.to_owned(), reference.map(str::to_owned), target.to_path_buf()));
+            Ok(())
+        }
+    }
+
+    struct Unreachable;
+
+    impl GitFetcher for Unreachable {
+        fn fetch(&self, _: &str, _: Option<&str>, _: &Path) -> Result<(), String> {
+            Err("git clone failed: could not resolve host".into())
+        }
+    }
+
+    fn jobs_with(workspace: &Path, git: Arc<dyn GitFetcher>) -> Jobs {
         let projects = Arc::new(FileProjects::new(workspace.join("projects")));
         let library = Library::new(projects.clone(), projects);
         let live = Live::new(library.clone());
-        Jobs::new(library, workspace.to_path_buf(), live)
+        Jobs::new(library, workspace.to_path_buf(), live, git)
+    }
+
+    fn jobs_in(workspace: &Path) -> Jobs {
+        jobs_with(workspace, Arc::new(Unreachable))
     }
 
     fn request(root: &str) -> ParseRequest {
@@ -377,6 +506,88 @@ mod tests {
             })
             .contains("unknown language")
         );
+    }
+
+    #[test]
+    fn parses_a_git_repository_in_a_temporary_folder_that_is_deleted_afterwards() {
+        let workspace = tempfile::tempdir().unwrap();
+        let prepared = workspace.path().join("prepared");
+        fs::create_dir(&prepared).unwrap();
+        fs::write(prepared.join("app.py"), "def run():\n    return 1\n").unwrap();
+        let git = Arc::new(Prepared {
+            folder: prepared,
+            fetched: Mutex::new(None),
+        });
+        let jobs = jobs_with(workspace.path(), git.clone());
+
+        let started = jobs
+            .start(&ParseRequest {
+                git: Some("https://example.org/team/demo-app.git".into()),
+                reference: Some("release/1.0".into()),
+                ..ParseRequest::default()
+            })
+            .unwrap();
+        let job = wait(&jobs, &started.id);
+
+        assert_eq!(started.name, "demo-app");
+        assert_eq!(job.status, Status::Done, "{}", job.log);
+        assert!(workspace.path().join("projects/demo-app/graph.json").is_file());
+        let (uri, reference, target) = git.fetched.lock().unwrap().clone().unwrap();
+        assert_eq!(uri, "https://example.org/team/demo-app.git");
+        assert_eq!(reference.as_deref(), Some("release/1.0"));
+        assert!(!target.exists(), "the clone is kept");
+        let source = jobs.library.source("demo-app").unwrap().unwrap();
+        assert_eq!(source.git.as_deref(), Some("https://example.org/team/demo-app.git"));
+    }
+
+    #[test]
+    fn a_repository_that_cannot_be_fetched_fails_the_job_with_the_reason() {
+        let workspace = tempfile::tempdir().unwrap();
+        let jobs = jobs_in(workspace.path());
+
+        let started = jobs
+            .start(&ParseRequest {
+                git: Some("https://example.org/team/app".into()),
+                ..ParseRequest::default()
+            })
+            .unwrap();
+        let job = wait(&jobs, &started.id);
+
+        assert_eq!(job.status, Status::Failed);
+        assert!(job.log.contains("could not resolve host"), "{}", job.log);
+        assert!(!workspace.path().join("projects/app").exists());
+    }
+
+    #[test]
+    fn only_https_repositories_are_taken() {
+        let workspace = tempfile::tempdir().unwrap();
+        let jobs = jobs_in(workspace.path());
+        let invalid = |git: &str, reference: Option<&str>| {
+            matches!(
+                jobs.start(&ParseRequest {
+                    git: Some(git.into()),
+                    reference: reference.map(str::to_owned),
+                    ..ParseRequest::default()
+                }),
+                Err(StartError::Invalid(_))
+            )
+        };
+
+        assert!(invalid("file:///etc", None));
+        assert!(invalid("ssh://host/team/app", None));
+        assert!(invalid("git@github.com:team/app.git", None));
+        assert!(invalid("https://", None));
+        assert!(invalid("https://github.com", None));
+        assert!(invalid("https://github.com/team/app with space", None));
+        assert!(invalid("https://github.com/team/app", Some("--upload-pack=evil")));
+        assert!(invalid("https://github.com/team/app", Some("a b")));
+    }
+
+    #[test]
+    fn repositories_give_their_name_to_the_project() {
+        assert_eq!(Plan::repository_name("https://github.com/team/app.git"), "app");
+        assert_eq!(Plan::repository_name("https://github.com/team/app/"), "app");
+        assert_eq!(Plan::repository_name("https://gitlab.com/g/sub/my_app?x=1#y"), "my_app");
     }
 
     #[test]
