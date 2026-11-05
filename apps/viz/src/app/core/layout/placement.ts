@@ -8,7 +8,7 @@ import { idTree } from '../graph/detail-cut';
 import { clusterSystems } from '../projects/cluster-systems';
 import { nestedClusters } from '../projects/nested-clusters';
 import type { ProjectBlock } from '../cluster/project-block';
-import { type BlockSize, arrangeBlocks, blockLabel, languagesOf, projectUses, projectsOfNodes } from '../projects/project-blocks';
+import { type BlockSize, arrangeBlocks, blockLabel, captionPieces, languagesOf, layoutCaption, projectUses, projectsOfNodes } from '../projects/project-blocks';
 import { type SolarCluster, solarSystem } from '../projects/solar-system';
 import { type SphereSystem, type SystemsBy, type SystemsKind, buildSystems, countSystems, outerRadius, projectOf, systemLookup } from '../projects/sphere-systems';
 
@@ -268,25 +268,35 @@ export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placeme
     const { min, max } = extentOf(placement);
     // the spheres seen in perspective reach past the plane of the frame: the room grows with the block
     const margin = FRAME_MARGIN * options.unit + FRAME_GROWTH * Math.max(max.x - min.x, max.y - min.y);
-    return { project, nodes, placement, min, max, margin };
+    // the caption has a band of its own: a small project is not smaller than its name
+    const label = blockLabel(project);
+    const languages = languagesOf(graph, projectOf, project);
+    const caption = layoutCaption(captionPieces(label, languages, nodes.length), { width: max.x - min.x + 2 * margin, height: max.y - min.y + 2 * margin }, options.unit);
+    return { project, nodes, placement, min, max, margin, label, languages, caption };
   });
 
-  const sizes: BlockSize[] = parts.map(({ project, min, max, margin }) => ({ id: project, width: max.x - min.x + 2 * margin, height: max.y - min.y + 2 * margin }));
+  const sizeOf = ({ min, max, margin, caption }: (typeof parts)[number]): { width: number; height: number } => ({
+    width: Math.max(max.x - min.x + 2 * margin, caption.width),
+    height: max.y - min.y + 2 * margin + caption.band,
+  });
+  const sizes: BlockSize[] = parts.map((part) => ({ id: part.project, ...sizeOf(part) }));
   const arrangement = arrangeBlocks(sizes, projectUses(graph, projectOf), 3 * FRAME_MARGIN * options.unit);
 
   const offsets = new Map<string, Point>();
-  const blocks: ProjectBlock[] = parts.map(({ project, nodes, min, max, margin }) => {
+  const blocks: ProjectBlock[] = parts.map((part) => {
+    const { project, nodes, min, max, margin, label, languages, caption } = part;
     const target = arrangement.centers.get(project)!;
     const middle = { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2, z: (min.z + max.z) / 2 };
-    offsets.set(project, { x: target.x - middle.x, y: target.y - middle.y, z: -middle.z });
+    // the rendering sits below the band of the caption
+    offsets.set(project, { x: target.x - middle.x, y: target.y - caption.band / 2 - middle.y, z: -middle.z });
     return {
       id: project,
-      label: blockLabel(project),
-      languages: languagesOf(graph, projectOf, project),
+      label,
+      languages,
       layer: arrangement.layers.get(project) ?? 0,
       center: target,
-      width: max.x - min.x + 2 * margin,
-      height: max.y - min.y + 2 * margin,
+      ...sizeOf(part),
+      caption,
       depth: max.z - min.z + 2 * margin,
       nodeCount: nodes.length,
     };

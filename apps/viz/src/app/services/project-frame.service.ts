@@ -1,15 +1,15 @@
 import { Injectable, effect, inject, untracked } from '@angular/core';
-import * as THREE from 'three';
-
+import { CameraService } from './camera.service';
 import { ProjectFrames } from '../core/render/project-frames';
 import { GraphService } from './graph.service';
 import { PhysicsService } from './physics.service';
 
-/** Draws a frame and a caption around each sub-project when the graph has several. */
+/** Draws a frame and a caption around each sub-project when the graph has several; a click on a caption brings the project into view. */
 @Injectable({ providedIn: 'root' })
 export class ProjectFrameService {
   private readonly graphs = inject(GraphService);
   private readonly physics = inject(PhysicsService);
+  private readonly camera = inject(CameraService);
   private frames: ProjectFrames | null = null;
 
   constructor() {
@@ -33,9 +33,17 @@ export class ProjectFrameService {
     };
   }
 
+  /** Brings the block whose caption is under the pointer into view. True when there is one. */
+  pickCaption(pointer: { x: number; y: number }): boolean {
+    if (!this.frames || !this.graphs.ready()) return false;
+    const block = this.frames.captionAt(pointer, this.graphs.graph.camera());
+    if (!block) return false;
+    this.camera.faceScreen();
+    this.camera.fitBox(block.center, block.width, block.height);
+    return true;
+  }
+
   private draw(): void {
-    const camera = this.graphs.ready() ? (this.graphs.graph.camera() as THREE.PerspectiveCamera) : null;
-    if (camera) this.frames?.scaleCaptions(2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     this.frames?.show(this.physics.blocks());
   }
 }

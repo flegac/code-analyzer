@@ -1,78 +1,108 @@
 import * as THREE from 'three';
 
 import type { ProjectBlock } from '../cluster/project-block';
-import { pillTexture } from './pill-label';
 
 const FRAME_COLOR = '#4f8cff';
-const DEFAULT_VIEW_HEIGHT = 0.93;
-const LABEL_FONT_PX = 64;
-/** Height of a label on the screen, as a share of the screen. */
-const LABEL_SCREEN_SHARE = 0.05;
+const BAND_COLOR = '#1b2a4a';
 const FILL_OPACITY = 0.05;
 const LABEL_RENDER_ORDER = 1000;
+/** Pixels of the texture of a caption per line of text, and the most it is wide. */
+const LINE_PX = 64;
+const MAX_TEXTURE_PX = 4096;
+const FONT = 'system-ui, sans-serif';
 
-/** What the frame of a block says: its name, its languages and its size. */
-export const blockCaption = (block: ProjectBlock): string =>
-  [block.label, block.languages.slice(0, 2).join(' + '), `${block.nodeCount} nodes`].filter((part) => part !== '').join(' · ');
+/** The caption of a block drawn on a canvas, to the size of its band. */
+function captionTexture(block: ProjectBlock): THREE.CanvasTexture {
+  const { lines, lineHeight, band } = block.caption;
+  const scale = Math.min(LINE_PX / lineHeight, MAX_TEXTURE_PX / block.width);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.ceil(block.width * scale);
+  canvas.height = Math.ceil(band * scale);
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('2D canvas context unavailable');
+  context.fillStyle = BAND_COLOR;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = FRAME_COLOR;
+  context.fillRect(0, canvas.height - 2, canvas.width, 2);
 
-/** The sub-projects as the blocks of an architecture drawing: a faint rectangle, its border and its caption. */
+  const font = lineHeight * scale * 0.8;
+  const pad = lineHeight * scale * 0.6;
+  context.font = `700 ${font}px ${FONT}`;
+  context.textBaseline = 'middle';
+  context.fillStyle = '#ffffff';
+  lines.forEach((line, index) => {
+    const width = context.measureText(line).width;
+    const room = canvas.width - 2 * pad;
+    const y = pad / 2 + (index + 0.5) * lineHeight * scale * 1.25;
+    context.save();
+    context.translate(pad, y);
+    // a line wider than the block is condensed rather than cut
+    if (width > room) context.scale(room / width, 1);
+    context.fillText(line, 0, 0);
+    context.restore();
+  });
+  return new THREE.CanvasTexture(canvas);
+}
+
+/** The sub-projects as the blocks of an architecture drawing: a faint rectangle, its border and a band with its caption on top. */
 export class ProjectFrames {
   readonly group = new THREE.Group();
-  private viewHeight = DEFAULT_VIEW_HEIGHT;
-
-  /** Sizes the captions for the camera: they keep their height on the screen. `viewHeight` is 2·tan(fov/2). */
-  scaleCaptions(viewHeight: number): void {
-    this.viewHeight = viewHeight;
-    const height = LABEL_SCREEN_SHARE * viewHeight;
-    this.group.traverse((child) => {
-      if (child instanceof THREE.Sprite) child.scale.set(height * (child.userData['aspect'] as number), height, 1);
-    });
-  }
+  private readonly captions = new Map<THREE.Object3D, ProjectBlock>();
+  private readonly raycaster = new THREE.Raycaster();
 
   show(blocks: readonly ProjectBlock[]): void {
     this.clear();
-    for (const block of blocks) this.group.add(frameOf(block));
-    this.scaleCaptions(this.viewHeight);
+    for (const block of blocks) this.group.add(this.frameOf(block));
+  }
+
+  /** The block whose caption is under the pointer (in normalised screen coordinates), if any. */
+  captionAt(pointer: { x: number; y: number }, camera: THREE.Camera): ProjectBlock | null {
+    this.raycaster.setFromCamera(new THREE.Vector2(pointer.x, pointer.y), camera);
+    const [hit] = this.raycaster.intersectObjects([...this.captions.keys()], false);
+    return hit ? (this.captions.get(hit.object) ?? null) : null;
   }
 
   clear(): void {
+    this.captions.clear();
     this.group.traverse((child) => {
-      if (child instanceof THREE.Sprite) child.material.map?.dispose();
-      if (child instanceof THREE.Mesh || child instanceof THREE.Line || child instanceof THREE.Sprite) {
+      if (child instanceof THREE.Mesh || child instanceof THREE.Line) {
+        const material = child.material as THREE.MeshBasicMaterial;
+        material.map?.dispose();
         child.geometry?.dispose();
-        (child.material as THREE.Material).dispose();
+        material.dispose();
       }
     });
     this.group.clear();
   }
-}
 
-function frameOf(block: ProjectBlock): THREE.Group {
-  const frame = new THREE.Group();
-  frame.position.set(block.center.x, block.center.y, block.center.z);
-  const halfWidth = block.width / 2;
-  const halfHeight = block.height / 2;
+  private frameOf(block: ProjectBlock): THREE.Group {
+    const frame = new THREE.Group();
+    frame.position.set(block.center.x, block.center.y, block.center.z);
+    const halfWidth = block.width / 2;
+    const halfHeight = block.height / 2;
 
-  const fill = new THREE.Mesh(
-    new THREE.PlaneGeometry(block.width, block.height),
-    new THREE.MeshBasicMaterial({ color: FRAME_COLOR, transparent: true, opacity: FILL_OPACITY, depthWrite: false, side: THREE.DoubleSide }),
-  );
-  fill.renderOrder = -1;
+    const fill = new THREE.Mesh(
+      new THREE.PlaneGeometry(block.width, block.height),
+      new THREE.MeshBasicMaterial({ color: FRAME_COLOR, transparent: true, opacity: FILL_OPACITY, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    fill.renderOrder = -1;
 
-  const corners = [[-halfWidth, -halfHeight], [halfWidth, -halfHeight], [halfWidth, halfHeight], [-halfWidth, halfHeight]];
-  const border = new THREE.LineLoop(
-    new THREE.BufferGeometry().setFromPoints(corners.map(([x, y]) => new THREE.Vector3(x, y, 0))),
-    new THREE.LineBasicMaterial({ color: FRAME_COLOR, transparent: true, opacity: 0.7, depthWrite: false }),
-  );
-  border.renderOrder = -1;
+    const corners = [[-halfWidth, -halfHeight], [halfWidth, -halfHeight], [halfWidth, halfHeight], [-halfWidth, halfHeight]];
+    const border = new THREE.LineLoop(
+      new THREE.BufferGeometry().setFromPoints(corners.map(([x, y]) => new THREE.Vector3(x, y, 0))),
+      new THREE.LineBasicMaterial({ color: FRAME_COLOR, transparent: true, opacity: 0.7, depthWrite: false }),
+    );
+    border.renderOrder = -1;
 
-  const { texture, aspect } = pillTexture(blockCaption(block), { fill: '#1b2a4a', stroke: FRAME_COLOR, text: '#ffffff', fontPx: LABEL_FONT_PX });
-  const caption = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false, sizeAttenuation: false }));
-  caption.userData['aspect'] = aspect;
-  caption.center.set(0, 1);
-  caption.position.set(-halfWidth, halfHeight, 0);
-  caption.renderOrder = LABEL_RENDER_ORDER;
+    const caption = new THREE.Mesh(
+      new THREE.PlaneGeometry(block.width, block.caption.band),
+      new THREE.MeshBasicMaterial({ map: captionTexture(block), transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    caption.position.set(0, halfHeight - block.caption.band / 2, 0);
+    caption.renderOrder = LABEL_RENDER_ORDER;
+    this.captions.set(caption, block);
 
-  frame.add(fill, border, caption);
-  return frame;
+    frame.add(fill, border, caption);
+    return frame;
+  }
 }

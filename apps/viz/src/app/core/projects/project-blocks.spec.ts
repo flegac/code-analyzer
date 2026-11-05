@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { type CodeGraph, type CodeNode, SCHEMA } from '../graph/code-graph';
-import { arrangeBlocks, layerProjects, projectUses, projectsOfNodes } from './project-blocks';
+import { arrangeBlocks, captionPieces, layerProjects, layoutCaption, projectUses, projectsOfNodes } from './project-blocks';
 
 const node = (id: string, project?: string, file?: string): CodeNode => ({
   id,
@@ -75,5 +75,36 @@ describe('projects of the nodes', () => {
 
   it('is empty when there is a single project', () => {
     expect(projectsOfNodes({ ...graph, nodes: graph.nodes.filter((n) => n.attrs?.['project'] !== 'web') }).size).toBe(0);
+  });
+});
+
+describe('captionPieces', () => {
+  it('cuts the name after its separators and adds the languages and the size', () => {
+    expect(captionPieces('apps/code-parser', ['Rust'], 12)).toEqual(['apps/', 'code-', 'parser', ' · Rust', ' · 12 nodes']);
+  });
+});
+
+describe('layoutCaption', () => {
+  const pieces = captionPieces('apps/a-very-long-project-name', ['Rust', 'TypeScript'], 40);
+
+  it('keeps one line for a short name over a wide rendering', () => {
+    const layout = layoutCaption(captionPieces('api', ['Rust'], 5), { width: 400, height: 100 }, 1);
+    expect(layout.lines).toEqual(['api · Rust · 5 nodes']);
+    expect(layout.width).toBe(400);
+  });
+
+  it('breaks a long name on a tiny rendering, between the parts of the name, to get nearer to a square', () => {
+    const layout = layoutCaption(pieces, { width: 10, height: 10 }, 1);
+    expect(layout.lines.length).toBeGreaterThan(1);
+    expect(layout.lines.length).toBeLessThanOrEqual(3);
+    expect(layout.lines.join(' ')).toContain('project-');
+    const oneLine = (pieces.join('').length * 0.6 + 1.2) * layout.lineHeight;
+    expect(layout.width).toBeLessThan(oneLine);
+  });
+
+  it('is never narrower than the rendering, and holds the caption in a band of its own', () => {
+    const layout = layoutCaption(pieces, { width: 50, height: 5 }, 1);
+    expect(layout.width).toBeGreaterThanOrEqual(50);
+    expect(layout.band).toBeGreaterThan(layout.lineHeight * layout.lines.length);
   });
 });

@@ -132,6 +132,13 @@ export class CameraService {
     this.approach({ x, y, z }, this.distanceToFit(radius, padding));
   }
 
+  /** Backs the camera away, or brings it closer, until a rectangle facing the screen (`width` by `height`) just fits the view. */
+  fitBox({ x, y, z }: { x: number; y: number; z: number }, width: number, height: number, padding = 1.08): void {
+    const camera = this.camera as THREE.PerspectiveCamera;
+    const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    this.approach({ x, y, z }, (Math.max(height / 2, width / 2 / camera.aspect) * padding) / tan);
+  }
+
   /** Moves the target to `point` and the camera with it, keeping the view as it is: rotating then goes around `point`. */
   follow({ x, y, z }: { x: number; y: number; z: number }): void {
     const shift = new THREE.Vector3(x, y, z).sub(this.target);

@@ -120,6 +120,7 @@ export class SceneService {
     graph.onBackgroundClick((event) => {
       const pointer = pointerOf(event);
       if (this.clusterShells.pickName(pointer)) return;
+      if (this.projectFrames.pickCaption(pointer)) return;
       if (!this.clusterShells.pick(pointer, event.ctrlKey || event.metaKey)) this.clusterShells.clear();
     });
 
