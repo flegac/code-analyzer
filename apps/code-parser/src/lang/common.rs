@@ -146,6 +146,11 @@ impl<'a> Cx<'a> {
         let line = extent.start_position().row as u32 + 1;
         let end_line = extent.end_position().row as u32 + 1;
         attrs.insert("lines".to_owned(), AttrValue::Number(end_line - line + 1));
+        if matches!(kind, NodeKind::Class | NodeKind::Interface | NodeKind::Enum) {
+            attrs
+                .entry("declared".to_owned())
+                .or_insert_with(|| AttrValue::Text(declaration_keyword(extent.kind())));
+        }
         self.facts.defs.push(Def {
             path: path.clone(),
             kind,
@@ -210,5 +215,32 @@ impl<'a> Cx<'a> {
             name_node,
             BTreeMap::new(),
         );
+    }
+}
+
+/// What a language calls the declaration of a type, from the syntax node that declares it:
+/// `struct_item` is a `struct`, `trait_item` a `trait`, `class_declaration` a `class`, `create_table` a `table`.
+fn declaration_keyword(syntax_kind: &str) -> String {
+    const SUFFIXES: [&str; 5] = ["_item", "_declaration", "_definition", "_specifier", "_statement"];
+    let stem = SUFFIXES
+        .iter()
+        .find_map(|suffix| syntax_kind.strip_suffix(suffix))
+        .unwrap_or(syntax_kind);
+    stem.strip_prefix("create_").unwrap_or(stem).replace('_', " ")
+}
+
+#[cfg(test)]
+mod declaration_tests {
+    use super::declaration_keyword;
+
+    #[test]
+    fn names_the_declaration_after_its_syntax() {
+        assert_eq!(declaration_keyword("struct_item"), "struct");
+        assert_eq!(declaration_keyword("trait_item"), "trait");
+        assert_eq!(declaration_keyword("class_declaration"), "class");
+        assert_eq!(declaration_keyword("abstract_class_declaration"), "abstract class");
+        assert_eq!(declaration_keyword("class_definition"), "class");
+        assert_eq!(declaration_keyword("union_specifier"), "union");
+        assert_eq!(declaration_keyword("create_table"), "table");
     }
 }

@@ -1,5 +1,6 @@
 import { nameClusters } from '../cluster/cluster-names';
 import type { NodeLink } from '../cluster/cluster-links';
+import { NAME_SEPARATOR } from '../graph/data-class';
 import type { GraphNode } from '../graph/graph-node';
 import { type SolarCluster, type SolarOptions, solarSystem } from './solar-system';
 import type { SphereSystem } from './sphere-systems';
@@ -13,6 +14,12 @@ export interface NestedClusters {
 }
 
 /** Ids are cut at dots, colons and slashes to find the nesting: a name must not hold any. */
+/** What a node is named after: a card stands for what it gathers. */
+const namingIds = (node: GraphNode): string[] => {
+  const gathered = [node.read<string>('dataIds'), node.read<string>('operationIds')].flatMap((list) => list?.split(NAME_SEPARATOR) ?? []);
+  return gathered.length > 0 ? gathered : [node.id];
+};
+
 const tokenOf = (name: string): string => name.replace(/[.:/\s]+/g, '_');
 
 /**
@@ -43,7 +50,7 @@ export function nestedClusters(
     real.set(id, node.id);
     if (cluster !== null && sub !== null) {
       const subs = subMembers.get(tokenOf(cluster)) ?? new Map<string, string[]>();
-      subs.set(tokenOf(sub), [...(subs.get(tokenOf(sub)) ?? []), node.id]);
+      subs.set(tokenOf(sub), [...(subs.get(tokenOf(sub)) ?? []), ...namingIds(node)]);
       subMembers.set(tokenOf(cluster), subs);
     }
   });

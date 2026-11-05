@@ -126,6 +126,21 @@ describe('placeGraph', () => {
       expect(radius(withClass)).toBeGreaterThan(radius(alone));
     });
 
+    it('puts the data class and the service class of a cluster side by side, clear of one another', () => {
+      const pair = (cluster: string): CodeNode[] => [
+        { id: `model.${cluster}`, kind: 'model', attrs: { cluster, occupies: 5, cardWidth: 4, cardHeight: 3 } },
+        { id: `service.${cluster}`, kind: 'service', attrs: { cluster, occupies: 5, cardWidth: 6, cardHeight: 3 } },
+      ];
+      const placement = placeGraph(graphOf([...pair('1'), ...pair('2')]), { ...classOptions, layerOf: { model: 1, service: 1 } });
+
+      for (const cluster of ['1', '2']) {
+        const model = placement.positions.get(`model.${cluster}`)!;
+        const service = placement.positions.get(`service.${cluster}`)!;
+        expect(model.y).toBeCloseTo(service.y);
+        expect(service.x - model.x).toBeGreaterThanOrEqual((4 + 6) / 2 * options.unit);
+      }
+    });
+
     it('spreads the classes that share a system so that they do not overlap', () => {
       const shared = graphOf([
         { id: 'model.1.a', kind: 'model', attrs: { cluster: '1', occupies: 5 } },

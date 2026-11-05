@@ -342,8 +342,9 @@ export class ClusterShellService {
     for (const node of nodes) {
       const group = node.read<string | number>('group');
       if (group === null || !isAnonymous(group)) continue;
-      // a data class is named as the data it gathers would be
-      const ids = node.read<string>('dataIds')?.split(NAME_SEPARATOR) ?? [node.id];
+      // a card is named as what it gathers would be
+      const gathered = [node.read<string>('dataIds'), node.read<string>('operationIds')].flatMap((list) => list?.split(NAME_SEPARATOR) ?? []);
+      const ids = gathered.length > 0 ? gathered : [node.id];
       const list = groups.get(String(group));
       if (list) list.push(...ids);
       else groups.set(String(group), ids);

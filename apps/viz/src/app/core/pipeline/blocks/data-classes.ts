@@ -1,12 +1,15 @@
 import { nameClusters } from '../../cluster/cluster-names';
-import type { CodeGraph, CodeNode, NodeKind } from '../../graph/code-graph';
-import { CARD_LINES, NAME_SEPARATOR, dataName } from '../../graph/data-class';
+import type { AttrValue, CodeGraph, CodeNode, NodeKind } from '../../graph/code-graph';
+import { CLUSTER_CARD_KINDS, NAME_SEPARATOR, cardSizeInRadii, dataName, operationName, sectionRows } from '../../graph/data-class';
 import { type BlockDefinition, type BlockOutput, listParam } from '../block';
 import { mergeNodes } from '../graph-ops';
 
-const DEFAULT_KINDS = ['field', 'variable', 'constant', 'enum'];
-/** What each data class holds when the graph says nothing more: the data and the operations name a cluster. */
+const DEFAULT_DATA = ['field', 'variable', 'constant', 'enum'];
+const DEFAULT_OPERATIONS = ['function', 'method'];
+/** What names a cluster when the graph says nothing more: its data and its operations. */
 const NAMING_KINDS: readonly NodeKind[] = ['field', 'variable', 'constant', 'enum', 'function', 'method'];
+
+type Role = 'data' | 'operation';
 
 const clusterOf = (node: CodeNode): string | null => {
   const cluster = node.attrs?.['cluster'];
@@ -16,21 +19,52 @@ const subclusterOf = (node: CodeNode): string => {
   const sub = node.attrs?.['subcluster'];
   return typeof sub === 'string' ? sub : '';
 };
+const usesOf = (node: CodeNode): number => Number(node.attrs?.['uses'] ?? 0);
+
+/** The attributes listing the members of a card in one section, the most used first. */
+export function listing(members: readonly CodeNode[], role: Role, order: 'used' | 'declared'): Record<string, AttrValue> {
+  const sorted = [...members].sort((a, b) =>
+    order === 'used' ? usesOf(b) - usesOf(a) || a.id.localeCompare(b.id) : (a.loc?.line ?? 0) - (b.loc?.line ?? 0) || a.id.localeCompare(b.id),
+  );
+  if (sorted.length === 0) return {};
+  const names = sorted.map((member) => (role === 'data' ? dataName(member.id) : operationName(member.id)));
+  const ids = sorted.map((member) => member.id).join(NAME_SEPARATOR);
+  return role === 'data'
+    ? { dataNames: names.join(NAME_SEPARATOR), dataIds: ids, members: sorted.length }
+    : { operationNames: names.join(NAME_SEPARATOR), operationIds: ids, operations: sorted.length };
+}
+
+/** Rows and widest line of a card holding these members, as the attributes the layout reads. */
+export function sizing(title: string, stereotype: string | null, data: readonly CodeNode[], operations: readonly CodeNode[]): Record<string, AttrValue> {
+  const names = [...data.map((member) => dataName(member.id)), ...operations.map((member) => operationName(member.id))];
+  const widest = Math.max(title.length, (stereotype?.length ?? 0) + 2, ...names.slice(0, 40).map((name) => name.length), data.length > 12 || operations.length > 12 ? 9 : 0);
+  const { width, height } = cardSizeInRadii(widest, [sectionRows(data.length), sectionRows(operations.length)], stereotype !== null);
+  return { cardWidth: +width.toFixed(2), cardHeight: +height.toFixed(2) };
+}
 
 /**
  * Gathers the data of every cluster (and of every sub-cluster, when there are several groups) into one node of kind
- * `model`, like the class the data would make: titled with the name of the cluster (numbered when it has several), it
- * holds the names of its data in `dataNames`. The uses of the data become uses of the class, summed.
+ * `model`, like the class the data would make, and its operations into one node of kind `service`: titled with the name
+ * of the cluster (numbered when it has several groups), each lists what it holds. The uses of the members become uses of
+ * the card, summed: a cluster is then two nodes and the links between them.
  */
-export function gatherDataClasses(graph: CodeGraph, dataKinds: ReadonlySet<string>): { graph: CodeGraph; classes: number; gathered: number } {
-  const isData = (node: CodeNode) => dataKinds.has(node.kind) && clusterOf(node) !== null;
+export function gatherDataClasses(
+  graph: CodeGraph,
+  dataKinds: ReadonlySet<string>,
+  operationKinds: ReadonlySet<string> = new Set(),
+): { graph: CodeGraph; classes: number; gathered: number } {
+  const roleOf = (node: CodeNode): Role | null => {
+    if (clusterOf(node) === null) return null;
+    if (dataKinds.has(node.kind)) return 'data';
+    return operationKinds.has(node.kind) ? 'operation' : null;
+  };
   const naming = new Map<string, string[]>();
   const sizes = new Map<string, Map<string, number>>();
   for (const node of graph.nodes) {
     const cluster = clusterOf(node);
-    if (cluster === null || !NAMING_KINDS.includes(node.kind)) continue;
-    naming.set(cluster, [...(naming.get(cluster) ?? []), node.id]);
-    if (!isData(node)) continue;
+    if (cluster === null) continue;
+    if (NAMING_KINDS.includes(node.kind)) naming.set(cluster, [...(naming.get(cluster) ?? []), node.id]);
+    if (roleOf(node) === null) continue;
     const groups = sizes.get(cluster) ?? new Map<string, number>();
     groups.set(subclusterOf(node), (groups.get(subclusterOf(node)) ?? 0) + 1);
     sizes.set(cluster, groups);
@@ -48,62 +82,59 @@ export function gatherDataClasses(graph: CodeGraph, dataKinds: ReadonlySet<strin
   const idOf = (node: CodeNode): string => {
     const cluster = clusterOf(node) as string;
     const sub = subclusterOf(node);
-    return sub === '' ? `model.${cluster}` : `model.${cluster}.${sub}`;
+    return `${roleOf(node) === 'data' ? 'model' : 'service'}.${cluster}${sub === '' ? '' : `.${sub}`}`;
   };
   let gathered = 0;
   const merged = mergeNodes(
     graph,
-    (node) => (isData(node) ? idOf(node) : node.id),
+    (node) => (roleOf(node) === null ? node.id : idOf(node)),
     (id, members): CodeNode => {
       gathered += members.length;
       const first = members[0];
-      const uses = (node: CodeNode) => Number(node.attrs?.['uses'] ?? 0);
-      const ordered = [...members].sort((a, b) => uses(b) - uses(a) || a.id.localeCompare(b.id));
       const cluster = clusterOf(first) as string;
       const sub = subclusterOf(first);
       const title = titles.get(`${cluster}\u0000${sub}`) ?? id;
+      const role = roleOf(first) as Role;
+      const stereotype = role === 'data' ? 'data' : 'service';
+      const rows = sectionRows(members.length);
       return {
         id,
-        kind: 'model',
+        kind: role === 'data' ? 'model' : 'service',
         name: title,
         parent: null,
         attrs: {
           cluster,
           ...(sub === '' ? {} : { subcluster: sub }),
           title,
-          dataNames: ordered.map((member) => dataName(member.id)).join(NAME_SEPARATOR),
-          dataIds: ordered.map((member) => member.id).join(NAME_SEPARATOR),
-          members: members.length,
-          uses: members.reduce((sum, member) => sum + uses(member), 0),
-          // the room the spheres keep for it, in nodes: the data it stands for, as many as its card shows
-          occupies: Math.min(members.length, CARD_LINES) + 1,
+          stereotype,
+          ...listing(members, role, 'used'),
+          uses: members.reduce((sum, member) => sum + usesOf(member), 0),
+          // the room the spheres keep for it, in nodes: as many as the rows of its card
+          occupies: rows + 1,
+          ...(role === 'data' ? sizing(title, stereotype, members, []) : sizing(title, stereotype, [], members)),
         },
       };
     },
   );
-  return { graph: merged, classes: merged.nodes.filter((node) => node.kind === 'model').length, gathered };
+  return { graph: merged, classes: merged.nodes.filter((node) => CLUSTER_CARD_KINDS.has(node.kind)).length, gathered };
 }
 
 const dataClasses: BlockDefinition = {
   type: 'data-classes',
-  label: 'Data classes',
+  label: 'Cluster classes',
   group: 'transform',
   description:
-    'Gathers the data of each cluster into one virtual class, titled with the name of the cluster (numbered when the cluster holds several ' +
-    'groups of data) and listing the data it holds; the uses of the data become uses of the class. Run it after the communities: it shows ' +
-    'what a model made of these clusters would look like.',
-  defaults: { kinds: DEFAULT_KINDS },
+    'Gathers each cluster into two virtual classes, like UML cards: the data (the name of the cluster on top, the data listed below) ' +
+    'and the operations (a service class listing them). A cluster with several groups gets one pair per group, numbered; the uses of the ' +
+    'members become uses of the cards. Run it after the communities: it shows what a model made of these clusters would look like.',
+  defaults: { kinds: DEFAULT_DATA, operations: DEFAULT_OPERATIONS },
   fields: [
-    {
-      key: 'kinds',
-      label: 'Kinds of node gathered',
-      kind: 'multi',
-      options: DEFAULT_KINDS.map((value) => ({ value, label: value })),
-    },
+    { key: 'kinds', label: 'Data gathered in the data class', kind: 'multi', options: DEFAULT_DATA.map((value) => ({ value, label: value })) },
+    { key: 'operations', label: 'Operations gathered in the service class', kind: 'multi', options: DEFAULT_OPERATIONS.map((value) => ({ value, label: value })) },
   ],
   apply: (graph, params): BlockOutput => {
-    const { graph: result, classes, gathered } = gatherDataClasses(graph, new Set(listParam(params, 'kinds')));
-    return { graph: result, info: classes === 0 ? 'no cluster to gather data in' : `${gathered} data nodes in ${classes} classes` };
+    const { graph: result, classes, gathered } = gatherDataClasses(graph, new Set(listParam(params, 'kinds')), new Set(listParam(params, 'operations')));
+    return { graph: result, info: classes === 0 ? 'no cluster to gather' : `${gathered} nodes in ${classes} classes` };
   },
 };
 

@@ -1,19 +1,26 @@
 import * as THREE from 'three';
 
-import { CARD_LINES, CARD_LINE_IN_RADII, NAME_SEPARATOR } from '../graph/data-class';
+import { CARD_LINES, CARD_LINE_IN_RADII, CARD_PX, NAME_SEPARATOR, cardPixels } from '../graph/data-class';
 import type { GraphNode, NodeMeshes } from '../graph/graph-node';
 import type { NodeAppearance } from './node-appearance';
 import { LABEL_RENDER_ORDER } from './text-sprite';
 
 const FONT_PX = 15;
-const LINE_PX = 22;
-const PAD_PX = 12;
 const PIXEL_RATIO = 2;
 const DEFAULT_COLOR = '#2ecc71';
+const MONO = 'ui-monospace, Menlo, Consolas, monospace';
+
+/** The rows of one section of a card: the names it lists, then a row counting the others. */
+function rowsOf(node: GraphNode, names: string, total: string): string[] {
+  const listed = (node.read<string>(names) ?? '').split(NAME_SEPARATOR).filter((name) => name !== '');
+  const count = node.read<number>(total) ?? listed.length;
+  const shown = listed.slice(0, CARD_LINES);
+  return [...shown, ...(count > shown.length ? [`… ${count - shown.length} more`] : [])];
+}
 
 /**
- * A virtual class drawn as a card: the name of the cluster on top, the data it holds listed below, like the class the data
- * would make. A sprite, so that it always faces the camera; the links of the data end at its middle.
+ * A class drawn as a card, like UML: the name on top (with what it is, `«struct»`, above it), then the sections it
+ * has: the data it holds, the operations it offers. A sprite, so that it always faces the camera; the links end at its middle.
  */
 export class ClassCard implements NodeMeshes {
   readonly mesh: THREE.Sprite;
@@ -50,20 +57,20 @@ export class ClassCard implements NodeMeshes {
 
   private draw(color: string): void {
     const title = this.node.read<string>('title') ?? this.node.id;
-    const names = (this.node.read<string>('dataNames') ?? '').split(NAME_SEPARATOR).filter((name) => name !== '');
-    const total = this.node.read<number>('members') ?? names.length;
-    const shown = names.slice(0, CARD_LINES);
-    const rows = [...shown, ...(total > shown.length ? [`… ${total - shown.length} more`] : [])];
+    const kind = this.node.read<string>('stereotype');
+    const stereotype = kind ? `«${kind}»` : null;
+    const sections = [rowsOf(this.node, 'dataNames', 'members'), rowsOf(this.node, 'operationNames', 'operations')].filter((rows) => rows.length > 0);
 
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d');
     if (!context) throw new Error('2D canvas context unavailable');
-    const bold = `600 ${FONT_PX}px ui-monospace, Menlo, Consolas, monospace`;
-    const plain = `${FONT_PX}px ui-monospace, Menlo, Consolas, monospace`;
-    context.font = bold;
-    const widest = Math.max(context.measureText(title).width, ...rows.map((row) => (context.font = plain, context.measureText(row).width)));
-    const width = Math.ceil(widest + 2 * PAD_PX);
-    const height = LINE_PX * (rows.length + 1) + PAD_PX;
+    const bold = `600 ${FONT_PX}px ${MONO}`;
+    const plain = `${FONT_PX}px ${MONO}`;
+    const small = `italic ${FONT_PX - 3}px ${MONO}`;
+    const measure = (font: string, text: string) => ((context.font = font), context.measureText(text).width);
+    const widest = Math.max(measure(bold, title), stereotype ? measure(small, stereotype) : 0, ...sections.flat().map((row) => measure(plain, row)));
+    const { width, height } = cardPixels(widest / CARD_PX.char, sections.map((rows) => rows.length), stereotype !== null);
+    const header = CARD_PX.line + 4 + (stereotype ? CARD_PX.stereotype : 0);
 
     canvas.width = width * PIXEL_RATIO;
     canvas.height = height * PIXEL_RATIO;
@@ -77,22 +84,39 @@ export class ClassCard implements NodeMeshes {
     context.stroke();
     context.fillStyle = color;
     context.beginPath();
-    context.roundRect(1, 1, width - 2, LINE_PX + 4, [6, 6, 0, 0]);
+    context.roundRect(1, 1, width - 2, header, [6, 6, 0, 0]);
     context.fill();
 
     context.textBaseline = 'middle';
-    context.font = bold;
     context.fillStyle = '#0d1117';
-    context.fillText(title, PAD_PX, LINE_PX / 2 + 3);
+    let y = 3;
+    if (stereotype) {
+      context.font = small;
+      context.fillText(stereotype, CARD_PX.pad, y + CARD_PX.stereotype / 2);
+      y += CARD_PX.stereotype;
+    }
+    context.font = bold;
+    context.fillText(title, CARD_PX.pad, y + CARD_PX.line / 2);
+
+    y = header;
     context.font = plain;
-    context.fillStyle = '#e6edf3';
-    rows.forEach((row, index) => context.fillText(row, PAD_PX, LINE_PX * (index + 1) + LINE_PX / 2 + 6));
+    for (const rows of sections) {
+      context.strokeStyle = color;
+      context.lineWidth = 1;
+      context.beginPath();
+      context.moveTo(1, y + 0.5);
+      context.lineTo(width - 1, y + 0.5);
+      context.stroke();
+      context.fillStyle = '#e6edf3';
+      rows.forEach((row, index) => context.fillText(row, CARD_PX.pad, y + CARD_PX.section / 2 + index * CARD_PX.line + CARD_PX.line / 2));
+      y += rows.length * CARD_PX.line + CARD_PX.section;
+    }
 
     this.material.map?.dispose();
     this.material.map = new THREE.CanvasTexture(canvas);
     this.material.needsUpdate = true;
     this.aspect = width / height;
-    this.lines = rows.length + 1;
+    this.lines = height / CARD_PX.line;
     this.resize();
   }
 }

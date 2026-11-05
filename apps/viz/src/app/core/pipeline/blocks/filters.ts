@@ -1,4 +1,5 @@
 import { EDGE_KINDS, NODE_KINDS, type CodeNode } from '../../graph/code-graph';
+import { CLUSTER_CARD_KINDS } from '../../graph/data-class';
 import { GraphFilter } from '../../graph/graph-filter';
 import {
   type BlockDefinition,
@@ -22,7 +23,7 @@ const nodeKinds: BlockDefinition = {
   apply: (graph, params) => {
     const kinds = new Set(listParam(params, 'kinds'));
     // the data classes are made on purpose by their own block: this filter leaves them alone
-    return keepNodes(graph, (node) => kinds.has(node.kind) || node.kind === 'model');
+    return keepNodes(graph, (node) => kinds.has(node.kind) || CLUSTER_CARD_KINDS.has(node.kind));
   },
 };
 

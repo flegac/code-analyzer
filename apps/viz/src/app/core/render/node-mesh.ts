@@ -13,8 +13,8 @@ export class NodeMeshModel implements NodeMeshes {
   private readonly card: ClassCard | null;
 
   constructor(node: GraphNode, visual: NodeAppearance, cameraPosition: THREE.Vector3) {
-    // the data of a cluster gathered as a class is drawn as a card, not as a node with a label
-    const gathered = node.read('kind') === 'model';
+    // what is gathered as a class is drawn as a card, not as a node with a label
+    const gathered = node.read('stereotype') !== null;
     this.card = gathered ? new ClassCard(node, visual) : null;
     this.billboard = !gathered && visual.visibleMesh(node) ? new Billboard(node, cameraPosition) : null;
     this.text = !gathered && visual.visibleText(node) ? new TextSprite(node, visual) : null;

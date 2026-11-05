@@ -45,6 +45,7 @@ const GROUP_OF: Record<NodeKind, keyof TypeMerge | null> = {
   method: 'transformations',
   symbol: null,
   model: null,
+  service: null,
 };
 
 /** Key of the style a kind is drawn with: its own, or the one of its merged group. */
@@ -76,6 +77,7 @@ export const STYLE_LABELS: Record<string, string> = {
   transformation: 'Function, method',
   symbol: 'External symbol',
   model: 'Data class (the data of a cluster)',
+  service: 'Service class (the operations of a cluster)',
 };
 
 const style = (color: string, shape: NodeShape, size = 1): NodeStyle => ({ color, shape, size });
@@ -99,6 +101,7 @@ export const DEFAULT_TYPES: TypesConfig = {
     transformation: style('#e74c3c', 'triangle'),
     symbol: style('#95a5a6', 'ring', 0.7),
     model: style('#2ecc71', 'square', 1.2),
+    service: style('#e74c3c', 'square', 1.2),
   },
 };
 

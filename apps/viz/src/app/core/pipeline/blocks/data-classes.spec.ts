@@ -7,6 +7,7 @@ const node = (id: string, kind: NodeKind, cluster: string, extra: Record<string,
 const edge = (source: string, target: string, kind: CodeEdge['kind'], count = 1): CodeEdge => ({ source, target, kind, count });
 const graph = (nodes: CodeNode[], edges: CodeEdge[]): CodeGraph => ({ schema: 'code-graph/3', meta: { name: 't', languages: [], root: '.', generator: { name: 't', version: '0' }, generatedAt: '', format: 0 }, nodes, edges }) as CodeGraph;
 const data = new Set(['field', 'variable', 'constant']);
+const operations = new Set(['function', 'method']);
 
 describe('gatherDataClasses', () => {
   const g = graph(
@@ -52,6 +53,38 @@ describe('gatherDataClasses', () => {
       ['model.3.a', expect.stringMatching(/ 1$/)],
       ['model.3.b', expect.stringMatching(/ 2$/)],
     ]);
+  });
+
+  it('gathers the operations of each cluster into a service class beside its data class', () => {
+    const { graph: result, classes, gathered } = gatherDataClasses(g, data, operations);
+    expect(classes).toBe(4);
+    expect(gathered).toBe(5);
+    expect(result.nodes.map((n) => n.id).sort()).toEqual(['a::lonely', 'model.1', 'model.2', 'service.1', 'service.2']);
+    const service = result.nodes.find((n) => n.id === 'service.1')!;
+    expect(service.kind).toBe('service');
+    expect(service.attrs).toMatchObject({ stereotype: 'service', operationNames: 'build()', operations: 1, title: result.nodes.find((n) => n.id === 'model.1')!.attrs?.['title'] });
+  });
+
+  it('links the service classes to the data classes they use and to one another', () => {
+    const { graph: result } = gatherDataClasses(g, data, operations);
+    expect(result.edges.find((e) => e.source === 'service.1' && e.target === 'model.1')?.count).toBe(5);
+    expect(result.edges.find((e) => e.source === 'service.2' && e.target === 'model.1')?.kind).toBe('reads');
+    expect(result.edges.some((e) => e.source === 'service.1' && e.target === 'service.1')).toBe(false);
+  });
+
+  it('numbers the data class and the service class of a group alike', () => {
+    const many = graph(
+      [node('x::f1', 'field', '3', { subcluster: 'a' }), node('x::f2', 'field', '3', { subcluster: 'a' }), node('x::op1', 'function', '3', { subcluster: 'a' }), node('x::g1', 'field', '3', { subcluster: 'b' }), node('x::op2', 'function', '3', { subcluster: 'b' })],
+      [],
+    );
+    const titles = gatherDataClasses(many, data, operations).graph.nodes.map((n) => [n.id, n.name]);
+    expect(titles).toEqual(expect.arrayContaining([['model.3.a', expect.stringMatching(/ 1$/)], ['service.3.a', expect.stringMatching(/ 1$/)], ['model.3.b', expect.stringMatching(/ 2$/)], ['service.3.b', expect.stringMatching(/ 2$/)]]));
+  });
+
+  it('tells the layout how big a card is', () => {
+    const model = gatherDataClasses(g, data, operations).graph.nodes.find((n) => n.id === 'model.1')!;
+    expect(model.attrs?.['cardWidth']).toBeGreaterThan(0);
+    expect(model.attrs?.['cardHeight']).toBeGreaterThan(0);
   });
 
   it('does nothing without clusters', () => {

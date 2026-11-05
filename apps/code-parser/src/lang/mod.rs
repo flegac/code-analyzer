@@ -507,6 +507,26 @@ public class Shop extends Base implements Open {
         }
 
         #[test]
+        fn types_know_the_keyword_that_declares_them() {
+            let declared = |lang: Lang, rel: &str, source: &str, path: &str| -> Option<AttrValue> {
+                facts(lang, rel, source)
+                    .defs
+                    .into_iter()
+                    .find(|def| def.path == path)
+                    .and_then(|def| def.attrs.get("declared").cloned())
+            };
+            let text = |word: &str| Some(AttrValue::Text(word.to_owned()));
+            let rust = "struct Counter { n: u32 }\ntrait Shape { fn area(&self) -> u32; }\nenum Mode { A }";
+            assert_eq!(declared(Lang::Rust, "a.rs", rust, "Counter"), text("struct"));
+            assert_eq!(declared(Lang::Rust, "a.rs", rust, "Shape"), text("trait"));
+            assert_eq!(declared(Lang::Rust, "a.rs", rust, "Mode"), text("enum"));
+            assert_eq!(declared(Lang::Rust, "a.rs", rust, "Counter/n"), None);
+            let java = "interface Shop {}\nclass Cart {}";
+            assert_eq!(declared(Lang::Java, "Shop.java", java, "Shop"), text("interface"));
+            assert_eq!(declared(Lang::Java, "Shop.java", java, "Cart"), text("class"));
+        }
+
+        #[test]
         fn java_records_accesses() {
             let facts = facts(Lang::Java, "Shop.java", JAVA);
             let has = |owner: &str, chain: &[&str], kind: AccessKind| {
