@@ -62,7 +62,14 @@ impl ProjectService {
         external: bool,
     ) -> Result<Vec<u8>, ProjectError> {
         let graph = self.fresh_graph(name)?;
-        let report = audit(&graph, notion, AuditOptions { external });
+        let report = audit(
+            &graph,
+            notion,
+            AuditOptions {
+                external,
+                ..AuditOptions::default()
+            },
+        );
         serialise(&report)
     }
 
@@ -76,7 +83,16 @@ impl ProjectService {
         let graph = self.fresh_graph(name)?;
         let reports: Vec<_> = Notion::ALL
             .into_iter()
-            .map(|notion| audit(&graph, notion, AuditOptions { external }))
+            .map(|notion| {
+                audit(
+                    &graph,
+                    notion,
+                    AuditOptions {
+                        external,
+                        ..AuditOptions::default()
+                    },
+                )
+            })
             .collect();
         serialise(&digest(&graph, &reports, options))
     }

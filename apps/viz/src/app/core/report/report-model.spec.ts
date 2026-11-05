@@ -11,16 +11,16 @@ const digest: Digest = {
   schema: 'problem-digest/1',
   project: { name: 'demo', revision: 'abc', generatedAt: '2026-11-04', languages: ['python'] },
   audited: { nodes: 10, links: 20 },
-  notions: ['hierarchy', 'usage'],
+  notions: ['hierarchy', 'data-oriented'],
   rules: [
-    { code: 'ARC001', notion: 'hierarchy', title: 'Import cycle', why: 'Circular.', weight: '0.5', count: 3, worst: 0.9 },
-    { code: 'USE001', notion: 'usage', title: 'Used by very many', why: 'Hub.', weight: '0.2 per user', count: 1, worst: 0.6 },
+    { code: 'ARC001', notion: 'hierarchy', title: 'Import cycle', summary: 'Files that import one another.', why: 'Circular.', weight: '0.5', fix: 'Cut the loop.', ignore: 'Never.', count: 3, worst: 0.9 },
+    { code: 'DOP001', notion: 'data-oriented', title: 'Data written from outside its type', summary: 'Outsiders write it.', why: 'No owner.', weight: '0.3 per writer', fix: 'Add a method.', ignore: 'Builders.', count: 1, worst: 0.6 },
   ],
   findings: [
     finding('ARC001', 'hierarchy', 0.9, 'critical', node('a.m')),
-    finding('USE001', 'usage', 0.6, 'high', node('a.m')),
-    finding('ARC001', 'hierarchy', 0.4, 'medium', { kind: 'link', source: 'b.m', target: 'a.m', edge: 'imports' }, 'closes a | cycle'),
-    finding('ARC001', 'hierarchy', 0.1, 'low', node('c.m')),
+    { ...finding('DOP001', 'data-oriented', 0.6, 'high', node('a.m'), 'writes from outside'), involves: [{ id: 'b.m', role: 'writes defs' }] },
+    finding('ARC001', 'hierarchy', 0.4, 'medium', { kind: 'link', source: 'b.m', target: 'a.m', edge: 'imports' }),
+    finding('ARC001', 'hierarchy', 0.1, 'low', node('c.m'), 'closes a | cycle'),
   ],
   nodes: {
     'a.m': { kind: 'module', file: 'src/a.py', line: 1, endLine: 30, usedBy: 7, uses: 2 },
@@ -39,13 +39,13 @@ describe('combined', () => {
 describe('filterFindings', () => {
   it('keeps what reaches the level, the notions and the rules asked', () => {
     expect(filterFindings(digest, { ...DEFAULT_REPORT_FILTER, minLevel: 'high' })).toHaveLength(2);
-    expect(filterFindings(digest, { ...DEFAULT_REPORT_FILTER, notions: ['usage'] })).toHaveLength(1);
+    expect(filterFindings(digest, { ...DEFAULT_REPORT_FILTER, notions: ['data-oriented'] })).toHaveLength(1);
     expect(filterFindings(digest, { ...DEFAULT_REPORT_FILTER, codes: ['ARC001'] })).toHaveLength(3);
   });
 
   it('looks for a word in the subject, the place, the code and the message', () => {
     expect(filterFindings(digest, { ...DEFAULT_REPORT_FILTER, text: 'src/b.py' })).toHaveLength(1);
-    expect(filterFindings(digest, { ...DEFAULT_REPORT_FILTER, text: 'USE001' })).toHaveLength(1);
+    expect(filterFindings(digest, { ...DEFAULT_REPORT_FILTER, text: 'DOP001' })).toHaveLength(1);
     expect(filterFindings(digest, { ...DEFAULT_REPORT_FILTER, text: 'nothing like it' })).toHaveLength(0);
   });
 });
@@ -55,7 +55,7 @@ describe('buildReport', () => {
 
   it('ranks the nodes by what all their findings weigh together, with their place and use', () => {
     expect(model.nodes.map((row) => row.label)).toEqual(['a.m', 'c.m']);
-    expect(model.nodes[0]).toMatchObject({ rank: 1, where: 'src/a.py:1-30', usedBy: 7, uses: 2, codes: ['ARC001', 'USE001'] });
+    expect(model.nodes[0]).toMatchObject({ rank: 1, where: 'src/a.py:1-30', usedBy: 7, uses: 2, codes: ['ARC001', 'DOP001'] });
     expect(model.nodes[0].weight).toBeCloseTo(0.96);
   });
 
@@ -77,7 +77,12 @@ describe('buildReport', () => {
     expect(cut.nodes).toHaveLength(1);
     const section = cut.sections.find((candidate) => candidate.rule.code === 'ARC001')!;
     expect(section.findings).toHaveLength(1);
-    expect(section.more).toBe(2);
+    expect(section.more).toBe(1);
+  });
+
+  it('lists the node findings of a rule, not the links that only mark them', () => {
+    const section = model.sections.find((candidate) => candidate.rule.code === 'ARC001')!;
+    expect(section.findings.map((row) => row.subject)).toEqual(['a.m', 'c.m']);
   });
 
   it('shows how many of the findings of a rule the filter keeps', () => {
@@ -92,9 +97,15 @@ describe('toMarkdown', () => {
 
   it('writes headings and tables a language model reads easily', () => {
     expect(text.startsWith('# Design problems report\n')).toBe(true);
-    for (const heading of ['## Severity', '## Rules (heaviest first)', '## Top nodes', '## Top links', '## Hotspot files', '## ARC001 · Import cycle']) expect(text).toContain(heading);
+    for (const heading of ['## Severity', '## Rules (heaviest first)', '## Top nodes', '## Top links', '## Hotspot files', '## ARC001 · Import cycle', '## Glossary']) expect(text).toContain(heading);
     expect(text).toContain('| # | weight | node | where | used by | uses | codes |');
-    expect(text).toContain('| 1 | 0.96 | `a.m` | `src/a.py:1-30` | 7 | 2 | ARC001 USE001 |');
+    expect(text).toContain('| 1 | 0.96 | `a.m` | `src/a.py:1-30` | 7 | 2 | ARC001 DOP001 |');
+  });
+
+  it('writes each finding with its message, and the nodes that take part in it with their part', () => {
+    expect(text).toContain('- **Fix**: Cut the loop.');
+    expect(text).toContain('- **Leave it when**: Never.');
+    expect(text).toContain('1. **0.60 high** · `a.m` (module) · `src/a.py:1-30`\n   writes from outside\n   - `b.m` (module) `src/b.py:1` · writes defs');
   });
 
   it('keeps a bar inside a cell from cutting the table', () => {

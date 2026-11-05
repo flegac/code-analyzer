@@ -41,12 +41,22 @@ export interface RuleRow extends DigestRule {
   shown: number;
 }
 
+/** A node that takes part in a problem, written so that it can be found and understood. */
+export interface InvolvedRow {
+  label: string;
+  kind: string;
+  where: string;
+  role: string;
+}
+
 export interface FindingRow {
   weight: number;
   level: Level;
   subject: string;
+  kind: string;
   where: string;
   message: string;
+  involves: InvolvedRow[];
 }
 
 export interface RuleSection {
@@ -95,6 +105,19 @@ export function filterFindings(digest: Digest, filter: ReportFilter): DigestFind
     return haystack.includes(text);
   });
 }
+
+const rowOf = (digest: Digest, finding: DigestFinding): FindingRow => {
+  const anchor = digest.nodes[anchorOf(finding)];
+  return {
+    weight: finding.weight,
+    level: finding.level,
+    subject: labelOf(finding),
+    kind: anchor?.kind ?? '-',
+    where: placeOf(anchor),
+    message: finding.message,
+    involves: (finding.involves ?? []).map((involved) => ({ label: involved.id, kind: digest.nodes[involved.id]?.kind ?? '-', where: placeOf(digest.nodes[involved.id]), role: involved.role })),
+  };
+};
 
 interface Subject {
   kind: 'node' | 'link';
@@ -159,10 +182,12 @@ export function buildReport(digest: Digest, filter: ReportFilter): ReportModel {
     .slice(0, filter.top);
 
   const sections: RuleSection[] = rules.map((rule) => {
-    const mine = kept.filter((finding) => finding.code === rule.code);
+    const all = kept.filter((finding) => finding.code === rule.code);
+    // the links of a rule that also finds nodes only mark them in the viewer: the node finding says it all
+    const mine = all.some((finding) => finding.subject.kind === 'node') ? all.filter((finding) => finding.subject.kind === 'node') : all;
     return {
       rule,
-      findings: mine.slice(0, filter.perRule).map((finding) => ({ weight: finding.weight, level: finding.level, subject: labelOf(finding), where: placeOf(digest.nodes[anchorOf(finding)]), message: finding.message })),
+      findings: mine.slice(0, filter.perRule).map((finding) => rowOf(digest, finding)),
       more: Math.max(0, mine.length - filter.perRule),
     };
   });

@@ -17,12 +17,16 @@ struct Cli {
     graph: PathBuf,
 
     /// The reading to judge by
-    #[arg(short, long, default_value = "data-oriented", value_parser = ["data-oriented", "hierarchy", "usage"])]
+    #[arg(short, long, default_value = "data-oriented", value_parser = ["data-oriented", "hierarchy"])]
     notion: String,
 
     /// Audit the nodes of libraries too
     #[arg(long)]
     external: bool,
+
+    /// Audit the tests too
+    #[arg(long)]
+    tests: bool,
 
     /// Where to write the report (default: the standard output)
     #[arg(short, long)]
@@ -47,6 +51,7 @@ fn main() -> Result<()> {
         notion,
         AuditOptions {
             external: cli.external,
+            tests: cli.tests,
         },
     );
     let text = serde_json::to_string_pretty(&report)?;

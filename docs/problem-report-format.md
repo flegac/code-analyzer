@@ -6,10 +6,10 @@ parsed nor of how the report is shown. The viewer measures nothing: it asks for 
 
 Where it comes from:
 
-- `code-audit <graph.json | project folder> --notion usage [--external] [--out report.json]`
-- `GET /api/projects/{name}/problems?notion=data-oriented|hierarchy|usage[&external=true]` (the server audits the graph of the project)
+- `code-audit <graph.json | project folder> --notion hierarchy [--external] [--tests] [--out report.json]`
+- `GET /api/projects/{name}/problems?notion=data-oriented|hierarchy[&external=true]` (the server audits the graph of the project)
 - `GET /api/audit/rules`: the catalogue of the rules of every notion, with no project
-- `GET /api/projects/{name}/report[?perRule=100&external=true]`: the findings of the three notions as one `problem-digest/1` (data, for a viewer to rank, filter and write up); see below
+- `GET /api/projects/{name}/report[?perRule=100&external=true]`: the findings of every notion as one `problem-digest/1` (data, for a viewer to rank, filter and write up); see below
 
 ## Notions and codes
 
@@ -18,9 +18,20 @@ the prefix of the notion and are never reused:
 
 | Notion          | Prefix | Judges                                                                          |
 | --------------- | ------ | ------------------------------------------------------------------------------- |
-| `data-oriented` | `DOP`  | data and the operations on it gathered; data without an owner; dead data        |
+| `data-oriented` | `DOP`  | data belongs to the type that holds it: data written from outside its type      |
 | `hierarchy`     | `ARC`  | architecture: import cycles, parts that hold or import too much, deep inheritance |
-| `usage`         | `USE`  | who uses whom: hubs, nodes using too much, dead code, calls in circles          |
+
+A rule is kept only when what it finds is an error that can be corrected: no rule counts what is merely big, used or unused
+(dead code, hubs and utilities are not design errors, and cannot be told from entry points and public API). Codes of the rules
+removed are not reused.
+
+| Code     | Finds                                                                                   |
+| -------- | --------------------------------------------------------------------------------------- |
+| `ARC001` | files that import one another (one finding per cycle, with its shortest loop and the cheapest import to cut) |
+| `ARC002` | a file, folder or type that holds too much (with its makeup, its largest members and the groups it splits into) |
+| `ARC003` | a chain of four inheritance levels or more (with the chain)                              |
+| `ARC004` | a file that imports many files (with the folders they are in)                            |
+| `DOP001` | fields written by operations of another type and another file (with who writes what)     |
 
 A new notion is a new prefix and a list of rules in `src/audit/rules/`; the viewer needs no change to show it.
 
@@ -29,52 +40,54 @@ A new notion is a new prefix and a list of rules in `src/audit/rules/`; the view
 ```json
 {
   "schema": "problem-report/1",
-  "notion": "usage",
+  "notion": "hierarchy",
   "graph": { "name": "sim-engine", "revision": "8c503e48", "generatedAt": "2026-11-01T17:15:08Z" },
   "generator": { "name": "code-parser", "version": "0.1.0" },
   "rules": [
     {
-      "code": "USE004",
-      "title": "Calls in a cycle",
-      "summary": "Operations that call one another, directly or through others.",
-      "why": "Mutual dependency: the operations cannot be understood or changed apart.",
-      "weight": "A cycle of two 0.5, each further member adds 0.05 (0.9 at most). Every call inside the cycle is 0.6.",
-      "needs": "Calls in the graph.",
+      "code": "ARC001",
+      "title": "Import cycle",
+      "summary": "Files that import one another, directly or through others.",
+      "why": "Parts in a cycle cannot be understood, tested or changed one without the others.",
+      "weight": "A cycle of two files 0.6, each further file adds 0.1 (1 at five).",
+      "needs": "Imports in the graph.",
+      "fix": "Cut the loop at the import named as the cheapest.",
+      "ignore": "Almost never.",
       "appliesTo": "both"
     }
   ],
   "findings": [
     {
-      "code": "USE004",
+      "code": "ARC001",
       "weight": 0.6,
       "level": "high",
-      "subject": { "kind": "link", "source": "a.m::f", "target": "a.m::g", "edge": "calls" },
-      "message": "closes a cycle of calls"
+      "subject": { "kind": "node", "id": "a.m" },
+      "message": "2 files import one another. Shortest loop: `src/a.py` → `src/b.py` → `src/a.py`. Cheapest import to cut: `src/b.py` → `src/a.py` (1 use).",
+      "involves": [{ "id": "a.m", "role": "in the cycle" }, { "id": "b.m", "role": "in the cycle" }]
     },
-    { "code": "USE001", "weight": 0.81, "level": "critical", "subject": { "kind": "node", "id": "a.m::hub" }, "message": "used by 34 nodes" }
+    { "code": "ARC001", "weight": 1.0, "level": "critical", "subject": { "kind": "link", "source": "a.m", "target": "b.m", "edge": "imports" }, "message": "part of the shortest import loop" }
   ],
   "measures": {
-    "nodes": { "a.m::hub": 0.81, "a.m::f": 0.5 },
-    "links": [{ "source": "a.m::f", "target": "a.m::g", "weight": 0.6 }]
+    "nodes": { "a.m": 0.8, "b.m": 0.5 },
+    "links": [{ "source": "a.m", "target": "b.m", "weight": 1.0 }]
   },
-  "summary": { "nodes": 8291, "links": 16058, "findings": 2622, "byLevel": { "low": 226, "medium": 2325, "high": 37, "critical": 34 }, "byCode": { "USE001": 196 } }
+  "summary": { "nodes": 4942, "links": 6533, "findings": 3, "byLevel": { "high": 1, "critical": 2 }, "byCode": { "ARC001": 3 } }
 }
 ```
 
 - **`rules`**: the catalogue of the rules that ran. Every text is written for the person reading the report: what the rule
   detects (`summary`), why it is a problem (`why`), how the weight grows (`weight`), what the graph must hold for the rule
-  to see anything (`needs`), and what it applies to (`nodes`, `links` or `both`). A viewer shows these as they are.
+  to see anything (`needs`), how to correct it (`fix`), when it is fine to leave it (`ignore`), and what it applies to (`nodes`, `links` or `both`). A viewer shows these as they are.
 - **`findings`**: one per thing a rule found, **heaviest first**. `weight` is from `0.0` (correct) to `1.0` (a problem);
   `level` names it: `low` below 0.25, `medium` below 0.5, `high` below 0.75, `critical` from 0.75. The `subject` is a node
-  (`id`) or a link (`source` uses `target`, by `edge` kind), and `message` says why in a sentence. A finding under 0.02 is not kept.
+  (`id`) or a link (`source` uses `target`, by `edge` kind), and `message` says what is wrong in explicit terms (names, places, counts). `involves` lists the other nodes of the problem with the part each plays (the files of a cycle, the operations that write a field), and a node in it takes half the weight of the finding. A finding under 0.02 is not kept.
 - **`measures`**: the weight of every node and link that has one; what is not listed is correct (0.0). The weight of a node
   or link is its findings put together so that it never passes 1: `1 - Π(1 - wᵢ)`, so two findings of 0.5 make 0.75. A node also
   takes half the weight of its worst link, which is why a node can weigh something without a finding of its own.
 - **`summary`**: counts, for a header or a dashboard.
 
-Nodes of libraries (`origin: external`) are left out of the audit unless asked for: nobody owns them. The clusters the
-data oriented rules speak of are the communities of the uses (Louvain, resolution 1, numbered `c1`, `c2`... from the biggest), the same as
-the viewer draws.
+Nodes of libraries (`origin: external`) are left out of the audit unless asked for: nobody owns them. So are the tests (test
+folders, spec and test files) and the links the parser guessed from a name alone (`confidence: heuristic`): a rule does not judge on a guess.
 
 ## Rules as data
 
@@ -93,10 +106,10 @@ word the problems itself; it writes no text.
   "schema": "problem-digest/1",
   "project": { "name": "sim-engine", "revision": "8c503e48", "generatedAt": "2026-11-01T17:15:08Z", "languages": ["python", "rust"] },
   "audited": { "nodes": 8291, "links": 16058 },
-  "notions": ["data-oriented", "hierarchy", "usage"],
-  "rules": [{ "code": "USE001", "notion": "usage", "title": "Used by very many", "why": "...", "weight": "...", "count": 196, "worst": 1.0 }],
-  "findings": [{ "code": "USE001", "notion": "usage", "weight": 0.81, "level": "critical", "subject": { "kind": "node", "id": "a.m::hub" }, "message": "used by 34 nodes" }],
-  "nodes": { "a.m::hub": { "kind": "function", "file": "src/a.py", "line": 12, "endLine": 40, "usedBy": 34, "uses": 2 } }
+  "notions": ["data-oriented", "hierarchy"],
+  "rules": [{ "code": "ARC004", "notion": "hierarchy", "title": "Imports a lot", "summary": "...", "why": "...", "weight": "...", "fix": "...", "ignore": "...", "count": 57, "worst": 1.0 }],
+  "findings": [{ "code": "ARC004", "notion": "hierarchy", "weight": 1.0, "level": "critical", "subject": { "kind": "node", "id": "a.m" }, "message": "imports 42 files: 8 in `pkg.core`, ..." }],
+  "nodes": { "a.m": { "kind": "module", "file": "src/a.py", "line": 1, "endLine": 340, "usedBy": 3, "uses": 42 } }
 }
 ```
 

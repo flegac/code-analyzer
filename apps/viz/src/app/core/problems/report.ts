@@ -5,11 +5,11 @@ import { linkKey } from '../graph/graph.model';
  * The `problem-report/1` document the parser writes (`docs/problem-report-format.md`) and the view of it the viewer needs.
  * The viewer measures nothing: it shows what the audit found.
  */
-export type NotionId = 'data-oriented' | 'hierarchy' | 'usage';
+export type NotionId = 'data-oriented' | 'hierarchy';
 export type Level = 'low' | 'medium' | 'high' | 'critical';
 
-export const NOTION_IDS: readonly NotionId[] = ['data-oriented', 'hierarchy', 'usage'];
-export const NOTION_LABELS: Readonly<Record<NotionId, string>> = { 'data-oriented': 'Data oriented', hierarchy: 'Hierarchy', usage: 'Usage' };
+export const NOTION_IDS: readonly NotionId[] = ['data-oriented', 'hierarchy'];
+export const NOTION_LABELS: Readonly<Record<NotionId, string>> = { 'data-oriented': 'Data oriented', hierarchy: 'Hierarchy' };
 export const LEVELS: readonly Level[] = ['critical', 'high', 'medium', 'low'];
 
 export const isNotionId = (id: string | null): id is NotionId => id !== null && (NOTION_IDS as readonly string[]).includes(id);
@@ -22,6 +22,10 @@ export interface RuleInfo {
   why: string;
   weight: string;
   needs: string;
+  /** How to correct what the rule finds. */
+  fix?: string;
+  /** When what it finds is fine. */
+  ignore?: string;
   appliesTo: 'nodes' | 'links' | 'both';
 }
 
@@ -34,6 +38,8 @@ export interface Finding {
   level: Level;
   subject: Subject;
   message: string;
+  /** The other nodes of the problem, and the part each plays. */
+  involves?: { id: string; role: string }[];
 }
 
 export interface ProblemReport {

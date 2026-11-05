@@ -13,8 +13,8 @@ pub mod scc;
 pub use digest::{DIGEST_SCHEMA, Digest, DigestOptions, digest};
 pub use engine::{AuditOptions, Findings, FnRule, Rule, audit, catalogue, combined};
 pub use report::{
-    AppliesTo, Finding, GraphRef, Level, LinkMeasure, Measures, Notion, REPORT_SCHEMA, Report,
-    RuleInfo, Subject, Summary,
+    AppliesTo, Finding, GraphRef, Involved, Level, LinkMeasure, Measures, Notion, REPORT_SCHEMA,
+    Report, RuleInfo, Subject, Summary,
 };
 
 #[cfg(test)]
@@ -77,6 +77,26 @@ mod tests {
             .collect()
     }
 
+    fn module(id: &str, file: &str) -> Node {
+        let mut module = node(id, NodeKind::Module, None);
+        module.loc = Some(crate::graph::Loc {
+            file: file.to_owned(),
+            line: 1,
+            end_line: 10,
+        });
+        module
+    }
+
+    fn hub(imports: usize) -> CodeGraph {
+        let mut nodes = vec![module("hub", "src/hub.rs")];
+        let mut edges = Vec::new();
+        for index in 0..imports {
+            nodes.push(module(&format!("m{index}"), &format!("src/m{index}.rs")));
+            edges.push(edge("hub", &format!("m{index}"), EdgeKind::Imports, 1));
+        }
+        graph(nodes, edges)
+    }
+
     #[test]
     fn every_notion_documents_its_rules_with_codes_of_its_own() {
         for notion in Notion::ALL {
@@ -92,6 +112,8 @@ mod tests {
                     &rule.why,
                     &rule.weight,
                     &rule.needs,
+                    &rule.fix,
+                    &rule.ignore,
                 ] {
                     assert!(text.len() > 8, "{}", rule.code);
                 }
@@ -100,15 +122,15 @@ mod tests {
     }
 
     #[test]
-    fn finds_import_cycles_in_the_hierarchy() {
+    fn finds_an_import_cycle_once_and_says_how_to_cut_it() {
         let graph = graph(
             vec![
-                node("m1", NodeKind::Module, None),
-                node("m2", NodeKind::Module, None),
-                node("m3", NodeKind::Module, None),
+                module("m1", "src/one.rs"),
+                module("m2", "src/two.rs"),
+                module("m3", "src/three.rs"),
             ],
             vec![
-                edge("m1", "m2", EdgeKind::Imports, 1),
+                edge("m1", "m2", EdgeKind::Imports, 4),
                 edge("m2", "m1", EdgeKind::Imports, 1),
                 edge("m2", "m3", EdgeKind::Imports, 1),
             ],
@@ -116,82 +138,167 @@ mod tests {
 
         let report = audit(&graph, Notion::Hierarchy, AuditOptions::default());
 
-        assert!(codes(&report).contains(&"ARC001"));
-        assert!(report.measures.nodes["m1"] >= 0.6);
-        assert!(report.measures.links.iter().any(|link| link.source == "m1"
-            && link.target == "m2"
-            && (link.weight - 1.0).abs() < 1e-9));
+        let cycles: Vec<&Finding> = report
+            .findings
+            .iter()
+            .filter(|finding| {
+                finding.code == "ARC001" && matches!(finding.subject, Subject::Node { .. })
+            })
+            .collect();
+        assert_eq!(cycles.len(), 1);
+        let cycle = cycles[0];
         assert!(
-            !report
-                .measures
-                .links
-                .iter()
-                .any(|link| link.source == "m2" && link.target == "m3")
+            cycle.message.contains("2 files import one another"),
+            "{}",
+            cycle.message
         );
-    }
-
-    #[test]
-    fn weighs_data_of_another_cluster_and_writes_more_than_reads() {
-        // two tight groups, each an operation and its data, and one operation reaching over
-        let mut nodes = Vec::new();
-        let mut edges = Vec::new();
-        for group in ["a", "b"] {
-            for index in 0..6 {
-                nodes.push(node(
-                    &format!("{group}.op{index}"),
-                    NodeKind::Function,
-                    None,
-                ));
-                nodes.push(node(&format!("{group}.d{index}"), NodeKind::Field, None));
-                for other in 0..6 {
-                    edges.push(edge(
-                        &format!("{group}.op{index}"),
-                        &format!("{group}.d{other}"),
-                        EdgeKind::Writes,
-                        3,
-                    ));
-                }
-            }
-        }
-        edges.push(edge("a.op0", "b.d0", EdgeKind::Reads, 1));
-        edges.push(edge("a.op1", "b.d1", EdgeKind::Writes, 1));
-        let graph = graph(nodes, edges);
-
-        let report = audit(&graph, Notion::DataOriented, AuditOptions::default());
-
-        let weight = |source: &str, target: &str| {
+        assert!(
+            cycle
+                .message
+                .contains("`src/one.rs` → `src/two.rs` → `src/one.rs`"),
+            "{}",
+            cycle.message
+        );
+        assert!(
+            cycle
+                .message
+                .contains("Cheapest import to cut: `src/two.rs` → `src/one.rs`"),
+            "{}",
+            cycle.message
+        );
+        assert_eq!(cycle.involves.len(), 2);
+        assert!(report.measures.nodes["m1"] >= 0.6);
+        assert!(
             report
                 .measures
                 .links
                 .iter()
-                .find(|link| link.source == source && link.target == target)
-                .map(|link| link.weight)
-        };
-        assert_eq!(weight("a.op0", "b.d0"), Some(0.6));
-        assert_eq!(weight("a.op1", "b.d1"), Some(0.9));
-        assert_eq!(weight("a.op2", "a.d2"), None);
+                .any(|link| link.source == "m1" && link.target == "m2")
+        );
+        assert!(!report.measures.nodes.contains_key("m3"));
+    }
+
+    #[test]
+    fn a_folder_and_what_it_holds_are_not_a_cycle() {
+        let mut child = module("pkg.child", "src/pkg/child.rs");
+        child.parent = Some("pkg".to_owned());
+        let graph = graph(
+            vec![node("pkg", NodeKind::Package, None), child],
+            vec![
+                edge("pkg", "pkg.child", EdgeKind::Imports, 1),
+                edge("pkg.child", "pkg", EdgeKind::Imports, 1),
+            ],
+        );
+
+        let report = audit(&graph, Notion::Hierarchy, AuditOptions::default());
+
+        assert!(report.findings.is_empty());
+    }
+
+    #[test]
+    fn says_how_a_file_importing_a_lot_spreads() {
+        let report = audit(&hub(14), Notion::Hierarchy, AuditOptions::default());
+
+        let finding = report
+            .findings
+            .iter()
+            .find(|finding| finding.code == "ARC004")
+            .unwrap();
+        assert!(
+            finding.message.starts_with("imports 14 files"),
+            "{}",
+            finding.message
+        );
+    }
+
+    #[test]
+    fn leaves_out_the_tests_and_the_links_guessed_from_a_name() {
+        let mut graph = hub(14);
+        for node in &mut graph.nodes {
+            if node.id == "hub" {
+                node.loc.as_mut().unwrap().file = "src/hub.spec.ts".to_owned();
+            }
+        }
+        let report = audit(&graph, Notion::Hierarchy, AuditOptions::default());
+        assert!(report.findings.is_empty());
+        let report = audit(
+            &graph,
+            Notion::Hierarchy,
+            AuditOptions {
+                tests: true,
+                ..AuditOptions::default()
+            },
+        );
+        assert!(codes(&report).contains(&"ARC004"));
+
+        let mut guessed = hub(14);
+        for edge in &mut guessed.edges {
+            edge.confidence = Confidence::Heuristic;
+        }
+        let report = audit(&guessed, Notion::Hierarchy, AuditOptions::default());
+        assert!(report.findings.is_empty());
+    }
+
+    #[test]
+    fn finds_data_written_from_outside_its_type_and_names_who_writes() {
+        let mut data = node("a.rs::Facts/defs", NodeKind::Field, Some("a.rs::Facts"));
+        data.name = "defs".to_owned();
+        let mut other = node("a.rs::Facts/locals", NodeKind::Field, Some("a.rs::Facts"));
+        other.name = "locals".to_owned();
+        let graph = graph(
+            vec![
+                module("a.rs", "src/a.rs"),
+                node("a.rs::Facts", NodeKind::Class, Some("a.rs")),
+                data,
+                other,
+                module("b.rs", "src/b.rs"),
+                node("b.rs::Cx", NodeKind::Class, Some("b.rs")),
+                node("b.rs::Cx/define", NodeKind::Method, Some("b.rs::Cx")),
+                node("b.rs::Cx/bind", NodeKind::Method, Some("b.rs::Cx")),
+                node("a.rs::Facts/new", NodeKind::Method, Some("a.rs::Facts")),
+            ],
+            vec![
+                edge("b.rs::Cx/define", "a.rs::Facts/defs", EdgeKind::Writes, 1),
+                edge("b.rs::Cx/bind", "a.rs::Facts/locals", EdgeKind::Writes, 1),
+                edge("a.rs::Facts/new", "a.rs::Facts/defs", EdgeKind::Writes, 1),
+            ],
+        );
+
+        let report = audit(&graph, Notion::DataOriented, AuditOptions::default());
+
+        assert_eq!(report.findings.len(), 1);
+        let finding = &report.findings[0];
+        assert_eq!(finding.code, "DOP001");
+        assert_eq!(
+            finding.subject,
+            Subject::Node {
+                id: "a.rs::Facts".to_owned()
+            }
+        );
+        assert!(
+            finding
+                .message
+                .starts_with("2 operations write 2 fields of `Facts`"),
+            "{}",
+            finding.message
+        );
+        assert!(
+            finding
+                .involves
+                .iter()
+                .any(|involved| involved.id == "b.rs::Cx/define" && involved.role == "writes defs")
+        );
+        assert!(
+            finding
+                .involves
+                .iter()
+                .all(|involved| involved.id != "a.rs::Facts/new")
+        );
     }
 
     #[test]
     fn puts_the_heaviest_findings_first_and_never_passes_one() {
-        let users: Vec<Node> = (0..40)
-            .map(|index| node(&format!("u{index}"), NodeKind::Function, None))
-            .collect();
-        let mut nodes = vec![
-            node("hub", NodeKind::Function, None),
-            node("x", NodeKind::Function, None),
-            node("y", NodeKind::Function, None),
-        ];
-        nodes.extend(users.clone());
-        let mut edges: Vec<Edge> = users
-            .iter()
-            .map(|user| edge(&user.id, "hub", EdgeKind::Calls, 60))
-            .collect();
-        edges.push(edge("x", "y", EdgeKind::Calls, 1));
-        edges.push(edge("y", "x", EdgeKind::Calls, 1));
-        let graph = graph(nodes, edges);
-
-        let report = audit(&graph, Notion::Usage, AuditOptions::default());
+        let report = audit(&hub(60), Notion::Hierarchy, AuditOptions::default());
 
         assert!(
             report
@@ -201,52 +308,45 @@ mod tests {
         );
         assert!(report.measures.nodes.values().all(|weight| *weight <= 1.0));
         assert!(report.measures.nodes["hub"] > 0.9);
-        assert!(codes(&report).contains(&"USE004"));
-        assert!(codes(&report).contains(&"USE005"));
         assert_eq!(report.summary.findings, report.findings.len());
     }
 
     #[test]
     fn leaves_the_nodes_of_libraries_out_unless_asked() {
-        let mut library = node("lib::f", NodeKind::Function, None);
+        let mut library = module("lib", "lib.rs");
         library.origin = Origin::External;
         let graph = graph(
-            vec![node("a", NodeKind::Function, None), library],
-            vec![edge("a", "lib::f", EdgeKind::Calls, 1)],
+            vec![module("a", "src/a.rs"), library],
+            vec![edge("a", "lib", EdgeKind::Imports, 1)],
         );
 
-        let without = audit(&graph, Notion::Usage, AuditOptions::default());
-        let with = audit(&graph, Notion::Usage, AuditOptions { external: true });
+        let without = audit(&graph, Notion::Hierarchy, AuditOptions::default());
+        let with = audit(
+            &graph,
+            Notion::Hierarchy,
+            AuditOptions {
+                external: true,
+                ..AuditOptions::default()
+            },
+        );
 
-        assert!(!without.measures.nodes.contains_key("lib::f"));
         assert!(with.summary.nodes > without.summary.nodes);
     }
 
     #[test]
     fn the_report_round_trips_as_json() {
-        let graph = graph(vec![node("a", NodeKind::Function, None)], vec![]);
-
-        let report = audit(&graph, Notion::Usage, AuditOptions::default());
+        let report = audit(&hub(14), Notion::Hierarchy, AuditOptions::default());
         let text = serde_json::to_string(&report).unwrap();
         let again: Report = serde_json::from_str(&text).unwrap();
 
+        assert_eq!(again, report);
         assert_eq!(again.schema, REPORT_SCHEMA);
-        assert_eq!(again.notion, Notion::Usage);
-        assert!(text.contains("\"notion\":\"usage\""));
+        assert!(text.contains("\"notion\":\"hierarchy\""));
     }
 
     #[test]
     fn digests_the_findings_of_every_notion_as_data() {
-        let users: Vec<Node> = (0..12)
-            .map(|index| node(&format!("u{index}"), NodeKind::Function, None))
-            .collect();
-        let mut nodes = vec![node("hub", NodeKind::Function, None)];
-        nodes.extend(users.clone());
-        let edges: Vec<Edge> = users
-            .iter()
-            .map(|user| edge(&user.id, "hub", EdgeKind::Calls, 30))
-            .collect();
-        let graph = graph(nodes, edges);
+        let graph = hub(60);
         let reports: Vec<Report> = Notion::ALL
             .into_iter()
             .map(|notion| audit(&graph, notion, AuditOptions::default()))
@@ -255,43 +355,33 @@ mod tests {
         let digest = digest(&graph, &reports, DigestOptions { per_rule: 2 });
 
         assert_eq!(digest.schema, DIGEST_SCHEMA);
-        assert_eq!(digest.notions, ["data-oriented", "hierarchy", "usage"]);
-        // the rules that found something, heaviest first, with how many they found in all
+        assert_eq!(digest.notions, ["data-oriented", "hierarchy"]);
         assert!(
             digest
                 .rules
                 .windows(2)
                 .all(|pair| pair[0].worst >= pair[1].worst)
         );
-        let unused = digest
+        let imports = digest
             .rules
             .iter()
-            .find(|rule| rule.code == "USE003")
+            .find(|rule| rule.code == "ARC004")
             .unwrap();
-        assert!(unused.count > 2);
-        // each rule keeps at most its heaviest findings, and the digest says what it knows of the nodes concerned
+        assert_eq!(imports.count, 1);
         assert!(
-            digest
-                .findings
-                .iter()
-                .filter(|finding| finding.code == "USE003")
-                .count()
-                <= 2
-        );
-        assert!(
-            digest
-                .findings
-                .windows(2)
-                .all(|pair| pair[0].weight >= pair[1].weight)
+            !imports.fix.is_empty() && !imports.ignore.is_empty() && !imports.summary.is_empty()
         );
         for finding in &digest.findings {
             if let Subject::Node { id } = &finding.subject {
                 assert!(digest.nodes.contains_key(id), "{id}");
             }
+            for involved in &finding.involves {
+                assert!(digest.nodes.contains_key(&involved.id), "{}", involved.id);
+            }
         }
-        assert_eq!(digest.nodes["hub"].used_by, 12);
+        assert_eq!(digest.nodes["hub"].uses, 60);
         let json = serde_json::to_value(&digest).unwrap();
         assert_eq!(json["project"]["name"], "t");
-        assert!(json["nodes"]["hub"]["usedBy"].is_number());
+        assert!(json["nodes"]["hub"]["uses"].is_number());
     }
 }

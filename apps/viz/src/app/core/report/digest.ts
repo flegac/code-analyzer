@@ -6,8 +6,11 @@ export interface DigestRule {
   code: string;
   notion: string;
   title: string;
+  summary: string;
   why: string;
   weight: string;
+  fix: string;
+  ignore: string;
   /** Findings of the rule in all, the digest holding only the heaviest. */
   count: number;
   worst: number;
@@ -22,6 +25,7 @@ export interface DigestFinding {
   level: Level;
   subject: DigestSubject;
   message: string;
+  involves?: { id: string; role: string }[];
 }
 
 export interface DigestNode {

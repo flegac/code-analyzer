@@ -1,5 +1,5 @@
 //! The `problem-report/1` document (see `docs/problem-report-format.md`): what an audit found, in a form any viewer can
-//! read. Findings carry a code that is specific to a notion (`DOP001`, `ARC002`, `USE004`...), the catalogue of the
+//! read. Findings carry a code that is specific to a notion (`DOP001`, `ARC002`...), the catalogue of the
 //! rules that ran says what each code means, and the measures give every node and link a weight from 0.0 (correct) to
 //! 1.0 (a problem).
 
@@ -15,17 +15,15 @@ pub const REPORT_SCHEMA: &str = "problem-report/1";
 pub enum Notion {
     DataOriented,
     Hierarchy,
-    Usage,
 }
 
 impl Notion {
-    pub const ALL: [Notion; 3] = [Notion::DataOriented, Notion::Hierarchy, Notion::Usage];
+    pub const ALL: [Notion; 2] = [Notion::DataOriented, Notion::Hierarchy];
 
     pub fn id(self) -> &'static str {
         match self {
             Self::DataOriented => "data-oriented",
             Self::Hierarchy => "hierarchy",
-            Self::Usage => "usage",
         }
     }
 
@@ -34,7 +32,6 @@ impl Notion {
         match self {
             Self::DataOriented => "DOP",
             Self::Hierarchy => "ARC",
-            Self::Usage => "USE",
         }
     }
 
@@ -42,20 +39,16 @@ impl Notion {
         match self {
             Self::DataOriented => "Data oriented",
             Self::Hierarchy => "Hierarchy",
-            Self::Usage => "Usage",
         }
     }
 
     pub fn summary(self) -> &'static str {
         match self {
             Self::DataOriented => {
-                "Data and the operations on it should be gathered. A problem is data without an owner, operations reaching into other clusters, and dead data."
+                "Data belongs to the type that holds it. A problem is data written by operations of other types and files."
             }
             Self::Hierarchy => {
-                "The architecture: folders, files and types should not depend on one another in circles, nor hold or import too much."
-            }
-            Self::Usage => {
-                "Who uses whom. A problem is a node everything leans on, a node leaning on everything, dead code and calls in circles."
+                "The architecture: files should not import one another in circles, nor hold or import too much, and types should not inherit through long chains."
             }
         }
     }
@@ -109,6 +102,12 @@ pub struct RuleInfo {
     pub weight: String,
     /// What the graph must hold for the rule to see anything.
     pub needs: String,
+    /// How to correct what it finds.
+    #[serde(default)]
+    pub fix: String,
+    /// When what it finds is fine and can be left alone.
+    #[serde(default)]
+    pub ignore: String,
     pub applies_to: AppliesTo,
 }
 
@@ -126,6 +125,13 @@ pub enum Subject {
     },
 }
 
+/// A node a finding is about besides its subject, and the part it plays in the problem.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Involved {
+    pub id: String,
+    pub role: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Finding {
     /// A code of the catalogue.
@@ -134,7 +140,11 @@ pub struct Finding {
     pub weight: f64,
     pub level: Level,
     pub subject: Subject,
+    /// What to read to understand and correct it.
     pub message: String,
+    /// The other nodes of the problem: the members of a cycle, the operations that write the data...
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub involves: Vec<Involved>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

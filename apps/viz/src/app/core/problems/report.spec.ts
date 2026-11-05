@@ -4,16 +4,16 @@ import { type ProblemReport, ProblemIndex, levelOf } from './report';
 
 const report: ProblemReport = {
   schema: 'problem-report/1',
-  notion: 'usage',
+  notion: 'hierarchy',
   graph: { name: 't', generatedAt: '' },
   generator: { name: 'code-parser', version: '0' },
-  rules: [{ code: 'USE004', title: 'Calls in a cycle', summary: 'a', why: 'b', weight: 'c', needs: 'd', appliesTo: 'both' }],
+  rules: [{ code: 'ARC001', title: 'Import cycle', summary: 'a', why: 'b', weight: 'c', needs: 'd', appliesTo: 'both' }],
   findings: [
-    { code: 'USE004', weight: 0.6, level: 'high', subject: { kind: 'link', source: 'p.m::a', target: 'p.m::b', edge: 'calls' }, message: 'closes a cycle of calls' },
-    { code: 'USE004', weight: 0.5, level: 'high', subject: { kind: 'node', id: 'p.m::a' }, message: 'in a cycle of 2 calls' },
+    { code: 'ARC001', weight: 0.6, level: 'high', subject: { kind: 'link', source: 'p.m::a', target: 'p.m::b', edge: 'imports' }, message: 'part of the shortest import loop' },
+    { code: 'ARC001', weight: 0.5, level: 'high', subject: { kind: 'node', id: 'p.m::a' }, message: '2 files import one another' },
   ],
   measures: { nodes: { 'p.m::a': 0.8, 'p.m::b': 0.3 }, links: [{ source: 'p.m::a', target: 'p.m::b', weight: 0.6 }] },
-  summary: { nodes: 2, links: 1, findings: 2, byLevel: { high: 2 }, byCode: { USE004: 2 } },
+  summary: { nodes: 2, links: 1, findings: 2, byLevel: { high: 2 }, byCode: { ARC001: 2 } },
 };
 
 describe('ProblemIndex', () => {
@@ -36,7 +36,7 @@ describe('ProblemIndex', () => {
   it('lists what was found about a node, through its links too, with the title of the rule', () => {
     const verdict = index.verdictOf('p.m::b');
 
-    expect(verdict?.findings.map((finding) => finding.title)).toEqual(['Calls in a cycle']);
+    expect(verdict?.findings.map((finding) => finding.title)).toEqual(['Import cycle']);
     expect(index.verdictOf('nobody')).toBeUndefined();
   });
 

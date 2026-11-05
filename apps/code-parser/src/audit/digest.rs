@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde::Serialize;
 
-use super::{Finding, Level, Report, Subject};
+use super::{Finding, Involved, Level, Report, Subject};
 use crate::graph::{CodeGraph, EdgeKind, NodeKind};
 
 pub const DIGEST_SCHEMA: &str = "problem-digest/1";
@@ -61,8 +61,11 @@ pub struct DigestRule {
     pub code: String,
     pub notion: &'static str,
     pub title: String,
+    pub summary: String,
     pub why: String,
     pub weight: String,
+    pub fix: String,
+    pub ignore: String,
     pub count: usize,
     pub worst: f64,
 }
@@ -75,6 +78,8 @@ pub struct DigestFinding {
     pub level: Level,
     pub subject: Subject,
     pub message: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub involves: Vec<Involved>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -111,8 +116,11 @@ pub fn digest(graph: &CodeGraph, reports: &[Report], options: DigestOptions) -> 
                 code: rule.code.clone(),
                 notion,
                 title: rule.title.clone(),
+                summary: rule.summary.clone(),
                 why: rule.why.clone(),
                 weight: rule.weight.clone(),
+                fix: rule.fix.clone(),
+                ignore: rule.ignore.clone(),
                 count: mine.len(),
                 worst: mine
                     .iter()
@@ -131,6 +139,7 @@ pub fn digest(graph: &CodeGraph, reports: &[Report], options: DigestOptions) -> 
                         .split_whitespace()
                         .collect::<Vec<_>>()
                         .join(" "),
+                    involves: finding.involves.clone(),
                 }
             }));
         }
@@ -164,9 +173,13 @@ pub fn digest(graph: &CodeGraph, reports: &[Report], options: DigestOptions) -> 
         .collect();
     let mentioned: BTreeSet<&str> = findings
         .iter()
-        .flat_map(|finding| match &finding.subject {
-            Subject::Node { id } => vec![id.as_str()],
-            Subject::Link { source, target, .. } => vec![source.as_str(), target.as_str()],
+        .flat_map(|finding| {
+            let subject = match &finding.subject {
+                Subject::Node { id } => vec![id.as_str()],
+                Subject::Link { source, target, .. } => vec![source.as_str(), target.as_str()],
+            };
+            let involved = finding.involves.iter().map(|involved| involved.id.as_str());
+            subject.into_iter().chain(involved).collect::<Vec<_>>()
         })
         .collect();
     let nodes = mentioned

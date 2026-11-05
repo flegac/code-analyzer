@@ -1,48 +1,64 @@
-//! What the rules look at: the graph indexed by who uses whom, what holds what, and the clusters of the nodes.
+//! What the rules look at: the graph indexed by who uses whom and what holds what, left to the code worth judging.
 
-use std::cell::OnceCell;
 use std::collections::HashMap;
 
-use super::louvain::WeightedGraph;
-use crate::graph::{CodeGraph, Edge, EdgeKind, Node, NodeKind, Origin};
+use super::engine::AuditOptions;
+use crate::graph::{CodeGraph, Confidence, Edge, EdgeKind, Node, NodeKind, Origin};
 
 pub struct Context<'g> {
     pub graph: &'g CodeGraph,
     active: Vec<bool>,
     index: HashMap<&'g str, usize>,
-    /// The links that are a use (not the hierarchy), between nodes of the audit, by index in `graph.edges`.
+    parents: Vec<Option<usize>>,
+    /// The links that are a use (not the hierarchy), certain, between nodes of the audit, by index in `graph.edges`.
     uses: Vec<usize>,
     out: Vec<Vec<usize>>,
     inn: Vec<Vec<usize>>,
-    members: Vec<usize>,
-    clusters: OnceCell<Vec<Option<usize>>>,
+    members: Vec<Vec<usize>>,
 }
 
 impl<'g> Context<'g> {
-    /// `external`: whether the nodes of libraries are part of the audit (they are left out by default: nobody owns them).
-    pub fn new(graph: &'g CodeGraph, external: bool) -> Self {
-        let active: Vec<bool> = graph
-            .nodes
-            .iter()
-            .map(|node| external || node.origin != Origin::External)
-            .collect();
+    /// Libraries and tests are left out by default: nobody owns the first, and the second are not design.
+    /// Links guessed from a name alone are left out too: a rule should not judge on a guess.
+    pub fn new(graph: &'g CodeGraph, options: AuditOptions) -> Self {
         let index: HashMap<&str, usize> = graph
             .nodes
             .iter()
             .enumerate()
             .map(|(position, node)| (node.id.as_str(), position))
             .collect();
-        let mut members = vec![0; graph.nodes.len()];
-        for node in &graph.nodes {
-            if let Some(&parent) = node.parent.as_deref().and_then(|parent| index.get(parent)) {
-                members[parent] += 1;
+        let parents: Vec<Option<usize>> = graph
+            .nodes
+            .iter()
+            .map(|node| {
+                node.parent
+                    .as_deref()
+                    .and_then(|parent| index.get(parent).copied())
+            })
+            .collect();
+        let own_test: Vec<bool> = graph.nodes.iter().map(is_test).collect();
+        let active: Vec<bool> = graph
+            .nodes
+            .iter()
+            .enumerate()
+            .map(|(position, node)| {
+                (options.external || node.origin != Origin::External)
+                    && (options.tests || !within(&parents, &own_test, position))
+            })
+            .collect();
+        let mut members = vec![Vec::new(); graph.nodes.len()];
+        for (position, parent) in parents.iter().enumerate() {
+            if let Some(parent) = parent
+                && active[position]
+            {
+                members[*parent].push(position);
             }
         }
         let mut uses = Vec::new();
         let mut out = vec![Vec::new(); graph.nodes.len()];
         let mut inn = vec![Vec::new(); graph.nodes.len()];
         for (position, edge) in graph.edges.iter().enumerate() {
-            if edge.kind == EdgeKind::Contains {
+            if edge.kind == EdgeKind::Contains || edge.confidence == Confidence::Heuristic {
                 continue;
             }
             let (Some(&source), Some(&target)) = (
@@ -62,11 +78,11 @@ impl<'g> Context<'g> {
             graph,
             active,
             index,
+            parents,
             uses,
             out,
             inn,
             members,
-            clusters: OnceCell::new(),
         }
     }
 
@@ -105,9 +121,9 @@ impl<'g> Context<'g> {
             .filter(move |edge| kinds.is_empty() || kinds.contains(&edge.kind))
     }
 
-    /// How many nodes the node holds, one level down.
-    pub fn held(&self, node: usize) -> usize {
-        self.members[node]
+    /// The nodes of the audit the node holds, one level down.
+    pub fn members(&self, node: usize) -> &[usize] {
+        &self.members[node]
     }
 
     pub fn kind(&self, node: usize) -> NodeKind {
@@ -122,57 +138,116 @@ impl<'g> Context<'g> {
         self.kind(node).is_transformation()
     }
 
-    pub fn is_structure(&self, node: usize) -> bool {
-        matches!(self.kind(node), NodeKind::Package | NodeKind::Module)
+    /// Whether `ancestor` holds `node`, at any depth.
+    pub fn holds(&self, ancestor: usize, node: usize) -> bool {
+        let mut current = self.parents[node];
+        while let Some(parent) = current {
+            if parent == ancestor {
+                return true;
+            }
+            current = self.parents[parent];
+        }
+        false
     }
 
-    /// The cluster of a node, by number (communities of the uses, the biggest first); none for a node no use reaches.
-    pub fn cluster(&self, node: usize) -> Option<usize> {
-        self.clusters.get_or_init(|| self.communities())[node]
+    /// Whether one of the two holds the other.
+    pub fn nested(&self, a: usize, b: usize) -> bool {
+        self.holds(a, b) || self.holds(b, a)
     }
 
-    fn communities(&self) -> Vec<Option<usize>> {
-        let mut linked = vec![None; self.graph.nodes.len()];
-        let mut count = 0;
-        for edge in self.uses() {
-            for end in [&edge.source, &edge.target] {
-                if let Some(&position) = self.index.get(end.as_str())
-                    && linked[position].is_none()
-                {
-                    linked[position] = Some(0);
-                }
+    fn nearest(&self, node: usize, wanted: impl Fn(NodeKind) -> bool) -> Option<usize> {
+        let mut current = Some(node);
+        while let Some(position) = current {
+            if wanted(self.kind(position)) {
+                return Some(position);
             }
+            current = self.parents[position];
         }
-        // numbered in the order of the nodes, as the viewer does, so the two agree on the clusters
-        for slot in linked.iter_mut().flatten() {
-            *slot = count;
-            count += 1;
-        }
-        let mut graph = WeightedGraph::new(count);
-        for edge in self.uses() {
-            if let (Some(&source), Some(&target)) = (
-                self.index.get(edge.source.as_str()),
-                self.index.get(edge.target.as_str()),
-            ) && let (Some(a), Some(b)) = (linked[source], linked[target])
-            {
-                graph.add_edge(a, b, f64::from(edge.count));
-            }
-        }
-        let partition = graph.communities(1.0);
-        let mut sizes = vec![0usize; partition.iter().max().map_or(0, |max| max + 1)];
-        for &community in &partition {
-            sizes[community] += 1;
-        }
-        let mut rank: Vec<usize> = (0..sizes.len()).collect();
-        rank.sort_by(|&a, &b| sizes[b].cmp(&sizes[a]).then(a.cmp(&b)));
-        let position: HashMap<usize, usize> = rank
-            .iter()
-            .enumerate()
-            .map(|(place, &community)| (community, place + 1))
-            .collect();
-        linked
-            .iter()
-            .map(|slot| slot.map(|a| position[&partition[a]]))
-            .collect()
+        None
     }
+
+    /// The file a node is written in (the node itself for a file).
+    pub fn file_of(&self, node: usize) -> Option<usize> {
+        self.nearest(node, |kind| kind == NodeKind::Module)
+    }
+
+    /// What a node belongs to: its class, interface or enum, else its file.
+    pub fn home(&self, node: usize) -> usize {
+        let above = self.parents[node];
+        above
+            .and_then(|parent| self.nearest(parent, NodeKind::is_type))
+            .or_else(|| self.file_of(node))
+            .unwrap_or(node)
+    }
+
+    /// The node as a person says it: the file, or the path of the member in its file (`Type/member`).
+    pub fn short(&self, node: usize) -> String {
+        let data = self.node(node);
+        match data.kind {
+            NodeKind::Module | NodeKind::Package => data
+                .loc
+                .as_ref()
+                .map_or_else(|| data.id.clone(), |loc| loc.file.clone()),
+            _ => data
+                .id
+                .split_once("::")
+                .map_or_else(|| data.id.clone(), |(_, path)| path.to_owned()),
+        }
+    }
+
+    /// Where the node is in the code: `file:first-last`.
+    pub fn place(&self, node: usize) -> Option<String> {
+        let loc = self.node(node).loc.as_ref()?;
+        Some(if loc.end_line > loc.line {
+            format!("{}:{}-{}", loc.file, loc.line, loc.end_line)
+        } else {
+            format!("{}:{}", loc.file, loc.line)
+        })
+    }
+
+    /// How many lines the node spans.
+    pub fn lines(&self, node: usize) -> u32 {
+        self.node(node)
+            .loc
+            .as_ref()
+            .map_or(0, |loc| loc.end_line.saturating_sub(loc.line) + 1)
+    }
+}
+
+/// Whether the node is, or is held by, a test.
+fn within(parents: &[Option<usize>], own_test: &[bool], node: usize) -> bool {
+    let mut current = Some(node);
+    while let Some(position) = current {
+        if own_test[position] {
+            return true;
+        }
+        current = parents[position];
+    }
+    false
+}
+
+fn is_test(node: &Node) -> bool {
+    if matches!(node.kind, NodeKind::Module | NodeKind::Package)
+        && matches!(node.name.as_str(), "tests" | "test")
+    {
+        return true;
+    }
+    node.loc.as_ref().is_some_and(|loc| is_test_path(&loc.file))
+}
+
+fn is_test_path(file: &str) -> bool {
+    let path = file.replace('\\', "/");
+    let mut parts = path.rsplit('/');
+    let name = parts.next().unwrap_or_default();
+    parts.any(|folder| {
+        matches!(
+            folder,
+            "tests" | "test" | "__tests__" | "fixtures" | "testdata"
+        )
+    }) || name.contains(".spec.")
+        || name.contains(".test.")
+        || name.starts_with("test_")
+        || name.ends_with("_test.py")
+        || name.ends_with("_test.rs")
+        || name.ends_with("_test.go")
 }

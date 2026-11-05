@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 
 use super::context::Context;
 use super::report::{
-    AppliesTo, Finding, GraphRef, Level, LinkMeasure, Measures, Notion, REPORT_SCHEMA, Report,
-    RuleInfo, Subject, Summary,
+    AppliesTo, Finding, GraphRef, Involved, Level, LinkMeasure, Measures, Notion, REPORT_SCHEMA,
+    Report, RuleInfo, Subject, Summary,
 };
 use crate::graph::{CodeGraph, Generator};
 
@@ -21,12 +21,14 @@ pub struct Findings<'a> {
 }
 
 impl Findings<'_> {
+    /// A problem about a node, with the other nodes that take part in it.
     pub fn node(
         &mut self,
         context: &Context<'_>,
         node: usize,
         weight: f64,
         message: impl Into<String>,
+        involves: Vec<Involved>,
     ) {
         self.push(
             Subject::Node {
@@ -34,6 +36,7 @@ impl Findings<'_> {
             },
             weight,
             message.into(),
+            involves,
         );
     }
 
@@ -53,10 +56,11 @@ impl Findings<'_> {
             },
             weight,
             message.into(),
+            Vec::new(),
         );
     }
 
-    fn push(&mut self, subject: Subject, weight: f64, message: String) {
+    fn push(&mut self, subject: Subject, weight: f64, message: String, involves: Vec<Involved>) {
         let weight = weight.clamp(0.0, 1.0);
         if weight >= MIN_WEIGHT {
             self.items.push(Finding {
@@ -65,6 +69,7 @@ impl Findings<'_> {
                 level: Level::of(weight),
                 subject,
                 message,
+                involves,
             });
         }
     }
@@ -85,6 +90,8 @@ pub struct FnRule {
     pub why: &'static str,
     pub weight: &'static str,
     pub needs: &'static str,
+    pub fix: &'static str,
+    pub ignore: &'static str,
     pub applies_to: AppliesTo,
     pub run: fn(&Context<'_>, &mut Findings<'_>),
 }
@@ -102,6 +109,8 @@ impl Rule for FnRule {
             why: self.why.to_owned(),
             weight: self.weight.to_owned(),
             needs: self.needs.to_owned(),
+            fix: self.fix.to_owned(),
+            ignore: self.ignore.to_owned(),
             applies_to: self.applies_to,
         }
     }
@@ -115,12 +124,14 @@ impl Rule for FnRule {
 pub struct AuditOptions {
     /// Whether the nodes of libraries are audited too.
     pub external: bool,
+    /// Whether the tests (folders, spec files) are audited too.
+    pub tests: bool,
 }
 
 /// Runs the rules of `notion` over `graph`.
 pub fn audit(graph: &CodeGraph, notion: Notion, options: AuditOptions) -> Report {
     let rules = super::rules::for_notion(notion);
-    let context = Context::new(graph, options.external);
+    let context = Context::new(graph, options);
     let mut findings = Vec::new();
     for rule in &rules {
         rule.check(
@@ -195,6 +206,14 @@ fn measure(findings: &[Finding]) -> Measures {
             weight: combined(weights),
         })
         .collect();
+    for finding in findings {
+        for involved in &finding.involves {
+            nodes
+                .entry(involved.id.clone())
+                .or_default()
+                .push(LINK_SHARE * finding.weight);
+        }
+    }
     for link in &link_weights {
         for end in [&link.source, &link.target] {
             nodes
