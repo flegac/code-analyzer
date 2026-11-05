@@ -18,6 +18,8 @@ export interface BlockArrangement {
 }
 
 const SWEEPS = 6;
+/** The width of the whole drawing, as a multiple of its height, that wrapping the layers aims at. */
+const TARGET_ASPECT = 1.6;
 const LANGUAGES: Readonly<Record<string, string>> = {
   rs: 'Rust', ts: 'TypeScript', tsx: 'TypeScript', js: 'JavaScript', jsx: 'JavaScript', py: 'Python', java: 'Java', kt: 'Kotlin',
   go: 'Go', c: 'C', h: 'C', cc: 'C++', cpp: 'C++', hpp: 'C++', cs: 'C#', sql: 'SQL', rb: 'Ruby', php: 'PHP', swift: 'Swift',
@@ -287,15 +289,33 @@ export function arrangeBlocks(sizes: readonly BlockSize[], uses: ReadonlyMap<str
   }
 
   const size = new Map(sizes.map((block) => [block.id, block] as const));
-  const heights = rows.map((row) => Math.max(0, ...row.map((id) => size.get(id)!.height)));
-  const total = heights.reduce((sum, height) => sum + height, 0) + gap * Math.max(0, rows.length - 1);
+  // a layer with many blocks is wrapped into several lines, so that the drawing stays about as wide as it is high
+  const area = sizes.reduce((sum, block) => sum + (block.width + gap) * (block.height + gap), 0);
+  const limit = Math.max(...sizes.map((block) => block.width), Math.sqrt(area * TARGET_ASPECT));
+  const lines = rows.flatMap((row) => {
+    const wrapped: string[][] = [];
+    let width = 0;
+    for (const id of row) {
+      const next = size.get(id)!.width;
+      if (wrapped.length === 0 || width + gap + next > limit) {
+        wrapped.push([id]);
+        width = next;
+      } else {
+        wrapped[wrapped.length - 1].push(id);
+        width += gap + next;
+      }
+    }
+    return wrapped;
+  });
+  const heights = lines.map((line) => Math.max(0, ...line.map((id) => size.get(id)!.height)));
+  const total = heights.reduce((sum, height) => sum + height, 0) + gap * Math.max(0, lines.length - 1);
   const centers = new Map<string, Point>();
   const slack = new Map<string, number>();
   let top = total / 2;
-  rows.forEach((row, index) => {
-    const span = row.reduce((sum, id) => sum + size.get(id)!.width, 0) + gap * Math.max(0, row.length - 1);
+  lines.forEach((line, index) => {
+    const span = line.reduce((sum, id) => sum + size.get(id)!.width, 0) + gap * Math.max(0, line.length - 1);
     let left = -span / 2;
-    for (const id of row) {
+    for (const id of line) {
       const { width } = size.get(id)!;
       centers.set(id, { x: left + width / 2, y: top - heights[index] / 2, z: 0 });
       slack.set(id, (heights[index] - size.get(id)!.height) / 2);

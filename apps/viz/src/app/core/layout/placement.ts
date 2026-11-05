@@ -236,6 +236,9 @@ const FRAME_MARGIN = 4;
 const FRAME_GROWTH = 0.1;
 /** The least side of a block, as a share of the side of the biggest one: a small project stays readable. */
 const MIN_BLOCK_SHARE = 0.4;
+/** Moving blocks aside from the links may enlarge the drawing by this much, or as far as it stays this many times wider than high (or the reverse). */
+const MAX_CLEARANCE_GROWTH = 1.15;
+const MAX_ASPECT = 2;
 
 /** The box holding the nodes, the spheres and the clusters of a placement. */
 function extentOf(placement: Placement): { min: Point; max: Point } {
@@ -316,11 +319,20 @@ export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placeme
     }
   }
   // links run beside the blocks, not through them
-  const cleared = clearLinks(
+  const moved = clearLinks(
     sizes.map((size) => ({ ...size, center: arrangement.centers.get(size.id)!, room: arrangement.slack.get(size.id) })),
     crossings,
     { clearance: gap / 4, gap },
   );
+  // a compact drawing comes before clear links: when the moves widen it too much they are given up
+  const reach = (centers: ReadonlyMap<string, Point>): { width: number; height: number } => {
+    const edges = sizes.map((size) => ({ left: centers.get(size.id)!.x - size.width / 2, right: centers.get(size.id)!.x + size.width / 2, bottom: centers.get(size.id)!.y - size.height / 2, top: centers.get(size.id)!.y + size.height / 2 }));
+    return { width: Math.max(...edges.map((e) => e.right)) - Math.min(...edges.map((e) => e.left)), height: Math.max(...edges.map((e) => e.top)) - Math.min(...edges.map((e) => e.bottom)) };
+  };
+  const before = reach(arrangement.centers);
+  const after = reach(moved);
+  const proportionate = after.width <= Math.max(before.width * MAX_CLEARANCE_GROWTH, after.height * MAX_ASPECT) && after.height <= Math.max(before.height * MAX_CLEARANCE_GROWTH, after.width * MAX_ASPECT);
+  const cleared = proportionate ? moved : arrangement.centers;
 
   const offsets = new Map<string, Point>();
   const blocks: ProjectBlock[] = parts.map((part) => {

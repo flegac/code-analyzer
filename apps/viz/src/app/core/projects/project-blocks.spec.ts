@@ -108,3 +108,15 @@ describe('layoutCaption', () => {
     expect(layout.band).toBeGreaterThan(layout.lineHeight * layout.lines.length);
   });
 });
+
+describe('arrangeBlocks wrapping', () => {
+  it('wraps a layer of many blocks so that the drawing is not a long strip', () => {
+    const sizes = Array.from({ length: 12 }, (_, index) => ({ id: `p${index}`, width: 10, height: 10 }));
+    const { centers } = arrangeBlocks(sizes, new Map(), 2);
+    const xs = [...centers.values()].map((at) => at.x);
+    const ys = new Set([...centers.values()].map((at) => at.y));
+    expect(ys.size).toBeGreaterThan(1);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(12 * 10);
+  });
+});
+
