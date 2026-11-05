@@ -221,12 +221,20 @@ impl<'a> Cx<'a> {
 /// What a language calls the declaration of a type, from the syntax node that declares it:
 /// `struct_item` is a `struct`, `trait_item` a `trait`, `class_declaration` a `class`, `create_table` a `table`.
 fn declaration_keyword(syntax_kind: &str) -> String {
-    const SUFFIXES: [&str; 5] = ["_item", "_declaration", "_definition", "_specifier", "_statement"];
+    const SUFFIXES: [&str; 5] = [
+        "_item",
+        "_declaration",
+        "_definition",
+        "_specifier",
+        "_statement",
+    ];
     let stem = SUFFIXES
         .iter()
         .find_map(|suffix| syntax_kind.strip_suffix(suffix))
         .unwrap_or(syntax_kind);
-    stem.strip_prefix("create_").unwrap_or(stem).replace('_', " ")
+    stem.strip_prefix("create_")
+        .unwrap_or(stem)
+        .replace('_', " ")
 }
 
 #[cfg(test)]
@@ -238,7 +246,10 @@ mod declaration_tests {
         assert_eq!(declaration_keyword("struct_item"), "struct");
         assert_eq!(declaration_keyword("trait_item"), "trait");
         assert_eq!(declaration_keyword("class_declaration"), "class");
-        assert_eq!(declaration_keyword("abstract_class_declaration"), "abstract class");
+        assert_eq!(
+            declaration_keyword("abstract_class_declaration"),
+            "abstract class"
+        );
         assert_eq!(declaration_keyword("class_definition"), "class");
         assert_eq!(declaration_keyword("union_specifier"), "union");
         assert_eq!(declaration_keyword("create_table"), "table");

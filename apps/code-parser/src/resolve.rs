@@ -7,7 +7,7 @@ use crate::facts::{Access, AccessKind, FileFacts, Import, Pos, node_id};
 use crate::graph::{
     AttrValue, Confidence, EdgeKind, GraphBuilder, Loc, Meta, Node, NodeKind, Origin,
 };
-use crate::lang::{Lang, strip_script_extension};
+use crate::lang::{Lang, TypeScriptSyntax};
 use crate::library::library_of;
 use crate::scip::{ScipIndex, ScipLookup};
 
@@ -396,7 +396,7 @@ impl<'a> Index<'a> {
                     other => segments.push(other),
                 }
             }
-            let joined = strip_script_extension(&segments.join(".")).to_owned();
+            let joined = TypeScriptSyntax::strip_script_extension(&segments.join(".")).to_owned();
             return match found(joined) {
                 Some(id) => ModuleRef::Internal(id),
                 None => ModuleRef::Unresolved,
@@ -404,7 +404,7 @@ impl<'a> Index<'a> {
         }
 
         if raw.contains('/') {
-            let dotted = strip_script_extension(raw).replace('/', ".");
+            let dotted = TypeScriptSyntax::strip_script_extension(raw).replace('/', ".");
             if let Some(id) = self.unique_suffix(&dotted).and_then(found) {
                 return ModuleRef::Internal(id);
             }

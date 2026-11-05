@@ -154,7 +154,7 @@ pub(crate) fn meta_for(
 
 fn extract_file(root: &Path, file: &SourceFile) -> Option<FileFacts> {
     let source = fs::read(&file.path).ok()?;
-    lang::extract(file.lang, &file.rel, &source, root)
+    file.lang.extract(&file.rel, &source, root)
 }
 
 pub(crate) fn load_scip(root: &Path, paths: &[PathBuf]) -> Result<Option<ScipIndex>> {

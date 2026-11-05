@@ -16,7 +16,7 @@ use tree_sitter::{InputEdit, Point, Tree, TreeCursor};
 
 use crate::facts::FileFacts;
 use crate::graph::{CodeGraph, Edge, EdgeKind, Node, NodeKind};
-use crate::lang::{self, Lang};
+use crate::lang::Lang;
 use crate::projects::Projects;
 use crate::scip::ScipIndex;
 use crate::walk::{self, SourceFile, WalkFilter};
@@ -186,8 +186,8 @@ struct Buffer {
 
 impl Buffer {
     fn parse_new(root: &Path, rel: &str, lang: Lang, text: String) -> Option<Self> {
-        let tree = lang::parse(lang, rel, text.as_bytes(), None)?;
-        let facts = lang::facts_of(lang, rel, text.as_bytes(), root, &tree);
+        let tree = lang.parse(rel, text.as_bytes(), None)?;
+        let facts = lang.facts_of(rel, text.as_bytes(), root, &tree);
         Some(Self {
             lang,
             text,
@@ -212,9 +212,11 @@ impl Buffer {
             self.text.replace_range(edit.start..edit.end, &edit.text);
         }
 
-        let tree = lang::parse(self.lang, rel, self.text.as_bytes(), Some(&self.tree))
+        let tree = self
+            .lang
+            .parse(rel, self.text.as_bytes(), Some(&self.tree))
             .ok_or_else(|| WorkspaceError::Other(format!("cannot parse {rel:?}")))?;
-        self.facts = lang::facts_of(self.lang, rel, self.text.as_bytes(), root, &tree);
+        self.facts = self.lang.facts_of(rel, self.text.as_bytes(), root, &tree);
         self.tree = tree;
         Ok(())
     }
@@ -552,7 +554,9 @@ impl Workspace {
             .get(rel)
             .ok_or_else(|| WorkspaceError::UnknownFile(rel.to_owned()))?;
         let text = apply_edits(&buffer.text, rel, edits)?;
-        let tree = lang::parse(buffer.lang, rel, text.as_bytes(), None)
+        let tree = buffer
+            .lang
+            .parse(rel, text.as_bytes(), None)
             .ok_or_else(|| WorkspaceError::Other(format!("cannot parse {rel:?}")))?;
         Ok(diagnostics(&tree, &text))
     }

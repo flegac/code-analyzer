@@ -12,9 +12,12 @@ mod typescript;
 use std::path::Path;
 
 use clap::ValueEnum;
-use tree_sitter::{Language, Parser, Tree};
+use tree_sitter::{Language, Node, Parser, Tree};
 
 use crate::facts::FileFacts;
+
+use self::common::Cx;
+pub use self::typescript::TypeScriptSyntax;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, ValueEnum)]
 pub enum Lang {
@@ -63,16 +66,6 @@ impl Lang {
         matches!(self, Self::Cpp | Self::Glsl | Self::Slang)
     }
 
-    /// Languages where a bare name inside a method may be a member of the enclosing type.
-    pub fn has_implicit_this(self) -> bool {
-        matches!(self, Self::Java | Self::Cpp | Self::Slang)
-    }
-
-    /// Languages where a name not imported can still be a definition of another file (same package, header).
-    pub fn has_global_scope(self) -> bool {
-        self.is_c_like() || matches!(self, Self::Java | Self::Sql)
-    }
-
     /// Language of a file, from its extension. Declaration files and minified bundles are skipped.
     pub fn from_path(path: &Path) -> Option<Self> {
         let file_name = path.file_name()?.to_str()?;
@@ -94,295 +87,103 @@ impl Lang {
         }
     }
 
+    /// What this language contributes to the parser: its grammar, how files are named, how syntax trees are read.
+    pub(crate) fn syntax(self) -> &'static dyn LanguageSyntax {
+        match self {
+            Self::Python => &python::PythonSyntax,
+            Self::TypeScript => &typescript::TypeScriptSyntax,
+            Self::Rust => &rust::RustSyntax,
+            Self::Java => &java::JavaSyntax,
+            Self::Cpp => &c_family::CFamilySyntax::CPP,
+            Self::Glsl => &c_family::CFamilySyntax::GLSL,
+            Self::Slang => &c_family::CFamilySyntax::SLANG,
+            Self::Sql => &sql::SqlSyntax,
+        }
+    }
+
+    /// Languages where a bare name inside a method may be a member of the enclosing type.
+    pub fn has_implicit_this(self) -> bool {
+        self.syntax().has_implicit_this()
+    }
+
+    /// Languages where a name not imported can still be a definition of another file (same package, header).
+    pub fn has_global_scope(self) -> bool {
+        self.syntax().has_global_scope()
+    }
+
     /// Names designating the enclosing instance or type.
     pub fn self_names(self) -> &'static [&'static str] {
-        match self {
-            Self::Python => &["self", "cls"],
-            Self::TypeScript => &["this"],
-            Self::Rust => &["self", "Self"],
-            Self::Java => &["this", "super"],
-            Self::Cpp | Self::Slang => &["this"],
-            Self::Glsl | Self::Sql => &[],
-        }
+        self.syntax().self_names()
     }
 
     /// Methods that modify their receiver, so `self.items.push(x)` writes `items`.
     pub fn is_mutator(self, method: &str) -> bool {
-        let names: &[&str] = match self {
-            Self::Python => &[
-                "append",
-                "extend",
-                "insert",
-                "remove",
-                "pop",
-                "clear",
-                "update",
-                "add",
-                "discard",
-                "setdefault",
-                "sort",
-                "reverse",
-                "popitem",
-                "appendleft",
-                "popleft",
-                "extendleft",
-            ],
-            Self::TypeScript => &[
-                "push",
-                "pop",
-                "shift",
-                "unshift",
-                "splice",
-                "sort",
-                "reverse",
-                "fill",
-                "set",
-                "delete",
-                "add",
-                "clear",
-                "copyWithin",
-                "update",
-            ],
-            Self::Rust => &[
-                "push",
-                "push_str",
-                "push_back",
-                "push_front",
-                "pop",
-                "pop_back",
-                "pop_front",
-                "insert",
-                "remove",
-                "clear",
-                "extend",
-                "retain",
-                "truncate",
-                "drain",
-                "sort",
-                "sort_by",
-                "sort_by_key",
-                "dedup",
-                "entry",
-                "get_mut",
-                "iter_mut",
-                "swap",
-                "append",
-                "resize",
-                "set",
-                "take",
-                "replace",
-            ],
-            Self::Java => &[
-                "add",
-                "addAll",
-                "addFirst",
-                "addLast",
-                "put",
-                "putAll",
-                "putIfAbsent",
-                "remove",
-                "removeAll",
-                "removeIf",
-                "clear",
-                "set",
-                "push",
-                "pop",
-                "poll",
-                "offer",
-                "sort",
-                "append",
-                "insert",
-                "setLength",
-                "retainAll",
-                "replaceAll",
-            ],
-            Self::Cpp => &[
-                "push_back",
-                "push_front",
-                "pop_back",
-                "pop_front",
-                "emplace",
-                "emplace_back",
-                "emplace_front",
-                "insert",
-                "erase",
-                "clear",
-                "resize",
-                "reserve",
-                "assign",
-                "append",
-                "swap",
-                "fill",
-                "reset",
-                "push",
-                "pop",
-            ],
-            Self::Glsl | Self::Slang | Self::Sql => &[],
-        };
-        names.contains(&method)
+        self.syntax().mutators().contains(&method)
+    }
+
+    /// Parses a file, reusing the edited `old` tree when there is one; `None` when the grammar cannot be loaded.
+    pub fn parse(self, rel: &str, source: &[u8], old: Option<&Tree>) -> Option<Tree> {
+        self.syntax().parse(rel, source, old)
+    }
+
+    /// Parses one file and extracts its facts; `None` when the grammar cannot be loaded or parsing fails.
+    pub fn extract(self, rel: &str, source: &[u8], root: &Path) -> Option<FileFacts> {
+        self.syntax().extract(rel, source, root)
+    }
+
+    /// The facts of a file whose syntax tree is already built.
+    pub fn facts_of(self, rel: &str, source: &[u8], root: &Path, tree: &Tree) -> FileFacts {
+        self.syntax().facts_of(rel, source, root, tree)
     }
 }
 
-/// Dotted module id of a Python file: `pkg/mod.py` -> `pkg.mod`, `pkg/__init__.py` -> `pkg`.
-pub fn python_module(rel: &str) -> (String, bool) {
-    let stem = rel.strip_suffix(".py").unwrap_or(rel);
-    let mut parts: Vec<&str> = stem.split('/').collect();
-    let is_package = parts.last() == Some(&"__init__");
-    if is_package {
-        parts.pop();
-    }
-    if parts.is_empty() {
-        return ("__init__".to_owned(), true);
-    }
-    (parts.join("."), is_package)
-}
+/// What a language contributes: the grammar its files are parsed with, how they are named as modules, the conventions
+/// the resolver relies on, and how its syntax tree is read. One implementation per language (or family of languages).
+pub(crate) trait LanguageSyntax: Sync {
+    fn grammar(&self, rel: &str) -> Language;
 
-/// Dotted module id of a Java file: `src/main/java/com/x/Foo.java` -> `src.main.java.com.x.Foo`.
-pub fn java_module(rel: &str) -> String {
-    rel.strip_suffix(".java").unwrap_or(rel).replace('/', ".")
-}
+    /// The facts of a file before its syntax tree is read: its module, and what the language says of the file itself.
+    fn new_facts(&self, rel: &str, root: &Path, lines: u32) -> FileFacts;
 
-/// Dotted module id of a SQL file: `db/schema.sql` -> `db.schema`.
-pub fn sql_module(rel: &str) -> String {
-    let stem = rel.rsplit_once('.').map_or(rel, |(stem, _)| stem);
-    stem.replace('/', ".")
-}
+    /// Reads the syntax tree into `cx`.
+    fn walk(&self, root: Node<'_>, cx: &mut Cx<'_>);
 
-/// Module id of a C-like file: the path with dots, extension kept so `foo.h` and `foo.cpp` stay apart.
-pub fn c_like_module(rel: &str) -> String {
-    rel.replace('/', ".")
-}
-
-const TYPESCRIPT_EXTENSIONS: [&str; 8] =
-    [".tsx", ".ts", ".mts", ".cts", ".jsx", ".js", ".mjs", ".cjs"];
-
-/// Removes a script extension from a path or import specifier.
-pub fn strip_script_extension(path: &str) -> &str {
-    TYPESCRIPT_EXTENSIONS
-        .iter()
-        .find_map(|extension| path.strip_suffix(extension))
-        .unwrap_or(path)
-}
-
-/// Dotted module id of a TypeScript / JavaScript file: `src/app/a.service.ts` -> `src.app.a.service`.
-pub fn typescript_module(rel: &str) -> String {
-    strip_script_extension(rel)
-        .split('/')
-        .collect::<Vec<_>>()
-        .join(".")
-}
-
-/// Module id and crate prefix of a Rust file. The crate is the nearest folder holding a
-/// `Cargo.toml`; `src/` is dropped, `mod.rs` stands for its folder and `lib.rs` for the crate.
-pub fn rust_module(rel: &str, root: &Path) -> (String, Vec<String>) {
-    let segments: Vec<&str> = rel.split('/').collect();
-    let crate_depth = (0..segments.len())
-        .rev()
-        .find(|&depth| {
-            root.join(segments[..depth].join("/"))
-                .join("Cargo.toml")
-                .is_file()
-        })
-        .unwrap_or(0);
-    let prefix: Vec<String> = segments[..crate_depth]
-        .iter()
-        .map(|s| (*s).to_owned())
-        .collect();
-
-    let mut inner = &segments[crate_depth..];
-    if inner.first() == Some(&"src") {
-        inner = &inner[1..];
-    }
-    let (file, dirs) = match inner.split_last() {
-        Some((file, dirs)) => (file.strip_suffix(".rs").unwrap_or(file), dirs),
-        None => ("", &[][..]),
-    };
-
-    let mut path: Vec<String> = dirs.iter().map(|s| (*s).to_owned()).collect();
-    let has_library = root
-        .join(segments[..segments.len() - 1].join("/"))
-        .join("lib.rs")
-        .is_file();
-    match file {
-        "mod" => {}
-        "lib" if dirs.is_empty() => {}
-        "main" if dirs.is_empty() && !has_library => {}
-        other => path.push(other.to_owned()),
+    /// Names designating the enclosing instance or type.
+    fn self_names(&self) -> &'static [&'static str] {
+        &[]
     }
 
-    let mut id: Vec<String> = prefix.clone();
-    id.extend(path);
-    if id.is_empty() {
-        id.push("crate".to_owned());
+    /// Methods that modify their receiver.
+    fn mutators(&self) -> &'static [&'static str] {
+        &[]
     }
-    (id.join("."), prefix)
-}
 
-fn grammar(lang: Lang, rel: &str) -> Language {
-    match lang {
-        Lang::Python => tree_sitter_python::LANGUAGE.into(),
-        Lang::Rust => tree_sitter_rust::LANGUAGE.into(),
-        Lang::Java => tree_sitter_java::LANGUAGE.into(),
-        Lang::Cpp => tree_sitter_cpp::LANGUAGE.into(),
-        Lang::Glsl => tree_sitter_glsl::LANGUAGE_GLSL.into(),
-        Lang::Slang => tree_sitter_slang::LANGUAGE_SLANG.into(),
-        Lang::Sql => tree_sitter_sequel::LANGUAGE.into(),
-        Lang::TypeScript
-            if rel.ends_with(".ts") || rel.ends_with(".mts") || rel.ends_with(".cts") =>
-        {
-            tree_sitter_typescript::LANGUAGE_TYPESCRIPT.into()
-        }
-        Lang::TypeScript => tree_sitter_typescript::LANGUAGE_TSX.into(),
+    fn has_implicit_this(&self) -> bool {
+        false
     }
-}
 
-/// Parses a file, reusing the edited `old` tree when there is one; `None` when the grammar cannot be loaded.
-pub fn parse(lang: Lang, rel: &str, source: &[u8], old: Option<&Tree>) -> Option<Tree> {
-    let mut parser = Parser::new();
-    parser.set_language(&grammar(lang, rel)).ok()?;
-    parser.parse(source, old)
-}
-
-/// Parses one file and extracts its facts; `None` when the grammar cannot be loaded or parsing fails.
-pub fn extract(lang: Lang, rel: &str, source: &[u8], root: &Path) -> Option<FileFacts> {
-    let tree = parse(lang, rel, source, None)?;
-    Some(facts_of(lang, rel, source, root, &tree))
-}
-
-/// The facts of a file whose syntax tree is already built.
-pub fn facts_of(lang: Lang, rel: &str, source: &[u8], root: &Path, tree: &Tree) -> FileFacts {
-    let lines = u32::try_from(source.split(|&byte| byte == b'\n').count()).unwrap_or(u32::MAX);
-    let mut facts = match lang {
-        Lang::Python => {
-            let (module, is_package) = python_module(rel);
-            let mut facts = FileFacts::new(rel.to_owned(), module, lang, lines);
-            facts.is_package = is_package;
-            facts
-        }
-        Lang::TypeScript => FileFacts::new(rel.to_owned(), typescript_module(rel), lang, lines),
-        Lang::Rust => {
-            let (module, prefix) = rust_module(rel, root);
-            let mut facts = FileFacts::new(rel.to_owned(), module, lang, lines);
-            facts.crate_prefix = prefix;
-            facts
-        }
-        Lang::Java => FileFacts::new(rel.to_owned(), java_module(rel), lang, lines),
-        Lang::Sql => FileFacts::new(rel.to_owned(), sql_module(rel), lang, lines),
-        Lang::Cpp | Lang::Glsl | Lang::Slang => {
-            FileFacts::new(rel.to_owned(), c_like_module(rel), lang, lines)
-        }
-    };
-
-    let mut cx = common::Cx::new(source, &mut facts);
-    match lang {
-        Lang::Python => python::extract(tree.root_node(), &mut cx),
-        Lang::TypeScript => typescript::extract(tree.root_node(), &mut cx),
-        Lang::Rust => rust::extract(tree.root_node(), &mut cx),
-        Lang::Java => java::extract(tree.root_node(), &mut cx),
-        Lang::Sql => sql::extract(tree.root_node(), &mut cx),
-        Lang::Cpp | Lang::Glsl | Lang::Slang => c_family::extract(tree.root_node(), &mut cx),
+    fn has_global_scope(&self) -> bool {
+        false
     }
-    facts
+
+    fn parse(&self, rel: &str, source: &[u8], old: Option<&Tree>) -> Option<Tree> {
+        let mut parser = Parser::new();
+        parser.set_language(&self.grammar(rel)).ok()?;
+        parser.parse(source, old)
+    }
+
+    fn extract(&self, rel: &str, source: &[u8], root: &Path) -> Option<FileFacts> {
+        let tree = self.parse(rel, source, None)?;
+        Some(self.facts_of(rel, source, root, &tree))
+    }
+
+    fn facts_of(&self, rel: &str, source: &[u8], root: &Path, tree: &Tree) -> FileFacts {
+        let lines = u32::try_from(source.split(|&byte| byte == b'\n').count()).unwrap_or(u32::MAX);
+        let mut facts = self.new_facts(rel, root, lines);
+        let mut cx = Cx::new(source, &mut facts);
+        self.walk(tree.root_node(), &mut cx);
+        facts
+    }
 }
 
 #[cfg(test)]
@@ -403,10 +204,16 @@ mod tests {
 
     #[test]
     fn names_modules() {
-        assert_eq!(python_module("pkg/mod.py"), ("pkg.mod".to_owned(), false));
-        assert_eq!(python_module("pkg/__init__.py"), ("pkg".to_owned(), true));
         assert_eq!(
-            typescript_module("src/app/a.service.ts"),
+            python::PythonSyntax::module("pkg/mod.py"),
+            ("pkg.mod".to_owned(), false)
+        );
+        assert_eq!(
+            python::PythonSyntax::module("pkg/__init__.py"),
+            ("pkg".to_owned(), true)
+        );
+        assert_eq!(
+            TypeScriptSyntax::module("src/app/a.service.ts"),
             "src.app.a.service"
         );
     }
@@ -414,10 +221,13 @@ mod tests {
     #[test]
     fn names_rust_modules_without_cargo_manifest() {
         let root = Path::new("/definitely/not/there");
-        assert_eq!(rust_module("src/lib.rs", root).0, "crate");
-        assert_eq!(rust_module("src/graph.rs", root).0, "graph");
-        assert_eq!(rust_module("src/lang/mod.rs", root).0, "lang");
-        assert_eq!(rust_module("src/lang/python.rs", root).0, "lang.python");
+        assert_eq!(rust::RustSyntax::module("src/lib.rs", root).0, "crate");
+        assert_eq!(rust::RustSyntax::module("src/graph.rs", root).0, "graph");
+        assert_eq!(rust::RustSyntax::module("src/lang/mod.rs", root).0, "lang");
+        assert_eq!(
+            rust::RustSyntax::module("src/lang/python.rs", root).0,
+            "lang.python"
+        );
     }
 
     #[test]
@@ -433,13 +243,8 @@ mod tests {
         use crate::graph::{AttrValue, CodeGraph, EdgeKind, Generator, Meta, NodeKind};
 
         fn facts(lang: Lang, rel: &str, source: &str) -> FileFacts {
-            extract(
-                lang,
-                rel,
-                source.as_bytes(),
-                Path::new("/definitely/not/there"),
-            )
-            .expect("parsed")
+            lang.extract(rel, source.as_bytes(), Path::new("/definitely/not/there"))
+                .expect("parsed")
         }
 
         fn graph(files: &[(Lang, &str, &str)]) -> CodeGraph {
@@ -517,13 +322,22 @@ public class Shop extends Base implements Open {
             };
             let text = |word: &str| Some(AttrValue::Text(word.to_owned()));
             let rust = "struct Counter { n: u32 }\ntrait Shape { fn area(&self) -> u32; }\nenum Mode { A }";
-            assert_eq!(declared(Lang::Rust, "a.rs", rust, "Counter"), text("struct"));
+            assert_eq!(
+                declared(Lang::Rust, "a.rs", rust, "Counter"),
+                text("struct")
+            );
             assert_eq!(declared(Lang::Rust, "a.rs", rust, "Shape"), text("trait"));
             assert_eq!(declared(Lang::Rust, "a.rs", rust, "Mode"), text("enum"));
             assert_eq!(declared(Lang::Rust, "a.rs", rust, "Counter/n"), None);
             let java = "interface Shop {}\nclass Cart {}";
-            assert_eq!(declared(Lang::Java, "Shop.java", java, "Shop"), text("interface"));
-            assert_eq!(declared(Lang::Java, "Shop.java", java, "Cart"), text("class"));
+            assert_eq!(
+                declared(Lang::Java, "Shop.java", java, "Shop"),
+                text("interface")
+            );
+            assert_eq!(
+                declared(Lang::Java, "Shop.java", java, "Cart"),
+                text("class")
+            );
         }
 
         #[test]
