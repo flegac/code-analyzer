@@ -11,7 +11,30 @@ const node = (id: string, group: string | number | null, x: number, y = 0, z = 0
   return result;
 };
 
+const inProject = (result: GraphNode, project: string): GraphNode => {
+  result.write('project', project);
+  return result;
+};
+
 describe('clusterBounds', () => {
+  it('splits a group found in several sub-projects: a cluster never spans two of them', () => {
+    const nodes = [
+      inProject(node('a1', 'isolated', 0), 'rust/a'),
+      inProject(node('a2', 'isolated', 10), 'rust/a'),
+      inProject(node('b1', 'isolated', 1000), 'python/b'),
+      inProject(node('b2', 'isolated', 1010), 'python/b'),
+      inProject(node('c1', 'own', 0), 'rust/a'),
+      inProject(node('c2', 'own', 5), 'rust/a'),
+    ];
+    const bounds = clusterBounds(nodes, { minSize: 2 });
+    const isolated = bounds.filter((cluster) => cluster.group === 'isolated');
+    expect(isolated).toHaveLength(2);
+    expect(Math.max(...isolated.map((cluster) => cluster.radius))).toBeLessThan(20);
+    expect(isolated.map((cluster) => cluster.project).sort()).toEqual(['python/b', 'rust/a']);
+    expect(bounds.find((cluster) => cluster.group === 'own')?.project).toBeUndefined();
+    expect(clusterTitle(isolated[0])).toMatch(/isolated \((a|b)\)/);
+  });
+
   it('centres a cluster on its nodes and holds them all, with a margin', () => {
     const [bounds] = clusterBounds([node('a', 'g', -10), node('b', 'g', 10)], { minSize: 2 });
     expect(bounds.center).toEqual({ x: 0, y: 0, z: 0 });

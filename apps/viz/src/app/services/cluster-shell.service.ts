@@ -157,8 +157,16 @@ export class ClusterShellService {
   /** Resets the view: the drawing plane faces the screen and the whole scene is in view (the sphere holding every cluster when there are some, else the nodes). */
   fitScene(durationMs = 25): void {
     this.camera.faceScreen();
+    const blocks = this.physics.blocks();
     const root = this.physics.solarClusters().find((cluster) => cluster.parent === null);
-    if (root) this.camera.fitSphere(root.center, root.radius);
+    if (blocks.length > 0) {
+      // the sub-projects are blocks side by side: the view takes them all
+      const left = Math.min(...blocks.map((block) => block.center.x - block.width / 2));
+      const right = Math.max(...blocks.map((block) => block.center.x + block.width / 2));
+      const bottom = Math.min(...blocks.map((block) => block.center.y - block.height / 2));
+      const top = Math.max(...blocks.map((block) => block.center.y + block.height / 2));
+      this.camera.fitBox({ x: (left + right) / 2, y: (bottom + top) / 2, z: 0 }, right - left, top - bottom);
+    } else if (root) this.camera.fitSphere(root.center, root.radius);
     else this.camera.zoomToFit(durationMs);
   }
 

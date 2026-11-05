@@ -22,6 +22,8 @@ export interface ClusterBounds {
   radius: number;
   /** A name made of the words that dominate the cluster, for the groups that only have a number. */
   name?: string;
+  /** The sub-project the cluster is in, when its group is found in several: a cluster never spans two projects. */
+  project?: string;
 }
 
 /** Fewer nodes than this inside a group make it a mere folder, not a cluster worth drawing. */
@@ -39,24 +41,33 @@ export interface ClusterOptions {
 
 /** The clusters of at least `minSize` positioned nodes; nodes without a cluster belong to none. */
 export function clusterBounds(nodes: readonly GraphNode[], { minSize = DEFAULT_MIN_SIZE, spheresOf }: ClusterOptions = {}): ClusterBounds[] {
-  const groups = new Map<string, { group: ClusterKey; layer: number | null; members: GraphNode[] }>();
+  // a group found in several sub-projects (the nodes linked to nothing, a folder name) is one cluster in each, never one around them all
+  const projectsOf = new Map<ClusterKey, Set<string>>();
+  for (const node of nodes) {
+    const group = node.read<ClusterKey>('group');
+    const project = node.read<string>('project');
+    if (group === null || project === null) continue;
+    projectsOf.set(group, (projectsOf.get(group) ?? new Set()).add(project));
+  }
+  const groups = new Map<string, { group: ClusterKey; layer: number | null; project?: string; members: GraphNode[] }>();
   for (const node of nodes) {
     const group = node.read<ClusterKey>('group');
     if (group === null || !Number.isFinite(node.x + node.y + node.z)) continue;
     const spheres = spheresOf?.(node);
     const layer = spheres ? layerOf(node, spheres) : null;
-    const key = layer === null ? String(group) : `${group}\u0000${layer}`;
+    const project = (projectsOf.get(group)?.size ?? 0) > 1 ? (node.read<string>('project') ?? '') : undefined;
+    const key = [String(group), ...(layer === null ? [] : [String(layer)]), ...(project === undefined ? [] : [`@${project}`])].join('\u0000');
     const entry = groups.get(key);
     if (entry) entry.members.push(node);
-    else groups.set(key, { group, layer, members: [node] });
+    else groups.set(key, { group, layer, project, members: [node] });
   }
 
   const bounds: ClusterBounds[] = [];
-  for (const [key, { group, layer, members }] of groups) {
+  for (const [key, { group, layer, project, members }] of groups) {
     if (members.filter((member) => member.id !== String(group)).length < minSize) continue;
     const center = centroid(members);
     const radius = Math.max(...members.map((node) => Math.hypot(node.x - center.x, node.y - center.y, node.z - center.z) + (node.read<number>('radius') ?? 0)));
-    bounds.push({ key, group, layer, size: members.length, members: members.map((member) => member.id), center, radius: radius * MARGIN });
+    bounds.push({ key, group, layer, size: members.length, members: members.map((member) => member.id), center, radius: radius * MARGIN, ...(project === undefined ? {} : { project }) });
   }
   return bounds;
 }
@@ -93,8 +104,9 @@ const groupLabel = (group: ClusterKey): string => (isAnonymous(group) ? `cluster
 export const shortName = (name: string, segments = 2): string => name.split('.').slice(-segments).join('.');
 
 /** A name short enough to float over the cluster; the sphere is added when the spheres split the cluster. */
-export const clusterTitle = ({ group, layer, name: given }: Pick<ClusterBounds, 'group' | 'layer' | 'name'>): string => {
-  const name = given ?? (isAnonymous(group) ? `cluster ${String(group).replace(/^c/, '')}` : shortName(String(group)));
+export const clusterTitle = ({ group, layer, name: given, project }: Pick<ClusterBounds, 'group' | 'layer' | 'name' | 'project'>): string => {
+  const base = given ?? (isAnonymous(group) ? `cluster ${String(group).replace(/^c/, '')}` : shortName(String(group)));
+  const name = project ? `${base} (${project.split('/').pop()})` : base;
   return layer === null ? name : `${name} · ${layer}`;
 };
 
