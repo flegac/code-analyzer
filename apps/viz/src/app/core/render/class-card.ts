@@ -8,6 +8,8 @@ import { LABEL_RENDER_ORDER } from './text-sprite';
 const FONT_PX = 15;
 const PIXEL_RATIO = 2;
 const DEFAULT_COLOR = '#2ecc71';
+/** What a card of a cluster is, told apart at a glance: the header of the data is green, the one of the operations orange. */
+const ROLE_COLORS: Readonly<Record<string, string>> = { data: '#2ecc71', service: '#f39c12' };
 const MONO = 'ui-monospace, Menlo, Consolas, monospace';
 
 /** The rows of one section of a card: the names it lists, then a row counting the others. */
@@ -78,11 +80,13 @@ export class ClassCard implements NodeMeshes {
     context.fillStyle = 'rgba(24, 28, 38, 0.92)';
     context.strokeStyle = color;
     context.lineWidth = 2;
+    context.setLineDash(kind === 'service' ? [6, 3] : []);
     context.beginPath();
     context.roundRect(1, 1, width - 2, height - 2, 6);
     context.fill();
     context.stroke();
-    context.fillStyle = color;
+    context.setLineDash([]);
+    context.fillStyle = (kind && ROLE_COLORS[kind]) || color;
     context.beginPath();
     context.roundRect(1, 1, width - 2, header, [6, 6, 0, 0]);
     context.fill();

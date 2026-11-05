@@ -101,7 +101,7 @@ export const DEFAULT_TYPES: TypesConfig = {
     transformation: style('#e74c3c', 'triangle'),
     symbol: style('#95a5a6', 'ring', 0.7),
     model: style('#2ecc71', 'square', 1.2),
-    service: style('#e74c3c', 'square', 1.2),
+    service: style('#f39c12', 'square', 1.2),
   },
 };
 
