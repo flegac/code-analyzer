@@ -44,6 +44,9 @@ struct Cli {
     /// Folder holding the styles (yaml files); created with the shipped ones when missing
     #[arg(long, default_value = "data/styles")]
     styles: PathBuf,
+    /// Folder holding the language plugins added at run time (zip archives uploaded to `/api/plugins`)
+    #[arg(long, default_value = "data/plugins")]
+    plugins: PathBuf,
 }
 
 #[tokio::main]
@@ -60,6 +63,7 @@ async fn main() -> Result<()> {
         layouts_dir: std::path::absolute(&cli.layouts).context("resolving the layouts folder")?,
         filters_dir: std::path::absolute(&cli.filters).context("resolving the filters folder")?,
         profiles_dir: std::path::absolute(&cli.styles).context("resolving the styles folder")?,
+        plugins_dir: std::path::absolute(&cli.plugins).context("resolving the plugins folder")?,
         repo_root: std::env::current_dir().context("reading the working directory")?,
     };
 

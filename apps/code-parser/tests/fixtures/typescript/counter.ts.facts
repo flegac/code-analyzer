@@ -1,0 +1,162 @@
+access in="" Call Map at=12:39
+access in="" Call compute at=54:10
+access in="" Read LIMIT at=64:19
+access in="" Read LIMIT at=80:34
+access in="" Read d at=39:37
+access in="" Read l2 at=8:27
+access in="" Read local1 at=8:9
+access in="" Read local2 at=8:17
+access in="" Read source at=14:25
+access in="" Write Animal.count at=64:11
+access in="Animal/constructor" Call Item at=60:24
+access in="Animal/constructor" Call this.items.push at=60:15
+access in="Animal/constructor" Read name at=58:15
+access in="Animal/constructor" Read plainParam at=59:20
+access in="Animal/constructor" Read this.secret at=59:9
+access in="Animal/constructor" Read this.tag at=60:34
+access in="Animal/constructor" Write this.secret at=59:9
+access in="Animal/constructor" Write this.tag at=58:9
+access in="Animal/handler" Read e.x at=53:43
+access in="Animal/handler" Read this.secret at=53:31
+access in="Animal/private" Read Animal.count at=76:29
+access in="Animal/run" Call helper at=71:4
+access in="Animal/run" Call ns.Thing at=72:11
+access in="Animal/run" Call r.json at=70:51
+access in="Animal/run" Call this.http.get at=70:20
+access in="Animal/run" Call this.private at=73:9
+access in="Animal/run" Read this.items at=74:16
+access in="Animal/run" Read this.name at=71:16
+access in="Animal/run" Read times at=70:30
+access in="Animal/run" Read times at=71:22
+access in="Animal/size" Read this.items.length at=67:41
+access in="Animal/size" Read this.secret at=67:55
+access in="compute" Read LIMIT at=13:90
+access in="compute" Read a at=13:78
+access in="compute" Read c at=13:82
+access in="compute" Read d at=13:86
+access in="compute" Read x at=13:74
+access in="gen" Read counter at=35:24
+access in="handler" Read defaults at=15:55
+access in="handler" Read req.body at=15:84
+access in="standalone" Call helper at=18:26
+access in="standalone" Call it.go at=31:27
+access in="standalone" Call items.forEach at=31:8
+access in="standalone" Call log at=29:33
+access in="standalone" Call obj.method at=26:7
+access in="standalone" Call risky at=29:8
+access in="standalone" Call use at=27:30
+access in="standalone" Call use at=28:34
+access in="standalone" Read a.value at=18:18
+access in="standalone" Read arg at=26:16
+access in="standalone" Read b at=18:33
+access in="standalone" Read cache at=32:55
+access in="standalone" Read counter at=20:2
+access in="standalone" Read counter at=21:4
+access in="standalone" Read counter at=22:2
+access in="standalone" Read counter at=30:42
+access in="standalone" Read entries at=28:23
+access in="standalone" Read err at=29:37
+access in="standalone" Read idx at=25:7
+access in="standalone" Read item at=27:34
+access in="standalone" Read items at=27:21
+access in="standalone" Read k at=28:38
+access in="standalone" Read key at=32:61
+access in="standalone" Read list.count at=24:12
+access in="standalone" Read local at=19:17
+access in="standalone" Read local at=31:30
+access in="standalone" Read others at=32:35
+access in="standalone" Read pair at=17:70
+access in="standalone" Read shorthand at=32:11
+access in="standalone" Read w at=28:41
+access in="standalone" Read x at=26:32
+access in="standalone" Read z at=30:38
+access in="standalone" Write counter at=20:2
+access in="standalone" Write counter at=21:4
+access in="standalone" Write counter at=22:2
+access in="standalone" Write idx at=25:7
+access in="standalone" Write list at=25:2
+access in="standalone" Write list.count at=24:12
+access in="standalone" Write this.dyn at=23:7
+def Alias Interface name=Alias parent=None lines=38-38 at=37:5 attrs={"declared": Text("type alias"), "lines": Number(1)}
+def Animal Class name=Animal parent=None lines=49-78 at=48:15 attrs={"declared": Text("abstract class"), "lines": Number(30)}
+def Animal/constructor Method name=constructor parent=Some("Animal") lines=57-62 at=56:2 attrs={"lines": Number(6)}
+def Animal/count Field name=count parent=Some("Animal") lines=50-50 at=49:9 attrs={"lines": Number(1)}
+def Animal/handler Method name=handler parent=Some("Animal") lines=54-54 at=53:2 attrs={"lines": Number(1)}
+def Animal/http Field name=http parent=Some("Animal") lines=57-57 at=56:22 attrs={"lines": Number(1)}
+def Animal/items Field name=items parent=Some("Animal") lines=53-53 at=52:9 attrs={"lines": Number(1)}
+def Animal/name Field name=name parent=Some("Animal") lines=57-57 at=56:50 attrs={"lines": Number(1)}
+def Animal/over Field name=over parent=Some("Animal") lines=57-57 at=56:74 attrs={"lines": Number(1)}
+def Animal/plain Field name=plain parent=Some("Animal") lines=55-55 at=54:2 attrs={"lines": Number(1)}
+def Animal/private Method name=private parent=Some("Animal") lines=77-77 at=76:2 attrs={"lines": Number(1)}
+def Animal/run Method name=run parent=Some("Animal") lines=70-76 at=69:8 attrs={"lines": Number(7)}
+def Animal/secret Field name=secret parent=Some("Animal") lines=51-51 at=50:2 attrs={"lines": Number(1)}
+def Animal/size Method name=size parent=Some("Animal") lines=68-68 at=67:6 attrs={"lines": Number(1)}
+def Animal/speak Method name=speak parent=Some("Animal") lines=69-69 at=68:11 attrs={"lines": Number(1)}
+def Animal/tag Field name=tag parent=Some("Animal") lines=52-52 at=51:19 attrs={"lines": Number(1)}
+def Anon Constant name=Anon parent=None lines=81-81 at=80:6 attrs={"lines": Number(1)}
+def Expr Constant name=Expr parent=None lines=80-80 at=79:6 attrs={"lines": Number(1)}
+def LIMIT Constant name=LIMIT parent=None lines=11-11 at=10:6 attrs={"lines": Number(1)}
+def Mode Enum name=Mode parent=None lines=39-39 at=38:5 attrs={"declared": Text("enum"), "lines": Number(1)}
+def Named Class name=Named parent=None lines=80-80 at=79:19 attrs={"declared": Text("class"), "lines": Number(1)}
+def Named/m Method name=m parent=Some("Named") lines=80-80 at=79:40 attrs={"lines": Number(1)}
+def Shape Interface name=Shape parent=None lines=42-47 at=41:10 attrs={"declared": Text("interface"), "lines": Number(6)}
+def Shape/area Method name=area parent=Some("Shape") lines=45-45 at=44:2 attrs={"lines": Number(1)}
+def Shape/id Field name=id parent=Some("Shape") lines=43-43 at=42:11 attrs={"lines": Number(1)}
+def Shape/name Field name=name parent=Some("Shape") lines=44-44 at=43:2 attrs={"lines": Number(1)}
+def Shape/nested Field name=nested parent=Some("Shape") lines=46-46 at=45:2 attrs={"lines": Number(1)}
+def compute Function name=compute parent=None lines=14-14 at=13:6 attrs={"lines": Number(1)}
+def counter Variable name=counter parent=None lines=12-12 at=11:4 attrs={"lines": Number(1)}
+def gen Function name=gen parent=None lines=36-36 at=35:10 attrs={"lines": Number(1)}
+def handler Function name=handler parent=None lines=16-16 at=15:13 attrs={"lines": Number(1)}
+def legacy Variable name=legacy parent=None lines=13-13 at=12:4 attrs={"lines": Number(1)}
+def standalone Function name=standalone parent=None lines=18-34 at=17:16 attrs={"lines": Number(17)}
+import Import { module: "../lib/ns", names: [ImportedName { name: "default", alias: Some("Default") }], alias: None }
+import Import { module: "../lib/ns", names: [], alias: Some("ns") }
+import Import { module: "./all", names: [], alias: None }
+import Import { module: "./re", names: [ImportedName { name: "a1", alias: None }, ImportedName { name: "b1", alias: Some("c1") }], alias: None }
+import Import { module: "./side-effect", names: [], alias: None }
+import Import { module: "./star", names: [], alias: None }
+import Import { module: "./util", names: [ImportedName { name: "helper", alias: None }, ImportedName { name: "Config", alias: Some("Cfg") }], alias: None }
+import Import { module: "node:fs", names: [], alias: Some("fs") }
+import Import { module: "pkg", names: [ImportedName { name: "default", alias: Some("def2") }, ImportedName { name: "T1", alias: None }, ImportedName { name: "x", alias: Some("y") }], alias: None }
+inherit Animal Extends Base
+inherit Animal Implements Runner
+inherit Animal Implements Walker
+inherit Named Extends Base
+inherit Shape Extends Base
+inherit Shape Extends Other
+local "" p1
+local "" q1
+local "Animal/constructor" http
+local "Animal/constructor" name
+local "Animal/constructor" over
+local "Animal/constructor" plainParam
+local "Animal/handler" e
+local "Animal/run" r
+local "Animal/run" times
+local "compute" a
+local "compute" c
+local "compute" d
+local "compute" rest
+local "compute" x
+local "handler" req
+local "standalone" a
+local "standalone" b
+local "standalone" err
+local "standalone" inner
+local "standalone" it
+local "standalone" item
+local "standalone" k
+local "standalone" local
+local "standalone" m
+local "standalone" n
+local "standalone" u
+local "standalone" v
+local "standalone" w
+local "standalone" z
+module src.app.counter package=false
+typeref Animal/http Http
+typeref Animal/items Item
+typeref Animal/over Foo
+typeref Shape/nested Array
+typeref legacy Map

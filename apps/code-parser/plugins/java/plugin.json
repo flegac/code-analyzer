@@ -1,0 +1,137 @@
+{
+  "id": "java",
+  "name": "Java",
+  "version": "1.0.0",
+  "aliases": [],
+  "files": {
+    "extensions": [
+      "java"
+    ]
+  },
+  "grammar": {
+    "wasm": "java.wasm",
+    "name": "java"
+  },
+  "lsp": {
+    "languageId": "java",
+    "documentSelector": [
+      {
+        "language": "java",
+        "scheme": "file"
+      }
+    ],
+    "server": {
+      "command": "jdtls",
+      "args": [],
+      "transport": "stdio"
+    }
+  },
+  "conventions": {
+    "globalScope": true,
+    "implicitThis": true,
+    "mutators": [
+      "add",
+      "addAll",
+      "addFirst",
+      "addLast",
+      "put",
+      "putAll",
+      "putIfAbsent",
+      "remove",
+      "removeAll",
+      "removeIf",
+      "clear",
+      "set",
+      "push",
+      "pop",
+      "poll",
+      "offer",
+      "sort",
+      "append",
+      "insert",
+      "setLength",
+      "retainAll",
+      "replaceAll"
+    ],
+    "selfNames": [
+      "this",
+      "super"
+    ]
+  },
+  "module": {
+    "stripSuffixes": [
+      ".java"
+    ]
+  },
+  "resolution": "java",
+  "extraction": {
+    "queries": [
+      "queries/java.scm"
+    ],
+    "names": {
+      "leaf": [
+        "identifier",
+        "this",
+        "super"
+      ],
+      "member": [
+        {
+          "kind": "field_access",
+          "object": "object",
+          "property": "field"
+        }
+      ],
+      "path": [
+        "scoped_identifier",
+        "scoped_type_identifier"
+      ],
+      "created": [
+        {
+          "kind": "object_creation_expression",
+          "field": "type"
+        }
+      ],
+      "unwrap": [
+        {
+          "kind": "array_access",
+          "field": "array"
+        },
+        {
+          "kind": "parenthesized_expression"
+        },
+        {
+          "kind": "cast_expression",
+          "field": "value"
+        }
+      ]
+    },
+    "types": {
+      "leaf": [
+        "type_identifier",
+        "identifier"
+      ],
+      "path": [
+        "scoped_type_identifier",
+        "scoped_identifier"
+      ],
+      "wrapper": [
+        "generic_type",
+        "array_type",
+        "annotated_type"
+      ]
+    },
+    "ignore": [
+      "package_declaration",
+      "modifiers",
+      "annotation",
+      "marker_annotation",
+      "line_comment",
+      "block_comment",
+      "type_arguments",
+      "type_parameters",
+      "import_declaration",
+      "object_creation_expression>class_body",
+      "enum_constant>class_body"
+    ]
+  }
+}

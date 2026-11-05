@@ -66,6 +66,11 @@ pub fn library_of(lang: Lang, module: &str) -> Library {
                 standard: SLANG_STANDARD.contains(&name),
             }
         }
+        // a plugin added at run time knows no standard library
+        _ => Library {
+            name: first_segment(module, '.').to_owned(),
+            standard: false,
+        },
     }
 }
 

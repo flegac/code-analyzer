@@ -197,3 +197,39 @@ mod tests {
         }
     }
 }
+
+/// Why a language plugin could not be added, read, kept or removed.
+#[derive(Debug)]
+pub enum PluginsError {
+    /// The plugin itself: invalid, unknown or clashing with another.
+    Plugin(crate::lang::PluginError),
+    /// The archive is not a readable plugin archive.
+    Archive(String),
+    /// The plugin was uploaded under an id that is not the one of its manifest.
+    IdMismatch {
+        expected: String,
+        found: String,
+    },
+    Storage(String),
+}
+
+impl fmt::Display for PluginsError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Plugin(error) => error.fmt(f),
+            Self::Archive(reason) => write!(f, "plugin archive: {reason}"),
+            Self::IdMismatch { expected, found } => {
+                write!(f, "the plugin is {found:?}, not {expected:?}")
+            }
+            Self::Storage(reason) => write!(f, "plugin storage: {reason}"),
+        }
+    }
+}
+
+impl std::error::Error for PluginsError {}
+
+impl From<crate::lang::PluginError> for PluginsError {
+    fn from(error: crate::lang::PluginError) -> Self {
+        Self::Plugin(error)
+    }
+}

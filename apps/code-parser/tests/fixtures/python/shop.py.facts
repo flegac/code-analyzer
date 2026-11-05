@@ -1,0 +1,164 @@
+access in="" Call Shop.build at=80:16
+access in="" Call shop.add at=81:9
+access in="" Call standalone at=81:13
+access in="" Read __name__ at=79:3
+access in="" Read annotations at=1:23
+access in="Shop/Nested/check" Read Shop.LIMIT at=76:38
+access in="Shop/Nested/check" Read self.flag at=76:24
+access in="Shop/__init__" Read cls.created at=47:12
+access in="Shop/__init__" Read count at=44:21
+access in="Shop/__init__" Read count at=48:26
+access in="Shop/__init__" Read count at=50:22
+access in="Shop/__init__" Read self.total at=50:13
+access in="Shop/__init__" Write cls.created at=47:12
+access in="Shop/__init__" Write self.count at=44:13
+access in="Shop/__init__" Write self.history at=46:13
+access in="Shop/__init__" Write self.items at=45:13
+access in="Shop/__init__" Write self.items at=48:13
+access in="Shop/__init__" Write self.items.amount at=49:24
+access in="Shop/__init__" Write self.other at=46:27
+access in="Shop/__init__" Write self.total at=50:13
+access in="Shop/add" Call print at=69:8
+access in="Shop/add" Call self.helper_method at=65:13
+access in="Shop/add" Call self.items.append at=63:19
+access in="Shop/add" Call value.bit_length at=68:23
+access in="Shop/add" Read item at=63:26
+access in="Shop/add" Read item at=65:27
+access in="Shop/add" Read item at=66:33
+access in="Shop/add" Read item.id at=66:27
+access in="Shop/add" Read item.name at=69:22
+access in="Shop/add" Read other.thing at=68:56
+access in="Shop/add" Read qty at=64:35
+access in="Shop/add" Read qty at=65:33
+access in="Shop/add" Read qty at=69:30
+access in="Shop/add" Read result at=70:14
+access in="Shop/add" Read self.count at=69:41
+access in="Shop/add" Read self.items.qty at=64:28
+access in="Shop/add" Read self.size at=67:21
+access in="Shop/add" Read value at=68:39
+access in="Shop/add" Write Shop.registry at=66:13
+access in="Shop/add" Write self.items.qty at=64:28
+access in="Shop/build" Call Shop at=60:15
+access in="Shop/build" Call inner at=60:36
+access in="Shop/build" Call len at=60:20
+access in="Shop/build" Read s at=60:33
+access in="Shop/build" Read s at=60:42
+access in="Shop/build" Read specs at=60:24
+access in="Shop/build" Read specs at=60:54
+access in="Shop/build/inner" Read s.name at=59:21
+access in="Shop/size" Call len at=54:15
+access in="Shop/size" Read self.count at=54:38
+access in="Shop/size" Read self.items at=54:24
+access in="standalone" Call enumerate at=21:21
+access in="standalone" Call fh.write at=24:11
+access in="standalone" Call helper at=32:11
+access in="standalone" Call kwargs.items at=31:37
+access in="standalone" Call log at=28:8
+access in="standalone" Call open at=23:9
+access in="standalone" Call os.path.join at=23:22
+access in="standalone" Call print at=22:8
+access in="standalone" Call run at=26:8
+access in="standalone" Read IOError at=27:12
+access in="standalone" Read MAX_ITEMS at=30:43
+access in="standalone" Read OSError at=27:21
+access in="standalone" Read args at=21:31
+access in="standalone" Read args at=29:26
+access in="standalone" Read default_name at=30:21
+access in="standalone" Read err at=28:12
+access in="standalone" Read i at=22:14
+access in="standalone" Read j at=22:17
+access in="standalone" Read k at=22:20
+access in="standalone" Read k2 at=31:9
+access in="standalone" Read lock at=23:41
+access in="standalone" Read m at=30:35
+access in="standalone" Read n at=30:39
+access in="standalone" Read out at=32:21
+access in="standalone" Read total at=20:4
+access in="standalone" Read u at=29:11
+access in="standalone" Read u at=29:40
+access in="standalone" Read v2 at=31:13
+access in="standalone" Read w at=29:47
+access in="standalone" Read x at=19:8
+access in="standalone" Read x at=23:27
+access in="standalone" Read y at=19:12
+access in="standalone" Read y at=23:30
+access in="standalone" Read z at=20:13
+access in="standalone" Read z at=24:17
+access in="standalone" Read z at=32:18
+access in="standalone" Write total at=20:4
+def C Constant name=C parent=None lines=15-15 at=14:7 attrs={"lines": Number(1)}
+def MAX_ITEMS Constant name=MAX_ITEMS parent=None lines=13-13 at=12:0 attrs={"lines": Number(1)}
+def Shop Class name=Shop parent=None lines=37-77 at=36:6 attrs={"declared": Text("class"), "lines": Number(41)}
+def Shop/LIMIT Field name=LIMIT parent=Some("Shop") lines=40-40 at=39:4 attrs={"lines": Number(1)}
+def Shop/Nested Class name=Nested parent=Some("Shop") lines=73-77 at=72:10 attrs={"declared": Text("class"), "lines": Number(5)}
+def Shop/Nested/check Method name=check parent=Some("Shop/Nested") lines=76-77 at=75:12 attrs={"lines": Number(2)}
+def Shop/Nested/flag Field name=flag parent=Some("Shop/Nested") lines=74-74 at=73:8 attrs={"lines": Number(1)}
+def Shop/__init__ Method name=__init__ parent=Some("Shop") lines=44-51 at=43:8 attrs={"lines": Number(8)}
+def Shop/add Method name=add parent=Some("Shop") lines=63-71 at=62:8 attrs={"lines": Number(9)}
+def Shop/build Method name=build parent=Some("Shop") lines=58-61 at=57:8 attrs={"lines": Number(4)}
+def Shop/build/inner Function name=inner parent=Some("Shop/build") lines=59-60 at=58:12 attrs={"lines": Number(2)}
+def Shop/count Field name=count parent=Some("Shop") lines=45-45 at=44:13 attrs={"lines": Number(1)}
+def Shop/history Field name=history parent=Some("Shop") lines=47-47 at=46:13 attrs={"lines": Number(1)}
+def Shop/items Field name=items parent=Some("Shop") lines=46-46 at=45:13 attrs={"lines": Number(1)}
+def Shop/names Field name=names parent=Some("Shop") lines=41-41 at=40:4 attrs={"lines": Number(1)}
+def Shop/other Field name=other parent=Some("Shop") lines=47-47 at=46:27 attrs={"lines": Number(1)}
+def Shop/registry Field name=registry parent=Some("Shop") lines=42-42 at=41:4 attrs={"lines": Number(1)}
+def Shop/size Method name=size parent=Some("Shop") lines=54-55 at=53:8 attrs={"lines": Number(2)}
+def a Variable name=a parent=None lines=15-15 at=14:0 attrs={"lines": Number(1)}
+def b Variable name=b parent=None lines=15-15 at=14:4 attrs={"lines": Number(1)}
+def default_name Variable name=default_name parent=None lines=14-14 at=13:0 attrs={"lines": Number(1)}
+def shop Variable name=shop parent=None lines=81-81 at=80:4 attrs={"lines": Number(1)}
+def standalone Function name=standalone parent=None lines=19-33 at=18:4 attrs={"lines": Number(15)}
+def total Variable name=total parent=None lines=16-16 at=15:0 attrs={"lines": Number(1)}
+import Import { module: ".", names: [ImportedName { name: "sibling", alias: None }], alias: None }
+import Import { module: "..", names: [ImportedName { name: "parent", alias: Some("up") }], alias: None }
+import Import { module: ".util", names: [ImportedName { name: "helper", alias: None }, ImportedName { name: "Tool", alias: Some("T") }], alias: None }
+import Import { module: "os", names: [], alias: None }
+import Import { module: "pkg.deep.thing", names: [ImportedName { name: "first", alias: None }, ImportedName { name: "second", alias: Some("snd") }], alias: None }
+import Import { module: "pkg.other", names: [], alias: Some("po") }
+import Import { module: "pkg.sub.mod", names: [], alias: None }
+import Import { module: "star", names: [ImportedName { name: "*", alias: None }], alias: None }
+import Import { module: "sys", names: [], alias: Some("system") }
+inherit Shop Extends Base
+inherit Shop Extends pkg.sub.mod.Mixin
+local "Shop/__init__" count
+local "Shop/__init__" items
+local "Shop/add" item
+local "Shop/add" opts
+local "Shop/add" qty
+local "Shop/add" result
+local "Shop/add" value
+local "Shop/build" s
+local "Shop/build" specs
+local "Shop/build/inner" s
+local "standalone" args
+local "standalone" d
+local "standalone" err
+local "standalone" fh
+local "standalone" fn
+local "standalone" i
+local "standalone" j
+local "standalone" k
+local "standalone" k2
+local "standalone" key
+local "standalone" kwargs
+local "standalone" m
+local "standalone" n
+local "standalone" out
+local "standalone" p
+local "standalone" q
+local "standalone" u
+local "standalone" v2
+local "standalone" w
+local "standalone" x
+local "standalone" y
+local "standalone" z
+module pkg.shop package=false
+typeref MAX_ITEMS int
+typeref Shop/LIMIT int
+typeref Shop/items Dict
+typeref Shop/items Item
+typeref Shop/items List
+typeref Shop/items str
+typeref Shop/names list
+typeref Shop/names str

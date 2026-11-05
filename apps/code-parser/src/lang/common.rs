@@ -57,6 +57,10 @@ impl<'a> Cx<'a> {
         }
     }
 
+    pub fn source(&self) -> &'a [u8] {
+        self.src
+    }
+
     pub fn text(&self, node: Node<'_>) -> &'a str {
         let src: &'a [u8] = self.src;
         node.utf8_text(src).unwrap_or("")
@@ -179,7 +183,7 @@ impl<'a> Cx<'a> {
 
     /// Records a name bound inside the current function (parameter, assignment, loop variable).
     pub fn bind_local(&mut self, name: &str) {
-        if name.is_empty() || self.facts.lang.self_names().contains(&name) {
+        if name.is_empty() || self.facts.lang.is_self_name(name) {
             return;
         }
         let owner = self.owner();
@@ -201,7 +205,7 @@ impl<'a> Cx<'a> {
         target: Node<'_>,
         name_node: Node<'_>,
     ) {
-        if chain.len() != 2 || !self.facts.lang.self_names().contains(&chain[0].as_str()) {
+        if chain.len() != 2 || !self.facts.lang.is_self_name(&chain[0]) {
             return;
         }
         let Some(owner_type) = self.enclosing_type() else {

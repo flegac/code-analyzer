@@ -1,16 +1,16 @@
 name: Data oriented
 description: >-
   Data (fields, variables, constants) and operations (functions, methods) kept apart, the strongly coupled ones
-  gathered in clusters named after what they hold. Each cluster is just two cards, like UML classes: its data (the
-  name of the cluster on top, the data listed below) and its service (the operations listed), linked by their uses;
-  the groups inside a cluster get a numbered pair of their own.
+  gathered in clusters named after what they hold. Each cluster is a sphere with its data gathered at the middle as a
+  virtual class (the name of the cluster on top, its data listed below) and the operations around it; it holds spheres
+  of its own for the groups inside it.
 blocks:
   - type: usage-metrics
     params: { hubFanIn: 8, godMembers: 25, unused: true }
   - type: communities
     params: { resolution: 1, subResolution: 1 }
   - type: data-classes
-    params: { kinds: [field, variable, constant, enum], operations: [function, method] }
+    params: { kinds: [field, variable, constant, enum] }
 cluster:
   groupBy: attribute
   attribute: cluster
@@ -23,4 +23,4 @@ physics:
     systems: cluster
     subAttribute: subcluster
     showSpheres: true
-    layerOf: { model: 1, service: 1, field: 1, variable: 1, constant: 1, enum: 1, function: 2, method: 2 }
+    layerOf: { model: 1, field: 1, variable: 1, constant: 1, enum: 1, function: 2, method: 2 }

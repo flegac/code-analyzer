@@ -6,7 +6,6 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 
 use anyhow::Result;
-use clap::ValueEnum;
 use serde::{Deserialize, Serialize};
 
 use super::library::Library;
@@ -170,7 +169,7 @@ impl Jobs {
             .langs
             .iter()
             .map(|lang| {
-                Lang::from_str(lang, true)
+                lang.parse::<Lang>()
                     .map_err(|_| StartError::Invalid(format!("unknown language {lang:?}")))
             })
             .collect::<Result<Vec<_>, _>>()?;

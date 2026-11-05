@@ -1,9 +1,11 @@
 //! The adapters: each implements ports with one technology. Nothing outside `server/mod.rs` names them.
 
 mod files;
+mod plugin_files;
 mod sqlite;
 mod yaml;
 
 pub use files::FileProjects;
+pub use plugin_files::FilePlugins;
 pub use sqlite::SqliteCatalogue;
 pub use yaml::{FILTER_SEEDS, LAYOUT_SEEDS, PROFILE_SEEDS, YamlStore};

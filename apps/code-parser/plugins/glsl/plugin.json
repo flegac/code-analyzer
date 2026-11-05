@@ -1,0 +1,161 @@
+{
+  "id": "glsl",
+  "name": "GLSL",
+  "version": "1.0.0",
+  "aliases": [],
+  "files": {
+    "extensions": [
+      "glsl",
+      "vert",
+      "frag",
+      "geom",
+      "comp",
+      "tesc",
+      "tese"
+    ]
+  },
+  "grammar": {
+    "wasm": "glsl.wasm",
+    "name": "glsl"
+  },
+  "lsp": {
+    "languageId": "glsl",
+    "documentSelector": [
+      {
+        "language": "glsl",
+        "scheme": "file"
+      }
+    ],
+    "server": {
+      "command": "glsl_analyzer",
+      "args": [],
+      "transport": "stdio"
+    }
+  },
+  "conventions": {
+    "globalScope": true,
+    "implicitThis": false,
+    "mutators": [],
+    "selfNames": []
+  },
+  "module": {
+    "separator": ".",
+    "keepExtension": true
+  },
+  "resolution": "c-include",
+  "extraction": {
+    "names": {
+      "leaf": [
+        "identifier",
+        "this"
+      ],
+      "member": [
+        {
+          "kind": "field_expression",
+          "object": "argument",
+          "property": "field"
+        }
+      ],
+      "path": [
+        "qualified_identifier",
+        "template_function",
+        "template_method"
+      ],
+      "pathName": "name",
+      "unwrap": [
+        {
+          "kind": "subscript_expression",
+          "field": "argument"
+        },
+        {
+          "kind": "parenthesized_expression"
+        },
+        {
+          "kind": "pointer_expression",
+          "field": "argument"
+        },
+        {
+          "kind": "cast_expression",
+          "field": "value"
+        }
+      ]
+    },
+    "types": {
+      "leaf": [
+        "identifier",
+        "type_identifier",
+        "field_identifier",
+        "namespace_identifier",
+        "this",
+        "destructor_name",
+        "operator_name"
+      ],
+      "path": [
+        "qualified_identifier",
+        "scoped_namespace_identifier",
+        "scoped_type_identifier"
+      ],
+      "wrapper": [
+        "template_type",
+        "template_function",
+        "template_method",
+        "struct_specifier",
+        "class_specifier",
+        "union_specifier",
+        "enum_specifier"
+      ]
+    },
+    "declarators": {
+      "leaf": [
+        "identifier",
+        "field_identifier",
+        "type_identifier"
+      ],
+      "wrapper": [
+        "init_declarator",
+        "pointer_declarator",
+        "reference_declarator",
+        "array_declarator",
+        "parenthesized_declarator",
+        "attributed_declarator"
+      ],
+      "callable": [
+        "function_declarator"
+      ]
+    },
+    "ignore": [
+      "comment",
+      "preproc_function_def",
+      "preproc_call",
+      "attribute_declaration",
+      "attribute_specifier",
+      "hlsl_attribute",
+      "using_declaration",
+      "alias_declaration",
+      "static_assert_declaration",
+      "string_literal",
+      "number_literal",
+      "template_parameter_list",
+      "module_declaration"
+    ],
+    "ignoreReferences": [
+      "template_argument_list",
+      "base_class_clause",
+      "lambda_capture_specifier",
+      "parameter_declaration",
+      "optional_parameter_declaration",
+      "variadic_parameter_declaration",
+      "function_declarator.declarator",
+      "declaration.type",
+      "field_declaration.type",
+      "function_definition.type",
+      "type_definition.type",
+      "type_descriptor",
+      "new_expression.type",
+      "cast_expression.type"
+    ],
+    "queries": [
+      "queries/glsl.scm"
+    ]
+  }
+}

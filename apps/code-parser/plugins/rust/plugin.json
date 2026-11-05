@@ -1,0 +1,194 @@
+{
+  "id": "rust",
+  "name": "Rust",
+  "version": "1.0.0",
+  "aliases": [
+    "rs"
+  ],
+  "files": {
+    "extensions": [
+      "rs"
+    ]
+  },
+  "grammar": {
+    "wasm": "rust.wasm",
+    "name": "rust"
+  },
+  "lsp": {
+    "languageId": "rust",
+    "documentSelector": [
+      {
+        "language": "rust",
+        "scheme": "file"
+      }
+    ],
+    "server": {
+      "command": "rust-analyzer",
+      "args": [],
+      "transport": "stdio"
+    }
+  },
+  "conventions": {
+    "globalScope": false,
+    "implicitThis": false,
+    "mutators": [
+      "push",
+      "push_str",
+      "push_back",
+      "push_front",
+      "pop",
+      "pop_back",
+      "pop_front",
+      "insert",
+      "remove",
+      "clear",
+      "extend",
+      "retain",
+      "truncate",
+      "drain",
+      "sort",
+      "sort_by",
+      "sort_by_key",
+      "dedup",
+      "entry",
+      "get_mut",
+      "iter_mut",
+      "swap",
+      "append",
+      "resize",
+      "set",
+      "take",
+      "replace"
+    ],
+    "selfNames": [
+      "self",
+      "Self"
+    ]
+  },
+  "module": {
+    "strategy": "rust-cargo"
+  },
+  "resolution": "rust",
+  "extraction": {
+    "queries": [
+      "queries/rust.scm"
+    ],
+    "names": {
+      "leaf": [
+        "identifier",
+        "self"
+      ],
+      "member": [
+        {
+          "kind": "field_expression",
+          "object": "value",
+          "property": "field"
+        }
+      ],
+      "path": [
+        "scoped_identifier"
+      ],
+      "unwrap": [
+        {
+          "kind": "generic_function",
+          "field": "function"
+        },
+        {
+          "kind": "index_expression"
+        },
+        {
+          "kind": "parenthesized_expression"
+        },
+        {
+          "kind": "unary_expression"
+        },
+        {
+          "kind": "try_expression"
+        }
+      ],
+      "pathName": "name"
+    },
+    "types": {
+      "leaf": [
+        "type_identifier",
+        "identifier",
+        "field_identifier",
+        "crate",
+        "self",
+        "super"
+      ],
+      "path": [
+        "scoped_identifier",
+        "scoped_type_identifier"
+      ],
+      "wrapper": [
+        "generic_type",
+        "reference_type",
+        "pointer_type",
+        "array_type",
+        "slice_type"
+      ]
+    },
+    "patterns": {
+      "leaf": [
+        "identifier"
+      ]
+    },
+    "imports": {
+      "separator": "::",
+      "list": [
+        "use_list"
+      ],
+      "scoped": [
+        {
+          "kind": "scoped_use_list",
+          "path": "path",
+          "list": "list"
+        }
+      ],
+      "aliased": [
+        {
+          "kind": "use_as_clause",
+          "path": "path",
+          "alias": "alias"
+        }
+      ],
+      "wildcard": [
+        "use_wildcard"
+      ],
+      "own": "self"
+    },
+    "ignore": [
+      "attribute_item",
+      "inner_attribute_item",
+      "macro_invocation",
+      "macro_definition",
+      "token_tree",
+      "line_comment",
+      "block_comment"
+    ],
+    "ignoreReferences": [
+      "use_declaration",
+      "struct_item",
+      "union_item",
+      "enum_item",
+      "type_item",
+      "parameter.type",
+      "function_item.return_type",
+      "function_item.type_parameters",
+      "function_item.where_clause",
+      "function_signature_item.return_type",
+      "function_signature_item.type_parameters",
+      "function_signature_item.where_clause",
+      "impl_item.type",
+      "impl_item.trait",
+      "impl_item.type_parameters",
+      "impl_item.where_clause",
+      "trait_item.type_parameters",
+      "trait_item.bounds",
+      "trait_item.where_clause",
+      "const_item.type",
+      "static_item.type"
+    ]
+  }
+}

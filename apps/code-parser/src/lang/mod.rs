@@ -1,188 +1,137 @@
-//! Supported languages: file detection, module naming and the per-language conventions
-//! the resolver needs. Syntax-tree walking lives in the sub-modules.
+//! Supported languages: file detection, module naming and the per-language conventions the resolver needs.
+//! A language is a plugin (see `plugin`): data loaded by a registry.
 
-mod c_family;
 mod common;
-mod java;
-mod python;
-mod rust;
-mod sql;
-mod typescript;
+mod plugin;
 
 use std::path::Path;
 
-use clap::ValueEnum;
-use tree_sitter::{Language, Node, Parser, Tree};
+use tree_sitter::Tree;
 
 use crate::facts::FileFacts;
 
-use self::common::Cx;
-pub use self::typescript::TypeScriptSyntax;
+use self::plugin::Plugin;
+use self::plugin::manifest::Resolution;
+pub use self::plugin::{Assets, MANIFEST_FILE, PluginError, PluginInfo, Registry, manifest};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, ValueEnum)]
-pub enum Lang {
-    Python,
-    #[value(name = "typescript", aliases = ["ts", "javascript", "js"])]
-    TypeScript,
-    Rust,
-    Java,
+/// A language, as a position in the registry of plugins. The default languages keep the first positions.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Lang(pub(crate) u16);
+
+impl std::fmt::Debug for Lang {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+#[allow(non_upper_case_globals)]
+impl Lang {
+    pub const Python: Lang = Lang(0);
+    pub const TypeScript: Lang = Lang(1);
+    pub const Rust: Lang = Lang(2);
+    pub const Java: Lang = Lang(3);
     /// C and C++ (headers included).
-    #[value(name = "cpp", aliases = ["c", "c++", "cc"])]
-    Cpp,
-    Glsl,
-    #[value(name = "slang", aliases = ["hlsl"])]
-    Slang,
+    pub const Cpp: Lang = Lang(4);
+    pub const Glsl: Lang = Lang(5);
+    pub const Slang: Lang = Lang(6);
     /// SQL scripts: tables, columns, views and stored routines.
-    Sql,
+    pub const Sql: Lang = Lang(7);
+}
+
+impl std::str::FromStr for Lang {
+    type Err = String;
+
+    fn from_str(name: &str) -> Result<Self, String> {
+        Self::find(name).ok_or_else(|| {
+            let known: Vec<&str> = Self::all().iter().map(|lang| lang.name()).collect();
+            format!("unknown language {name:?}; known: {}", known.join(", "))
+        })
+    }
 }
 
 impl Lang {
-    pub const ALL: [Lang; 8] = [
-        Lang::Python,
-        Lang::TypeScript,
-        Lang::Rust,
-        Lang::Java,
-        Lang::Cpp,
-        Lang::Glsl,
-        Lang::Slang,
-        Lang::Sql,
-    ];
+    /// The languages currently accepting files.
+    pub fn all() -> Vec<Lang> {
+        Registry::langs()
+    }
+
+    /// A language by id or alias.
+    pub fn find(name: &str) -> Option<Lang> {
+        Registry::find(name)
+    }
+
+    fn plugin(self) -> std::sync::Arc<Plugin> {
+        Registry::plugin(self)
+    }
 
     pub fn name(self) -> &'static str {
-        match self {
-            Self::Python => "python",
-            Self::TypeScript => "typescript",
-            Self::Rust => "rust",
-            Self::Java => "java",
-            Self::Cpp => "cpp",
-            Self::Glsl => "glsl",
-            Self::Slang => "slang",
-            Self::Sql => "sql",
-        }
+        self.plugin().name
+    }
+
+    /// How imports of this language are mapped onto files and definitions.
+    pub fn resolution(self) -> Resolution {
+        self.plugin().manifest.resolution
     }
 
     /// C-like languages share their syntax tree vocabulary, their `#include` and their global scope.
     pub fn is_c_like(self) -> bool {
-        matches!(self, Self::Cpp | Self::Glsl | Self::Slang)
+        self.resolution() == Resolution::CInclude
     }
 
-    /// Language of a file, from its extension. Declaration files and minified bundles are skipped.
+    /// Language of a file, from its name. Declaration files and minified bundles are skipped.
     pub fn from_path(path: &Path) -> Option<Self> {
-        let file_name = path.file_name()?.to_str()?;
-        if file_name.ends_with(".d.ts") || file_name.ends_with(".min.js") {
-            return None;
-        }
-        match path.extension()?.to_str()? {
-            "py" => Some(Self::Python),
-            "ts" | "tsx" | "mts" | "cts" | "js" | "jsx" | "mjs" | "cjs" => Some(Self::TypeScript),
-            "rs" => Some(Self::Rust),
-            "java" => Some(Self::Java),
-            "c" | "h" | "cc" | "cpp" | "cxx" | "hh" | "hpp" | "hxx" | "ipp" | "inl" | "tpp" => {
-                Some(Self::Cpp)
-            }
-            "glsl" | "vert" | "frag" | "geom" | "comp" | "tesc" | "tese" => Some(Self::Glsl),
-            "slang" | "hlsl" | "hlsli" => Some(Self::Slang),
-            "sql" | "psql" | "pgsql" | "ddl" => Some(Self::Sql),
-            _ => None,
-        }
-    }
-
-    /// What this language contributes to the parser: its grammar, how files are named, how syntax trees are read.
-    pub(crate) fn syntax(self) -> &'static dyn LanguageSyntax {
-        match self {
-            Self::Python => &python::PythonSyntax,
-            Self::TypeScript => &typescript::TypeScriptSyntax,
-            Self::Rust => &rust::RustSyntax,
-            Self::Java => &java::JavaSyntax,
-            Self::Cpp => &c_family::CFamilySyntax::CPP,
-            Self::Glsl => &c_family::CFamilySyntax::GLSL,
-            Self::Slang => &c_family::CFamilySyntax::SLANG,
-            Self::Sql => &sql::SqlSyntax,
-        }
+        Registry::of_file(path)
     }
 
     /// Languages where a bare name inside a method may be a member of the enclosing type.
     pub fn has_implicit_this(self) -> bool {
-        self.syntax().has_implicit_this()
+        self.plugin().manifest.conventions.implicit_this
     }
 
     /// Languages where a name not imported can still be a definition of another file (same package, header).
     pub fn has_global_scope(self) -> bool {
-        self.syntax().has_global_scope()
+        self.plugin().manifest.conventions.global_scope
     }
 
     /// Names designating the enclosing instance or type.
-    pub fn self_names(self) -> &'static [&'static str] {
-        self.syntax().self_names()
+    pub fn is_self_name(self, name: &str) -> bool {
+        self.plugin()
+            .manifest
+            .conventions
+            .self_names
+            .iter()
+            .any(|candidate| candidate == name)
     }
 
     /// Methods that modify their receiver, so `self.items.push(x)` writes `items`.
     pub fn is_mutator(self, method: &str) -> bool {
-        self.syntax().mutators().contains(&method)
+        self.plugin()
+            .manifest
+            .conventions
+            .mutators
+            .iter()
+            .any(|candidate| candidate == method)
+    }
+
+    /// A path or import specifier without the suffix the language drops from module names (`.ts`).
+    pub fn strip_module_suffix(self, path: &str) -> String {
+        self.plugin().strip_suffix(path).to_owned()
     }
 
     /// Parses a file, reusing the edited `old` tree when there is one; `None` when the grammar cannot be loaded.
     pub fn parse(self, rel: &str, source: &[u8], old: Option<&Tree>) -> Option<Tree> {
-        self.syntax().parse(rel, source, old)
+        self.plugin().parse(rel, source, old)
     }
 
     /// Parses one file and extracts its facts; `None` when the grammar cannot be loaded or parsing fails.
     pub fn extract(self, rel: &str, source: &[u8], root: &Path) -> Option<FileFacts> {
-        self.syntax().extract(rel, source, root)
-    }
-
-    /// The facts of a file whose syntax tree is already built.
-    pub fn facts_of(self, rel: &str, source: &[u8], root: &Path, tree: &Tree) -> FileFacts {
-        self.syntax().facts_of(rel, source, root, tree)
-    }
-}
-
-/// What a language contributes: the grammar its files are parsed with, how they are named as modules, the conventions
-/// the resolver relies on, and how its syntax tree is read. One implementation per language (or family of languages).
-pub(crate) trait LanguageSyntax: Sync {
-    fn grammar(&self, rel: &str) -> Language;
-
-    /// The facts of a file before its syntax tree is read: its module, and what the language says of the file itself.
-    fn new_facts(&self, rel: &str, root: &Path, lines: u32) -> FileFacts;
-
-    /// Reads the syntax tree into `cx`.
-    fn walk(&self, root: Node<'_>, cx: &mut Cx<'_>);
-
-    /// Names designating the enclosing instance or type.
-    fn self_names(&self) -> &'static [&'static str] {
-        &[]
-    }
-
-    /// Methods that modify their receiver.
-    fn mutators(&self) -> &'static [&'static str] {
-        &[]
-    }
-
-    fn has_implicit_this(&self) -> bool {
-        false
-    }
-
-    fn has_global_scope(&self) -> bool {
-        false
-    }
-
-    fn parse(&self, rel: &str, source: &[u8], old: Option<&Tree>) -> Option<Tree> {
-        let mut parser = Parser::new();
-        parser.set_language(&self.grammar(rel)).ok()?;
-        parser.parse(source, old)
-    }
-
-    fn extract(&self, rel: &str, source: &[u8], root: &Path) -> Option<FileFacts> {
         let tree = self.parse(rel, source, None)?;
         Some(self.facts_of(rel, source, root, &tree))
     }
 
-    fn facts_of(&self, rel: &str, source: &[u8], root: &Path, tree: &Tree) -> FileFacts {
-        let lines = u32::try_from(source.split(|&byte| byte == b'\n').count()).unwrap_or(u32::MAX);
-        let mut facts = self.new_facts(rel, root, lines);
-        let mut cx = Cx::new(source, &mut facts);
-        self.walk(tree.root_node(), &mut cx);
-        facts
+    /// The facts of a file whose syntax tree is already built.
+    pub fn facts_of(self, rel: &str, source: &[u8], root: &Path, tree: &Tree) -> FileFacts {
+        self.plugin().facts_of(self, rel, source, root, tree)
     }
 }
 
@@ -204,29 +153,26 @@ mod tests {
 
     #[test]
     fn names_modules() {
+        let root = Path::new("/definitely/not/there");
+        let module = |lang: Lang, rel: &str| {
+            let facts = lang.extract(rel, b"", root).unwrap();
+            (facts.module, facts.is_package)
+        };
         assert_eq!(
-            python::PythonSyntax::module("pkg/mod.py"),
+            module(Lang::Python, "pkg/mod.py"),
             ("pkg.mod".to_owned(), false)
         );
         assert_eq!(
-            python::PythonSyntax::module("pkg/__init__.py"),
+            module(Lang::Python, "pkg/__init__.py"),
             ("pkg".to_owned(), true)
         );
         assert_eq!(
-            TypeScriptSyntax::module("src/app/a.service.ts"),
-            "src.app.a.service"
+            module(Lang::Python, "__init__.py"),
+            ("__init__".to_owned(), true)
         );
-    }
-
-    #[test]
-    fn names_rust_modules_without_cargo_manifest() {
-        let root = Path::new("/definitely/not/there");
-        assert_eq!(rust::RustSyntax::module("src/lib.rs", root).0, "crate");
-        assert_eq!(rust::RustSyntax::module("src/graph.rs", root).0, "graph");
-        assert_eq!(rust::RustSyntax::module("src/lang/mod.rs", root).0, "lang");
         assert_eq!(
-            rust::RustSyntax::module("src/lang/python.rs", root).0,
-            "lang.python"
+            module(Lang::TypeScript, "src/app/a.service.ts"),
+            ("src.app.a.service".to_owned(), false)
         );
     }
 

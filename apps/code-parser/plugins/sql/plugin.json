@@ -1,0 +1,50 @@
+{
+  "id": "sql",
+  "name": "SQL",
+  "version": "1.0.0",
+  "aliases": [],
+  "files": {
+    "extensions": [
+      "sql",
+      "psql",
+      "pgsql",
+      "ddl"
+    ]
+  },
+  "grammar": {
+    "wasm": "sql.wasm",
+    "name": "sql"
+  },
+  "lsp": {
+    "languageId": "sql",
+    "documentSelector": [
+      {
+        "language": "sql",
+        "scheme": "file"
+      }
+    ],
+    "server": {
+      "command": "sql-language-server",
+      "args": [
+        "up",
+        "--method",
+        "stdio"
+      ],
+      "transport": "stdio"
+    }
+  },
+  "conventions": {
+    "globalScope": true,
+    "implicitThis": false,
+    "mutators": [],
+    "selfNames": []
+  },
+  "module": {},
+  "resolution": "sql",
+  "extraction": {
+    "queries": [],
+    "processors": [
+      "sql"
+    ]
+  }
+}

@@ -4,8 +4,11 @@
 
 use serde_json::{Map, Value};
 
-use super::model::{CatalogEntry, DocumentError, DocumentSummary, ProjectError, ProjectSource};
+use super::model::{
+    CatalogEntry, DocumentError, DocumentSummary, PluginsError, ProjectError, ProjectSource,
+};
 use crate::graph::CodeGraph;
+use crate::lang::Assets;
 
 /// The metadata of the projects: what the catalogue lists and what a live session needs to open one.
 pub trait Catalogue: Send + Sync {
@@ -60,4 +63,16 @@ pub trait DocumentStore: Send + Sync {
     /// Stores a document given as json (a comment-free yaml is written).
     fn write(&self, id: &str, document: &Value) -> Result<(), DocumentError>;
     fn delete(&self, id: &str) -> Result<(), DocumentError>;
+}
+
+/// Where the language plugins added at run time are kept, so they are still there at the next start.
+pub trait PluginStore: Send + Sync {
+    /// Every plugin kept, by id, with its files.
+    fn load(&self) -> Result<Vec<(String, Assets)>, PluginsError>;
+
+    /// Keeps a plugin, replacing the one of the same id.
+    fn save(&self, id: &str, assets: &Assets) -> Result<(), PluginsError>;
+
+    /// Forgets a plugin; none of that id is not an error.
+    fn delete(&self, id: &str) -> Result<(), PluginsError>;
 }

@@ -187,7 +187,7 @@ pub(crate) fn git_revision(root: &Path) -> Option<String> {
 
 /// Languages this build can parse.
 pub fn supported_languages() -> Vec<&'static str> {
-    Lang::ALL.iter().map(|lang| lang.name()).collect()
+    Lang::all().iter().map(|lang| lang.name()).collect()
 }
 
 #[cfg(test)]

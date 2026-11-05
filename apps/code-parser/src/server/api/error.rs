@@ -6,8 +6,9 @@ use axum::response::{IntoResponse, Response};
 use serde_json::json;
 
 use crate::incremental::WorkspaceError;
-use crate::server::model::DocumentError;
+use crate::lang::PluginError;
 use crate::server::model::ProjectError;
+use crate::server::model::{DocumentError, PluginsError};
 use crate::server::service::{LiveError, StartError};
 
 /// An error answered as `{"detail": message}`.
@@ -34,6 +35,20 @@ impl From<ProjectError> for ApiError {
             ProjectError::InvalidName(_) => StatusCode::BAD_REQUEST,
             ProjectError::NotFound(_) => StatusCode::NOT_FOUND,
             ProjectError::Storage(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        };
+        Self::new(status, error.to_string())
+    }
+}
+
+impl From<PluginsError> for ApiError {
+    fn from(error: PluginsError) -> Self {
+        let status = match &error {
+            PluginsError::Plugin(PluginError::Invalid(_))
+            | PluginsError::Archive(_)
+            | PluginsError::IdMismatch { .. } => StatusCode::BAD_REQUEST,
+            PluginsError::Plugin(PluginError::NotFound(_)) => StatusCode::NOT_FOUND,
+            PluginsError::Plugin(PluginError::Conflict(_)) => StatusCode::CONFLICT,
+            PluginsError::Storage(_) => StatusCode::INTERNAL_SERVER_ERROR,
         };
         Self::new(status, error.to_string())
     }

@@ -1,11 +1,7 @@
 name: Hierarchy
 description: >-
-  The real organisation of the code: folders and files nested as spheres, the types drawn as UML cards (name and
-  kind as the language declares it, fields, methods) and the functions around them. The layers of a sphere are the
-  levels of detail: files, types, functions.
-blocks:
-  - type: type-cards
-    params: { types: [class, interface, enum], kinds: [field, variable, constant], operations: [function, method] }
+  The real organisation of the code: folders, files, classes and what they hold, nested as spheres. The layers of
+  a sphere are the levels of detail: files, types, operations.
 physics:
   layout: force
   showClusters: true

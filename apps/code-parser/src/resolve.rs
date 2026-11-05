@@ -7,7 +7,8 @@ use crate::facts::{Access, AccessKind, FileFacts, Import, Pos, node_id};
 use crate::graph::{
     AttrValue, Confidence, EdgeKind, GraphBuilder, Loc, Meta, Node, NodeKind, Origin,
 };
-use crate::lang::{Lang, TypeScriptSyntax};
+use crate::lang::Lang;
+use crate::lang::manifest::Resolution as Family;
 use crate::library::library_of;
 use crate::scip::{ScipIndex, ScipLookup};
 
@@ -308,7 +309,7 @@ impl<'a> Index<'a> {
 
     /// `import a.b.c` binds `a`; any other whole-module import binds the module itself.
     fn binding_module(&self, file: &FileFacts, raw: &str, resolved: &str, aliased: bool) -> String {
-        if file.lang == Lang::Python
+        if file.lang.resolution() == Family::Python
             && !aliased
             && !raw.starts_with('.')
             && let Some(first) = raw.split('.').next()
@@ -323,15 +324,14 @@ impl<'a> Index<'a> {
     /// Resolves the module of an import; the second value holds path segments left over
     /// once the longest internal module was matched (Rust `use` paths into items).
     fn resolve_module(&self, file: &FileFacts, raw: &str) -> (ModuleRef, Vec<String>) {
-        match file.lang {
-            Lang::Python => (self.resolve_python(file, raw), Vec::new()),
-            Lang::TypeScript => (self.resolve_typescript(file, raw), Vec::new()),
-            Lang::Rust => self.resolve_rust(file, raw),
-            Lang::Java => (self.resolve_java(raw), Vec::new()),
+        match file.lang.resolution() {
+            Family::Python => (self.resolve_python(file, raw), Vec::new()),
+            Family::Typescript => (self.resolve_typescript(file, raw), Vec::new()),
+            Family::Rust => self.resolve_rust(file, raw),
+            Family::Java => (self.resolve_java(raw), Vec::new()),
             // SQL has no imports: the arm is only here to be total
-            Lang::Cpp | Lang::Glsl | Lang::Slang | Lang::Sql => {
-                (self.resolve_include(file, raw), Vec::new())
-            }
+            Family::CInclude | Family::Sql => (self.resolve_include(file, raw), Vec::new()),
+            Family::Generic => (ModuleRef::External(raw.to_owned()), Vec::new()),
         }
     }
 
@@ -396,7 +396,7 @@ impl<'a> Index<'a> {
                     other => segments.push(other),
                 }
             }
-            let joined = TypeScriptSyntax::strip_script_extension(&segments.join(".")).to_owned();
+            let joined = file.lang.strip_module_suffix(&segments.join("."));
             return match found(joined) {
                 Some(id) => ModuleRef::Internal(id),
                 None => ModuleRef::Unresolved,
@@ -404,7 +404,7 @@ impl<'a> Index<'a> {
         }
 
         if raw.contains('/') {
-            let dotted = TypeScriptSyntax::strip_script_extension(raw).replace('/', ".");
+            let dotted = file.lang.strip_module_suffix(raw).replace('/', ".");
             if let Some(id) = self.unique_suffix(&dotted).and_then(found) {
                 return ModuleRef::Internal(id);
             }
@@ -676,7 +676,7 @@ impl<'a> Index<'a> {
         let chain = &access.chain;
         let first = chain[0].as_str();
 
-        let (mut cur, mut taken) = if file.lang.self_names().contains(&first) {
+        let (mut cur, mut taken) = if file.lang.is_self_name(first) {
             let type_id = self.enclosing_type(&file.module, &access.owner)?;
             (self.cur_of(&type_id)?, 1)
         } else if Self::is_local(file, &access.owner, first) {
@@ -1094,29 +1094,32 @@ fn final_edge(lang: Lang, access: &Access, target: NodeKind, rest: usize) -> Opt
         (AccessKind::Call | AccessKind::Read, kind) if kind.is_data() => Some(EdgeKind::Reads),
         (AccessKind::Write, kind) if kind.is_data() => Some(EdgeKind::Writes),
         // SQL: a statement naming a table without a column reads or writes the whole table
-        (AccessKind::Read, kind) if lang == Lang::Sql && kind.is_type() => Some(EdgeKind::Reads),
-        (AccessKind::Write, kind) if lang == Lang::Sql && kind.is_type() => Some(EdgeKind::Writes),
+        (AccessKind::Read, kind) if lang.resolution() == Family::Sql && kind.is_type() => {
+            Some(EdgeKind::Reads)
+        }
+        (AccessKind::Write, kind) if lang.resolution() == Family::Sql && kind.is_type() => {
+            Some(EdgeKind::Writes)
+        }
         _ => None,
     }
 }
 
 /// Name a whole-module import binds when no alias is given.
 fn default_local_name(lang: Lang, raw: &str) -> Option<String> {
-    match lang {
-        Lang::Python => raw
+    match lang.resolution() {
+        Family::Python => raw
             .split('.')
             .next()
             .filter(|first| !first.is_empty())
             .map(str::to_owned),
-        Lang::TypeScript => None,
-        Lang::Rust => raw.rsplit("::").next().map(str::to_owned),
-        Lang::Java | Lang::Cpp | Lang::Glsl | Lang::Slang | Lang::Sql => None,
+        Family::Rust => raw.rsplit("::").next().map(str::to_owned),
+        _ => None,
     }
 }
 
 /// Ids of external modules use dots between Rust/Python segments and keep npm paths as written.
 fn external_module_id(lang: Lang, name: &str) -> String {
-    if lang == Lang::Java {
+    if lang.resolution() == Family::Java {
         // the package: `java.util.Map.Entry` is in `java.util`
         let package: Vec<&str> = name
             .split('.')

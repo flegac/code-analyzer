@@ -16,7 +16,9 @@ From the repository root, `just parse path/to/code` builds and runs it.
 1. **Discovery**: `ignore` walks the tree honouring `.gitignore`; `node_modules`, `target`, `dist`... are skipped.
 2. **Extraction**: [tree-sitter](https://tree-sitter.github.io) parses each file in parallel (rayon). Per file it
    collects definitions (types, fields, variables, functions, methods), imports, and every *access* inside a
-   function body: a name chain such as `self.items.append` with its kind (read, write, call).
+   function body: a name chain such as `self.items.append` with its kind (read, write, call). Each language is a
+   [plugin](plugins/README.md): data (a manifest, a WebAssembly grammar and tree-sitter queries) that the server also
+   loads while it runs.
    Python, TypeScript/JavaScript (`.ts .tsx .js .jsx .mjs .cjs`) and Rust are supported.
    Java (`.java`), C/C++ (`.c .h .cc .cpp .cxx .hh .hpp .hxx .ipp .inl .tpp`), GLSL (`.glsl .vert .frag .geom .comp
    .tesc .tese`) and Slang (`.slang .hlsl .hlsli`) are supported too. SQL (`.sql .psql .pgsql .ddl`) is read as a database: a table is a class and
@@ -56,7 +58,7 @@ The output is deterministic, so graphs diff well in git.
 machine and manages the catalogue of graphs in `data/projects`.
 
 ```bash
-just api                   # http://127.0.0.1:4201 (--port, --host, --data <folder>, --layouts <folder>, --profiles <folder>)
+just api                   # http://127.0.0.1:4201 (--port, --host, --data <folder>, --layouts <folder>, --profiles <folder>, --plugins <folder>)
 ```
 
 | Method | Path | Purpose |
@@ -84,6 +86,9 @@ just api                   # http://127.0.0.1:4201 (--port, --host, --data <fold
 | `POST` | `/api/parse` | start a parse job: `{root, name?, langs?, exclude?, gitignore?, scip?}` → `202 {id, name}` |
 | `GET` | `/api/jobs`, `/api/jobs/{id}` | job status (`running` / `done` / `failed`) and log |
 | `GET` | `/api/projects/{name}/files/<path>.json` | other json documents of the project (such as presets) |
+| `GET` `POST` | `/api/plugins` | the languages the parser knows; `POST` a zip archive to add one while the server runs |
+| `GET` `PUT` `DELETE` | `/api/plugins/{id}` | one language and its manifest; replace it; remove it (or restore the default it replaced) |
+| `GET` | `/api/plugins/{id}/archive` | the zip archive of a language |
 | `GET` | `/api/health`, `/` | liveness, list of endpoints |
 
 Errors are `{"detail": message}`. One parse runs at a time (`409` otherwise); a relative `root` is resolved from the
@@ -114,29 +119,6 @@ The WebSocket (`/api/ws`) carries JSON text frames, `type` selects the message:
 | `snapshot {project, revision, graph}` | the whole graph; sent again if deltas were missed or the project was parsed again |
 | `delta {project, change: {revision, files, delta: {nodes, removedNodes, edges, removedEdges}}}` | what changed; upsert `nodes`/`edges`, delete the removed ones; ignore a revision not above the snapshot's |
 | `file`, `edited`, `error` | answers |
-
-### Server architecture (hexagonal)
-
-`src/server` keeps the services at the centre; they meet the outside world only through **ports** (traits), and each
-technology is an **adapter** that implements a port. `tests/architecture.rs` fails on any other dependency.
-
-| Part | Role | May use |
-| --- | --- | --- |
-| `model` | catalogue entries, project source, errors | - |
-| `port` | `Catalogue` (metadata), `ProjectFiles` (graphs, configs, documents), `DocumentStore` (placements, filters, styles) | model |
-| `service` | use cases: `ProjectService`, `Library`, `Live`, `Jobs`, `Refresher`, `Explorer`; no HTTP, no technology | model, port |
-| `adapter` | `FileProjects` (project folders), `SqliteCatalogue`, `YamlStore` | model, port |
-| `api` | axum routes, status codes, JSON; the only part that knows HTTP | model, port, service |
-
-`server/mod.rs` is the composition root: it picks the adapters from `Settings`. Replacing a technology (Postgres for the
-catalogue, S3 for the graphs, a database for the yaml documents) is one new adapter and one line there.
-
-The catalogue is kept in SQLite by default (`--catalogue sqlite --database data/catalogue.db`), so listing the projects no
-longer reads every graph. Graphs and configs stay in files. At startup the projects that have a folder but no catalogue
-entry are indexed, so an existing data folder is picked up as it is. The database carries a schema version (`PRAGMA user_version`): when it differs from the one the program expects, the tables are
-dropped and filled again from the project folders. Nothing is migrated; bump `SCHEMA_VERSION` in `adapter/sqlite.rs` when the tables change.
-`--catalogue files` reads the catalogue from the
-folders, as before.
 
 The language servers (LSP) are the next step: this server would be their client, to ask `rust-analyzer`, `pyright`
 or `tsserver` for renames, code actions and refactorings, and apply the resulting edits through the same path.

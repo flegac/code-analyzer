@@ -1,0 +1,61 @@
+access in="Circle/Circle" Write this.count at=23:34
+access in="Circle/Circle" Write this.radius at=23:23
+access in="Circle/area" Read radius at=34:11
+access in="Circle/area" Read radius at=34:20
+access in="Circle/grow" Call Circle at=40:27
+access in="Circle/grow" Call children.push_back at=40:13
+access in="Circle/grow" Call core.util.log at=46:10
+access in="Circle/grow" Call helper at=45:4
+access in="Circle/grow" Call twice at=42:16
+access in="Circle/grow" Read MAX_ITEMS at=45:18
+access in="Circle/grow" Read by at=38:14
+access in="Circle/grow" Read by at=41:42
+access in="Circle/grow" Read count at=42:22
+access in="Circle/grow" Read local at=44:17
+access in="Circle/grow" Read local at=45:11
+access in="Circle/grow" Read radius at=38:4
+access in="Circle/grow" Read radius at=40:34
+access in="Circle/grow" Read this.count at=39:10
+access in="Circle/grow" Read this.radius at=46:26
+access in="Circle/grow" Read x at=41:38
+access in="Circle/grow" Write radius at=38:4
+access in="Circle/grow" Write size.width at=44:9
+access in="Circle/grow" Write this.count at=39:10
+access in="clamp" Read low at=51:16
+access in="clamp" Read low at=51:28
+access in="clamp" Read value at=51:8
+access in="clamp" Read value at=52:11
+def Circle Class name=Circle parent=None lines=21-32 at=20:6 attrs={"declared": Text("class"), "lines": Number(12)}
+def Circle/Circle Method name=Circle parent=Some("Circle") lines=24-24 at=23:4 attrs={"lines": Number(1)}
+def Circle/SIDES Constant name=SIDES parent=Some("Circle") lines=23-23 at=22:21 attrs={"lines": Number(1)}
+def Circle/area Method name=area parent=Some("Circle") lines=34-36 at=33:7 attrs={"lines": Number(3)}
+def Circle/children Field name=children parent=Some("Circle") lines=31-31 at=30:24 attrs={"lines": Number(1)}
+def Circle/count Field name=count parent=Some("Circle") lines=30-30 at=29:8 attrs={"lines": Number(1)}
+def Circle/grow Method name=grow parent=Some("Circle") lines=38-48 at=37:5 attrs={"lines": Number(11)}
+def Circle/radius Field name=radius parent=Some("Circle") lines=29-29 at=28:11 attrs={"lines": Number(1)}
+def LIMIT Constant name=LIMIT parent=None lines=57-57 at=56:10 attrs={"lines": Number(1)}
+def MAX_ITEMS Constant name=MAX_ITEMS parent=None lines=4-5 at=3:8 attrs={"lines": Number(2)}
+def Mode Enum name=Mode parent=None lines=8-8 at=7:11 attrs={"declared": Text("enum"), "lines": Number(1)}
+def Mode/Fast Constant name=Fast parent=Some("Mode") lines=8-8 at=7:18 attrs={"lines": Number(1)}
+def Mode/Slow Constant name=Slow parent=Some("Mode") lines=8-8 at=7:24 attrs={"lines": Number(1)}
+def Shape Class name=Shape parent=None lines=15-19 at=14:6 attrs={"declared": Text("class"), "lines": Number(5)}
+def Shape/~Shape Method name=~Shape parent=Some("Shape") lines=17-17 at=16:12 attrs={"lines": Number(1)}
+def Size Class name=Size parent=None lines=10-13 at=12:2 attrs={"declared": Text("struct"), "lines": Number(4)}
+def Size/height Field name=height parent=Some("Size") lines=12-12 at=11:8 attrs={"lines": Number(1)}
+def Size/width Field name=width parent=Some("Size") lines=11-11 at=10:8 attrs={"lines": Number(1)}
+def clamp Function name=clamp parent=None lines=51-54 at=50:2 attrs={"lines": Number(4)}
+def total Variable name=total parent=None lines=56-56 at=55:4 attrs={"lines": Number(1)}
+import Import { module: "core/base.h", names: [], alias: None }
+import Import { module: "vector", names: [], alias: None }
+inherit Circle Extends Base
+inherit Circle Extends Shape
+local "Circle/Circle" r
+local "Circle/grow" by
+local "Circle/grow" local
+local "Circle/grow" size
+local "Circle/grow" twice
+local "Circle/grow" x
+local "clamp" low
+local "clamp" value
+module src.engine.cpp package=false
+typeref Circle/children std.vector

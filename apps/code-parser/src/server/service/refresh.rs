@@ -6,7 +6,6 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use anyhow::{Context, Result, bail};
-use clap::ValueEnum;
 
 use super::jobs::MAX_SIZE_BYTES;
 use super::library::Library;
@@ -87,7 +86,7 @@ impl Refresher {
         let langs = source
             .langs
             .iter()
-            .map(|lang| Lang::from_str(lang, true).map_err(|error| anyhow::anyhow!(error)))
+            .map(|lang| lang.parse::<Lang>().map_err(|error| anyhow::anyhow!(error)))
             .collect::<Result<Vec<_>>>()?;
         let options = Options {
             walk: WalkOptions {

@@ -1,0 +1,157 @@
+access in="" Call HashMap at=15:54
+access in="" Call init at=19:8
+access in="" Read value at=90:28
+access in="Shop/Inner/go" Call Shop.this.refresh at=92:49
+access in="Shop/Inner/go" Read count at=92:30
+access in="Shop/Inner/go" Write count at=92:30
+access in="Shop/Mode/Mode" Read c at=77:112
+access in="Shop/Mode/Mode" Write code at=77:105
+access in="Shop/Point/Point" Call check at=86:16
+access in="Shop/Point/Point" Read x at=86:22
+access in="Shop/Point/norm" Call ys.size at=87:39
+access in="Shop/Point/norm" Read x at=87:28
+access in="Shop/Point/norm" Read x at=87:32
+access in="Shop/Shop" Call ArrayList at=24:25
+access in="Shop/Shop" Call super.reset at=25:14
+access in="Shop/Shop" Read c at=23:21
+access in="Shop/Shop" Write this.count at=23:13
+access in="Shop/Shop" Write this.items at=24:13
+access in="Shop/add" Call ArrayList at=45:33
+access in="Shop/add" Call Comparator at=61:35
+access in="Shop/add" Call Item at=36:12
+access in="Shop/add" Call Item.go at=36:20
+access in="Shop/add" Call Util.run at=35:13
+access in="Shop/add" Call a.b.c at=42:12
+access in="Shop/add" Call close at=53:12
+access in="Shop/add" Call com.x.model.Item at=37:12
+access in="Shop/add" Call com.x.model.Item.go at=37:32
+access in="Shop/add" Call customers.notify at=39:25
+access in="Shop/add" Call foo at=43:8
+access in="Shop/add" Call i.price at=33:24
+access in="Shop/add" Call index.get at=38:14
+access in="Shop/add" Call it.name at=47:25
+access in="Shop/add" Call items.add at=29:14
+access in="Shop/add" Call items.forEach at=58:14
+access in="Shop/add" Call items.forEach at=59:14
+access in="Shop/add" Call items.get at=50:27
+access in="Shop/add" Call items.get at=64:34
+access in="Shop/add" Call items.stream at=60:14
+access in="Shop/add" Call log at=55:12
+access in="Shop/add" Call log at=59:34
+access in="Shop/add" Call max at=44:16
+access in="Shop/add" Call names.add at=47:18
+access in="Shop/add" Call refresh at=34:8
+access in="Shop/add" Call refresh at=57:27
+access in="Shop/add" Call this.open at=40:22
+access in="Shop/add" Call this.refresh at=41:15
+access in="Shop/add" Call x.price at=58:38
+access in="Shop/add" Call z.name at=60:34
+access in="Shop/add" Read LIMIT at=44:27
+access in="Shop/add" Read System.out at=60:57
+access in="Shop/add" Read count at=30:8
+access in="Shop/add" Read count at=32:8
+access in="Shop/add" Read count at=44:20
+access in="Shop/add" Read count at=49:28
+access in="Shop/add" Read count at=66:16
+access in="Shop/add" Read e at=55:16
+access in="Shop/add" Read i at=29:18
+access in="Shop/add" Read i at=38:27
+access in="Shop/add" Read items at=46:23
+access in="Shop/add" Read k at=49:24
+access in="Shop/add" Read k at=49:35
+access in="Shop/add" Read k at=50:31
+access in="Shop/add" Read println at=60:62
+access in="Shop/add" Read tags at=39:32
+access in="Shop/add" Read this.total at=33:13
+access in="Shop/add" Read total at=31:10
+access in="Shop/add" Read total at=50:12
+access in="Shop/add" Read total at=58:27
+access in="Shop/add" Read y at=59:38
+access in="Shop/add" Write count at=30:8
+access in="Shop/add" Write count at=32:8
+access in="Shop/add" Write k at=49:35
+access in="Shop/add" Write this.total at=33:13
+access in="Shop/add" Write total at=31:10
+access in="Shop/add" Write total at=50:12
+access in="Shop/add" Write total at=58:27
+access in="Shop/add" Write total at=66:33
+access in="Shop/refresh" Read LIMIT at=69:49
+access in="Shop/refresh" Read count at=69:33
+access in="Shop/refresh" Read local at=69:40
+access in="Shop/refresh" Write local at=69:40
+access in="Shop/sum" Read result at=73:33
+access in="Shop/sum" Read result at=74:15
+access in="Shop/sum" Read value at=73:43
+access in="Shop/sum" Read values at=73:25
+access in="Shop/sum" Write result at=73:33
+def Shop Class name=Shop parent=None lines=10-94 at=10:13 attrs={"declared": Text("class"), "lines": Number(85)}
+def Shop/ALIAS Constant name=ALIAS parent=Some("Shop") lines=13-13 at=12:46 attrs={"lines": Number(1)}
+def Shop/Inner Class name=Inner parent=Some("Shop") lines=93-93 at=92:10 attrs={"declared": Text("class"), "lines": Number(1)}
+def Shop/Inner/go Method name=go parent=Some("Shop/Inner") lines=93-93 at=92:23 attrs={"lines": Number(1)}
+def Shop/LIMIT Constant name=LIMIT parent=Some("Shop") lines=12-12 at=11:29 attrs={"lines": Number(1)}
+def Shop/Marker Interface name=Marker parent=Some("Shop") lines=91-91 at=90:15 attrs={"declared": Text("annotation type"), "lines": Number(1)}
+def Shop/Mode Enum name=Mode parent=Some("Shop") lines=78-78 at=77:9 attrs={"declared": Text("enum"), "lines": Number(1)}
+def Shop/Mode/A Constant name=A parent=Some("Shop/Mode") lines=78-78 at=77:32 attrs={"lines": Number(1)}
+def Shop/Mode/B Constant name=B parent=Some("Shop/Mode") lines=78-78 at=77:35 attrs={"lines": Number(1)}
+def Shop/Mode/C Constant name=C parent=Some("Shop/Mode") lines=78-78 at=77:60 attrs={"lines": Number(1)}
+def Shop/Mode/Mode Method name=Mode parent=Some("Shop/Mode") lines=78-78 at=77:81 attrs={"lines": Number(1)}
+def Shop/Mode/code Field name=code parent=Some("Shop/Mode") lines=78-78 at=77:75 attrs={"lines": Number(1)}
+def Shop/NAME Constant name=NAME parent=Some("Shop") lines=13-13 at=12:31 attrs={"lines": Number(1)}
+def Shop/Open Interface name=Open parent=Some("Shop") lines=80-84 at=79:14 attrs={"declared": Text("interface"), "lines": Number(5)}
+def Shop/Open/LEVEL Constant name=LEVEL parent=Some("Shop/Open") lines=81-81 at=80:12 attrs={"lines": Number(1)}
+def Shop/Open/close Method name=close parent=Some("Shop/Open") lines=83-83 at=82:21 attrs={"lines": Number(1)}
+def Shop/Open/open Method name=open parent=Some("Shop/Open") lines=82-82 at=81:13 attrs={"lines": Number(1)}
+def Shop/Point Class name=Point parent=Some("Shop") lines=86-89 at=85:11 attrs={"declared": Text("record"), "lines": Number(4)}
+def Shop/Point/Point Method name=Point parent=Some("Shop/Point") lines=87-87 at=86:8 attrs={"lines": Number(1)}
+def Shop/Point/norm Method name=norm parent=Some("Shop/Point") lines=88-88 at=87:12 attrs={"lines": Number(1)}
+def Shop/Point/x Field name=x parent=Some("Shop/Point") lines=86-86 at=85:21 attrs={"lines": Number(1)}
+def Shop/Point/ys Field name=ys parent=Some("Shop/Point") lines=86-86 at=85:35 attrs={"lines": Number(1)}
+def Shop/Shop Method name=Shop parent=Some("Shop") lines=23-27 at=22:11 attrs={"lines": Number(5)}
+def Shop/add Method name=add parent=Some("Shop") lines=29-68 at=28:16 attrs={"lines": Number(40)}
+def Shop/count Field name=count parent=Some("Shop") lines=14-14 at=13:16 attrs={"lines": Number(1)}
+def Shop/customers Field name=customers parent=Some("Shop") lines=17-17 at=16:35 attrs={"lines": Number(1)}
+def Shop/index Field name=index parent=Some("Shop") lines=16-16 at=15:42 attrs={"lines": Number(1)}
+def Shop/items Field name=items parent=Some("Shop") lines=15-15 at=14:23 attrs={"lines": Number(1)}
+def Shop/refresh Method name=refresh parent=Some("Shop") lines=70-70 at=69:9 attrs={"lines": Number(1)}
+def Shop/sum Method name=sum parent=Some("Shop") lines=72-76 at=71:8 attrs={"lines": Number(5)}
+def Shop/total Field name=total parent=Some("Shop") lines=14-14 at=13:27 attrs={"lines": Number(1)}
+import Import { module: "com.x.model.Item", names: [ImportedName { name: "Item", alias: None }], alias: None }
+import Import { module: "java.lang.Math", names: [ImportedName { name: "max", alias: None }], alias: None }
+import Import { module: "java.util", names: [ImportedName { name: "*", alias: None }], alias: None }
+import Import { module: "java.util.Collections", names: [ImportedName { name: "*", alias: None }], alias: None }
+import Import { module: "java.util.List", names: [ImportedName { name: "List", alias: None }], alias: None }
+import Import { module: "java.util.Map.Entry", names: [ImportedName { name: "Entry", alias: None }], alias: None }
+inherit Shop Extends Base
+inherit Shop Implements Closeable
+inherit Shop Implements Open
+inherit Shop/Mode Implements Open
+inherit Shop/Open Extends Base
+inherit Shop/Open Extends Closeable
+inherit Shop/Point Implements Open
+local "Shop/Mode/Mode" c
+local "Shop/Shop" c
+local "Shop/add" cmp
+local "Shop/add" e
+local "Shop/add" e2
+local "Shop/add" i
+local "Shop/add" it
+local "Shop/add" k
+local "Shop/add" names
+local "Shop/add" r
+local "Shop/add" s
+local "Shop/add" tags
+local "Shop/add" v
+local "Shop/add" x
+local "Shop/add" y
+local "Shop/add" z
+local "Shop/refresh" local
+local "Shop/sum" result
+local "Shop/sum" value
+local "Shop/sum" values
+module src.com.x.Shop package=false
+typeref Shop/ALIAS String
+typeref Shop/NAME String
+typeref Shop/Point/ys List
+typeref Shop/customers com.x.model.Customer
+typeref Shop/index Map
+typeref Shop/items List

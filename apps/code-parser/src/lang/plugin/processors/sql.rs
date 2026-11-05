@@ -5,16 +5,11 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use std::path::Path;
+use tree_sitter::Node;
 
-use tree_sitter::{Language, Node};
-
-use super::Lang;
-use super::common::{Cx, ScopeKind, children, pos_of};
-use crate::facts::{AccessKind, FileFacts, TypeRef};
+use crate::facts::{AccessKind, TypeRef};
 use crate::graph::{AttrValue, NodeKind};
-
-use super::LanguageSyntax;
+use crate::lang::common::{Cx, ScopeKind, children, pos_of};
 
 /// Columns known for each table of the file, by table name.
 type Columns = HashMap<String, HashSet<String>>;
@@ -45,34 +40,14 @@ impl Tables {
     }
 }
 
-/// SQL.
-#[derive(Debug, Clone, Copy)]
-pub struct SqlSyntax;
-
-impl LanguageSyntax for SqlSyntax {
-    fn grammar(&self, _rel: &str) -> Language {
-        tree_sitter_sequel::LANGUAGE.into()
-    }
-
-    fn new_facts(&self, rel: &str, _root: &Path, lines: u32) -> FileFacts {
-        FileFacts::new(rel.to_owned(), Self::module(rel), Lang::Sql, lines)
-    }
-
-    fn walk(&self, root: Node<'_>, cx: &mut Cx<'_>) {
-        Self::walk_tree(root, cx);
-    }
-    fn has_global_scope(&self) -> bool {
-        true
-    }
+/// Reads the facts of a SQL script.
+pub fn walk(root: Node<'_>, cx: &mut Cx<'_>) {
+    SqlSyntax::walk_tree(root, cx);
 }
 
-impl SqlSyntax {
-    /// Dotted module id of a SQL file: `db/schema.sql` -> `db.schema`.
-    fn module(rel: &str) -> String {
-        let stem = rel.rsplit_once('.').map_or(rel, |(stem, _)| stem);
-        stem.replace('/', ".")
-    }
+struct SqlSyntax;
 
+impl SqlSyntax {
     fn walk_tree(root: Node<'_>, cx: &mut Cx<'_>) {
         let mut columns = Columns::new();
         Self::collect_columns(root, cx, &mut columns);

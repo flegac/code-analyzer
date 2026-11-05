@@ -6,7 +6,6 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::Duration;
 
-use clap::ValueEnum;
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use serde::Serialize;
 use tokio::sync::{broadcast, mpsc};
@@ -273,7 +272,7 @@ fn open_workspace(source: ProjectSource, name: &str) -> Result<Workspace, LiveEr
     let langs = source
         .langs
         .iter()
-        .filter_map(|lang| Lang::from_str(lang, true).ok())
+        .filter_map(|lang| lang.parse::<Lang>().ok())
         .collect();
     let options = Options {
         walk: WalkOptions {

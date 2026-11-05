@@ -1,0 +1,91 @@
+access in="Counter/bump" Call Cfg.default at=45:34
+access in="Counter/bump" Call Self.new at=45:25
+access in="Counter/bump" Call doubled at=48:26
+access in="Counter/bump" Call helper at=39:8
+access in="Counter/bump" Call self.history.last at=44:37
+access in="Counter/bump" Call self.history.push at=38:21
+access in="Counter/bump" Call total.clear at=41:14
+access in="Counter/bump" Read LIMIT at=50:17
+access in="Counter/bump" Read first at=48:34
+access in="Counter/bump" Read n at=49:29
+access in="Counter/bump" Read self.config.mode at=47:26
+access in="Counter/bump" Read self.history at=43:25
+access in="Counter/bump" Read self.value at=37:13
+access in="Counter/bump" Read self.value at=38:31
+access in="Counter/bump" Read self.value at=39:20
+access in="Counter/bump" Read step at=37:22
+access in="Counter/bump" Read step at=42:39
+access in="Counter/bump" Read top at=49:34
+access in="Counter/bump" Read x at=42:31
+access in="Counter/bump" Write self.history at=40:30
+access in="Counter/bump" Write self.value at=37:13
+access in="Counter/new" Call Self at=33:8
+access in="Counter/new" Call Vec.new at=33:39
+access in="Counter/new" Read config at=33:46
+access in="Counter/reset" Call self.history.iter at=55:42
+access in="Counter/reset" Read TOTAL at=59:12
+access in="Counter/reset" Read index at=56:25
+access in="Counter/reset" Read item at=56:40
+access in="Counter/reset" Write TOTAL at=59:12
+access in="Counter/reset" Write self.value at=56:17
+access in="Counter/run" Read self.value at=67:13
+access in="Runnable/twice" Call self.run at=21:13
+access in="Runnable/twice" Call self.run at=21:26
+access in="inner" Call crate.util.helper2 at=74:29
+access in="inner" Read a at=74:8
+access in="inner" Read b at=74:12
+access in="inner" Read super.LIMIT at=73:38
+access in="inner" Read x at=74:37
+access in="inner" Read x.value at=73:24
+access in="make" Call Cfg.default at=79:22
+access in="make" Call Counter.new at=79:13
+def Counter Class name=Counter parent=None lines=26-30 at=25:11 attrs={"declared": Text("struct"), "lines": Number(5)}
+def Counter/bump Method name=bump parent=Some("Counter") lines=37-53 at=36:11 attrs={"lines": Number(17)}
+def Counter/config Field name=config parent=Some("Counter") lines=29-29 at=28:4 attrs={"lines": Number(1)}
+def Counter/history Field name=history parent=Some("Counter") lines=28-28 at=27:4 attrs={"lines": Number(1)}
+def Counter/new Method name=new parent=Some("Counter") lines=33-35 at=32:11 attrs={"lines": Number(3)}
+def Counter/reset Method name=reset parent=Some("Counter") lines=55-63 at=54:7 attrs={"lines": Number(9)}
+def Counter/run Method name=run parent=Some("Counter") lines=67-69 at=66:7 attrs={"lines": Number(3)}
+def Counter/value Field name=value parent=Some("Counter") lines=27-27 at=26:4 attrs={"lines": Number(1)}
+def History Class name=History parent=None lines=11-11 at=10:5 attrs={"declared": Text("type"), "lines": Number(1)}
+def LIMIT Constant name=LIMIT parent=None lines=8-8 at=7:10 attrs={"lines": Number(1)}
+def Mode Enum name=Mode parent=None lines=13-16 at=12:9 attrs={"declared": Text("enum"), "lines": Number(4)}
+def Runnable Interface name=Runnable parent=None lines=18-24 at=17:10 attrs={"declared": Text("trait"), "lines": Number(7)}
+def Runnable/RETRIES Constant name=RETRIES parent=Some("Runnable") lines=19-19 at=18:10 attrs={"lines": Number(1)}
+def Runnable/run Method name=run parent=Some("Runnable") lines=20-20 at=19:7 attrs={"lines": Number(1)}
+def Runnable/twice Method name=twice parent=Some("Runnable") lines=21-23 at=20:7 attrs={"lines": Number(3)}
+def TOTAL Variable name=TOTAL parent=None lines=9-9 at=8:11 attrs={"lines": Number(1)}
+def inner Function name=inner parent=None lines=73-76 at=72:11 attrs={"lines": Number(4)}
+def make Function name=make parent=None lines=79-81 at=78:7 attrs={"lines": Number(3)}
+import Import { module: "crate::util", names: [ImportedName { name: "Config", alias: Some("Cfg") }], alias: None }
+import Import { module: "crate::util", names: [ImportedName { name: "helper", alias: None }], alias: None }
+import Import { module: "serde", names: [], alias: None }
+import Import { module: "std::collections", names: [ImportedName { name: "HashMap", alias: None }], alias: None }
+import Import { module: "std::collections::hash_map", names: [ImportedName { name: "Entry", alias: None }], alias: None }
+import Import { module: "std::collections::hash_map", names: [], alias: None }
+import Import { module: "std::fmt", names: [ImportedName { name: "Debug", alias: Some("Dbg") }], alias: None }
+import Import { module: "std::fmt", names: [], alias: None }
+import Import { module: "super::shared", names: [ImportedName { name: "*", alias: None }], alias: None }
+inherit Counter Implements Runnable
+inherit Runnable Extends Debug
+inherit Runnable Extends Send
+local "Counter/bump" Fast
+local "Counter/bump" Mode
+local "Counter/bump" Slow
+local "Counter/bump" Some
+local "Counter/bump" doubled
+local "Counter/bump" first
+local "Counter/bump" n
+local "Counter/bump" step
+local "Counter/bump" top
+local "Counter/bump" total
+local "Counter/bump" x
+local "Counter/new" config
+local "Counter/reset" index
+local "Counter/reset" item
+local "inner" a
+local "inner" b
+local "inner" x
+module counter package=false
+typeref Counter/config crate.util.Config
+typeref Counter/history Vec

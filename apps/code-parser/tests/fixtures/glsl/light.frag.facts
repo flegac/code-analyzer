@@ -1,0 +1,57 @@
+access in="attenuate" Call clamp at=20:11
+access in="attenuate" Read PI at=20:50
+access in="attenuate" Read distance at=19:18
+access in="attenuate" Read radius at=19:29
+access in="attenuate" Read ratio at=20:23
+access in="attenuate" Read ratio at=20:31
+access in="main" Call shade at=32:17
+access in="main" Call vec3 at=32:34
+access in="main" Call vec4 at=32:12
+access in="main" Read lights at=32:23
+access in="main" Read params.exposure at=32:57
+access in="main" Read uv at=32:39
+access in="main" Write color at=32:4
+access in="shade" Call attenuate at=26:36
+access in="shade" Call dot at=28:20
+access in="shade" Call length at=26:46
+access in="shade" Call vec3 at=24:18
+access in="shade" Read LIGHTS at=25:24
+access in="shade" Read i at=25:20
+access in="shade" Read i at=25:32
+access in="shade" Read light.intensity at=26:24
+access in="shade" Read light.position at=26:59
+access in="shade" Read light.position at=28:38
+access in="shade" Read normal at=28:24
+access in="shade" Read params.exposure at=26:77
+access in="shade" Read result at=26:8
+access in="shade" Read result at=28:11
+access in="shade" Write i at=25:32
+access in="shade" Write result at=26:8
+def LIGHTS Constant name=LIGHTS parent=None lines=2-3 at=1:8 attrs={"lines": Number(2)}
+def Light Class name=Light parent=None lines=4-7 at=3:7 attrs={"declared": Text("struct"), "lines": Number(4)}
+def Light/intensity Field name=intensity parent=Some("Light") lines=6-6 at=5:10 attrs={"lines": Number(1)}
+def Light/position Field name=position parent=Some("Light") lines=5-5 at=4:9 attrs={"lines": Number(1)}
+def PI Constant name=PI parent=None lines=15-15 at=14:12 attrs={"lines": Number(1)}
+def Params Class name=Params parent=None lines=9-12 at=8:8 attrs={"declared": Text("declaration"), "lines": Number(4)}
+def Params/exposure Field name=exposure parent=Some("Params") lines=10-10 at=9:10 attrs={"lines": Number(1)}
+def Params/mode Field name=mode parent=Some("Params") lines=11-11 at=10:8 attrs={"lines": Number(1)}
+def attenuate Function name=attenuate parent=None lines=19-22 at=18:6 attrs={"lines": Number(4)}
+def color Variable name=color parent=None lines=17-17 at=16:9 attrs={"lines": Number(1)}
+def lights Variable name=lights parent=None lines=14-14 at=13:14 attrs={"lines": Number(1)}
+def main Function name=main parent=None lines=32-34 at=31:5 attrs={"lines": Number(3)}
+def params Variable name=params parent=None lines=9-12 at=11:2 attrs={"lines": Number(4)}
+def shade Function name=shade parent=None lines=24-30 at=23:5 attrs={"lines": Number(7)}
+def uv Variable name=uv parent=None lines=16-16 at=15:8 attrs={"lines": Number(1)}
+local "attenuate" distance
+local "attenuate" radius
+local "attenuate" ratio
+local "shade" i
+local "shade" light
+local "shade" normal
+local "shade" result
+module shaders.light.frag package=false
+typeref Light/position vec3
+typeref color vec4
+typeref lights Light
+typeref params Params
+typeref uv vec2

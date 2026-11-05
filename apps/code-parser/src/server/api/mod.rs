@@ -5,6 +5,7 @@ mod documents;
 mod error;
 mod explorer;
 mod live;
+mod plugins;
 mod projects;
 mod ws;
 
@@ -24,7 +25,7 @@ use serde_json::{Value, json};
 
 use self::error::ApiError;
 use super::port::DocumentStore;
-use super::service::{Explorer, Jobs, Live, ProjectService};
+use super::service::{Explorer, Jobs, Live, Plugins, ProjectService};
 
 /// The services the handlers call.
 pub(super) struct Services {
@@ -32,6 +33,7 @@ pub(super) struct Services {
     pub(super) live: Live,
     pub(super) jobs: Jobs,
     pub(super) explorer: Explorer,
+    pub(super) plugins: Plugins,
 }
 
 /// The catalogues of yaml documents, each mounted under its own prefix.
@@ -51,6 +53,7 @@ pub(super) fn router(services: Services, catalogues: Catalogues) -> Router {
         .merge(projects::routes())
         .merge(live::routes())
         .merge(explorer::routes())
+        .merge(plugins::routes())
         .with_state(Arc::new(services))
         .nest_service("/api/layouts", documents::routes(catalogues.layouts))
         .nest_service("/api/filters", documents::routes(catalogues.filters))
@@ -124,6 +127,9 @@ async fn index() -> Json<Value> {
             "GET /api/layouts, /api/filters, /api/styles",
             "GET|PUT|DELETE /api/layouts/{id}, /api/filters/{id}, /api/styles/{id}",
             "GET|PUT /api/layouts/{id}/yaml, /api/filters/{id}/yaml, /api/styles/{id}/yaml",
+            "GET|POST /api/plugins (the languages; POST a zip archive to add one)",
+            "GET|PUT|DELETE /api/plugins/{id}",
+            "GET /api/plugins/{id}/archive",
             "GET /api/browse?path=",
             "GET /api/places",
             "POST /api/parse",

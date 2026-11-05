@@ -1,0 +1,25 @@
+access in="Light/boosted" Read intensity at=13:29
+access in="Light/falloff" Read intensity at=5:29
+access in="shade" Call light.falloff at=21:25
+access in="shade" Read PI at=21:14
+access in="shade" Read light.position at=20:26
+access in="shade" Read normal at=20:37
+access in="shade" Read result at=21:4
+access in="shade" Read result at=22:11
+access in="shade" Write result at=21:4
+def IMaterial Interface name=IMaterial parent=None lines=9-11 at=8:10 attrs={"declared": Text("interface"), "lines": Number(3)}
+def Light Class name=Light parent=None lines=3-7 at=2:7 attrs={"declared": Text("struct"), "lines": Number(5)}
+def Light/boosted Method name=boosted parent=Some("Light") lines=14-14 at=13:10 attrs={"lines": Number(1)}
+def Light/falloff Method name=falloff parent=Some("Light") lines=6-6 at=5:10 attrs={"lines": Number(1)}
+def Light/intensity Field name=intensity parent=Some("Light") lines=5-5 at=4:10 attrs={"lines": Number(1)}
+def Light/position Field name=position parent=Some("Light") lines=4-4 at=3:11 attrs={"lines": Number(1)}
+def PI Constant name=PI parent=None lines=18-18 at=17:19 attrs={"lines": Number(1)}
+def shade Function name=shade parent=None lines=20-24 at=19:7 attrs={"lines": Number(5)}
+def sunBuffer Variable name=sunBuffer parent=None lines=17-17 at=16:22 attrs={"lines": Number(1)}
+import Import { module: "lighting", names: [ImportedName { name: "*", alias: None }], alias: None }
+local "shade" light
+local "shade" normal
+local "shade" result
+module shaders.shade.slang package=false
+typeref Light/position float3
+typeref sunBuffer Light

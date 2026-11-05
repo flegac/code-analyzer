@@ -28,6 +28,7 @@ fn workspace() -> Workspace {
         layouts_dir: root.join("layouts"),
         filters_dir: root.join("filters"),
         profiles_dir: root.join("styles"),
+        plugins_dir: root.join("plugins"),
         repo_root: root.clone(),
     })
     .unwrap();
@@ -549,4 +550,190 @@ async fn rejects_a_bad_parse_request() {
         call(&space.app, Method::GET, "/api/jobs/999", None).await.0,
         StatusCode::NOT_FOUND
     );
+}
+
+async fn raw(app: &Router, method: Method, uri: &str, body: Vec<u8>) -> (StatusCode, Vec<u8>) {
+    let request = axum::http::Request::builder()
+        .method(method)
+        .uri(uri)
+        .header(header::HOST, "localhost:4201")
+        .body(Body::from(body))
+        .unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    let status = response.status();
+    (
+        status,
+        response
+            .into_body()
+            .collect()
+            .await
+            .unwrap()
+            .to_bytes()
+            .to_vec(),
+    )
+}
+
+/// The archive of a plugin with its manifest changed by `edit`.
+fn edited_archive(archive: &[u8], edit: impl FnOnce(&mut Value)) -> Vec<u8> {
+    use std::io::{Cursor, Read, Write};
+    let mut zip = zip::ZipArchive::new(Cursor::new(archive)).unwrap();
+    let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let mut edit = Some(edit);
+    for index in 0..zip.len() {
+        let mut entry = zip.by_index(index).unwrap();
+        let mut bytes = Vec::new();
+        entry.read_to_end(&mut bytes).unwrap();
+        if entry.name() == "plugin.json" {
+            let mut manifest: Value = serde_json::from_slice(&bytes).unwrap();
+            (edit.take().unwrap())(&mut manifest);
+            bytes = serde_json::to_vec(&manifest).unwrap();
+        }
+        writer
+            .start_file(entry.name(), zip::write::SimpleFileOptions::default())
+            .unwrap();
+        writer.write_all(&bytes).unwrap();
+    }
+    writer.finish().unwrap().into_inner()
+}
+
+#[tokio::test]
+async fn lists_the_default_languages() {
+    let space = workspace();
+    let (status, body) = call(&space.app, Method::GET, "/api/plugins", None).await;
+    assert_eq!(status, StatusCode::OK);
+    let ids: Vec<&str> = body
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|plugin| plugin["builtin"] == true)
+        .filter_map(|plugin| plugin["id"].as_str())
+        .collect();
+    for id in [
+        "python",
+        "typescript",
+        "rust",
+        "java",
+        "cpp",
+        "glsl",
+        "slang",
+        "sql",
+    ] {
+        assert!(ids.contains(&id), "{id} is a default language");
+    }
+    let (status, detail) = call(&space.app, Method::GET, "/api/plugins/rust", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(detail["manifest"]["id"], "rust");
+    assert!(
+        detail["files"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|file| file["path"] == "rust.wasm")
+    );
+    let (status, _) = call(&space.app, Method::GET, "/api/plugins/nope", None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn adds_a_language_while_running() {
+    let space = workspace();
+    let (status, archive) = raw(
+        &space.app,
+        Method::GET,
+        "/api/plugins/python/archive",
+        Vec::new(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    // a copy of the Python plugin under another name and extension
+    let hot = edited_archive(&archive, |manifest| {
+        manifest["id"] = json!("hotpy");
+        manifest["name"] = json!("Hot Python");
+        manifest["aliases"] = json!([]);
+        manifest["files"]["extensions"] = json!(["hotpy"]);
+    });
+    let (status, body) = raw(&space.app, Method::POST, "/api/plugins", hot.clone()).await;
+    assert_eq!(
+        status,
+        StatusCode::CREATED,
+        "{}",
+        String::from_utf8_lossy(&body)
+    );
+    assert!(space.root.join("plugins/hotpy/plugin.json").is_file());
+
+    // the language parses files right away
+    let lang = crate::lang::Lang::find("hotpy").expect("the plugin is registered");
+    let facts = lang
+        .extract(
+            "pkg/mod.hotpy",
+            b"def greet(name):\n    return name\n",
+            std::path::Path::new("/nowhere"),
+        )
+        .expect("the grammar loads");
+    assert!(facts.defs.iter().any(|def| def.path == "greet"));
+    assert_eq!(
+        crate::lang::Lang::from_path(std::path::Path::new("a/b.hotpy")),
+        Some(lang)
+    );
+
+    // a plugin cannot take a file another one owns
+    let clash = edited_archive(&archive, |manifest| {
+        manifest["id"] = json!("hotclash");
+        manifest["aliases"] = json!([]);
+        manifest["files"]["extensions"] = json!(["hotpy"]);
+    });
+    let (status, _) = raw(&space.app, Method::POST, "/api/plugins", clash).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+
+    // the archive must be the plugin of the URL
+    let (status, _) = raw(&space.app, Method::PUT, "/api/plugins/other", hot.clone()).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let (status, _) = raw(&space.app, Method::PUT, "/api/plugins/hotpy", hot).await;
+    assert_eq!(status, StatusCode::OK);
+
+    let (status, _) = raw(
+        &space.app,
+        Method::POST,
+        "/api/plugins",
+        b"not an archive".to_vec(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    let (status, removed) = call(&space.app, Method::DELETE, "/api/plugins/hotpy", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(removed["enabled"], false);
+    assert!(!space.root.join("plugins/hotpy").exists());
+    assert_eq!(
+        crate::lang::Lang::from_path(std::path::Path::new("a/b.hotpy")),
+        None
+    );
+
+    // a default language that has not been replaced stays
+    let (status, _) = call(&space.app, Method::DELETE, "/api/plugins/python", None).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+}
+
+#[tokio::test]
+async fn a_replaced_default_language_is_restored_by_its_removal() {
+    let space = workspace();
+    let (_, archive) = raw(
+        &space.app,
+        Method::GET,
+        "/api/plugins/glsl/archive",
+        Vec::new(),
+    )
+    .await;
+    let newer = edited_archive(&archive, |manifest| manifest["version"] = json!("9.9.9"));
+    let (status, _) = raw(&space.app, Method::PUT, "/api/plugins/glsl", newer).await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, detail) = call(&space.app, Method::GET, "/api/plugins/glsl", None).await;
+    assert_eq!(detail["version"], "9.9.9");
+    assert_eq!(detail["builtin"], false);
+    let (status, _) = call(&space.app, Method::DELETE, "/api/plugins/glsl", None).await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, detail) = call(&space.app, Method::GET, "/api/plugins/glsl", None).await;
+    assert_eq!(detail["builtin"], true);
+    assert_ne!(detail["version"], "9.9.9");
 }

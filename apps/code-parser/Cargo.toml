@@ -9,7 +9,7 @@ license = "MIT"
 
 [features]
 # REST backend of the viewer (`code-parser-server`)
-server = ["dep:axum", "dep:notify", "dep:serde_yaml_ng", "dep:tokio", "dep:rusqlite"]
+server = ["dep:zip", "dep:axum", "dep:notify", "dep:serde_yaml_ng", "dep:tokio", "dep:rusqlite"]
 
 [[bin]]
 name = "code-parser"
@@ -34,19 +34,15 @@ protobuf = "3"
 rusqlite = { version = "0.41", optional = true, features = ["bundled"] }
 rayon = "1"
 scip = "0.5"
+regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_yaml_ng = { version = "0.10", optional = true }
+zip = { version = "2", optional = true, default-features = false, features = ["deflate"] }
 tokio = { version = "1", optional = true, features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
-tree-sitter = "0.25"
-tree-sitter-cpp = "0.23"
-tree-sitter-glsl = "0.2"
-tree-sitter-java = "0.23"
-tree-sitter-python = "0.23"
-tree-sitter-rust = "0.23"
-tree-sitter-sequel = "0.3"
-tree-sitter-slang = "0.3"
-tree-sitter-typescript = "0.23"
+tree-sitter = { version = "0.25", features = ["wasm"] }
+include_dir = "0.7"
+streaming-iterator = "0.1"
 
 [dev-dependencies]
 http-body-util = "0.1"
@@ -55,3 +51,8 @@ tower = { version = "0.5", features = ["util"] }
 
 [lints.rust]
 unsafe_code = "forbid"
+
+# wasmtime compiles the language grammars: debug builds of it make every test crawl
+[profile.dev.package."*"]
+opt-level = 2
+debug = false

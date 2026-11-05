@@ -2,8 +2,8 @@
 //!
 //! Hexagonal: the services are the core, and they meet the outside world only through ports.
 //! - `model`: the entries of the catalogue and the errors, no behaviour of the outside world;
-//! - `port`: what the core needs, as traits (`Catalogue`, `ProjectFiles`, `DocumentStore`);
-//! - `service`: the use cases (projects, live sessions, jobs, refresh, explorer); they know ports, never adapters;
+//! - `port`: what the core needs, as traits (`Catalogue`, `ProjectFiles`, `DocumentStore`, `PluginStore`);
+//! - `service`: the use cases (projects, live sessions, jobs, refresh, explorer, language plugins); they know ports, never adapters;
 //! - `adapter`: one technology per implementation of a port (project folders, SQLite, yaml files);
 //! - `api`: the HTTP routes, which drive the services.
 //!
@@ -20,11 +20,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use self::adapter::{
-    FILTER_SEEDS, FileProjects, LAYOUT_SEEDS, PROFILE_SEEDS, SqliteCatalogue, YamlStore,
+    FILTER_SEEDS, FilePlugins, FileProjects, LAYOUT_SEEDS, PROFILE_SEEDS, SqliteCatalogue,
+    YamlStore,
 };
 use self::api::{Catalogues, Router, Services};
-use self::port::{Catalogue, DocumentStore, ProjectFiles};
-use self::service::{Explorer, Jobs, Library, Live, ProjectService, Refresher};
+use self::port::{Catalogue, DocumentStore, PluginStore, ProjectFiles};
+use self::service::{Explorer, Jobs, Library, Live, Plugins, ProjectService, Refresher};
 
 /// Where the metadata of the projects (the catalogue) is kept.
 #[derive(Debug, Clone)]
@@ -47,6 +48,8 @@ pub struct Settings {
     pub filters_dir: PathBuf,
     /// Folder holding one yaml file per style (a saved look of the nodes, links and labels).
     pub profiles_dir: PathBuf,
+    /// Folder holding the language plugins added at run time, one sub-folder each.
+    pub plugins_dir: PathBuf,
     /// Base of the relative folders given to `/api/parse`.
     pub repo_root: PathBuf,
 }
@@ -60,6 +63,13 @@ pub fn router(settings: Settings) -> Result<Router, model::ProjectError> {
         CatalogueBackend::Sqlite(path) => Arc::new(SqliteCatalogue::open(path)?),
     };
 
+    let plugin_store: Arc<dyn PluginStore> = Arc::new(FilePlugins::new(settings.plugins_dir));
+    let plugins = Plugins::new(plugin_store);
+    let restored = plugins.restore();
+    if restored > 0 {
+        eprintln!("plugins: {restored} language plugin(s) added from the plugins folder");
+    }
+
     let library = Library::new(catalogue, Arc::clone(&files));
     let indexed = library.index_missing();
     if indexed > 0 {
@@ -72,6 +82,7 @@ pub fn router(settings: Settings) -> Result<Router, model::ProjectError> {
         jobs: Jobs::new(library, settings.repo_root.clone(), live.clone()),
         live,
         explorer: Explorer::new(settings.repo_root),
+        plugins,
     };
 
     let yaml = |dir: &std::path::Path, seeds, what: &str| -> Arc<dyn DocumentStore> {

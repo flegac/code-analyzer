@@ -1,0 +1,180 @@
+{
+  "id": "typescript",
+  "name": "TypeScript / JavaScript",
+  "version": "1.0.0",
+  "aliases": [
+    "ts",
+    "javascript",
+    "js"
+  ],
+  "files": {
+    "extensions": [
+      "ts",
+      "tsx",
+      "mts",
+      "cts",
+      "js",
+      "jsx",
+      "mjs",
+      "cjs"
+    ],
+    "excludeSuffixes": [
+      ".d.ts",
+      ".min.js"
+    ]
+  },
+  "grammar": {
+    "wasm": "typescript.wasm",
+    "name": "typescript",
+    "variants": [
+      {
+        "extensions": [
+          "tsx",
+          "jsx",
+          "js",
+          "mjs",
+          "cjs"
+        ],
+        "wasm": "tsx.wasm",
+        "name": "tsx"
+      }
+    ]
+  },
+  "lsp": {
+    "languageId": "typescript",
+    "documentSelector": [
+      {
+        "language": "typescript",
+        "scheme": "file"
+      }
+    ],
+    "server": {
+      "command": "typescript-language-server",
+      "args": [
+        "--stdio"
+      ],
+      "transport": "stdio"
+    }
+  },
+  "conventions": {
+    "globalScope": false,
+    "implicitThis": false,
+    "mutators": [
+      "push",
+      "pop",
+      "shift",
+      "unshift",
+      "splice",
+      "sort",
+      "reverse",
+      "fill",
+      "set",
+      "delete",
+      "add",
+      "clear",
+      "copyWithin",
+      "update"
+    ],
+    "selfNames": [
+      "this"
+    ]
+  },
+  "module": {
+    "stripSuffixes": [
+      ".d.ts",
+      ".tsx",
+      ".ts",
+      ".mts",
+      ".cts",
+      ".jsx",
+      ".js",
+      ".mjs",
+      ".cjs"
+    ]
+  },
+  "resolution": "typescript",
+  "extraction": {
+    "queries": [
+      "queries/typescript.scm"
+    ],
+    "names": {
+      "leaf": [
+        "identifier",
+        "this",
+        "shorthand_property_identifier"
+      ],
+      "member": [
+        {
+          "kind": "member_expression",
+          "object": "object",
+          "property": "property"
+        }
+      ],
+      "unwrap": [
+        {
+          "kind": "subscript_expression",
+          "field": "object"
+        },
+        {
+          "kind": "parenthesized_expression"
+        },
+        {
+          "kind": "non_null_expression"
+        },
+        {
+          "kind": "as_expression"
+        },
+        {
+          "kind": "satisfies_expression"
+        },
+        {
+          "kind": "await_expression"
+        }
+      ]
+    },
+    "types": {
+      "leaf": [
+        "type_identifier",
+        "identifier"
+      ],
+      "path": [
+        "nested_type_identifier"
+      ],
+      "wrapper": [
+        "generic_type"
+      ]
+    },
+    "patterns": {
+      "leaf": [
+        "identifier",
+        "shorthand_property_identifier_pattern"
+      ],
+      "defaulted": [
+        {
+          "kind": "assignment_pattern",
+          "field": "left"
+        },
+        {
+          "kind": "object_assignment_pattern",
+          "field": "left"
+        }
+      ],
+      "skip": [
+        "type_annotation"
+      ]
+    },
+    "trimNames": "#",
+    "ignoreReferences": [
+      "type_annotation",
+      "type_arguments",
+      "type_parameters",
+      "decorator",
+      "import_statement",
+      "class_heritage",
+      "type_alias_declaration",
+      "interface_declaration",
+      "enum_body",
+      "namespace_export"
+    ]
+  }
+}
