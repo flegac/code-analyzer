@@ -40,14 +40,17 @@ impl Tables {
     }
 }
 
-/// The names given to the queries of a script, which stand alone: the comment above one, else its rank.
+/// What is followed along a script: the names given to its queries, the tables it loads rows into, and the columns
+/// that wait for the table of a foreign key the grammar read in two parts.
 #[derive(Default)]
-struct Queries {
+struct Script {
     count: usize,
     used: HashSet<String>,
+    loaded: HashSet<String>,
+    unresolved: Vec<String>,
 }
 
-impl Queries {
+impl Script {
     fn name(&mut self, title: Option<String>) -> String {
         self.count += 1;
         let base = title.unwrap_or_else(|| format!("query {}", self.count));
@@ -61,25 +64,21 @@ impl Queries {
     }
 }
 
-/// The first line of the comment that ends right above a statement, as a name; `lead` is the text in front of it.
+/// The first line of the note above a statement (a comment, or a question written as plain text), as a name; `lead` is the
+/// text in front of the statement, back to the previous one.
 fn heading(lead: &str) -> Option<String> {
-    fn is_comment(line: &str) -> bool {
-        line.starts_with("--") || line.starts_with("/*") || line.starts_with('*')
-    }
-    let lines: Vec<&str> = lead.lines().map(str::trim).collect();
-    let first = lines
+    const LOOKED_AT: usize = 12;
+    let lines: Vec<&str> = lead.lines().collect();
+    let lines = &lines[lines.len().saturating_sub(LOOKED_AT)..];
+    let title = lines
         .iter()
-        .rev()
-        .copied()
-        .skip_while(|line| line.is_empty())
-        .take_while(|line| is_comment(line))
-        .last()?;
-    let title = first
-        .trim_start_matches(|c: char| matches!(c, '-' | '/' | '*') || c.is_whitespace())
-        .trim_end_matches(|c: char| matches!(c, '*' | '/' | ':' | '.') || c.is_whitespace())
+        .map(|line| {
+            line.trim_start_matches(|c: char| matches!(c, '-' | '/' | '*' | '#') || c.is_whitespace())
+                .trim_end_matches(|c: char| matches!(c, '*' | '/' | ':' | '.' | ';') || c.is_whitespace())
+        })
+        .find(|line| line.chars().any(char::is_alphanumeric))?
         .replace(['/', '\\'], "-");
-    let title: String = title.chars().take(60).collect();
-    (!title.is_empty()).then_some(title)
+    Some(title.chars().take(60).collect())
 }
 
 /// Reads the facts of a SQL script.
@@ -94,7 +93,7 @@ impl SqlSyntax {
         let mut columns = Columns::new();
         Self::collect_columns(root, cx, &mut columns);
         let nodes = children(root);
-        let mut queries = Queries::default();
+        let mut script = Script::default();
         let mut previous_end = 0;
         let mut index = 0;
         while index < nodes.len() {
@@ -106,7 +105,11 @@ impl SqlSyntax {
                 previous_end = node.end_byte();
             }
             match node.kind() {
-                "statement" => Self::statement(node, cx, &columns, &mut queries, lead),
+                "statement" => Self::statement(node, cx, &columns, &mut script, lead),
+                // `REFERENCES t` without columns: the grammar reads it apart from the foreign key it ends
+                "ERROR" if children(node).first().is_some_and(|first| first.kind() == "keyword_references") => {
+                    Self::late_reference(node, cx, &mut script);
+                }
                 "ERROR" | "block" => {
                     // a procedure the grammar cannot name: its header is the text in front of its body
                     let body = if node.kind() == "block" {
@@ -204,25 +207,58 @@ impl SqlSyntax {
         found
     }
 
-    fn statement(node: Node<'_>, cx: &mut Cx<'_>, columns: &Columns, queries: &mut Queries, lead: &str) {
+    fn statement(node: Node<'_>, cx: &mut Cx<'_>, columns: &Columns, script: &mut Script, lead: &str) {
+        script.unresolved.clear();
         let Some(inner) = children(node).into_iter().next() else {
             return;
         };
         match inner.kind() {
             "create_table" => Self::create_table(inner, cx),
-            "alter_table" => Self::alter_table(inner, cx),
+            "alter_table" => Self::alter_table(inner, cx, script),
             "create_view" => Self::view(inner, cx, columns),
             "create_function" => Self::function(inner, cx, columns),
-            "select" | "update" | "delete" => Self::query(node, cx, columns, queries, lead),
-            // the rows of a data script are many: they stay with the script
-            "insert" => Self::analyse(node, cx, columns),
+            "select" | "update" | "delete" | "keyword_with" => Self::query(node, cx, columns, script, lead),
+            // the rows of a data script are many: the table is written once, unless the rows come from a query
+            "insert" if Self::find(inner, "select").is_some() => Self::query(node, cx, columns, script, lead),
+            "insert" => Self::load(inner, cx, script),
             _ => {}
         }
     }
 
+    /// Rows loaded into a table by the script itself: one write of the table, however many rows.
+    fn load(insert: Node<'_>, cx: &mut Cx<'_>, script: &mut Script) {
+        let Some(table) = children(insert)
+            .into_iter()
+            .find(|child| child.kind() == "object_reference")
+            .and_then(|reference| Self::name_of(reference, cx))
+        else {
+            return;
+        };
+        if script.loaded.insert(table.clone()) {
+            cx.access(vec![table], AccessKind::Write, pos_of(insert));
+        }
+    }
+
+    /// The table of a foreign key that the grammar left outside of its `ALTER TABLE`.
+    fn late_reference(node: Node<'_>, cx: &mut Cx<'_>, script: &mut Script) {
+        let Some(target) = children(node)
+            .into_iter()
+            .find(|child| child.kind() == "object_reference")
+            .and_then(|reference| Self::name_of(reference, cx))
+        else {
+            return;
+        };
+        for owner in script.unresolved.drain(..) {
+            cx.facts.type_refs.push(TypeRef {
+                owner,
+                target: vec![target.clone()],
+            });
+        }
+    }
+
     /// A statement of the script that creates nothing is a query of its own: a function reading and writing what it names.
-    fn query(node: Node<'_>, cx: &mut Cx<'_>, columns: &Columns, queries: &mut Queries, lead: &str) {
-        let name = queries.name(heading(lead));
+    fn query(node: Node<'_>, cx: &mut Cx<'_>, columns: &Columns, script: &mut Script, lead: &str) {
+        let name = script.name(heading(lead));
         let path = cx.define(
             NodeKind::Function,
             &name,
@@ -326,7 +362,7 @@ impl SqlSyntax {
     }
 
     /// `PRIMARY KEY (a, b)` and `FOREIGN KEY (a) REFERENCES t (b)`: the columns take the key and, for a foreign key, the table.
-    fn table_constraint(constraint: Node<'_>, table: &str, cx: &mut Cx<'_>) {
+    fn table_constraint(constraint: Node<'_>, table: &str, cx: &mut Cx<'_>) -> Vec<String> {
         let columns: Vec<String> = Self::descendants(constraint, "column")
             .into_iter()
             .filter_map(|column| {
@@ -339,15 +375,17 @@ impl SqlSyntax {
         let target = Self::references(constraint, cx);
         let words = Self::keywords(constraint);
         let source = cx.text(constraint).to_lowercase();
-        let key = if target.is_some() {
+        let foreign = target.is_some() || words.contains("foreign");
+        let key = if foreign {
             "foreign"
         } else if source.contains("primary") || words.contains("primary") {
             "primary"
         } else if source.contains("unique") {
             "unique"
         } else {
-            return;
+            return Vec::new();
         };
+        let mut waiting = Vec::new();
         for column in columns {
             let path = format!("{table}/{column}");
             if let Some(def) = cx.facts.defs.iter_mut().find(|def| def.path == path) {
@@ -360,12 +398,15 @@ impl SqlSyntax {
                     owner: path,
                     target: vec![target.clone()],
                 });
+            } else if foreign {
+                waiting.push(path);
             }
         }
+        waiting
     }
 
     /// `ALTER TABLE t ADD COLUMN c ...` and `ALTER TABLE t ADD FOREIGN KEY (c) REFERENCES u`.
-    fn alter_table(node: Node<'_>, cx: &mut Cx<'_>) {
+    fn alter_table(node: Node<'_>, cx: &mut Cx<'_>, script: &mut Script) {
         let Some(table) = children(node)
             .into_iter()
             .find(|child| child.kind() == "object_reference")
@@ -377,7 +418,9 @@ impl SqlSyntax {
             Self::column(definition, &table, cx);
         }
         for constraint in Self::descendants(node, "constraint") {
-            Self::table_constraint(constraint, &table, cx);
+            script
+                .unresolved
+                .extend(Self::table_constraint(constraint, &table, cx));
         }
     }
 

@@ -4,6 +4,7 @@
 mod common;
 mod pg_dump;
 mod plugin;
+mod sql_recovery;
 
 use std::path::Path;
 
@@ -131,8 +132,22 @@ impl Lang {
         } else {
             std::borrow::Cow::Borrowed(source)
         };
-        let tree = self.parse(rel, &source, None)?;
+        let mut tree = self.parse(rel, &source, None)?;
+        if self == Lang::Sql {
+            tree = self.recovered(rel, &source, tree);
+        }
         Some(self.facts_of(rel, &source, root, &tree))
+    }
+
+    /// The tree of a SQL script read again without the prose that hid statements, when that leaves fewer errors.
+    fn recovered(self, rel: &str, source: &[u8], tree: Tree) -> Tree {
+        let Some(blanked) = sql_recovery::blanked(source, &tree) else {
+            return tree;
+        };
+        match self.parse(rel, &blanked, None) {
+            Some(again) if sql_recovery::errors(&again) < sql_recovery::errors(&tree) => again,
+            _ => tree,
+        }
     }
 
     /// The facts of a file whose syntax tree is already built.
@@ -697,6 +712,35 @@ DELIMITER ;
             let query = |name: &str| graph.nodes.iter().any(|n| n.name == name && n.kind == NodeKind::Function);
             assert!(query("Who is the senior most employee?"));
             assert!(query("query 2"));
+        }
+
+        #[test]
+        fn sql_scripts_keep_the_queries_that_follow_a_prose_line() {
+            let source = "Query set 1\n-- Titles\nSELECT title FROM employee;\n";
+            let graph = graph(&[(Lang::Sql, "q.sql", source)]);
+            assert!(graph.nodes.iter().any(|n| n.name == "Titles" && n.kind == NodeKind::Function));
+        }
+
+        #[test]
+        fn sql_resolves_a_foreign_key_whose_target_is_cut_by_the_grammar() {
+            let source = "CREATE TABLE a (id INT);\nCREATE TABLE b (a_id INT);\nALTER TABLE b ADD FOREIGN KEY (a_id) REFERENCES a;\n";
+            let graph = graph(&[(Lang::Sql, "f.sql", source)]);
+            assert!(has_edge(&graph, "f::b/a_id", "f::a", EdgeKind::TypeOf));
+        }
+
+        #[test]
+        fn sql_reads_the_tables_of_a_with_query() {
+            let source = "CREATE TABLE t (id INT);\nWITH x AS (SELECT id FROM t) SELECT * FROM x;\n";
+            let graph = graph(&[(Lang::Sql, "w.sql", source)]);
+            assert!(graph.nodes.iter().any(|n| n.kind == NodeKind::Function));
+        }
+
+        #[test]
+        fn sql_writes_a_loaded_table_once() {
+            let source = "CREATE TABLE t (id INT);\nINSERT INTO t VALUES (1);\nINSERT INTO t VALUES (2);\n";
+            let graph = graph(&[(Lang::Sql, "i.sql", source)]);
+            let writes = graph.edges.iter().filter(|e| e.kind == EdgeKind::Writes).count();
+            assert!(writes <= 1);
         }
 
         #[test]
