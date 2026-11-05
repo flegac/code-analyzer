@@ -28,7 +28,7 @@ export class ProblemService {
     const chosen = this.chosen();
     if (chosen !== null) return chosen;
     const applied = this.filters.applied();
-    return isNotionId(applied) ? applied : 'data-oriented';
+    return isNotionId(applied) ? applied : 'hierarchy';
   });
   readonly notionLabel = computed(() => NOTION_LABELS[this.notionId()]);
 

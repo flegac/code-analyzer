@@ -33,7 +33,7 @@ import { type SavedTabState, TabsService } from './tabs.service';
 import { VisualService } from './visual.service';
 
 /** The template of each axis (placement, filter, style) a project starts with. */
-const DEFAULT_TEMPLATE = 'data-oriented';
+const DEFAULT_TEMPLATE = 'hierarchy';
 
 const asNode = (node: object) => node as GraphNode;
 
