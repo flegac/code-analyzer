@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { Point } from '../cluster/cluster-bounds';
 import { separateLabels } from './label-separation';
 import { legible } from './contrast';
-import { SUB_NAME_SHARE, logPosition, shareAt } from './label-size';
+import { MIN_NAME_PX, SUB_NAME_SHARE, SUB_NAME_WORLD, logPosition, screenShare, shareAt } from './label-size';
 import { pillTexture } from './pill-label';
 
 /** Tier 1 is the cluster looked at (named by the shells); each tier has its own fixed name size. */
@@ -23,6 +23,8 @@ export interface LabelView {
   camera: THREE.PerspectiveCamera;
   width: number;
   height: number;
+  /** Height of a project title in the scene: names then keep their size in the scene instead of on the screen. */
+  reference?: number;
   /** Looking at one cluster: names stay at the middle of their sphere and the nodes in front may hide them. */
   focused?: boolean;
 }
@@ -32,6 +34,9 @@ const MIN_RADIUS_PX = 22;
 /** Radii on the screen, in pixels, that get the smallest and the biggest name. */
 const SMALL_PX = 22;
 const BIG_PX = 240;
+/** The same radii, in heights of a project title, when the names are sized in the scene. */
+const SMALL_RADII = 1.5;
+const BIG_RADII = 30;
 /** More names than this would only hide one another; the biggest on the screen keep theirs. */
 const MAX_LABELS = 70;
 const FONT_PX = 56;
@@ -51,7 +56,7 @@ export class SubClusterLabels {
   private readonly raycaster = new THREE.Raycaster();
 
   /** `checked`: the ids of the labels drawn with a ticked box. */
-  update(labels: readonly SubLabel[], { camera, width, height, focused = false }: LabelView, checked: ReadonlySet<string> = new Set()): void {
+  update(labels: readonly SubLabel[], { camera, width, height, focused = false, reference = 0 }: LabelView, checked: ReadonlySet<string> = new Set()): void {
     const viewHeight = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     camera.updateMatrixWorld();
 
@@ -74,7 +79,11 @@ export class SubClusterLabels {
       const radiusPx = (label.radius * height) / (distance * viewHeight);
       const onScreen = ndc.z <= 1 && Math.abs(ndc.x) <= 1.1 && Math.abs(ndc.y) <= 1.1;
       if (!onScreen || (label.tier === 3 && radiusPx < MIN_RADIUS_PX)) continue;
-      const share = shareAt(logPosition(radiusPx, SMALL_PX, BIG_PX), SUB_NAME_SHARE);
+      const share =
+        reference > 0
+          ? screenShare(shareAt(logPosition(label.radius / reference, SMALL_RADII, BIG_RADII), SUB_NAME_WORLD) * reference, distance, viewHeight)
+          : shareAt(logPosition(radiusPx, SMALL_PX, BIG_PX), SUB_NAME_SHARE);
+      if (reference > 0 && share * height < MIN_NAME_PX) continue;
       candidates.push({ label, sprite: this.spriteOf(label, checked.has(label.id)), share, radiusPx, depth: ndc.z, x: (ndc.x * 0.5 + 0.5) * width, y: (-ndc.y * 0.5 + 0.5) * height });
     }
     candidates.sort((a, b) => a.label.tier - b.label.tier || b.radiusPx - a.radiusPx);
@@ -93,7 +102,7 @@ export class SubClusterLabels {
         weight: candidate.radiusPx * (4 - candidate.label.tier),
       };
     });
-    const placed = focused ? new Map(boxes.map((box) => [box.id, box])) : separateLabels(boxes, { maxShift: MAX_SHIFT_HEIGHTS * SUB_NAME_SHARE.max * height });
+    const placed = focused ? new Map(boxes.map((box) => [box.id, box])) : separateLabels(boxes, { maxShift: MAX_SHIFT_HEIGHTS * Math.max(0, ...boxes.map((box) => box.height)) });
     for (const candidate of shown) {
       const at = placed.get(candidate.label.id);
       if (!at) continue;

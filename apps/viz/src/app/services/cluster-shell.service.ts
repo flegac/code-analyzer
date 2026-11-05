@@ -27,6 +27,8 @@ import { VisualService } from './visual.service';
 const FIT_PADDING = 1.15;
 const LIST_REFRESH_MS = 250;
 const DOUBLE_CLICK_MS = 400;
+/** Without project blocks, the text of a name is this share of the side of the biggest cluster (the share a project title has of its block). */
+const NAME_REFERENCE_SHARE = 0.07;
 /** The arrows between the sub-clusters of a cluster appear once that cluster is this big on the screen (its radius, in pixels). */
 const NESTED_MIN_PX = 150;
 /** More arrows than this inside the clusters would only saturate the picture: the strongest are kept. */
@@ -413,14 +415,16 @@ export class ClusterShellService {
     const screen = this.graphs.graph.renderer().domElement;
     const focused = this.selected() !== null || this.focus.scope().length > 0;
     const boundaries = showClusters && this.physics.config().constraints.showSpheres;
+    const reference = this.nameReference();
     shells.update(this.bounds, this.colors, this.selected(), this.checked(), {
       spheres: boundaries,
       names: showClusterNames,
       view: { camera, width: Math.max(1, screen.clientWidth), height: Math.max(1, screen.clientHeight) },
       focused,
+      reference,
     });
     shells.showSubBubbles(boundaries ? this.subLabelsOf() : []);
-    if (showClusterNames) this.subLabels?.update(this.subLabelsOf(), { camera, width: Math.max(1, screen.clientWidth), height: Math.max(1, screen.clientHeight), focused }, this.checked());
+    if (showClusterNames) this.subLabels?.update(this.subLabelsOf(), { camera, width: Math.max(1, screen.clientWidth), height: Math.max(1, screen.clientHeight), focused, reference }, this.checked());
     else this.subLabels?.clear();
     if (showClusters && this.visual.config().links.betweenClusters) linkMeshes.update(this.linksBetweenClusters(), this.byKey, this.checked(), this.visual.config().links.particles);
     else linkMeshes.clear();
@@ -567,6 +571,13 @@ export class ClusterShellService {
     const weights = this.pairs.map((pair) => pair.forward + pair.backward);
     this.arrowRange.set(weights.length === 0 ? null : { min: Math.min(...weights), max: Math.max(...weights) });
     return this.pairs;
+  }
+
+  /** Height of the text of a project title; with no project block, a share of the biggest cluster. */
+  private nameReference(): number {
+    const blocks = this.physics.blocks();
+    if (blocks.length > 0) return Math.max(...blocks.map((block) => block.caption.lineHeight));
+    return NAME_REFERENCE_SHARE * 2 * Math.max(0, ...this.bounds.map((cluster) => cluster.radius));
   }
 
   /** True when both clusters are known to be in a project and not the same one. */

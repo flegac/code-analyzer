@@ -4,7 +4,7 @@ import { type ClusterBounds, clusterTitle } from '../cluster/cluster-bounds';
 import { type LabelBox, separateLabels } from './label-separation';
 import { legible } from './contrast';
 import { pillTexture } from './pill-label';
-import { CLUSTER_NAME_SHARE, logPosition, shareAt } from './label-size';
+import { CLUSTER_NAME_SHARE, CLUSTER_NAME_WORLD, MIN_NAME_PX, logPosition, screenShare, shareAt } from './label-size';
 
 const IDLE_OPACITY = 0.1;
 const SELECTED_OPACITY = 0.28;
@@ -23,6 +23,8 @@ export interface ShellMode {
   names: boolean;
   /** The camera and the size of the view in pixels, to keep the names from overlapping on the screen. */
   view: { camera: THREE.PerspectiveCamera; width: number; height: number };
+  /** Height of a project title in the scene: names then keep their size in the scene instead of on the screen. */
+  reference?: number;
   /** Looking at one cluster: names stay at the middle of their sphere and the nodes in front may hide them. */
   focused?: boolean;
 }
@@ -90,9 +92,12 @@ export class ClusterShells {
         sprite.material.depthTest = mode.focused === true;
         // at the middle of its nodes, so that it never drifts away from them whatever the size of the sphere
         sprite.position.set(cluster.center.x, cluster.center.y, cluster.center.z);
-        const share = shareAt(logPosition(cluster.size, smallest, biggest), CLUSTER_NAME_SHARE);
+        const position = logPosition(cluster.size, smallest, biggest);
+        const reference = mode.reference ?? 0;
+        const share = reference > 0 ? screenShare(shareAt(position, CLUSTER_NAME_WORLD) * reference, mode.view.camera.position.distanceTo(sprite.position), viewHeight) : shareAt(position, CLUSTER_NAME_SHARE);
+        if (reference > 0 && share * mode.view.height < MIN_NAME_PX) sprite.visible = false;
         sprite.scale.set(share * viewHeight * (sprite.userData['aspect'] as number), share * viewHeight, 1);
-        if (showName) placed.push({ key: cluster.key, sprite, share, weight: cluster.size });
+        if (showName && sprite.visible) placed.push({ key: cluster.key, sprite, share, weight: cluster.size });
       }
     }
     if (!mode.focused) this.keepApart(placed, mode.view);
@@ -146,7 +151,7 @@ export class ClusterShells {
       projected.push({ place, depth: ndc.z });
     }
 
-    const maxShift = MAX_SHIFT_HEIGHTS * NAME_SCREEN_SHARE * height;
+    const maxShift = MAX_SHIFT_HEIGHTS * Math.max(0, ...names.map((place) => place.share)) * height;
     const moved = separateLabels(boxes, { maxShift });
     const anchors = new Map(boxes.map((box) => [box.id, box]));
     for (const { place, depth } of projected) {
