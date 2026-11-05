@@ -24,8 +24,6 @@ export const shareAt = (position: number, { min, max }: ShareRange): number => m
  */
 export const CLUSTER_NAME_WORLD: ShareRange = { min: 0.35, max: 0.6 };
 export const SUB_NAME_WORLD: ShareRange = { min: 0.22, max: 0.38 };
-/** A name smaller than this on the screen, in pixels, is not drawn: it could not be read. */
-export const MIN_NAME_PX = 7;
-
-/** The share of the screen a name of the given height in the scene takes, seen from `distance`. */
-export const screenShare = (worldHeight: number, distance: number, viewHeight: number): number => worldHeight / (Math.max(distance, 1e-6) * viewHeight);
+/** Height on the screen, in pixels, of the names: they follow the scene between these bounds (guessed from afar, never huge close up). */
+export const CLUSTER_NAME_PX = { min: 7, max: 20 } as const;
+export const SUB_NAME_PX = { min: 6, max: 14 } as const;

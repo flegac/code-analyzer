@@ -1,18 +1,16 @@
 import * as THREE from 'three';
 
 import { type ClusterBounds, clusterTitle } from '../cluster/cluster-bounds';
-import { type LabelBox, separateLabels } from './label-separation';
+import { type FitItem, clampedHeight, fitLabels } from './label-fit';
 import { legible } from './contrast';
 import { pillTexture } from './pill-label';
-import { CLUSTER_NAME_SHARE, CLUSTER_NAME_WORLD, MIN_NAME_PX, logPosition, screenShare, shareAt } from './label-size';
+import { CLUSTER_NAME_PX, CLUSTER_NAME_SHARE, CLUSTER_NAME_WORLD, logPosition, shareAt } from './label-size';
 
 const IDLE_OPACITY = 0.1;
 const SELECTED_OPACITY = 0.28;
 /** The bubbles of the sub-clusters are white and fainter, so that the colours of the clusters around them stay the only ones. */
 const SUB_COLOR = '#ffffff';
 const SUB_OPACITY = 0.07;
-/** Height of a name on the screen, as a share of the screen: it stays readable at any distance. */
-const NAME_SCREEN_SHARE = CLUSTER_NAME_SHARE.max;
 const NAME_FONT_PX = 64;
 /** More names than this would only hide one another; the biggest clusters keep theirs. */
 const MAX_NAMES = 60;
@@ -29,14 +27,11 @@ export interface ShellMode {
   focused?: boolean;
 }
 
-/** How far, in label heights, a name may be pushed from the middle of its cluster to clear the others. */
-const MAX_SHIFT_HEIGHTS = 3;
-
 interface NamePlace {
   key: string;
   sprite: THREE.Sprite;
-  /** Height of the name as a share of the screen. */
-  share: number;
+  /** Height the name would have alone, in pixels. */
+  wanted: number;
   weight: number;
 }
 
@@ -94,13 +89,15 @@ export class ClusterShells {
         sprite.position.set(cluster.center.x, cluster.center.y, cluster.center.z);
         const position = logPosition(cluster.size, smallest, biggest);
         const reference = mode.reference ?? 0;
-        const share = reference > 0 ? screenShare(shareAt(position, CLUSTER_NAME_WORLD) * reference, mode.view.camera.position.distanceTo(sprite.position), viewHeight) : shareAt(position, CLUSTER_NAME_SHARE);
-        if (reference > 0 && share * mode.view.height < MIN_NAME_PX) sprite.visible = false;
-        sprite.scale.set(share * viewHeight * (sprite.userData['aspect'] as number), share * viewHeight, 1);
-        if (showName && sprite.visible) placed.push({ key: cluster.key, sprite, share, weight: cluster.size });
+        const wanted =
+          reference > 0
+            ? clampedHeight(shareAt(position, CLUSTER_NAME_WORLD) * reference, mode.view.camera.position.distanceTo(sprite.position), viewHeight, mode.view.height, CLUSTER_NAME_PX)
+            : shareAt(position, CLUSTER_NAME_SHARE) * mode.view.height;
+        this.size(sprite, wanted, viewHeight, mode.view.height);
+        if (showName) placed.push({ key: cluster.key, sprite, wanted, weight: cluster.size });
       }
     }
-    if (!mode.focused) this.keepApart(placed, mode.view);
+    if (!mode.focused) this.keepApart(placed, mode.view, viewHeight);
   }
 
   /** The faint white bubbles around the clusters inside the clusters; none removes them. */
@@ -130,40 +127,45 @@ export class ClusterShells {
    * Names are as big on the screen whatever the distance, so those of clusters that look close overlap. In the screen
    * plane they are parted a little, the bigger clusters keeping their place, then put back in the scene.
    */
-  private keepApart(names: readonly NamePlace[], { camera, width, height }: ShellMode['view']): void {
-    const projected: { place: NamePlace; depth: number }[] = [];
-    const boxes: LabelBox[] = [];
+  private keepApart(names: readonly NamePlace[], { camera, width, height }: ShellMode['view'], viewHeight: number): void {
+    const projected = new Map<string, { place: NamePlace; depth: number }>();
+    const items: FitItem[] = [];
     for (const place of names) {
       const ndc = place.sprite.position.clone().project(camera);
       if (ndc.z > 1) {
         place.sprite.visible = false;
         continue;
       }
-      const boxHeight = place.share * height;
-      boxes.push({
+      items.push({
         id: place.key,
         x: (ndc.x * 0.5 + 0.5) * width,
         y: (-ndc.y * 0.5 + 0.5) * height,
-        width: boxHeight * (place.sprite.userData['aspect'] as number),
-        height: boxHeight,
+        aspect: place.sprite.userData['aspect'] as number,
         weight: place.weight,
+        wanted: place.wanted,
       });
-      projected.push({ place, depth: ndc.z });
+      projected.set(place.key, { place, depth: ndc.z });
     }
 
-    const maxShift = MAX_SHIFT_HEIGHTS * Math.max(0, ...names.map((place) => place.share)) * height;
-    const moved = separateLabels(boxes, { maxShift });
-    const anchors = new Map(boxes.map((box) => [box.id, box]));
-    for (const { place, depth } of projected) {
-      const at = moved.get(place.key);
-      const anchor = anchors.get(place.key);
-      if (!at || !anchor) continue;
+    const fitted = fitLabels(items, { minHeight: CLUSTER_NAME_PX.min * 0.6 });
+    for (const item of items) {
+      const { place, depth } = projected.get(item.id)!;
+      const at = fitted.get(item.id);
+      place.sprite.visible = at !== undefined;
+      if (!at) continue;
+      this.size(place.sprite, at.height, viewHeight, height);
       // the shift eases towards its target, so that names do not jump when the neighbours change
       const before = this.shifts.get(place.key) ?? { x: 0, y: 0 };
-      const shift = { x: before.x + (at.x - anchor.x - before.x) * EASING, y: before.y + (at.y - anchor.y - before.y) * EASING };
+      const shift = { x: before.x + (at.x - item.x - before.x) * EASING, y: before.y + (at.y - item.y - before.y) * EASING };
       this.shifts.set(place.key, shift);
-      place.sprite.position.set(((anchor.x + shift.x) / width) * 2 - 1, -((anchor.y + shift.y) / height) * 2 + 1, depth).unproject(camera);
+      place.sprite.position.set(((item.x + shift.x) / width) * 2 - 1, -((item.y + shift.y) / height) * 2 + 1, depth).unproject(camera);
     }
+  }
+
+  /** Gives a name the height `pixels` on a screen `screenPx` high. */
+  private size(sprite: THREE.Sprite, pixels: number, viewHeight: number, screenPx: number): void {
+    const world = (pixels / screenPx) * viewHeight;
+    sprite.scale.set(world * (sprite.userData['aspect'] as number), world, 1);
   }
 
   private readonly shifts = new Map<string, { x: number; y: number }>();

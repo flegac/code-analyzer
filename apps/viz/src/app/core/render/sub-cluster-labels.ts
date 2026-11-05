@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 
 import type { Point } from '../cluster/cluster-bounds';
-import { separateLabels } from './label-separation';
+import { type FitItem, clampedHeight, fitLabels } from './label-fit';
 import { legible } from './contrast';
-import { MIN_NAME_PX, SUB_NAME_SHARE, SUB_NAME_WORLD, logPosition, screenShare, shareAt } from './label-size';
+import { SUB_NAME_PX, SUB_NAME_SHARE, SUB_NAME_WORLD, logPosition, shareAt } from './label-size';
 import { pillTexture } from './pill-label';
 
 /** Tier 1 is the cluster looked at (named by the shells); each tier has its own fixed name size. */
@@ -41,7 +41,6 @@ const BIG_RADII = 30;
 const MAX_LABELS = 70;
 const FONT_PX = 56;
 const RENDER_ORDER = 1050;
-const MAX_SHIFT_HEIGHTS = 3;
 
 /**
  * Names for the clusters inside the clusters, in the scene: those right inside the ones looked at are always named, the
@@ -68,7 +67,7 @@ export class SubClusterLabels {
       this.sprites.delete(id);
     }
 
-    const candidates: { label: SubLabel; sprite: THREE.Sprite; share: number; radiusPx: number; x: number; y: number; depth: number }[] = [];
+    const candidates: { label: SubLabel; sprite: THREE.Sprite; wanted: number; radiusPx: number; x: number; y: number; depth: number }[] = [];
     const eye = new THREE.Vector3();
     camera.getWorldPosition(eye);
     const centre = new THREE.Vector3();
@@ -79,34 +78,32 @@ export class SubClusterLabels {
       const radiusPx = (label.radius * height) / (distance * viewHeight);
       const onScreen = ndc.z <= 1 && Math.abs(ndc.x) <= 1.1 && Math.abs(ndc.y) <= 1.1;
       if (!onScreen || (label.tier === 3 && radiusPx < MIN_RADIUS_PX)) continue;
-      const share =
+      const wanted =
         reference > 0
-          ? screenShare(shareAt(logPosition(label.radius / reference, SMALL_RADII, BIG_RADII), SUB_NAME_WORLD) * reference, distance, viewHeight)
-          : shareAt(logPosition(radiusPx, SMALL_PX, BIG_PX), SUB_NAME_SHARE);
-      if (reference > 0 && share * height < MIN_NAME_PX) continue;
-      candidates.push({ label, sprite: this.spriteOf(label, checked.has(label.id)), share, radiusPx, depth: ndc.z, x: (ndc.x * 0.5 + 0.5) * width, y: (-ndc.y * 0.5 + 0.5) * height });
+          ? clampedHeight(shareAt(logPosition(label.radius / reference, SMALL_RADII, BIG_RADII), SUB_NAME_WORLD) * reference, distance, viewHeight, height, SUB_NAME_PX)
+          : shareAt(logPosition(radiusPx, SMALL_PX, BIG_PX), SUB_NAME_SHARE) * height;
+      candidates.push({ label, sprite: this.spriteOf(label, checked.has(label.id)), wanted, radiusPx, depth: ndc.z, x: (ndc.x * 0.5 + 0.5) * width, y: (-ndc.y * 0.5 + 0.5) * height });
     }
     candidates.sort((a, b) => a.label.tier - b.label.tier || b.radiusPx - a.radiusPx);
     const shown = candidates.slice(0, MAX_LABELS);
     const shownIds = new Set(shown.map((candidate) => candidate.label.id));
     for (const [id, sprite] of this.sprites) sprite.visible = shownIds.has(id);
 
-    const boxes = shown.map((candidate) => {
-      const boxHeight = candidate.share * height;
-      return {
-        id: candidate.label.id,
-        x: candidate.x,
-        y: candidate.y,
-        width: boxHeight * (candidate.sprite.userData['aspect'] as number),
-        height: boxHeight,
-        weight: candidate.radiusPx * (4 - candidate.label.tier),
-      };
-    });
-    const placed = focused ? new Map(boxes.map((box) => [box.id, box])) : separateLabels(boxes, { maxShift: MAX_SHIFT_HEIGHTS * Math.max(0, ...boxes.map((box) => box.height)) });
+    const items: FitItem[] = shown.map((candidate) => ({
+      id: candidate.label.id,
+      x: candidate.x,
+      y: candidate.y,
+      aspect: candidate.sprite.userData['aspect'] as number,
+      weight: candidate.radiusPx * (4 - candidate.label.tier),
+      wanted: candidate.wanted,
+    }));
+    // looking at one cluster, its names stay where they are and as big as the scene makes them
+    const fitted = focused ? new Map(items.map((item) => [item.id, { x: item.x, y: item.y, height: item.wanted }])) : fitLabels(items, { minHeight: SUB_NAME_PX.min * 0.6 });
     for (const candidate of shown) {
-      const at = placed.get(candidate.label.id);
+      const at = fitted.get(candidate.label.id);
+      candidate.sprite.visible = at !== undefined;
       if (!at) continue;
-      const scaleHeight = candidate.share * viewHeight;
+      const scaleHeight = (at.height / height) * viewHeight;
       candidate.sprite.material.depthTest = focused;
       candidate.sprite.scale.set(scaleHeight * (candidate.sprite.userData['aspect'] as number), scaleHeight, 1);
       candidate.sprite.position.set((at.x / width) * 2 - 1, -(at.y / height) * 2 + 1, candidate.depth).unproject(camera);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { CLUSTER_NAME_SHARE, logPosition, screenShare, shareAt } from './label-size';
+import { CLUSTER_NAME_SHARE, logPosition, shareAt } from './label-size';
 
 describe('label size', () => {
   it('puts the smallest at the bottom of the range and the biggest at the top', () => {
@@ -24,11 +24,5 @@ describe('label size', () => {
     expect(big).toBeGreaterThan(small);
     expect(big / small).toBeLessThan(2);
     expect(big / small).toBeGreaterThan(1.3);
-  });
-});
-
-describe('screenShare', () => {
-  it('halves when the name is twice as far, so that it keeps its size in the scene', () => {
-    expect(screenShare(2, 20, 1)).toBeCloseTo(screenShare(2, 10, 1) / 2);
   });
 });
