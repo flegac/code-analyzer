@@ -342,9 +342,9 @@ impl Jobs {
         let (graph, stats) = analyze(&root, &plan.name, &plan.options)?;
         let target = self.library.save_graph(&plan.name, &graph)?;
         let walk = &plan.options.walk;
-        let (recorded_root, git) = match &plan.origin {
-            Origin::Folder => (plan.root.to_string_lossy().into_owned(), None),
-            Origin::Git { uri, .. } => (uri.clone(), Some(uri.clone())),
+        let (recorded_root, git, reference) = match &plan.origin {
+            Origin::Folder => (plan.root.to_string_lossy().into_owned(), None, None),
+            Origin::Git { uri, reference } => (uri.clone(), Some(uri.clone()), reference.clone()),
         };
         self.library.save_source(
             &plan.name,
@@ -358,6 +358,7 @@ impl Jobs {
                 exclude: walk.excludes.clone(),
                 gitignore: walk.respect_ignore_files,
                 git,
+                reference,
             },
         )?;
         Ok(format!("{}\n{}\n", stats.summary(&plan.name), target))

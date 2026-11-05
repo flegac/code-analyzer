@@ -105,6 +105,9 @@ pub struct ProjectSource {
     /// The git repository the project was fetched from, for a project that has no folder of its own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub git: Option<String>,
+    /// The branch or tag fetched, when one was asked for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference: Option<String>,
 }
 
 impl ProjectSource {
@@ -120,6 +123,7 @@ impl ProjectSource {
             exclude: Vec::new(),
             gitignore: true,
             git: None,
+            reference: None,
         }
     }
 }

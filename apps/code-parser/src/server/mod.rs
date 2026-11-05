@@ -75,7 +75,8 @@ pub fn router(settings: Settings) -> Result<Router, model::ProjectError> {
     if indexed > 0 {
         eprintln!("catalogue: {indexed} project(s) added from the data folder");
     }
-    let live = Live::new(library.clone());
+    let git: Arc<dyn port::GitFetcher> = Arc::new(GitCli::new());
+    let live = Live::with_git(library.clone(), Arc::clone(&git));
     let refresher = Refresher::new(library.clone(), live.clone());
     let services = Services {
         projects: ProjectService::new(library.clone(), files, refresher, live.clone()),
@@ -83,7 +84,7 @@ pub fn router(settings: Settings) -> Result<Router, model::ProjectError> {
             library,
             settings.repo_root.clone(),
             live.clone(),
-            Arc::new(GitCli::new()),
+            git,
         ),
         live,
         explorer: Explorer::new(settings.repo_root),

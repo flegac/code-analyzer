@@ -12,6 +12,7 @@ use tokio::sync::{broadcast, mpsc};
 
 use super::jobs::MAX_SIZE_BYTES;
 use super::library::Library;
+use crate::server::port::GitFetcher;
 use crate::Options;
 use crate::incremental::{Change, Workspace, WorkspaceError};
 use crate::lang::Lang;
@@ -30,6 +31,8 @@ pub enum LiveError {
     NoSource(String),
     Workspace(WorkspaceError),
     Watch(String),
+    /// The repository of a git project could not be fetched.
+    Fetch(String),
 }
 
 impl fmt::Display for LiveError {
@@ -42,6 +45,7 @@ impl fmt::Display for LiveError {
             ),
             Self::Workspace(error) => fmt::Display::fmt(error, formatter),
             Self::Watch(message) => write!(formatter, "cannot watch the folder: {message}"),
+            Self::Fetch(message) => write!(formatter, "cannot fetch the repository to read its code: {message}"),
         }
     }
 }
@@ -87,6 +91,8 @@ pub struct LiveProject {
     name: String,
     library: Library,
     workspace: Mutex<Workspace>,
+    /// The clone of a git project, kept for as long as the session and deleted with it.
+    _checkout: Option<tempfile::TempDir>,
     /// Kept alive for as long as the session: dropping it stops the watching.
     _watcher: Mutex<Option<RecommendedWatcher>>,
 }
@@ -129,14 +135,22 @@ pub struct Live {
 struct Inner {
     library: Library,
     sessions: Mutex<HashMap<String, Arc<LiveProject>>>,
+    git: Arc<dyn GitFetcher>,
     events: broadcast::Sender<Arc<LiveEvent>>,
 }
 
 impl Live {
+    /// A live set of projects that cannot fetch git repositories.
     pub fn new(library: Library) -> Self {
+        Self::with_git(library, Arc::new(NoGit))
+    }
+
+    /// A live set of projects that fetches the repository of a git project when its session opens.
+    pub fn with_git(library: Library, git: Arc<dyn GitFetcher>) -> Self {
         Self {
             inner: Arc::new(Inner {
                 library,
+                git,
                 sessions: Mutex::default(),
                 events: broadcast::channel(EVENT_BACKLOG).0,
             }),
@@ -158,7 +172,8 @@ impl Live {
             .source(name)?
             .ok_or_else(|| LiveError::NoSource(name.to_owned()))?;
         let project_name = name.to_owned();
-        let workspace = tokio::task::spawn_blocking(move || open_workspace(source, &project_name))
+        let git = Arc::clone(&self.inner.git);
+        let (workspace, checkout) = tokio::task::spawn_blocking(move || open_workspace(source, &project_name, git.as_ref()))
             .await
             .expect("blocking task panicked")?;
 
@@ -168,6 +183,7 @@ impl Live {
             name: name.to_owned(),
             library: self.inner.library.clone(),
             workspace: Mutex::new(workspace),
+            _checkout: checkout,
             _watcher: Mutex::new(Some(watcher)),
         });
 
@@ -268,7 +284,12 @@ impl Live {
     }
 }
 
-fn open_workspace(source: ProjectSource, name: &str) -> Result<Workspace, LiveError> {
+/// Opens the folder of a project; a git project is first fetched into a temporary folder, returned to be kept for the session.
+fn open_workspace(
+    source: ProjectSource,
+    name: &str,
+    git: &dyn GitFetcher,
+) -> Result<(Workspace, Option<tempfile::TempDir>), LiveError> {
     let langs = source
         .langs
         .iter()
@@ -283,7 +304,26 @@ fn open_workspace(source: ProjectSource, name: &str) -> Result<Workspace, LiveEr
         },
         scip: Vec::new(),
     };
-    Ok(Workspace::open(Path::new(&source.root), name, options)?)
+    let Some(uri) = source.git.as_deref() else {
+        return Ok((Workspace::open(Path::new(&source.root), name, options)?, None));
+    };
+    let checkout = tempfile::Builder::new()
+        .prefix("code-analyzer-")
+        .tempdir()
+        .map_err(|error| LiveError::Fetch(error.to_string()))?;
+    let target = checkout.path().join("repository");
+    git.fetch(uri, source.reference.as_deref(), &target)
+        .map_err(LiveError::Fetch)?;
+    Ok((Workspace::open(&target, name, options)?, Some(checkout)))
+}
+
+/// The fetcher of a set of projects made without one: a git project cannot be opened.
+struct NoGit;
+
+impl GitFetcher for NoGit {
+    fn fetch(&self, _: &str, _: Option<&str>, _: &Path) -> Result<(), String> {
+        Err("this server cannot fetch git repositories".into())
+    }
 }
 
 fn watch(
@@ -340,6 +380,7 @@ mod tests {
                     exclude: Vec::new(),
                     gitignore: true,
                     git: None,
+                    reference: None,
                 },
             )
             .unwrap();
@@ -348,6 +389,53 @@ mod tests {
             live: Live::new(library),
             _directory: directory,
         }
+    }
+
+    /// "Downloads" the folder prepared by the test.
+    struct Copying(PathBuf);
+
+    impl GitFetcher for Copying {
+        fn fetch(&self, _: &str, reference: Option<&str>, target: &Path) -> Result<(), String> {
+            assert_eq!(reference, Some("main"));
+            fs::create_dir_all(target).map_err(|error| error.to_string())?;
+            for entry in fs::read_dir(&self.0).map_err(|error| error.to_string())? {
+                let path = entry.map_err(|error| error.to_string())?.path();
+                fs::copy(&path, target.join(path.file_name().unwrap())).map_err(|error| error.to_string())?;
+            }
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn opens_a_git_project_from_a_fresh_clone_that_lives_with_the_session() {
+        let fixture = fixture();
+        let library = fixture.live.inner.library.clone();
+        library
+            .save_source(
+                "demo",
+                &ProjectSource {
+                    root: "https://example.org/team/demo.git".into(),
+                    langs: vec!["python".into()],
+                    exclude: Vec::new(),
+                    gitignore: true,
+                    git: Some("https://example.org/team/demo.git".into()),
+                    reference: Some("main".into()),
+                },
+            )
+            .unwrap();
+        let live = Live::with_git(library, Arc::new(Copying(fixture.sources.clone())));
+
+        let project = live.open("demo").await.unwrap();
+        let text = project.read(|workspace| workspace.source("app.py").map(str::to_owned)).await;
+        assert!(text.is_some_and(|text| text.contains("def run")));
+
+        let clone = project._checkout.as_ref().unwrap().path().to_path_buf();
+        assert!(clone.exists());
+        drop(project);
+        live.close("demo");
+        assert!(!clone.exists());
+
+        assert!(matches!(fixture.live.open("demo").await, Err(LiveError::Fetch(_))));
     }
 
     #[tokio::test]

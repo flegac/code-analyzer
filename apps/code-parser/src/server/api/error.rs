@@ -73,6 +73,7 @@ impl From<LiveError> for ApiError {
             LiveError::Project(ProjectError::Storage(_)) | LiveError::Watch(_) => {
                 StatusCode::INTERNAL_SERVER_ERROR
             }
+            LiveError::Fetch(_) => StatusCode::BAD_GATEWAY,
             LiveError::Workspace(problem) => return Self::from(problem),
         };
         Self::new(status, error.to_string())
