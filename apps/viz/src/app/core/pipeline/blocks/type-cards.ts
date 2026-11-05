@@ -4,6 +4,7 @@ import { mergeNodes } from '../graph-ops';
 import { listing, sizing } from './data-classes';
 
 const DEFAULT_TYPES = ['class', 'interface', 'enum'];
+const TYPE_OPTIONS = [...DEFAULT_TYPES, 'module'];
 const DEFAULT_DATA = ['field', 'variable', 'constant'];
 const DEFAULT_OPERATIONS = ['function', 'method'];
 
@@ -40,6 +41,8 @@ export function cardTypes(
     into.set(node.parent, [...(into.get(node.parent) ?? []), node]);
     gathered++;
   }
+  // a file is drawn as a card only when it holds data or operations of its own: the others stay plain nodes
+  for (const [id, type] of types) if (type.kind === 'module' && !data.has(id) && !operations.has(id)) types.delete(id);
   if (types.size === 0) return { graph, cards: 0, gathered: 0 };
 
   const merged = mergeNodes(
@@ -83,7 +86,7 @@ const typeCards: BlockDefinition = {
     'then its methods. Fewer nodes to draw: the members are gathered into their type, and the calls and uses between them become links between types.',
   defaults: { types: DEFAULT_TYPES, kinds: DEFAULT_DATA, operations: DEFAULT_OPERATIONS },
   fields: [
-    { key: 'types', label: 'Types drawn as cards', kind: 'multi', options: DEFAULT_TYPES.map((value) => ({ value, label: value })) },
+    { key: 'types', label: 'Types drawn as cards (a file holding data or operations of its own too)', kind: 'multi', options: TYPE_OPTIONS.map((value) => ({ value, label: value })) },
     { key: 'kinds', label: 'Fields listed', kind: 'multi', options: DEFAULT_DATA.map((value) => ({ value, label: value })) },
     { key: 'operations', label: 'Methods listed', kind: 'multi', options: DEFAULT_OPERATIONS.map((value) => ({ value, label: value })) },
   ],

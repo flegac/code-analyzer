@@ -6,6 +6,7 @@ blocks:
   - type: usage-metrics
     params: { hubFanIn: 8, godMembers: 25, unused: true }
   - type: type-cards
+    params: { types: [class, interface, enum, module] }
 physics:
   layout: force
   showClusters: true

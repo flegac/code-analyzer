@@ -62,4 +62,24 @@ describe('cardTypes', () => {
     const none = graph([node('f', 'function', null)], []);
     expect(cardTypes(none, types, data, operations).graph).toBe(none);
   });
+
+  it('draws a file as a card when it holds data or operations of its own, and leaves the others plain', () => {
+    const files = graph(
+      [
+        node('a.ts', 'module', null),
+        node('a.ts::load', 'function', 'a.ts'),
+        node('a.ts::LIMIT', 'constant', 'a.ts'),
+        node('b.ts', 'module', null),
+        node('b.ts::Box', 'class', 'b.ts'),
+        node('b.ts::Box/open', 'method', 'b.ts::Box'),
+      ],
+      [edge('a.ts::load', 'b.ts::Box/open', 'calls')],
+    );
+    const { graph: result, cards } = cardTypes(files, new Set([...types, 'module']), data, operations);
+    expect(cards).toBe(2);
+    expect(result.nodes.map((n) => n.id).sort()).toEqual(['a.ts', 'b.ts', 'b.ts::Box']);
+    expect(result.nodes.find((n) => n.id === 'a.ts')?.attrs?.['stereotype']).toBe('module');
+    expect(result.nodes.find((n) => n.id === 'b.ts')?.attrs?.['stereotype']).toBeUndefined();
+    expect(result.edges.map((e) => `${e.source}>${e.target}`)).toEqual(['a.ts>b.ts::Box']);
+  });
 });

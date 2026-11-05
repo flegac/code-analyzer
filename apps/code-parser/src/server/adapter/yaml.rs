@@ -12,6 +12,13 @@ use crate::server::port::DocumentStore;
 
 const MAX_BYTES: usize = 256 * 1024;
 
+/// The revision of the shipped files, kept in the folder: bumped when they change, so that a folder made by an older
+/// program takes the new ones. Raise it with any change to the layouts, filters or styles shipped.
+pub const SEED_REVISION: u32 = 2;
+
+/// The file of a folder telling the revision of the shipped files it holds.
+const REVISION_FILE: &str = ".seeds";
+
 /// A file the catalogue starts with: its id and its yaml text.
 pub type Seed = (&'static str, &'static str);
 
@@ -56,13 +63,21 @@ pub struct YamlStore {
 }
 
 impl YamlStore {
-    /// Opens the folder; when it does not exist yet it is created with the files shipped with the program.
+    /// Opens the folder; when it does not exist yet, or holds the files of an older revision, the files shipped with the
+    /// program are written. A shipped file the folder changed is kept beside it as `<id>.yaml.bak`.
     pub fn open(dir: &Path, seeds: &[Seed]) -> io::Result<Self> {
-        if !dir.exists() {
+        let revision = dir.join(REVISION_FILE);
+        let known = fs::read_to_string(&revision).ok().and_then(|text| text.trim().parse::<u32>().ok());
+        if !dir.exists() || known != Some(SEED_REVISION) {
             fs::create_dir_all(dir)?;
             for (id, text) in seeds {
-                fs::write(dir.join(format!("{id}.yaml")), text)?;
+                let path = dir.join(format!("{id}.yaml"));
+                if fs::read_to_string(&path).is_ok_and(|current| current != *text) {
+                    fs::rename(&path, dir.join(format!("{id}.yaml.bak")))?;
+                }
+                fs::write(path, text)?;
             }
+            fs::write(revision, SEED_REVISION.to_string())?;
         }
         Ok(Self {
             dir: dir.to_path_buf(),
@@ -176,12 +191,28 @@ mod tests {
     }
 
     #[test]
-    fn an_existing_folder_is_left_alone() {
+    fn a_folder_of_the_current_revision_is_left_alone() {
         let root = tempfile::tempdir().unwrap();
+        fs::write(root.path().join(REVISION_FILE), SEED_REVISION.to_string()).unwrap();
 
         let store = YamlStore::open(root.path(), LAYOUT_SEEDS).unwrap();
 
         assert!(store.list().is_empty());
+    }
+
+    #[test]
+    fn a_folder_of_an_older_revision_takes_the_new_files_and_keeps_what_it_changed() {
+        let root = tempfile::tempdir().unwrap();
+        let (id, text) = LAYOUT_SEEDS[0];
+        fs::write(root.path().join(format!("{id}.yaml")), "name: mine\nphysics: {}\n").unwrap();
+        fs::write(root.path().join("custom.yaml"), "name: custom\n").unwrap();
+
+        let store = YamlStore::open(root.path(), LAYOUT_SEEDS).unwrap();
+
+        assert_eq!(store.read_text(id).unwrap(), text);
+        assert_eq!(fs::read_to_string(root.path().join(format!("{id}.yaml.bak"))).unwrap(), "name: mine\nphysics: {}\n");
+        assert!(store.read_text("custom").is_ok());
+        assert_eq!(store.list().len(), LAYOUT_SEEDS.len() + 1);
     }
 
     #[test]
