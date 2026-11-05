@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { CodeEdge, CodeGraph, CodeNode, NodeKind } from '../../graph/code-graph';
-import { cardTypes } from './type-cards';
+import { cardTypes, occupiedBy } from './type-cards';
 
 const node = (id: string, kind: NodeKind, parent: string | null, extra: Partial<CodeNode> = {}): CodeNode => ({ id, kind, name: id.split(/::|\//).pop(), parent, ...extra });
 const edge = (source: string, target: string, kind: CodeEdge['kind'], count = 1): CodeEdge => ({ source, target, kind, count });
@@ -81,5 +81,13 @@ describe('cardTypes', () => {
     expect(result.nodes.find((n) => n.id === 'a.ts')?.attrs?.['stereotype']).toBe('module');
     expect(result.nodes.find((n) => n.id === 'b.ts')?.attrs?.['stereotype']).toBeUndefined();
     expect(result.edges.map((e) => `${e.source}>${e.target}`)).toEqual(['a.ts>b.ts::Box']);
+  });
+});
+
+describe('occupiedBy', () => {
+  it('reserves the disc round a card, which is more than its area for a long thin one', () => {
+    expect(occupiedBy(12, 3)).toBeGreaterThan(Math.ceil(0.5 * 12 * 3));
+    expect(occupiedBy(8, 8)).toBeGreaterThanOrEqual(32);
+    expect(occupiedBy(0, 0)).toBe(1);
   });
 });

@@ -2,6 +2,7 @@ import type { GraphNode } from '../graph/graph-node';
 import { fibonacciSphere } from '../projects/system-layout';
 import type { SphereSystem } from '../projects/sphere-systems';
 import { type RelaxLink, relaxOnSphere } from './sphere-relax';
+import { separateOnSphere } from './sphere-separation';
 import { assignRadii } from './spherical-constraint-force';
 
 /** A use of one node by another, as far as the places are concerned. */
@@ -21,6 +22,8 @@ export function seedPositions(
   systemOf: (node: GraphNode) => Pick<SphereSystem, 'center' | 'radii'>,
   layerOf: (node: GraphNode) => number,
   links: readonly SeedLink[] = [],
+  /** How far a node reaches around its place (half a card's diagonal, 0 for a plain node): cards closer than that are parted. */
+  reachOf?: (node: GraphNode) => number,
 ): void {
   const bySystem = new Map<readonly number[], { center: SphereSystem['center']; members: GraphNode[] }>();
   for (const node of nodes) {
@@ -71,6 +74,14 @@ export function seedPositions(
       }
     }
     relaxOnSphere(directions, groups, relax);
+    if (reachOf) {
+      separateOnSphere(
+        directions,
+        groups,
+        ordered.map(({ radius }) => radius),
+        ordered.map(({ node }) => reachOf(node)),
+      );
+    }
 
     ordered.forEach(({ node, radius }, index) => {
       node.x = center.x + directions[index * 3] * radius;

@@ -188,7 +188,12 @@ function placeWhole(graph: CodeGraph, options: PlacementOptions): Placement {
 
   // the operations are drawn towards the data they use as a whole: the class itself sits at the middle of its system
   const seeded = usage.filter((link) => !gathered.has(link.source) && !gathered.has(link.target));
-  seedPositions(nodes, (node) => systemById.get(node.id) ?? first, (node) => options.layerOf[node.read<string>('kind') ?? ''] ?? 0, seeded);
+  const reachOf = (node: GraphNode): number => {
+    const width = node.read<number>('cardWidth');
+    const height = node.read<number>('cardHeight');
+    return width !== null && height !== null ? (Math.hypot(width, height) / 2) * unit : 0;
+  };
+  seedPositions(nodes, (node) => systemById.get(node.id) ?? first, (node) => options.layerOf[node.read<string>('kind') ?? ''] ?? 0, seeded, reachOf);
   placeClasses(nodes.filter((node) => gathered.has(node.id)), (node) => systemById.get(node.id), unit);
 
   const positions = new Map<string, Point>(nodes.map((node) => [node.id, { x: node.x, y: node.y, z: node.z }]));

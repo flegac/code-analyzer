@@ -17,6 +17,12 @@ export function stereotypeOf(node: CodeNode): string {
   return node.kind;
 }
 
+/**
+ * Nodes a card takes the room of on a sphere. The disc round a card (half its diagonal) is what its neighbours must
+ * clear, and discs do not pack tightly: a long thin card needs more than its own area.
+ */
+export const occupiedBy = (width: number, height: number): number => Math.max(1, Math.ceil(Math.max(0.5 * width * height, 0.15 * (width * width + height * height))));
+
 const titleOf = (node: CodeNode): string => node.name ?? node.id.split(/::|\//).pop() ?? node.id;
 
 /**
@@ -69,7 +75,7 @@ export function cardTypes(
         ...listing(fields, 'data', 'declared'),
         ...listing(methods, 'operation', 'declared'),
         // a card takes the room of the nodes its area would hold on a sphere, a node being two radii wide, with some air between
-        occupies: Math.max(1, Math.ceil(0.5 * Number(size['cardWidth']) * Number(size['cardHeight']))),
+        occupies: occupiedBy(Number(size['cardWidth']), Number(size['cardHeight'])),
         ...size,
       },
     };

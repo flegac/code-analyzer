@@ -68,4 +68,16 @@ describe('seedPositions', () => {
     };
     expect(mean(true)).toBeLessThan(mean(false) * 0.85);
   });
+
+  it('keeps the cards of a sphere clear of one another even when the links pull them together', () => {
+    const center = { x: 0, y: 0, z: 0 };
+    const radii = [40];
+    const list = nodes(20);
+    const links = list.slice(1).map((node, index) => ({ source: list[index].id, target: node.id, weight: 5 }));
+
+    seedPositions(list, () => ({ center, radii }), () => 0, links, () => 6);
+
+    const gaps = list.flatMap((a, i) => list.slice(i + 1).map((b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)));
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(12);
+  });
 });
