@@ -35,6 +35,7 @@ export const HELP = {
     'The most nodes drawn at once. Beyond it the folders, files and classes that hold the detail stay closed, so a big project stays readable and fast. 0 removes the limit.',
   ),
   projectBlocks: topic('Sub-projects as blocks', 'When the code base has several sub-projects (a crate, a web app...), each is laid out on its own in a framed block, and the blocks stand in layers worked out from what uses what: the projects nobody uses on top, what they rely on below.'),
+  splitLanguages: topic('One block per language', 'A sub-project written in several languages (a server in Python with its SQL, a shader library...) is shown as one block per language. Nothing is inferred between languages: the links between the blocks are only those the parser found.'),
   flatClusters: topic('Clusters in a plane', 'Lays the clusters out on one plane (2D) instead of all around in 3D. Their insides stay in 3D.'),
   boundaries: topic(
     'Cluster boundaries',

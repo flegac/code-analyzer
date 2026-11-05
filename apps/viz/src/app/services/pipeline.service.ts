@@ -5,6 +5,7 @@ import type { Project } from '../core/graph/project';
 import type { Block, BlockStage, Params, PipelineResult } from '../core/pipeline/block';
 import { keptKinds, withKinds } from '../core/pipeline/filter-presets';
 import { DEFAULT_LIBRARIES, type LibraryOptions, withLibraries } from '../core/pipeline/libraries';
+import { splitLanguages } from '../core/projects/language-split';
 import { moveWithin, runPipeline, withoutClosedStructure } from '../core/pipeline/pipeline';
 import type { DetailPreset } from '../core/pipeline/detail';
 import { createBlock, seedBlocks, stageOfBlock, viewBlocks } from '../core/pipeline/registry';
@@ -19,10 +20,15 @@ export class PipelineService {
   /** Whether the code outside the project (libraries) is shown. Applied before the blocks. */
   readonly libraries = signal<LibraryOptions>(DEFAULT_LIBRARIES);
 
+  /** Whether a project written in several languages is shown as one block per language. */
+  readonly splitLanguages = signal(true);
+
   /** The project's graph with the libraries left out (by default): what the blocks, the clusters and the tree work on. */
   readonly scoped = computed<CodeGraph | null>(() => {
     const project = this.projects.project();
-    return project ? withLibraries(project.graph, this.libraries()) : null;
+    if (!project) return null;
+    const graph = withLibraries(project.graph, this.libraries());
+    return this.splitLanguages() ? splitLanguages(graph) : graph;
   });
 
   /** The blocks before the level of detail, which the layout is worked out on, and those from it on. */

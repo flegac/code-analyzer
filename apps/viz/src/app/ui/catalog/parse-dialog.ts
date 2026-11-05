@@ -20,9 +20,14 @@ const projectName = (path: string): string =>
 /** Repositories to try the parser and the rendering on. */
 const EXAMPLES = [
   { label: 'flask · Python', uri: 'https://github.com/pallets/flask' },
-  { label: 'express · JavaScript', uri: 'https://github.com/expressjs/express' },
+  { label: 'zod · TypeScript', uri: 'https://github.com/colinhacks/zod' },
   { label: 'ripgrep · Rust', uri: 'https://github.com/BurntSushi/ripgrep' },
-  { label: 'guava · Java', uri: 'https://github.com/google/guava' },
+  { label: 'gson · Java', uri: 'https://github.com/google/gson' },
+  { label: 'fmt · C++', uri: 'https://github.com/fmtlib/fmt' },
+  { label: 'lygia · GLSL', uri: 'https://github.com/patriciogonzalezvivo/lygia' },
+  { label: 'slangpy-samples · Slang', uri: 'https://github.com/shader-slang/slangpy-samples' },
+  { label: 'northwind · SQL (PostgreSQL)', uri: 'https://github.com/pthom/northwind_psql' },
+  { label: 'employees · SQL (MySQL)', uri: 'https://github.com/datacharmer/test_db' },
 ] as const;
 
 const HTTPS_REPOSITORY = /^https:\/\/[^\s/?#]+\/\S+$/;
