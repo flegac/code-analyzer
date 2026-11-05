@@ -7,11 +7,10 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use anyhow::{Context, Result, bail};
 
-use super::jobs::MAX_SIZE_BYTES;
 use super::library::Library;
 use super::live::Live;
 use crate::lang::Lang;
-use crate::server::model::ProjectError;
+use crate::server::model::{MAX_SIZE_BYTES, ProjectError};
 use crate::walk::WalkOptions;
 use crate::{Options, analyze};
 

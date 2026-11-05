@@ -69,12 +69,19 @@ impl Script {
 fn heading(lead: &str) -> Option<String> {
     let lines: Vec<&str> = lead.lines().collect();
     let end = lines.iter().rposition(|line| !line.trim().is_empty())? + 1;
-    let start = lines[..end].iter().rposition(|line| line.trim().is_empty()).map_or(0, |blank| blank + 1);
+    let start = lines[..end]
+        .iter()
+        .rposition(|line| line.trim().is_empty())
+        .map_or(0, |blank| blank + 1);
     let title = lines[start..end]
         .iter()
         .map(|line| {
-            line.trim_start_matches(|c: char| matches!(c, '-' | '/' | '*' | '#') || c.is_whitespace())
-                .trim_end_matches(|c: char| matches!(c, '*' | '/' | ':' | '.' | ';') || c.is_whitespace())
+            line.trim_start_matches(|c: char| {
+                matches!(c, '-' | '/' | '*' | '#') || c.is_whitespace()
+            })
+            .trim_end_matches(|c: char| {
+                matches!(c, '*' | '/' | ':' | '.' | ';') || c.is_whitespace()
+            })
         })
         .find(|line| line.chars().any(char::is_alphanumeric))?
         .replace(['/', '\\'], "-");
@@ -83,7 +90,9 @@ fn heading(lead: &str) -> Option<String> {
 
 /// The table name a column name stands for: `customer_id` and `customerid` give `customer`.
 fn reference_stem(column: &str) -> Option<&str> {
-    let stem = column.strip_suffix("_id").or_else(|| column.strip_suffix("id"))?;
+    let stem = column
+        .strip_suffix("_id")
+        .or_else(|| column.strip_suffix("id"))?;
     let stem = stem.trim_end_matches('_');
     (stem.len() > 1).then_some(stem)
 }
@@ -123,7 +132,11 @@ impl SqlSyntax {
             match node.kind() {
                 "statement" => Self::statement(node, cx, &columns, &mut script, lead),
                 // `REFERENCES t` without columns: the grammar reads it apart from the foreign key it ends
-                "ERROR" if children(node).first().is_some_and(|first| first.kind() == "keyword_references") => {
+                "ERROR"
+                    if children(node)
+                        .first()
+                        .is_some_and(|first| first.kind() == "keyword_references") =>
+                {
                     Self::late_reference(node, cx, &mut script);
                 }
                 "ERROR" | "block" => {
@@ -168,7 +181,12 @@ impl SqlSyntax {
             .filter(|def| def.kind == NodeKind::Class && !def.path.contains('/'))
             .map(|def| (singular(&def.name), def.path.clone()))
             .collect();
-        let explained: HashSet<String> = cx.facts.type_refs.iter().map(|reference| reference.owner.clone()).collect();
+        let explained: HashSet<String> = cx
+            .facts
+            .type_refs
+            .iter()
+            .map(|reference| reference.owner.clone())
+            .collect();
         let inferred: Vec<TypeRef> = cx
             .facts
             .defs
@@ -185,7 +203,7 @@ impl SqlSyntax {
                 })
             })
             .collect();
-        cx.facts.type_refs.extend(inferred);
+        cx.facts.add_type_refs(inferred);
     }
 
     fn find<'t>(node: Node<'t>, kind: &str) -> Option<Node<'t>> {
@@ -253,7 +271,13 @@ impl SqlSyntax {
         found
     }
 
-    fn statement(node: Node<'_>, cx: &mut Cx<'_>, columns: &Columns, script: &mut Script, lead: &str) {
+    fn statement(
+        node: Node<'_>,
+        cx: &mut Cx<'_>,
+        columns: &Columns,
+        script: &mut Script,
+        lead: &str,
+    ) {
         script.unresolved.clear();
         let Some(inner) = children(node).into_iter().next() else {
             return;
@@ -263,9 +287,13 @@ impl SqlSyntax {
             "alter_table" => Self::alter_table(inner, cx, script),
             "create_view" => Self::view(inner, cx, columns),
             "create_function" => Self::function(inner, cx, columns),
-            "select" | "update" | "delete" | "keyword_with" => Self::query(node, cx, columns, script, lead),
+            "select" | "update" | "delete" | "keyword_with" => {
+                Self::query(node, cx, columns, script, lead)
+            }
             // the rows of a data script are many: the table is written once, unless the rows come from a query
-            "insert" if Self::find(inner, "select").is_some() => Self::query(node, cx, columns, script, lead),
+            "insert" if Self::find(inner, "select").is_some() => {
+                Self::query(node, cx, columns, script, lead)
+            }
             "insert" => Self::load(inner, cx, columns, script),
             _ => {}
         }
@@ -305,7 +333,7 @@ impl SqlSyntax {
             return;
         };
         for owner in script.unresolved.drain(..) {
-            cx.facts.type_refs.push(TypeRef {
+            cx.facts.add_type_ref(TypeRef {
                 owner,
                 target: vec![target.clone()],
             });
@@ -390,7 +418,7 @@ impl SqlSyntax {
             column_attrs,
         );
         if let Some(target) = Self::references(definition, cx) {
-            cx.facts.type_refs.push(TypeRef {
+            cx.facts.add_type_ref(TypeRef {
                 owner: path,
                 target: vec![target],
             });
@@ -432,8 +460,11 @@ impl SqlSyntax {
         let words = Self::keywords(constraint);
         let source = cx.text(constraint).to_lowercase();
         // `FOREIGN` is read as a plain name when no constraint is named: the whole clause tells
-        let clause = constraint.parent().map_or_else(|| source.clone(), |parent| cx.text(parent).to_lowercase());
-        let foreign = target.is_some() || words.contains("foreign") || clause.contains("foreign key");
+        let clause = constraint
+            .parent()
+            .map_or_else(|| source.clone(), |parent| cx.text(parent).to_lowercase());
+        let foreign =
+            target.is_some() || words.contains("foreign") || clause.contains("foreign key");
         let key = if foreign {
             "foreign"
         } else if source.contains("primary") || words.contains("primary") {
@@ -446,13 +477,13 @@ impl SqlSyntax {
         let mut waiting = Vec::new();
         for column in columns {
             let path = format!("{table}/{column}");
-            if let Some(def) = cx.facts.defs.iter_mut().find(|def| def.path == path) {
+            if let Some(def) = cx.facts.def_mut(&path) {
                 def.attrs
                     .entry("key".to_owned())
                     .or_insert_with(|| Self::text_attr(key));
             }
             if let Some(target) = &target {
-                cx.facts.type_refs.push(TypeRef {
+                cx.facts.add_type_ref(TypeRef {
                     owner: path,
                     target: vec![target.clone()],
                 });

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use super::context::Context;
+use super::context::{AuditOptions, Context};
 use super::report::{
     AppliesTo, Finding, GraphRef, Involved, Level, LinkMeasure, Measures, Notion, REPORT_SCHEMA,
     Report, RuleInfo, Subject, Summary,
@@ -118,14 +118,6 @@ impl Rule for FnRule {
     fn check(&self, context: &Context<'_>, found: &mut Findings<'_>) {
         (self.run)(context, found);
     }
-}
-
-#[derive(Debug, Clone, Copy, Default)]
-pub struct AuditOptions {
-    /// Whether the nodes of libraries are audited too.
-    pub external: bool,
-    /// Whether the tests (folders, spec files) are audited too.
-    pub tests: bool,
 }
 
 /// Runs the rules of `notion` over `graph`.

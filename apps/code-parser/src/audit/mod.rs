@@ -10,8 +10,9 @@ mod report;
 mod rules;
 pub mod scc;
 
+pub use context::AuditOptions;
 pub use digest::{DIGEST_SCHEMA, Digest, DigestOptions, digest};
-pub use engine::{AuditOptions, Findings, FnRule, Rule, audit, catalogue, combined};
+pub use engine::{Findings, FnRule, Rule, audit, catalogue, combined};
 pub use report::{
     AppliesTo, Finding, GraphRef, Involved, Level, LinkMeasure, Measures, Notion, REPORT_SCHEMA,
     Report, RuleInfo, Subject, Summary,

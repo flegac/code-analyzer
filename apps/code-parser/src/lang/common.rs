@@ -155,7 +155,7 @@ impl<'a> Cx<'a> {
                 .entry("declared".to_owned())
                 .or_insert_with(|| AttrValue::Text(declaration_keyword(extent.kind())));
         }
-        self.facts.defs.push(Def {
+        self.facts.add_def(Def {
             path: path.clone(),
             kind,
             name: name.to_owned(),
@@ -173,7 +173,7 @@ impl<'a> Cx<'a> {
             return;
         }
         let owner = self.owner();
-        self.facts.accesses.push(Access {
+        self.facts.add_access(Access {
             owner,
             chain,
             kind,
@@ -187,15 +187,11 @@ impl<'a> Cx<'a> {
             return;
         }
         let owner = self.owner();
-        self.facts
-            .locals
-            .entry(owner)
-            .or_default()
-            .insert(name.to_owned());
+        self.facts.bind_local(owner, name);
     }
 
     pub fn import(&mut self, import: Import) {
-        self.facts.imports.push(import);
+        self.facts.add_import(import);
     }
 
     /// `self.x = ...` / `this.x = ...` inside a method declares the field `x` of the enclosing type.

@@ -78,11 +78,17 @@ fn import_cycles(context: &Context<'_>, found: &mut crate::audit::engine::Findin
         .map(|(place, &node)| (node, place))
         .collect();
     let imported = |node: usize| -> Vec<(usize, u32)> {
-        context
-            .out(node, &[Imports])
-            .filter_map(|edge| Some((context.position(&edge.target)?, edge.count)))
-            .filter(|&(target, _)| at.contains_key(&target) && !context.nested(node, target))
-            .collect()
+        let mut files: BTreeMap<usize, u32> = BTreeMap::new();
+        for edge in context.out(node, &[Imports]) {
+            let Some(target) = context.position(&edge.target) else {
+                continue;
+            };
+            let file = context.file_of(target).unwrap_or(target);
+            if file != node && at.contains_key(&file) && !context.nested(node, file) {
+                *files.entry(file).or_insert(0) += edge.count;
+            }
+        }
+        files.into_iter().collect()
     };
     let successors = |place: usize| -> Vec<usize> {
         imported(nodes[place])
@@ -350,7 +356,8 @@ fn imports_a_lot(context: &Context<'_>, found: &mut crate::audit::engine::Findin
         let imported: BTreeSet<usize> = context
             .out(node, &[Imports])
             .filter_map(|edge| context.position(&edge.target))
-            .filter(|&target| !context.nested(node, target))
+            .map(|target| context.file_of(target).unwrap_or(target))
+            .filter(|&file| file != node && !context.nested(node, file))
             .collect();
         if imported.len() <= 12 {
             continue;

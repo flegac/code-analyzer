@@ -411,15 +411,12 @@ impl Workspace {
         let files: BTreeMap<String, Buffer> = parsed.into_iter().collect();
 
         let scip = load_scip(root, &options.scip)?;
-        stats.scip_occurrences = scip.as_ref().map_or(0, ScipIndex::occurrence_count);
+        stats.count_scip(scip.as_ref());
         let git_revision = git_revision(root);
         let filter = WalkFilter::new(root, &options.walk)?;
 
         let (graph, duplicated) = build(root, name, &files, scip.as_ref(), git_revision.clone());
-        stats.files = files.len() - duplicated;
-        stats.duplicated_modules = duplicated;
-        stats.nodes = graph.nodes.len();
-        stats.edges = graph.edges.len();
+        stats.measure(files.len() - duplicated, duplicated, &graph);
 
         Ok(Self {
             root: root.to_path_buf(),
@@ -692,10 +689,8 @@ impl Workspace {
             self.git_revision.clone(),
         );
         let delta = diff_graphs(&self.graph, &graph);
-        self.stats.files = self.files.len() - duplicated;
-        self.stats.duplicated_modules = duplicated;
-        self.stats.nodes = graph.nodes.len();
-        self.stats.edges = graph.edges.len();
+        self.stats
+            .measure(self.files.len() - duplicated, duplicated, &graph);
         self.graph = graph;
         self.revision += 1;
         Change {

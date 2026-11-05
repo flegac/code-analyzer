@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::graph::{AttrValue, EdgeKind, NodeKind};
-use crate::lang::Lang;
+use crate::lang::id::Lang;
 
 /// Zero-based position of a token, columns counted in bytes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
@@ -118,6 +118,50 @@ impl FileFacts {
 
     pub fn def(&self, path: &str) -> Option<&Def> {
         self.defs.iter().find(|def| def.path == path)
+    }
+
+    pub fn def_mut(&mut self, path: &str) -> Option<&mut Def> {
+        self.defs.iter_mut().find(|def| def.path == path)
+    }
+
+    pub fn add_def(&mut self, def: Def) {
+        self.defs.push(def);
+    }
+
+    pub fn add_access(&mut self, access: Access) {
+        self.accesses.push(access);
+    }
+
+    pub fn bind_local(&mut self, owner: String, name: &str) {
+        self.locals
+            .entry(owner)
+            .or_default()
+            .insert(name.to_owned());
+    }
+
+    /// Adds the import and gives its position.
+    pub fn add_import(&mut self, import: Import) -> usize {
+        self.imports.push(import);
+        self.imports.len() - 1
+    }
+
+    /// Adds names, and an alias if there is none yet, to the import at `index`.
+    pub fn merge_import(&mut self, index: usize, names: Vec<ImportedName>, alias: Option<String>) {
+        let known = &mut self.imports[index];
+        known.names.extend(names);
+        known.alias = known.alias.take().or(alias);
+    }
+
+    pub fn add_inherit(&mut self, inherit: Inherit) {
+        self.inherits.push(inherit);
+    }
+
+    pub fn add_type_ref(&mut self, type_ref: TypeRef) {
+        self.type_refs.push(type_ref);
+    }
+
+    pub fn add_type_refs(&mut self, type_refs: impl IntoIterator<Item = TypeRef>) {
+        self.type_refs.extend(type_refs);
     }
 }
 

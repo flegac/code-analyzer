@@ -26,6 +26,15 @@ export class TextSprite {
     this.resize(1);
   }
 
+  setVisible(visible: boolean): void {
+    this.mesh.visible = visible;
+  }
+
+  /** Size of the label in the scene. */
+  size(): { width: number; height: number } {
+    return { width: this.mesh.scale.x, height: this.mesh.scale.y };
+  }
+
   resize(size: number): void {
     const { mesh, text } = this.visual.config();
     const scale = size * mesh.scaling * text.scaling * this.baseSize * 100;

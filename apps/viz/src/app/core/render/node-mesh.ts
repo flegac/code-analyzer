@@ -25,12 +25,12 @@ export class NodeMeshModel implements NodeMeshes {
 
   /** Shows or hides the label only; the node stays. */
   setLabelVisible(visible: boolean): void {
-    if (this.text) this.text.mesh.visible = visible;
+    this.text?.setVisible(visible);
   }
 
   /** Size of the label in the scene, `null` when the node has none. */
   labelSize(): { width: number; height: number } | null {
-    return this.text ? { width: this.text.mesh.scale.x, height: this.text.mesh.scale.y } : null;
+    return this.text?.size() ?? null;
   }
 
   recolor(color: string): void {

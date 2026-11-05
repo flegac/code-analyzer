@@ -51,6 +51,18 @@ pub struct Stats {
 }
 
 impl Stats {
+    /// Counts the files kept and the graph built from them.
+    pub fn measure(&mut self, files: usize, duplicated_modules: usize, graph: &CodeGraph) {
+        self.files = files;
+        self.duplicated_modules = duplicated_modules;
+        self.nodes = graph.nodes.len();
+        self.edges = graph.edges.len();
+    }
+
+    pub fn count_scip(&mut self, scip: Option<&ScipIndex>) {
+        self.scip_occurrences = scip.map_or(0, ScipIndex::occurrence_count);
+    }
+
     /// What the command line and the server report once a code base is parsed.
     pub fn summary(&self, name: &str) -> String {
         let mut text = format!(

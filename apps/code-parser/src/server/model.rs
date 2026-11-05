@@ -9,6 +9,8 @@ use serde_json::Value;
 use crate::graph::{CodeGraph, FORMAT_REVISION};
 
 pub const GRAPH_SCHEMA: &str = crate::graph::SCHEMA;
+/// The largest source file a parse of a project reads.
+pub const MAX_SIZE_BYTES: u64 = 1024 * 1024;
 const MAX_NAME_LEN: usize = 64;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

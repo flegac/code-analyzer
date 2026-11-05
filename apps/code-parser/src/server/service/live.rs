@@ -10,13 +10,12 @@ use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use serde::Serialize;
 use tokio::sync::{broadcast, mpsc};
 
-use super::jobs::MAX_SIZE_BYTES;
 use super::library::Library;
-use crate::server::port::GitFetcher;
 use crate::Options;
 use crate::incremental::{Change, Workspace, WorkspaceError};
 use crate::lang::Lang;
-use crate::server::model::{ProjectError, ProjectSource};
+use crate::server::model::{MAX_SIZE_BYTES, ProjectError, ProjectSource};
+use crate::server::port::GitFetcher;
 use crate::walk::WalkOptions;
 
 /// The watcher reports bursts (saving a file, switching branch); changes are taken once it is quiet.
@@ -45,7 +44,10 @@ impl fmt::Display for LiveError {
             ),
             Self::Workspace(error) => fmt::Display::fmt(error, formatter),
             Self::Watch(message) => write!(formatter, "cannot watch the folder: {message}"),
-            Self::Fetch(message) => write!(formatter, "cannot fetch the repository to read its code: {message}"),
+            Self::Fetch(message) => write!(
+                formatter,
+                "cannot fetch the repository to read its code: {message}"
+            ),
         }
     }
 }
@@ -173,9 +175,11 @@ impl Live {
             .ok_or_else(|| LiveError::NoSource(name.to_owned()))?;
         let project_name = name.to_owned();
         let git = Arc::clone(&self.inner.git);
-        let (workspace, checkout) = tokio::task::spawn_blocking(move || open_workspace(source, &project_name, git.as_ref()))
-            .await
-            .expect("blocking task panicked")?;
+        let (workspace, checkout) = tokio::task::spawn_blocking(move || {
+            open_workspace(source, &project_name, git.as_ref())
+        })
+        .await
+        .expect("blocking task panicked")?;
 
         let (paths, changes) = mpsc::unbounded_channel();
         let watcher = watch(workspace.root(), paths)?;
@@ -305,7 +309,10 @@ fn open_workspace(
         scip: Vec::new(),
     };
     let Some(uri) = source.git.as_deref() else {
-        return Ok((Workspace::open(Path::new(&source.root), name, options)?, None));
+        return Ok((
+            Workspace::open(Path::new(&source.root), name, options)?,
+            None,
+        ));
     };
     let checkout = tempfile::Builder::new()
         .prefix("code-analyzer-")
@@ -400,7 +407,8 @@ mod tests {
             fs::create_dir_all(target).map_err(|error| error.to_string())?;
             for entry in fs::read_dir(&self.0).map_err(|error| error.to_string())? {
                 let path = entry.map_err(|error| error.to_string())?.path();
-                fs::copy(&path, target.join(path.file_name().unwrap())).map_err(|error| error.to_string())?;
+                fs::copy(&path, target.join(path.file_name().unwrap()))
+                    .map_err(|error| error.to_string())?;
             }
             Ok(())
         }
@@ -426,7 +434,9 @@ mod tests {
         let live = Live::with_git(library, Arc::new(Copying(fixture.sources.clone())));
 
         let project = live.open("demo").await.unwrap();
-        let text = project.read(|workspace| workspace.source("app.py").map(str::to_owned)).await;
+        let text = project
+            .read(|workspace| workspace.source("app.py").map(str::to_owned))
+            .await;
         assert!(text.is_some_and(|text| text.contains("def run")));
 
         let clone = project._checkout.as_ref().unwrap().path().to_path_buf();
@@ -435,7 +445,10 @@ mod tests {
         live.close("demo");
         assert!(!clone.exists());
 
-        assert!(matches!(fixture.live.open("demo").await, Err(LiveError::Fetch(_))));
+        assert!(matches!(
+            fixture.live.open("demo").await,
+            Err(LiveError::Fetch(_))
+        ));
     }
 
     #[tokio::test]

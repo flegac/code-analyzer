@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use super::library::Library;
 use super::live::Live;
 use crate::lang::Lang;
-use crate::server::model::{ProjectSource, is_valid_name};
+use crate::server::model::{MAX_SIZE_BYTES, ProjectSource, is_valid_name};
 use crate::server::port::GitFetcher;
 use crate::walk::WalkOptions;
 use crate::{Options, analyze};
@@ -22,7 +22,6 @@ const MAX_NAME_LEN: usize = 64;
 const MAX_GLOB_LEN: usize = 200;
 const MAX_URI_LEN: usize = 500;
 const MAX_REFERENCE_LEN: usize = 100;
-pub(super) const MAX_SIZE_BYTES: u64 = 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -107,7 +106,11 @@ impl Plan {
     /// The name of a repository, from its address: `https://host/team/app.git` gives `app`.
     fn repository_name(uri: &str) -> String {
         let path = uri.split(['?', '#']).next().unwrap_or_default();
-        let last = path.trim_end_matches('/').rsplit('/').next().unwrap_or_default();
+        let last = path
+            .trim_end_matches('/')
+            .rsplit('/')
+            .next()
+            .unwrap_or_default();
         Self::project_name(last.strip_suffix(".git").unwrap_or(last))
     }
 
@@ -180,7 +183,12 @@ impl Jobs {
 
     /// The address and reference of a repository to fetch, checked: only `https://` addresses are taken.
     fn repository(request: &ParseRequest) -> Result<Option<Origin>, StartError> {
-        let Some(uri) = request.git.as_deref().map(str::trim).filter(|uri| !uri.is_empty()) else {
+        let Some(uri) = request
+            .git
+            .as_deref()
+            .map(str::trim)
+            .filter(|uri| !uri.is_empty())
+        else {
             return Ok(None);
         };
         let rest = uri.strip_prefix("https://").unwrap_or_default();
@@ -206,7 +214,9 @@ impl Jobs {
                     .chars()
                     .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | '/')))
         {
-            return Err(StartError::Invalid(format!("{name:?} is not a branch or a tag")));
+            return Err(StartError::Invalid(format!(
+                "{name:?} is not a branch or a tag"
+            )));
         }
         Ok(Some(Origin::Git {
             uri: uri.to_owned(),
@@ -408,9 +418,14 @@ mod tests {
             fs::create_dir_all(target).map_err(|error| error.to_string())?;
             for entry in fs::read_dir(&self.folder).map_err(|error| error.to_string())? {
                 let path = entry.map_err(|error| error.to_string())?.path();
-                fs::copy(&path, target.join(path.file_name().unwrap())).map_err(|error| error.to_string())?;
+                fs::copy(&path, target.join(path.file_name().unwrap()))
+                    .map_err(|error| error.to_string())?;
             }
-            *self.fetched.lock().unwrap() = Some((uri.to_owned(), reference.map(str::to_owned), target.to_path_buf()));
+            *self.fetched.lock().unwrap() = Some((
+                uri.to_owned(),
+                reference.map(str::to_owned),
+                target.to_path_buf(),
+            ));
             Ok(())
         }
     }
@@ -532,13 +547,21 @@ mod tests {
 
         assert_eq!(started.name, "demo-app");
         assert_eq!(job.status, Status::Done, "{}", job.log);
-        assert!(workspace.path().join("projects/demo-app/graph.json").is_file());
+        assert!(
+            workspace
+                .path()
+                .join("projects/demo-app/graph.json")
+                .is_file()
+        );
         let (uri, reference, target) = git.fetched.lock().unwrap().clone().unwrap();
         assert_eq!(uri, "https://example.org/team/demo-app.git");
         assert_eq!(reference.as_deref(), Some("release/1.0"));
         assert!(!target.exists(), "the clone is kept");
         let source = jobs.library.source("demo-app").unwrap().unwrap();
-        assert_eq!(source.git.as_deref(), Some("https://example.org/team/demo-app.git"));
+        assert_eq!(
+            source.git.as_deref(),
+            Some("https://example.org/team/demo-app.git")
+        );
     }
 
     #[test]
@@ -580,15 +603,24 @@ mod tests {
         assert!(invalid("https://", None));
         assert!(invalid("https://github.com", None));
         assert!(invalid("https://github.com/team/app with space", None));
-        assert!(invalid("https://github.com/team/app", Some("--upload-pack=evil")));
+        assert!(invalid(
+            "https://github.com/team/app",
+            Some("--upload-pack=evil")
+        ));
         assert!(invalid("https://github.com/team/app", Some("a b")));
     }
 
     #[test]
     fn repositories_give_their_name_to_the_project() {
-        assert_eq!(Plan::repository_name("https://github.com/team/app.git"), "app");
+        assert_eq!(
+            Plan::repository_name("https://github.com/team/app.git"),
+            "app"
+        );
         assert_eq!(Plan::repository_name("https://github.com/team/app/"), "app");
-        assert_eq!(Plan::repository_name("https://gitlab.com/g/sub/my_app?x=1#y"), "my_app");
+        assert_eq!(
+            Plan::repository_name("https://gitlab.com/g/sub/my_app?x=1#y"),
+            "my_app"
+        );
     }
 
     #[test]

@@ -2,6 +2,7 @@
 //! A language is a plugin (see `plugin`): data loaded by a registry.
 
 mod common;
+pub(crate) mod id;
 mod pg_dump;
 mod plugin;
 mod sql_recovery;
@@ -16,28 +17,12 @@ use self::plugin::Plugin;
 use self::plugin::manifest::Resolution;
 pub use self::plugin::{Assets, MANIFEST_FILE, PluginError, PluginInfo, Registry, manifest};
 
-/// A language, as a position in the registry of plugins. The default languages keep the first positions.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct Lang(pub(crate) u16);
+pub use self::id::Lang;
 
 impl std::fmt::Debug for Lang {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(self.name())
     }
-}
-
-#[allow(non_upper_case_globals)]
-impl Lang {
-    pub const Python: Lang = Lang(0);
-    pub const TypeScript: Lang = Lang(1);
-    pub const Rust: Lang = Lang(2);
-    pub const Java: Lang = Lang(3);
-    /// C and C++ (headers included).
-    pub const Cpp: Lang = Lang(4);
-    pub const Glsl: Lang = Lang(5);
-    pub const Slang: Lang = Lang(6);
-    /// SQL scripts: tables, columns, views and stored routines.
-    pub const Sql: Lang = Lang(7);
 }
 
 impl std::str::FromStr for Lang {
@@ -709,7 +694,12 @@ DELIMITER ;
         fn sql_scripts_of_queries_give_one_function_per_query_named_after_its_comment() {
             let source = "-- Who is the senior most employee?\nSELECT title FROM employee ORDER BY levels DESC;\n\nSELECT * FROM invoice;\n";
             let graph = graph(&[(Lang::Sql, "q.sql", source)]);
-            let query = |name: &str| graph.nodes.iter().any(|n| n.name == name && n.kind == NodeKind::Function);
+            let query = |name: &str| {
+                graph
+                    .nodes
+                    .iter()
+                    .any(|n| n.name == name && n.kind == NodeKind::Function)
+            };
             assert!(query("Who is the senior most employee?"));
             assert!(query("query 2"));
         }
@@ -718,7 +708,12 @@ DELIMITER ;
         fn sql_scripts_keep_the_queries_that_follow_a_prose_line() {
             let source = "Query set 1\n\n-- Titles\nSELECT title FROM employee;\n";
             let graph = graph(&[(Lang::Sql, "q.sql", source)]);
-            assert!(graph.nodes.iter().any(|n| n.name == "Titles" && n.kind == NodeKind::Function));
+            assert!(
+                graph
+                    .nodes
+                    .iter()
+                    .any(|n| n.name == "Titles" && n.kind == NodeKind::Function)
+            );
         }
 
         #[test]
@@ -730,16 +725,22 @@ DELIMITER ;
 
         #[test]
         fn sql_reads_the_tables_of_a_with_query() {
-            let source = "CREATE TABLE t (id INT);\nWITH x AS (SELECT id FROM t) SELECT * FROM x;\n";
+            let source =
+                "CREATE TABLE t (id INT);\nWITH x AS (SELECT id FROM t) SELECT * FROM x;\n";
             let graph = graph(&[(Lang::Sql, "w.sql", source)]);
             assert!(graph.nodes.iter().any(|n| n.kind == NodeKind::Function));
         }
 
         #[test]
         fn sql_writes_a_loaded_table_once() {
-            let source = "CREATE TABLE t (id INT);\nINSERT INTO t VALUES (1);\nINSERT INTO t VALUES (2);\n";
+            let source =
+                "CREATE TABLE t (id INT);\nINSERT INTO t VALUES (1);\nINSERT INTO t VALUES (2);\n";
             let graph = graph(&[(Lang::Sql, "i.sql", source)]);
-            let loads = graph.nodes.iter().filter(|n| n.name == "load t" && n.kind == NodeKind::Function).count();
+            let loads = graph
+                .nodes
+                .iter()
+                .filter(|n| n.name == "load t" && n.kind == NodeKind::Function)
+                .count();
             assert_eq!(loads, 1);
             assert!(has_edge(&graph, "i::load t", "i::t", EdgeKind::Writes));
         }
@@ -748,8 +749,18 @@ DELIMITER ;
         fn sql_links_columns_named_after_a_table_when_no_foreign_key_says_so() {
             let source = "CREATE TABLE categories (id INT);\nCREATE TABLE products (id INT, category_id INT, parent_id INT, products_id INT);\n";
             let graph = graph(&[(Lang::Sql, "n.sql", source)]);
-            assert!(has_edge(&graph, "n::products/category_id", "n::categories", EdgeKind::TypeOf));
-            assert!(!has_edge(&graph, "n::products/products_id", "n::products", EdgeKind::TypeOf));
+            assert!(has_edge(
+                &graph,
+                "n::products/category_id",
+                "n::categories",
+                EdgeKind::TypeOf
+            ));
+            assert!(!has_edge(
+                &graph,
+                "n::products/products_id",
+                "n::products",
+                EdgeKind::TypeOf
+            ));
         }
 
         #[test]
@@ -757,10 +768,32 @@ DELIMITER ;
             let source = "CREATE TABLE employee (title TEXT, levels INT);\nCREATE TABLE invoice (total INT, billing_country TEXT);\n\n/* Question Set 1 - Easy */\n\n/* Q1: Who is the senior most employee? */\nSELECT title FROM employee ORDER BY levels DESC LIMIT 1;\n\n/* Q2: Which countries have the most invoices? */\nSELECT COUNT(*) AS c, billing_country FROM invoice GROUP BY billing_country;\n\nUPDATE invoice SET total = 0;\n";
             let graph = graph(&[(Lang::Sql, "q.sql", source)]);
             let id = |name: &str| format!("q::{name}");
-            let names: Vec<_> = graph.nodes.iter().filter(|n| n.kind == NodeKind::Function).map(|n| n.name.as_str()).collect();
-            assert_eq!(names, ["Q1: Who is the senior most employee?", "Q2: Which countries have the most invoices?", "query 3"]);
-            assert!(has_edge(&graph, &id("Q1: Who is the senior most employee?"), "q::employee/title", EdgeKind::Reads));
-            assert!(has_edge(&graph, &id("query 3"), "q::invoice/total", EdgeKind::Writes));
+            let names: Vec<_> = graph
+                .nodes
+                .iter()
+                .filter(|n| n.kind == NodeKind::Function)
+                .map(|n| n.name.as_str())
+                .collect();
+            assert_eq!(
+                names,
+                [
+                    "Q1: Who is the senior most employee?",
+                    "Q2: Which countries have the most invoices?",
+                    "query 3"
+                ]
+            );
+            assert!(has_edge(
+                &graph,
+                &id("Q1: Who is the senior most employee?"),
+                "q::employee/title",
+                EdgeKind::Reads
+            ));
+            assert!(has_edge(
+                &graph,
+                &id("query 3"),
+                "q::invoice/total",
+                EdgeKind::Writes
+            ));
         }
 
         #[test]
@@ -768,7 +801,11 @@ DELIMITER ;
             let mut archive = b"PGDMP\x01\x0e\x00\xff".to_vec();
             archive.extend_from_slice(b"\x00 CREATE TABLE public.album (\n    album_id integer NOT NULL,\n    title text\n);\n\x00");
             let facts = facts_of_bytes(Lang::Sql, "music.sql", &archive);
-            assert!(facts.def("album").is_some_and(|d| d.kind == NodeKind::Class));
+            assert!(
+                facts
+                    .def("album")
+                    .is_some_and(|d| d.kind == NodeKind::Class)
+            );
             assert!(facts.def("album/title").is_some());
         }
 

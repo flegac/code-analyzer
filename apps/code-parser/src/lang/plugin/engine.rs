@@ -438,7 +438,7 @@ impl Run<'_, '_, '_> {
                 else {
                     return;
                 };
-                self.cx.facts.inherits.push(Inherit {
+                self.cx.facts.add_inherit(Inherit {
                     owner,
                     target,
                     kind: *edge,
@@ -494,7 +494,7 @@ impl Run<'_, '_, '_> {
     fn deep_type_refs(&mut self, node: Node<'_>, owner: &str) {
         let mut claimed = Vec::new();
         if let Some((target, _)) = self.chain_of(node, &mut claimed) {
-            self.cx.facts.type_refs.push(TypeRef {
+            self.cx.facts.add_type_ref(TypeRef {
                 owner: owner.to_owned(),
                 target,
             });
@@ -1018,9 +1018,7 @@ impl Run<'_, '_, '_> {
             format!("{group}\0{module}"),
         );
         if let Some(&index) = self.imports.get(&key) {
-            let known = &mut self.cx.facts.imports[index];
-            known.names.extend(names);
-            known.alias = known.alias.take().or(alias);
+            self.cx.facts.merge_import(index, names, alias);
             return;
         }
         self.imports.insert(key, self.cx.facts.imports.len());

@@ -2,8 +2,15 @@
 
 use std::collections::HashMap;
 
-use super::engine::AuditOptions;
 use crate::graph::{CodeGraph, Confidence, Edge, EdgeKind, Node, NodeKind, Origin};
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct AuditOptions {
+    /// Whether the nodes of libraries are audited too.
+    pub external: bool,
+    /// Whether the tests (folders, spec files) are audited too.
+    pub tests: bool,
+}
 
 pub struct Context<'g> {
     pub graph: &'g CodeGraph,
