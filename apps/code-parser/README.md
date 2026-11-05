@@ -115,6 +115,20 @@ The WebSocket (`/api/ws`) carries JSON text frames, `type` selects the message:
 | `delta {project, change: {revision, files, delta: {nodes, removedNodes, edges, removedEdges}}}` | what changed; upsert `nodes`/`edges`, delete the removed ones; ignore a revision not above the snapshot's |
 | `file`, `edited`, `error` | answers |
 
+### Server layers
+
+`src/server` is split in four layers, each using only the ones below it (enforced by `tests/architecture.rs`):
+
+| Layer | Role |
+| --- | --- |
+| `model` | catalogue entries, project source, errors; no behaviour |
+| `store` | what is remembered, behind the traits `Catalogue` (metadata), `ProjectFiles` (graphs, configs, documents) and `DocumentStore` (yaml); implemented by files today (`FileProjects`, `YamlStore`) |
+| `service` | use cases (`ProjectService`, `Live`, `Jobs`, `Refresher`, `Explorer`); no HTTP |
+| `api` | axum routes, status codes, JSON; the only layer that knows HTTP |
+
+`server/mod.rs` is the composition root: the only place that picks the implementations. A database for the catalogue would be
+one more implementation of `Catalogue`; nothing above `store` changes.
+
 The language servers (LSP) are the next step: this server would be their client, to ask `rust-analyzer`, `pyright`
 or `tsserver` for renames, code actions and refactorings, and apply the resulting edits through the same path.
 Folders are matched with the root `.gitignore` only when a file appears, whereas the first parse honours all

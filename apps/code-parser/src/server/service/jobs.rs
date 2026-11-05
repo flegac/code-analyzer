@@ -9,11 +9,12 @@ use anyhow::Result;
 use clap::ValueEnum;
 use serde::{Deserialize, Serialize};
 
+use super::live::Live;
 use crate::lang::Lang;
-use crate::server::catalog::{self, ProjectSource, is_valid_name};
-use crate::server::live::Live;
+use crate::server::model::{ProjectSource, is_valid_name};
+use crate::server::store::{Catalogue, ProjectFiles};
 use crate::walk::WalkOptions;
-use crate::{Options, analyze, write_project};
+use crate::{Options, analyze};
 
 const MAX_JOBS: usize = 20;
 const MAX_LOG_BYTES: usize = 20_000;
@@ -65,6 +66,32 @@ struct Plan {
     options: Options,
 }
 
+impl Plan {
+    /// A folder name turned into a valid project name.
+    fn project_name(folder: &str) -> String {
+        let cleaned: String = folder
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') {
+                    c
+                } else {
+                    '-'
+                }
+            })
+            .collect();
+        cleaned
+            .trim_start_matches(|c: char| !c.is_ascii_alphanumeric())
+            .chars()
+            .take(MAX_NAME_LEN)
+            .collect()
+    }
+
+    fn folder_name(root: &Path) -> Option<String> {
+        let absolute = root.canonicalize().ok()?;
+        Some(absolute.file_name()?.to_string_lossy().into_owned())
+    }
+}
+
 #[derive(Default)]
 struct State {
     next_id: u64,
@@ -74,16 +101,23 @@ struct State {
 #[derive(Clone)]
 pub struct Jobs {
     state: Arc<Mutex<State>>,
-    data_dir: PathBuf,
+    catalogue: Arc<dyn Catalogue>,
+    files: Arc<dyn ProjectFiles>,
     repo_root: PathBuf,
     live: Live,
 }
 
 impl Jobs {
-    pub fn new(data_dir: PathBuf, repo_root: PathBuf, live: Live) -> Self {
+    pub fn new(
+        catalogue: Arc<dyn Catalogue>,
+        files: Arc<dyn ProjectFiles>,
+        repo_root: PathBuf,
+        live: Live,
+    ) -> Self {
         Self {
             state: Arc::default(),
-            data_dir,
+            catalogue,
+            files,
             repo_root,
             live,
         }
@@ -128,8 +162,8 @@ impl Jobs {
         let root = self.existing(&request.root, Path::is_dir, "folder")?;
         let name = match request.name.as_deref().map(str::trim) {
             Some(name) if !name.is_empty() => name.to_owned(),
-            _ => folder_name(&root)
-                .map(|folder| project_name(&folder))
+            _ => Plan::folder_name(&root)
+                .map(|folder| Plan::project_name(&folder))
                 .filter(|name| !name.is_empty())
                 .ok_or_else(|| StartError::Invalid("give the project a name".into()))?,
         };
@@ -220,10 +254,10 @@ impl Jobs {
 
     fn analyse(&self, plan: &Plan) -> Result<String> {
         let (graph, stats) = analyze(&plan.root, &plan.name, &plan.options)?;
-        let target = write_project(&self.data_dir, &plan.name, &graph)?;
+        let target = self.files.save_graph(&plan.name, &graph)?;
         let walk = &plan.options.walk;
-        catalog::write_source(
-            &self.data_dir.join(&plan.name),
+        self.catalogue.save_source(
+            &plan.name,
             &ProjectSource {
                 root: plan.root.to_string_lossy().into_owned(),
                 langs: walk
@@ -235,11 +269,7 @@ impl Jobs {
                 gitignore: walk.respect_ignore_files,
             },
         )?;
-        Ok(format!(
-            "{}\n{}\n",
-            stats.summary(&plan.name),
-            target.display()
-        ))
+        Ok(format!("{}\n{}\n", stats.summary(&plan.name), target))
     }
 
     fn log(&self, id: &str, text: &str) {
@@ -267,43 +297,18 @@ impl Jobs {
     }
 }
 
-/// A folder name turned into a valid project name.
-fn project_name(folder: &str) -> String {
-    let cleaned: String = folder
-        .chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') {
-                c
-            } else {
-                '-'
-            }
-        })
-        .collect();
-    cleaned
-        .trim_start_matches(|c: char| !c.is_ascii_alphanumeric())
-        .chars()
-        .take(MAX_NAME_LEN)
-        .collect()
-}
-
-fn folder_name(root: &Path) -> Option<String> {
-    let absolute = root.canonicalize().ok()?;
-    Some(absolute.file_name()?.to_string_lossy().into_owned())
-}
-
 #[cfg(test)]
 mod tests {
     use std::fs;
     use std::time::{Duration, Instant};
 
     use super::*;
+    use crate::server::store::FileProjects;
 
     fn jobs_in(workspace: &Path) -> Jobs {
-        Jobs::new(
-            workspace.join("projects"),
-            workspace.to_path_buf(),
-            Live::new(workspace.join("projects")),
-        )
+        let projects = Arc::new(FileProjects::new(workspace.join("projects")));
+        let live = Live::new(projects.clone(), projects.clone());
+        Jobs::new(projects.clone(), projects, workspace.to_path_buf(), live)
     }
 
     fn request(root: &str) -> ParseRequest {
@@ -348,9 +353,9 @@ mod tests {
 
     #[test]
     fn folder_names_become_project_names() {
-        assert_eq!(project_name("my app (v2)"), "my-app--v2-");
-        assert_eq!(project_name("_private"), "private");
-        assert_eq!(project_name("---"), "");
+        assert_eq!(Plan::project_name("my app (v2)"), "my-app--v2-");
+        assert_eq!(Plan::project_name("_private"), "private");
+        assert_eq!(Plan::project_name("---"), "");
     }
 
     #[test]

@@ -16,12 +16,22 @@ const MAY_USE: &[(&str, &[&str])] = &[
     ("walk", &["lang"]),
     ("projects", &["facts", "graph", "lang"]),
     ("audit", &["graph"]),
-    ("incremental", &["facts", "graph", "lang", "projects", "scip", "walk"]),
+    (
+        "incremental",
+        &["facts", "graph", "lang", "projects", "scip", "walk"],
+    ),
     ("server", &["audit", "graph", "incremental", "lang", "walk"]),
 ];
 
-/// The files of the server that speak HTTP; the others are services that know nothing of it.
-const HTTP_LAYER: &[&str] = &["api.rs", "ws.rs"];
+/// The layers of the REST server, from the bottom: each may use only those listed. Only `api` speaks HTTP.
+const SERVER_LAYERS: &[(&str, &[&str])] = &[
+    ("model", &[]),
+    ("store", &["model"]),
+    ("service", &["model", "store"]),
+    ("api", &["model", "service", "store"]),
+];
+
+const HTTP_LAYER: &str = "api";
 
 fn sources(folder: &Path, found: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(folder).unwrap().flatten() {
@@ -35,8 +45,19 @@ fn sources(folder: &Path, found: &mut Vec<PathBuf>) {
 }
 
 fn module_of(src: &Path, file: &Path) -> Option<String> {
-    let first = file.strip_prefix(src).ok()?.components().next()?.as_os_str().to_str()?.trim_end_matches(".rs").to_string();
-    MAY_USE.iter().any(|(name, _)| *name == first).then_some(first)
+    let first = file
+        .strip_prefix(src)
+        .ok()?
+        .components()
+        .next()?
+        .as_os_str()
+        .to_str()?
+        .trim_end_matches(".rs")
+        .to_string();
+    MAY_USE
+        .iter()
+        .any(|(name, _)| *name == first)
+        .then_some(first)
 }
 
 /// The modules each module of the library names with `crate::module`.
@@ -47,14 +68,19 @@ fn uses() -> BTreeMap<String, BTreeSet<String>> {
     let known: BTreeSet<&str> = MAY_USE.iter().map(|(name, _)| *name).collect();
     let mut found: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for file in files {
-        let Some(module) = module_of(&src, &file) else { continue };
+        let Some(module) = module_of(&src, &file) else {
+            continue;
+        };
         for line in fs::read_to_string(&file).unwrap().lines() {
             let line = line.trim_start();
             if line.starts_with("//") {
                 continue;
             }
             for (at, _) in line.match_indices("crate::") {
-                let name: String = line[at + 7..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+                let name: String = line[at + 7..]
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                    .collect();
                 if known.contains(name.as_str()) && name != module {
                     found.entry(module.clone()).or_default().insert(name);
                 }
@@ -69,33 +95,104 @@ fn each_module_uses_only_the_modules_below_it() {
     let found = uses();
     let mut unexpected = Vec::new();
     for (module, used) in &found {
-        let allowed: BTreeSet<&str> = MAY_USE.iter().find(|(name, _)| name == module).map(|(_, list)| list.iter().copied().collect()).unwrap_or_default();
+        let allowed: BTreeSet<&str> = MAY_USE
+            .iter()
+            .find(|(name, _)| name == module)
+            .map(|(_, list)| list.iter().copied().collect())
+            .unwrap_or_default();
         for name in used {
             if !allowed.contains(name.as_str()) {
                 unexpected.push(format!("{module} -> {name}"));
             }
         }
     }
-    assert!(unexpected.is_empty(), "dependencies the layers do not allow: {unexpected:?}");
+    assert!(
+        unexpected.is_empty(),
+        "dependencies the layers do not allow: {unexpected:?}"
+    );
 }
 
 #[test]
 fn nothing_but_the_server_knows_the_server() {
     let found = uses();
-    let users: Vec<&String> = found.iter().filter(|(module, used)| module.as_str() != "server" && used.contains("server")).map(|(module, _)| module).collect();
+    let users: Vec<&String> = found
+        .iter()
+        .filter(|(module, used)| module.as_str() != "server" && used.contains("server"))
+        .map(|(module, _)| module)
+        .collect();
     assert!(users.is_empty(), "modules that use the server: {users:?}");
+}
+
+/// The layer of a file of the server: its first folder or file name under `src/server`.
+fn layer_of(server: &Path, file: &Path) -> Option<String> {
+    let first = file
+        .strip_prefix(server)
+        .ok()?
+        .components()
+        .next()?
+        .as_os_str()
+        .to_str()?
+        .trim_end_matches(".rs")
+        .to_string();
+    SERVER_LAYERS
+        .iter()
+        .any(|(name, _)| *name == first)
+        .then_some(first)
+}
+
+fn server_files() -> (PathBuf, Vec<PathBuf>) {
+    let server = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/server");
+    let mut files = Vec::new();
+    sources(&server, &mut files);
+    (server, files)
 }
 
 #[test]
 fn only_the_http_layer_of_the_server_uses_axum() {
-    let server = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/server");
-    let mut files = Vec::new();
-    sources(&server, &mut files);
+    let (server, files) = server_files();
     let leaks: Vec<String> = files
         .iter()
-        .filter(|file| !HTTP_LAYER.iter().any(|name| file.file_name().is_some_and(|actual| actual == *name)))
+        .filter(|file| layer_of(&server, file).as_deref() != Some(HTTP_LAYER))
         .filter(|file| fs::read_to_string(file).unwrap().contains("axum"))
         .map(|file| file.display().to_string())
         .collect();
-    assert!(leaks.is_empty(), "services of the server that speak HTTP: {leaks:?}");
+    assert!(
+        leaks.is_empty(),
+        "files outside the api layer that speak HTTP: {leaks:?}"
+    );
+}
+
+#[test]
+fn each_layer_of_the_server_uses_only_the_layers_below_it() {
+    let (server, files) = server_files();
+    let mut unexpected = Vec::new();
+    for file in files {
+        let Some(layer) = layer_of(&server, &file) else {
+            continue;
+        };
+        let allowed: &[&str] = SERVER_LAYERS
+            .iter()
+            .find(|(name, _)| *name == layer)
+            .map_or(&[], |(_, list)| list);
+        for line in fs::read_to_string(&file).unwrap().lines() {
+            let line = line.trim_start();
+            if line.starts_with("//") {
+                continue;
+            }
+            for (at, _) in line.match_indices("crate::server::") {
+                let name: String = line[at + 15..]
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                    .collect();
+                let known = SERVER_LAYERS.iter().any(|(n, _)| *n == name);
+                if known && name != layer && !allowed.contains(&name.as_str()) {
+                    unexpected.push(format!("{layer} -> {name} ({})", file.display()));
+                }
+            }
+        }
+    }
+    assert!(
+        unexpected.is_empty(),
+        "dependencies the server layers do not allow: {unexpected:?}"
+    );
 }

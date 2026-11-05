@@ -9,7 +9,8 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use serde_json::Value;
 
-use super::catalog::is_valid_name;
+use super::DocumentStore;
+use crate::server::model::is_valid_name;
 
 const MAX_BYTES: usize = 256 * 1024;
 
@@ -21,33 +22,33 @@ pub type Seed = (&'static str, &'static str);
 pub const LAYOUT_SEEDS: &[Seed] = &[
     (
         "data-oriented",
-        include_str!("../../layouts/data-oriented.yaml"),
+        include_str!("../../../layouts/data-oriented.yaml"),
     ),
-    ("hierarchy", include_str!("../../layouts/hierarchy.yaml")),
-    ("usage", include_str!("../../layouts/usage.yaml")),
-    ("dataflow", include_str!("../../layouts/dataflow.yaml")),
+    ("hierarchy", include_str!("../../../layouts/hierarchy.yaml")),
+    ("usage", include_str!("../../../layouts/usage.yaml")),
+    ("dataflow", include_str!("../../../layouts/dataflow.yaml")),
 ];
 
 /// The filters a fresh installation starts with: the same readings.
 pub const FILTER_SEEDS: &[Seed] = &[
     (
         "data-oriented",
-        include_str!("../../filters/data-oriented.yaml"),
+        include_str!("../../../filters/data-oriented.yaml"),
     ),
-    ("hierarchy", include_str!("../../filters/hierarchy.yaml")),
-    ("usage", include_str!("../../filters/usage.yaml")),
-    ("dataflow", include_str!("../../filters/dataflow.yaml")),
+    ("hierarchy", include_str!("../../../filters/hierarchy.yaml")),
+    ("usage", include_str!("../../../filters/usage.yaml")),
+    ("dataflow", include_str!("../../../filters/dataflow.yaml")),
 ];
 
 /// The styles a fresh installation starts with: the same readings.
 pub const PROFILE_SEEDS: &[Seed] = &[
     (
         "data-oriented",
-        include_str!("../../styles/data-oriented.yaml"),
+        include_str!("../../../styles/data-oriented.yaml"),
     ),
-    ("hierarchy", include_str!("../../styles/hierarchy.yaml")),
-    ("usage", include_str!("../../styles/usage.yaml")),
-    ("dataflow", include_str!("../../styles/dataflow.yaml")),
+    ("hierarchy", include_str!("../../../styles/hierarchy.yaml")),
+    ("usage", include_str!("../../../styles/usage.yaml")),
+    ("dataflow", include_str!("../../../styles/dataflow.yaml")),
 ];
 
 #[derive(Debug, PartialEq, Eq)]
@@ -99,8 +100,36 @@ impl YamlStore {
         })
     }
 
+    fn path(&self, id: &str) -> Result<PathBuf, YamlError> {
+        if is_valid_name(id) {
+            Ok(self.dir.join(format!("{id}.yaml")))
+        } else {
+            Err(YamlError::InvalidName(id.to_owned()))
+        }
+    }
+
+    /// The yaml as a json document, which must be a mapping with a `name`.
+    fn parse(text: &str) -> Result<Value, YamlError> {
+        if text.len() > MAX_BYTES {
+            return Err(YamlError::Invalid(format!(
+                "an entry is limited to {} KiB",
+                MAX_BYTES / 1024
+            )));
+        }
+        let document: Value = serde_yaml_ng::from_str(text)
+            .map_err(|error| YamlError::Invalid(format!("invalid yaml: {error}")))?;
+        match document.get("name").and_then(Value::as_str) {
+            Some(name) if !name.trim().is_empty() => Ok(document),
+            _ => Err(YamlError::Invalid(
+                "an entry is a mapping with a `name`".to_owned(),
+            )),
+        }
+    }
+}
+
+impl DocumentStore for YamlStore {
     /// Every layout, by name.
-    pub fn list(&self) -> Vec<YamlSummary> {
+    fn list(&self) -> Vec<YamlSummary> {
         let Ok(children) = fs::read_dir(&self.dir) else {
             return Vec::new();
         };
@@ -113,7 +142,7 @@ impl YamlStore {
             })
             .filter_map(|path| {
                 let id = path.file_stem()?.to_str()?.to_owned();
-                let document = parse(&fs::read_to_string(&path).ok()?).ok()?;
+                let document = Self::parse(&fs::read_to_string(&path).ok()?).ok()?;
                 Some(YamlSummary {
                     name: document["name"].as_str()?.to_owned(),
                     description: document["description"].as_str().map(str::to_owned),
@@ -130,56 +159,30 @@ impl YamlStore {
         layouts
     }
 
-    pub fn read_text(&self, id: &str) -> Result<String, YamlError> {
+    fn read_text(&self, id: &str) -> Result<String, YamlError> {
         fs::read_to_string(self.path(id)?).map_err(|_| YamlError::NotFound(id.to_owned()))
     }
 
-    pub fn read(&self, id: &str) -> Result<Value, YamlError> {
-        parse(&self.read_text(id)?)
+    fn read(&self, id: &str) -> Result<Value, YamlError> {
+        Self::parse(&self.read_text(id)?)
     }
 
     /// Stores the yaml text as it is, comments included, after checking it is a layout.
-    pub fn write_text(&self, id: &str, text: &str) -> Result<(), YamlError> {
+    fn write_text(&self, id: &str, text: &str) -> Result<(), YamlError> {
         let path = self.path(id)?;
-        parse(text)?;
+        Self::parse(text)?;
         fs::write(path, text).map_err(|error| YamlError::Io(error.to_string()))
     }
 
     /// Stores a layout given as a document (a comment-free yaml is written).
-    pub fn write(&self, id: &str, document: &Value) -> Result<(), YamlError> {
+    fn write(&self, id: &str, document: &Value) -> Result<(), YamlError> {
         let text = serde_yaml_ng::to_string(document)
             .map_err(|error| YamlError::Invalid(error.to_string()))?;
         self.write_text(id, &text)
     }
 
-    pub fn delete(&self, id: &str) -> Result<(), YamlError> {
+    fn delete(&self, id: &str) -> Result<(), YamlError> {
         fs::remove_file(self.path(id)?).map_err(|_| YamlError::NotFound(id.to_owned()))
-    }
-
-    fn path(&self, id: &str) -> Result<PathBuf, YamlError> {
-        if is_valid_name(id) {
-            Ok(self.dir.join(format!("{id}.yaml")))
-        } else {
-            Err(YamlError::InvalidName(id.to_owned()))
-        }
-    }
-}
-
-/// The yaml as a json document, which must be a mapping with a `name`.
-fn parse(text: &str) -> Result<Value, YamlError> {
-    if text.len() > MAX_BYTES {
-        return Err(YamlError::Invalid(format!(
-            "an entry is limited to {} KiB",
-            MAX_BYTES / 1024
-        )));
-    }
-    let document: Value = serde_yaml_ng::from_str(text)
-        .map_err(|error| YamlError::Invalid(format!("invalid yaml: {error}")))?;
-    match document.get("name").and_then(Value::as_str) {
-        Some(name) if !name.trim().is_empty() => Ok(document),
-        _ => Err(YamlError::Invalid(
-            "an entry is a mapping with a `name`".to_owned(),
-        )),
     }
 }
 
@@ -215,7 +218,7 @@ mod tests {
     #[test]
     fn every_shipped_layout_is_a_valid_document() {
         for (id, text) in LAYOUT_SEEDS {
-            let document = parse(text).unwrap_or_else(|error| panic!("{id}: {error}"));
+            let document = YamlStore::parse(text).unwrap_or_else(|error| panic!("{id}: {error}"));
             assert!(
                 document.get("physics").is_some_and(Value::is_object),
                 "{id} has no placement settings"
@@ -226,7 +229,7 @@ mod tests {
     #[test]
     fn every_shipped_filter_is_a_valid_document() {
         for (id, text) in FILTER_SEEDS {
-            let document = parse(text).unwrap_or_else(|error| panic!("{id}: {error}"));
+            let document = YamlStore::parse(text).unwrap_or_else(|error| panic!("{id}: {error}"));
             for kinds in ["nodeKinds", "edgeKinds"] {
                 assert!(
                     document.get(kinds).is_some_and(Value::is_array),
@@ -239,7 +242,7 @@ mod tests {
     #[test]
     fn every_shipped_profile_is_a_valid_document() {
         for (id, text) in PROFILE_SEEDS {
-            let document = parse(text).unwrap_or_else(|error| panic!("{id}: {error}"));
+            let document = YamlStore::parse(text).unwrap_or_else(|error| panic!("{id}: {error}"));
             assert!(
                 document.get("visual").is_some_and(Value::is_object),
                 "{id} has no visual settings"

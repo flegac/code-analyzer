@@ -11,12 +11,13 @@ use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use serde::Serialize;
 use tokio::sync::{broadcast, mpsc};
 
-use super::catalog::{self, CatalogError};
 use super::jobs::MAX_SIZE_BYTES;
+use crate::Options;
 use crate::incremental::{Change, Workspace, WorkspaceError};
 use crate::lang::Lang;
+use crate::server::model::{ProjectError, ProjectSource};
+use crate::server::store::{Catalogue, ProjectFiles};
 use crate::walk::WalkOptions;
-use crate::{Options, write_project};
 
 /// The watcher reports bursts (saving a file, switching branch); changes are taken once it is quiet.
 const QUIET_PERIOD: Duration = Duration::from_millis(150);
@@ -25,7 +26,7 @@ const EVENT_BACKLOG: usize = 256;
 
 #[derive(Debug)]
 pub enum LiveError {
-    Catalog(CatalogError),
+    Project(ProjectError),
     /// The project has no known source folder (it was never parsed, or by an older version).
     NoSource(String),
     Workspace(WorkspaceError),
@@ -35,7 +36,7 @@ pub enum LiveError {
 impl fmt::Display for LiveError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Catalog(error) => fmt::Display::fmt(error, formatter),
+            Self::Project(error) => fmt::Display::fmt(error, formatter),
             Self::NoSource(name) => write!(
                 formatter,
                 "{name:?} has no source folder on record: parse it again"
@@ -48,9 +49,9 @@ impl fmt::Display for LiveError {
 
 impl std::error::Error for LiveError {}
 
-impl From<CatalogError> for LiveError {
-    fn from(error: CatalogError) -> Self {
-        Self::Catalog(error)
+impl From<ProjectError> for LiveError {
+    fn from(error: ProjectError) -> Self {
+        Self::Project(error)
     }
 }
 
@@ -85,7 +86,7 @@ impl LiveEvent {
 /// A project opened in memory. Its workspace is only touched from blocking tasks.
 pub struct LiveProject {
     name: String,
-    data_dir: PathBuf,
+    files: Arc<dyn ProjectFiles>,
     workspace: Mutex<Workspace>,
     /// Kept alive for as long as the session: dropping it stops the watching.
     _watcher: Mutex<Option<RecommendedWatcher>>,
@@ -104,7 +105,7 @@ impl LiveProject {
 
     /// Keeps `graph.json` in line, so the catalogue and a later session start from the latest state.
     fn persist(&self, workspace: &Workspace) {
-        if let Err(error) = write_project(&self.data_dir, &self.name, workspace.graph()) {
+        if let Err(error) = self.files.save_graph(&self.name, workspace.graph()) {
             eprintln!("warning: {error:#}");
         }
     }
@@ -127,16 +128,18 @@ pub struct Live {
 }
 
 struct Inner {
-    data_dir: PathBuf,
+    catalogue: Arc<dyn Catalogue>,
+    files: Arc<dyn ProjectFiles>,
     sessions: Mutex<HashMap<String, Arc<LiveProject>>>,
     events: broadcast::Sender<Arc<LiveEvent>>,
 }
 
 impl Live {
-    pub fn new(data_dir: PathBuf) -> Self {
+    pub fn new(catalogue: Arc<dyn Catalogue>, files: Arc<dyn ProjectFiles>) -> Self {
         Self {
             inner: Arc::new(Inner {
-                data_dir,
+                catalogue,
+                files,
                 sessions: Mutex::default(),
                 events: broadcast::channel(EVENT_BACKLOG).0,
             }),
@@ -152,18 +155,21 @@ impl Live {
         if let Some(existing) = self.sessions().get(name) {
             return Ok(Arc::clone(existing));
         }
-        let directory = catalog::project_directory(&self.inner.data_dir, name)?;
+        let source = self
+            .inner
+            .catalogue
+            .source(name)?
+            .ok_or_else(|| LiveError::NoSource(name.to_owned()))?;
         let project_name = name.to_owned();
-        let workspace =
-            tokio::task::spawn_blocking(move || open_workspace(&directory, &project_name))
-                .await
-                .expect("blocking task panicked")?;
+        let workspace = tokio::task::spawn_blocking(move || open_workspace(source, &project_name))
+            .await
+            .expect("blocking task panicked")?;
 
         let (paths, changes) = mpsc::unbounded_channel();
         let watcher = watch(workspace.root(), paths)?;
         let project = Arc::new(LiveProject {
             name: name.to_owned(),
-            data_dir: self.inner.data_dir.clone(),
+            files: Arc::clone(&self.inner.files),
             workspace: Mutex::new(workspace),
             _watcher: Mutex::new(Some(watcher)),
         });
@@ -265,9 +271,7 @@ impl Live {
     }
 }
 
-fn open_workspace(directory: &Path, name: &str) -> Result<Workspace, LiveError> {
-    let source =
-        catalog::read_source(directory).ok_or_else(|| LiveError::NoSource(name.to_owned()))?;
+fn open_workspace(source: ProjectSource, name: &str) -> Result<Workspace, LiveError> {
     let langs = source
         .langs
         .iter()
@@ -313,7 +317,7 @@ mod tests {
 
     use super::*;
     use crate::incremental::TextEdit;
-    use crate::server::catalog::{ProjectSource, write_source};
+    use crate::server::store::FileProjects;
 
     struct Fixture {
         _directory: tempfile::TempDir,
@@ -328,19 +332,21 @@ mod tests {
         fs::create_dir_all(&sources).unwrap();
         fs::create_dir_all(data.join("demo")).unwrap();
         fs::write(sources.join("app.py"), "def run():\n    return 1\n").unwrap();
-        write_source(
-            &data.join("demo"),
-            &ProjectSource {
-                root: sources.to_string_lossy().into_owned(),
-                langs: vec!["python".into()],
-                exclude: Vec::new(),
-                gitignore: true,
-            },
-        )
-        .unwrap();
+        let projects = Arc::new(FileProjects::new(data));
+        projects
+            .save_source(
+                "demo",
+                &ProjectSource {
+                    root: sources.to_string_lossy().into_owned(),
+                    langs: vec!["python".into()],
+                    exclude: Vec::new(),
+                    gitignore: true,
+                },
+            )
+            .unwrap();
         Fixture {
             sources,
-            live: Live::new(data),
+            live: Live::new(projects.clone(), projects),
             _directory: directory,
         }
     }
@@ -365,7 +371,7 @@ mod tests {
         ));
         assert!(matches!(
             fixture.live.open("../x").await,
-            Err(LiveError::Catalog(_))
+            Err(LiveError::Project(_))
         ));
     }
 

@@ -18,10 +18,10 @@ use axum::response::{IntoResponse, Response};
 use serde::{Deserialize, Serialize};
 use tokio::sync::broadcast::error::RecvError;
 
-use super::api::{AppState, is_local_host};
-use super::live::{Live, LiveError, LiveEvent};
+use super::{AppState, is_local_host};
 use crate::graph::CodeGraph;
 use crate::incremental::{Change, TextEdit};
+use crate::server::service::{Live, LiveError, LiveEvent};
 
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]

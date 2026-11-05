@@ -2,22 +2,24 @@
 //! again, from the folder it came from, the first time it is asked for.
 
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use anyhow::{Context, Result, bail};
 use clap::ValueEnum;
 
+use super::jobs::MAX_SIZE_BYTES;
+use super::live::Live;
 use crate::lang::Lang;
-use crate::server::catalog::{self, ProjectSource};
-use crate::server::jobs::MAX_SIZE_BYTES;
-use crate::server::live::Live;
+use crate::server::model::ProjectError;
+use crate::server::store::{Catalogue, ProjectFiles};
 use crate::walk::WalkOptions;
-use crate::{Options, analyze, write_project};
+use crate::{Options, analyze};
 
 #[derive(Clone)]
 pub struct Refresher {
-    data_dir: PathBuf,
+    catalogue: Arc<dyn Catalogue>,
+    files: Arc<dyn ProjectFiles>,
     live: Live,
     /// One lock per project: whoever comes second waits for the parse of the first, then finds it fresh.
     locks: Arc<Mutex<HashMap<String, Arc<Mutex<()>>>>>,
@@ -25,9 +27,10 @@ pub struct Refresher {
 }
 
 impl Refresher {
-    pub fn new(data_dir: PathBuf, live: Live) -> Self {
+    pub fn new(catalogue: Arc<dyn Catalogue>, files: Arc<dyn ProjectFiles>, live: Live) -> Self {
         Self {
-            data_dir,
+            catalogue,
+            files,
             live,
             locks: Arc::default(),
             running: Arc::default(),
@@ -45,23 +48,26 @@ impl Refresher {
         let project_lock = Arc::clone(lock(&self.locks).entry(name.to_owned()).or_default());
         let _turn = lock(&project_lock);
 
-        let directory = catalog::project_directory(&self.data_dir, name)?;
-        let Some(entry) = catalog::describe(&directory) else {
-            return Ok(false);
+        let entry = match self.catalogue.entry(name) {
+            Ok(entry) => entry,
+            Err(ProjectError::NotFound(_)) => return Ok(false),
+            Err(error) => return Err(error.into()),
         };
         if !entry.stale {
             return Ok(false);
         }
 
         lock(&self.running).insert(name.to_owned());
-        let outcome = self.reparse(name, &directory);
+        let outcome = self.reparse(name);
         lock(&self.running).remove(name);
         outcome.map(|()| true)
     }
 
     /// Parses again, on a thread of their own, every project that needs it.
     pub fn refresh_stale_in_background(&self) {
-        for entry in catalog::list_projects(&self.data_dir)
+        for entry in self
+            .catalogue
+            .list()
             .into_iter()
             .filter(|entry| entry.stale)
         {
@@ -77,8 +83,8 @@ impl Refresher {
         }
     }
 
-    fn reparse(&self, name: &str, directory: &Path) -> Result<()> {
-        let Some(source) = catalog::read_source(directory) else {
+    fn reparse(&self, name: &str) -> Result<()> {
+        let Some(source) = self.catalogue.source(name)? else {
             bail!("the folder of the project is not recorded");
         };
         let root = PathBuf::from(&source.root);
@@ -101,8 +107,10 @@ impl Refresher {
         };
 
         let (graph, _) = analyze(&root, name, &options)?;
-        write_project(&self.data_dir, name, &graph).context("writing the graph")?;
-        catalog::write_source(directory, &ProjectSource { ..source })?;
+        self.files
+            .save_graph(name, &graph)
+            .context("writing the graph")?;
+        self.catalogue.save_source(name, &source)?;
         self.live.close(name);
         Ok(())
     }
@@ -117,6 +125,7 @@ mod tests {
     use std::fs;
 
     use super::*;
+    use crate::server::store::FileProjects;
 
     /// A project in the catalogue whose graph has no format, made from one Python file.
     fn old_project() -> (tempfile::TempDir, tempfile::TempDir, Refresher) {
@@ -127,22 +136,23 @@ mod tests {
         let directory = data.path().join("demo");
         fs::create_dir_all(&directory).unwrap();
         let graph = serde_json::json!({
-            "schema": catalog::GRAPH_SCHEMA,
+            "schema": crate::server::model::GRAPH_SCHEMA,
             "meta": { "name": "demo", "languages": ["python"], "root": code.path().to_string_lossy() },
             "nodes": [{ "id": "old" }],
             "edges": [],
         });
         fs::write(directory.join("graph.json"), graph.to_string()).unwrap();
 
-        let refresher = Refresher::new(
-            data.path().to_path_buf(),
-            Live::new(data.path().to_path_buf()),
-        );
+        let projects = Arc::new(FileProjects::new(data.path().to_path_buf()));
+        let live = Live::new(projects.clone(), projects.clone());
+        let refresher = Refresher::new(projects.clone(), projects, live);
         (data, code, refresher)
     }
 
-    fn entry(data: &tempfile::TempDir) -> catalog::CatalogEntry {
-        catalog::describe(&data.path().join("demo")).unwrap()
+    fn entry(data: &tempfile::TempDir) -> crate::server::model::CatalogEntry {
+        FileProjects::new(data.path().to_path_buf())
+            .entry("demo")
+            .unwrap()
     }
 
     #[test]

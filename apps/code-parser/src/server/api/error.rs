@@ -1,0 +1,98 @@
+//! How the failures of the layers below are answered: a status and `{"detail": message}`.
+
+use axum::Json;
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use serde_json::json;
+
+use crate::incremental::WorkspaceError;
+use crate::server::model::ProjectError;
+use crate::server::service::{LiveError, StartError};
+use crate::server::store::YamlError;
+
+/// An error answered as `{"detail": message}`.
+#[derive(Debug)]
+pub(super) struct ApiError(StatusCode, String);
+
+pub(super) type ApiResult<T> = Result<T, ApiError>;
+
+impl ApiError {
+    pub(super) fn new(status: StatusCode, message: impl Into<String>) -> Self {
+        Self(status, message.into())
+    }
+}
+
+impl IntoResponse for ApiError {
+    fn into_response(self) -> Response {
+        (self.0, Json(json!({ "detail": self.1 }))).into_response()
+    }
+}
+
+impl From<ProjectError> for ApiError {
+    fn from(error: ProjectError) -> Self {
+        let status = match error {
+            ProjectError::InvalidName(_) => StatusCode::BAD_REQUEST,
+            ProjectError::NotFound(_) => StatusCode::NOT_FOUND,
+            ProjectError::Storage(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        };
+        Self::new(status, error.to_string())
+    }
+}
+
+impl From<StartError> for ApiError {
+    fn from(error: StartError) -> Self {
+        match error {
+            StartError::Invalid(message) => Self::new(StatusCode::BAD_REQUEST, message),
+            StartError::Busy => Self::new(StatusCode::CONFLICT, "an analysis is already running"),
+        }
+    }
+}
+
+impl From<LiveError> for ApiError {
+    fn from(error: LiveError) -> Self {
+        let status = match &error {
+            LiveError::Project(ProjectError::InvalidName(_)) => StatusCode::BAD_REQUEST,
+            LiveError::Project(ProjectError::NotFound(_)) | LiveError::NoSource(_) => {
+                StatusCode::NOT_FOUND
+            }
+            LiveError::Project(ProjectError::Storage(_)) | LiveError::Watch(_) => {
+                StatusCode::INTERNAL_SERVER_ERROR
+            }
+            LiveError::Workspace(problem) => return Self::from(problem),
+        };
+        Self::new(status, error.to_string())
+    }
+}
+
+impl From<&WorkspaceError> for ApiError {
+    fn from(error: &WorkspaceError) -> Self {
+        let status = match error {
+            WorkspaceError::UnknownFile(_) | WorkspaceError::NotEditable(_) => {
+                StatusCode::NOT_FOUND
+            }
+            WorkspaceError::Conflict(_) => StatusCode::CONFLICT,
+            WorkspaceError::InvalidEdit(_) | WorkspaceError::NotADirectory(_) => {
+                StatusCode::BAD_REQUEST
+            }
+            WorkspaceError::Io(_) | WorkspaceError::Other(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        };
+        Self::new(status, error.to_string())
+    }
+}
+
+impl From<WorkspaceError> for ApiError {
+    fn from(error: WorkspaceError) -> Self {
+        Self::from(&error)
+    }
+}
+
+impl From<YamlError> for ApiError {
+    fn from(error: YamlError) -> Self {
+        let status = match error {
+            YamlError::InvalidName(_) | YamlError::Invalid(_) => StatusCode::BAD_REQUEST,
+            YamlError::NotFound(_) => StatusCode::NOT_FOUND,
+            YamlError::Io(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        };
+        Self::new(status, error.to_string())
+    }
+}
