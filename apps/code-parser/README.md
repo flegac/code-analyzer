@@ -133,7 +133,9 @@ catalogue, S3 for the graphs, a database for the yaml documents) is one new adap
 
 The catalogue is kept in SQLite by default (`--catalogue sqlite --database data/catalogue.db`), so listing the projects no
 longer reads every graph. Graphs and configs stay in files. At startup the projects that have a folder but no catalogue
-entry are indexed, so an existing data folder is picked up as it is. `--catalogue files` reads the catalogue from the
+entry are indexed, so an existing data folder is picked up as it is. The database carries a schema version (`PRAGMA user_version`): when it differs from the one the program expects, the tables are
+dropped and filled again from the project folders. Nothing is migrated; bump `SCHEMA_VERSION` in `adapter/sqlite.rs` when the tables change.
+`--catalogue files` reads the catalogue from the
 folders, as before.
 
 The language servers (LSP) are the next step: this server would be their client, to ask `rust-analyzer`, `pyright`

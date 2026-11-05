@@ -26,6 +26,10 @@ const SCHEMA: &str = "
     );
 ";
 
+/// Bumped with every change of the tables above. The catalogue is derived from the project folders, so a database of
+/// another version is dropped and filled again at startup rather than migrated (see `Library::index_missing`).
+const SCHEMA_VERSION: i64 = 1;
+
 const COLUMNS: &str = "id, name, languages, nodes, edges, generated_at, revision, stale";
 
 pub struct SqliteCatalogue {
@@ -53,6 +57,17 @@ impl SqliteCatalogue {
         connection
             .pragma_update(None, "journal_mode", "WAL")
             .map_err(storage)?;
+        let version: i64 = connection
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .map_err(storage)?;
+        if version != SCHEMA_VERSION {
+            connection
+                .execute_batch("DROP TABLE IF EXISTS projects; DROP TABLE IF EXISTS sources;")
+                .map_err(storage)?;
+            connection
+                .pragma_update(None, "user_version", SCHEMA_VERSION)
+                .map_err(storage)?;
+        }
         connection.execute_batch(SCHEMA).map_err(storage)?;
         Ok(Self {
             connection: Mutex::new(connection),
@@ -244,6 +259,26 @@ mod tests {
             catalogue.entry("a/b"),
             Err(ProjectError::InvalidName(_))
         ));
+    }
+
+    #[test]
+    fn a_database_of_another_version_is_emptied() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("catalogue.db");
+        SqliteCatalogue::open(&path)
+            .unwrap()
+            .record(&entry("demo", "2026-01-01"))
+            .unwrap();
+        Connection::open(&path)
+            .unwrap()
+            .pragma_update(None, "user_version", SCHEMA_VERSION - 1)
+            .unwrap();
+
+        let reopened = SqliteCatalogue::open(&path).unwrap();
+
+        assert!(reopened.list().is_empty());
+        reopened.record(&entry("again", "2026-01-01")).unwrap();
+        assert_eq!(SqliteCatalogue::open(&path).unwrap().list().len(), 1);
     }
 
     #[test]
