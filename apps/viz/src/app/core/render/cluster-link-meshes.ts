@@ -12,6 +12,14 @@ import { logPosition } from './label-size';
 export interface Ball {
   center: Point;
   radius: number;
+  /** For a rectangle (a project block) rather than a sphere: its half sides; arrows then end on its border. */
+  half?: { x: number; y: number };
+}
+
+/** How far from the middle of a ball its surface is, going the way of the unit vector (`x`, `y`, `z`). */
+export function reach(ball: Ball, x: number, y: number): number {
+  if (!ball.half) return ball.radius;
+  return Math.min(Math.abs(x) < 1e-9 ? Infinity : ball.half.x / Math.abs(x), Math.abs(y) < 1e-9 ? Infinity : ball.half.y / Math.abs(y));
 }
 
 /** A link that belongs to a cluster of its own: its thickness is told from the others of that cluster. */
@@ -79,8 +87,11 @@ export class ClusterLinkMeshes {
       const highlighted = checked.has(link.from) && checked.has(link.to);
       this.place(item, link, from, to, unit, highlighted, ranges.get(link.scope)!);
       const color = highlighted ? CHECKED_COLOR : IDLE_COLOR;
-      if (link.forward > 0) ends.push({ source: from.center, target: to.center, color, sourceRadius: from.radius, targetRadius: to.radius });
-      if (link.backward > 0) ends.push({ source: to.center, target: from.center, color, sourceRadius: to.radius, targetRadius: from.radius });
+      const along = new THREE.Vector3(to.center.x - from.center.x, to.center.y - from.center.y, to.center.z - from.center.z).normalize();
+      const fromReach = reach(from, along.x, along.y);
+      const toReach = reach(to, along.x, along.y);
+      if (link.forward > 0) ends.push({ source: from.center, target: to.center, color, sourceRadius: fromReach, targetRadius: toReach });
+      if (link.backward > 0) ends.push({ source: to.center, target: from.center, color, sourceRadius: toReach, targetRadius: fromReach });
       keys.push(`${key}${link.forward > 0 ? '>' : ''}${link.backward > 0 ? '<' : ''}${color}`);
     }
 
@@ -114,6 +125,13 @@ export class ClusterLinkMeshes {
     const start = new THREE.Vector3(from.center.x, from.center.y, from.center.z);
     const end = new THREE.Vector3(to.center.x, to.center.y, to.center.z);
     const along = new THREE.Vector3().subVectors(end, start);
+    // between rectangles the line runs from border to border, not through them
+    if (from.half && to.half && along.lengthSq() > 1e-12) {
+      const unit = along.clone().normalize();
+      start.addScaledVector(unit, reach(from, unit.x, unit.y));
+      end.addScaledVector(unit, -reach(to, unit.x, unit.y));
+      along.subVectors(end, start);
+    }
     const length = along.length();
     const visible = length > 1e-6;
     const direction = visible ? along.clone().divideScalar(length) : UP.clone();
@@ -136,7 +154,7 @@ export class ClusterLinkMeshes {
       head.visible = visible && used;
       if (!head.visible) continue;
       const size = radius * 7;
-      const tip = new THREE.Vector3(target.center.x, target.center.y, target.center.z).addScaledVector(pointing, -target.radius);
+      const tip = new THREE.Vector3(target.center.x, target.center.y, target.center.z).addScaledVector(pointing, -reach(target, pointing.x, pointing.y));
       head.material = material;
       head.position.copy(tip).addScaledVector(pointing, -size / 2);
       head.quaternion.setFromUnitVectors(UP, pointing);

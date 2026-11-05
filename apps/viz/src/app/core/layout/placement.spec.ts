@@ -219,4 +219,15 @@ describe('placement of several sub-projects', () => {
     });
     expect(crosses).toBe(false);
   });
+
+  it('keeps an empty block for a project the view shows nothing of', () => {
+    const onlyApi = { ...graph, nodes: graph.nodes.filter((n) => n.attrs?.['project'] === 'api'), edges: [graph.edges[0]] };
+    const placement = placeGraph(onlyApi, { ...options, projects: [['api', ['Rust']], ['web', ['TypeScript']]] });
+    const web = placement.blocks.find((block) => block.id === 'web')!;
+
+    expect(placement.blocks.map((block) => block.id).sort()).toEqual(['api', 'web']);
+    expect(web.nodeCount).toBe(0);
+    expect(web.languages).toEqual(['TypeScript']);
+    expect(web.width).toBeGreaterThan(0);
+  });
 });

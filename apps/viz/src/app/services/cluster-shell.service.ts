@@ -8,6 +8,7 @@ import { NAME_SEPARATOR } from '../core/graph/data-class';
 import type { GraphNode } from '../core/graph/graph-node';
 import { groupColors } from '../core/cluster/group-colors';
 import { endpointId, type GraphLink } from '../core/graph/graph.model';
+import type { ProjectBlock } from '../core/cluster/project-block';
 import { type ScopedLink, nestedClusterLinks } from '../core/cluster/nested-links';
 import { type Ball, ClusterLinkMeshes } from '../core/render/cluster-link-meshes';
 import type { SolarCluster } from '../core/projects/solar-system';
@@ -79,6 +80,10 @@ export class ClusterShellService {
   private lastName: { id: string; at: number; x: number; y: number } | null = null;
   private byKey = new Map<string, ClusterBounds>();
   private membership = new Map<string, string>();
+  /** The sub-project of every node that has one. */
+  private nodeProject = new Map<string, string>();
+  private projectPairs: { links: readonly GraphLink[]; nodes: ReadonlyMap<string, string>; share: number; pairs: readonly ClusterLink[] } | null = null;
+  private ballsFor: { blocks: readonly ProjectBlock[]; balls: ReadonlyMap<string, Ball> } | null = null;
   private membershipSignature = '';
   private pairs: readonly ClusterLink[] = [];
   private pairsFor: { signature: string; links: unknown; checked: ReadonlySet<string>; selected: string | null; share: number } | null = null;
@@ -104,25 +109,27 @@ export class ClusterShellService {
     const shells = new ClusterShells();
     const linkMeshes = new ClusterLinkMeshes();
     const nestedMeshes = new ClusterLinkMeshes(true);
+    const projectMeshes = new ClusterLinkMeshes();
     const subLabels = new SubClusterLabels();
     this.subLabels = subLabels;
     this.shells = shells;
     this.linkMeshes = linkMeshes;
     const graph = this.graphs.graph;
-    graph.scene().add(shells.group, linkMeshes.group, nestedMeshes.group, subLabels.group);
+    graph.scene().add(shells.group, linkMeshes.group, nestedMeshes.group, projectMeshes.group, subLabels.group);
 
     let frame = requestAnimationFrame(function loop() {
       tick();
       frame = requestAnimationFrame(loop);
     });
-    const tick = () => this.tick(shells, linkMeshes, nestedMeshes);
+    const tick = () => this.tick(shells, linkMeshes, nestedMeshes, projectMeshes);
     const listTimer = setInterval(() => this.publish(), LIST_REFRESH_MS);
 
     return () => {
       cancelAnimationFrame(frame);
       clearInterval(listTimer);
-      graph.scene().remove(shells.group, linkMeshes.group, nestedMeshes.group, subLabels.group);
+      graph.scene().remove(shells.group, linkMeshes.group, nestedMeshes.group, projectMeshes.group, subLabels.group);
       shells.dispose();
+      projectMeshes.dispose();
       linkMeshes.dispose();
       nestedMeshes.dispose();
       subLabels.dispose();
@@ -363,7 +370,7 @@ export class ClusterShellService {
     return bounds.map((cluster) => (isAnonymous(cluster.group) ? { ...cluster, name: names.get(String(cluster.group)) } : cluster));
   }
 
-  private tick(shells: ClusterShells, linkMeshes: ClusterLinkMeshes, nestedMeshes: ClusterLinkMeshes): void {
+  private tick(shells: ClusterShells, linkMeshes: ClusterLinkMeshes, nestedMeshes: ClusterLinkMeshes, projectMeshes: ClusterLinkMeshes): void {
     const { showClusters, showClusterNames, clusterMinSize } = this.physics.config();
     if (!this.graphs.ready() || !(showClusters || showClusterNames)) {
       if (this.bounds.length > 0) {
@@ -373,6 +380,7 @@ export class ClusterShellService {
         shells.clear();
         linkMeshes.clear();
         nestedMeshes.clear();
+        projectMeshes.clear();
         this.subLabels?.clear();
       }
       return;
@@ -393,6 +401,10 @@ export class ClusterShellService {
         nodes,
       );
       this.byKey = new Map(this.bounds.map((cluster) => [cluster.key, cluster]));
+      this.nodeProject = new Map(nodes.flatMap((node) => {
+        const project = node.read<string>('project');
+        return project === null ? [] : [[node.id, project] as const];
+      }));
       this.updateMembership();
       this.colors = groupColors(nodes.map((node) => node.read('group')));
     }
@@ -417,8 +429,13 @@ export class ClusterShellService {
       nestedMeshes.update(this.visibleNested(links, balls, camera, screen.clientHeight), balls, new Set(), this.visual.config().links.particles);
     } else nestedMeshes.clear();
 
+    const blocks = this.physics.blocks();
+    if (showClusters && this.visual.config().links.betweenClusters && blocks.length > 0) {
+      projectMeshes.update(this.linksBetweenProjects(), this.blockBalls(blocks), new Set(), this.visual.config().links.particles);
+    } else projectMeshes.clear();
     linkMeshes.advance(now);
     nestedMeshes.advance(now);
+    projectMeshes.advance(now);
 
     const selected = this.byKey.get(this.selected() ?? '');
     if (selected) this.camera.follow(selected.center);
@@ -542,11 +559,42 @@ export class ClusterShellService {
     if (known && known.signature === this.membershipSignature && known.links === links && known.checked === checked && known.selected === selected && known.share === share) return this.pairs;
 
     const usage = links.filter((link) => link.label === 'relation').map((link) => ({ source: endpointId(link.source), target: endpointId(link.target), weight: link.count ?? 1 }));
-    this.pairs = substantialLinks(clusterLinks(usage, this.membership, Infinity), (a, b) => showsDetail(checked, a, b) || a === selected || b === selected, { ...SUBSTANTIAL, minShare: share });
+    // an arrow between two projects is drawn between their blocks (see linksBetweenProjects): one between clusters would cross them
+    this.pairs = substantialLinks(clusterLinks(usage, this.membership, Infinity), (a, b) => showsDetail(checked, a, b) || a === selected || b === selected, { ...SUBSTANTIAL, minShare: share }).filter(
+      (pair) => !this.inOtherProjects(pair.from, pair.to),
+    );
     this.pairsFor = { signature: this.membershipSignature, links, checked, selected, share };
     const weights = this.pairs.map((pair) => pair.forward + pair.backward);
     this.arrowRange.set(weights.length === 0 ? null : { min: Math.min(...weights), max: Math.max(...weights) });
     return this.pairs;
+  }
+
+  /** True when both clusters are known to be in a project and not the same one. */
+  private inOtherProjects(a: string, b: string): boolean {
+    const projectOf = (key: string): string | undefined => this.byKey.get(key)?.members.map((id) => this.nodeProject.get(id)).find((project) => project !== undefined);
+    const first = projectOf(a);
+    const second = projectOf(b);
+    return first !== undefined && second !== undefined && first !== second;
+  }
+
+  /** The links between the project blocks, summed per pair. */
+  private linksBetweenProjects(): readonly ClusterLink[] {
+    const links = this.graphs.links();
+    const share = this.visual.config().links.betweenMinShare;
+    const known = this.projectPairs;
+    if (known && known.links === links && known.nodes === this.nodeProject && known.share === share) return known.pairs;
+    const usage = links.filter((link) => link.label === 'relation').map((link) => ({ source: endpointId(link.source), target: endpointId(link.target), weight: link.count ?? 1 }));
+    const pairs = substantialLinks(clusterLinks(usage, this.nodeProject, Infinity), () => false, { ...SUBSTANTIAL, minShare: share });
+    this.projectPairs = { links, nodes: this.nodeProject, share, pairs };
+    return pairs;
+  }
+
+  /** A project block as the ball an arrow joins: its middle, with its border for the end of the arrow. */
+  private blockBalls(blocks: readonly ProjectBlock[]): ReadonlyMap<string, Ball> {
+    if (this.ballsFor?.blocks === blocks) return this.ballsFor.balls;
+    const balls = new Map(blocks.map((block) => [block.id, { center: block.center, radius: Math.min(block.width, block.height) / 2, half: { x: block.width / 2, y: block.height / 2 } }] as const));
+    this.ballsFor = { blocks, balls };
+    return balls;
   }
 
   private publish(): void {

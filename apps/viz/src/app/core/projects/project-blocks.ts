@@ -26,9 +26,9 @@ const LANGUAGES: Readonly<Record<string, string>> = {
 /**
  * The sub-project of every node. A node the parser left without one (a folder holding several projects, a library) joins
  * the project most of its neighbours belong to, so that no node stands outside the blocks; what nothing tells apart goes
- * to the biggest project. Empty when the graph has fewer than two projects.
+ * to the biggest project. Empty when there are fewer than two projects, counting the `known` ones the graph shows no node of.
  */
-export function projectsOfNodes(graph: CodeGraph): Map<string, string> {
+export function projectsOfNodes(graph: CodeGraph, known: readonly string[] = []): Map<string, string> {
   const own = new Map<string, string>();
   for (const node of graph.nodes) {
     const project = node.attrs?.['project'];
@@ -36,7 +36,7 @@ export function projectsOfNodes(graph: CodeGraph): Map<string, string> {
   }
   const sizes = new Map<string, number>();
   for (const project of own.values()) sizes.set(project, (sizes.get(project) ?? 0) + 1);
-  if (sizes.size < 2) return new Map();
+  if (sizes.size === 0 || new Set([...sizes.keys(), ...known]).size < 2) return new Map();
 
   const biggest = [...sizes].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0];
   const neighbours = new Map<string, string[]>();

@@ -124,10 +124,11 @@ export class MenuBar {
     return {
       label: 'File',
       items: [
-        { label: 'Open from the catalogue…', hint: '(', run: () => this.layout.openPanel('catalog') },
-        { label: 'Parse a code base…', run: () => this.openParse('folder') },
+        { label: 'Open a project…', hint: '(', run: () => this.layout.openPanel('catalog') },
+        { label: 'Open a folder of this computer…', run: () => this.folder().nativeElement.click() },
+        SEPARATOR,
+        { label: 'Import a code base from the server…', run: () => this.openParse('folder') },
         { label: 'Import a git repository…', run: () => this.openParse('git') },
-        { label: 'Open a local folder…', run: () => this.folder().nativeElement.click() },
         SEPARATOR,
         { label: 'Refresh the graph', run: () => this.scene.refresh() },
         { label: 'Close the tab', disabled: activeTab === null, run: () => activeTab !== null && this.scene.closeTab(activeTab) },

@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 
 import type { CodeGraph } from '../core/graph/code-graph';
+import { languagesOf } from '../core/projects/project-blocks';
 import { type Placement, type PlacementOptions, placeGraph } from '../core/layout/placement';
 import type { PhysicsConfig } from '../core/visual-config';
 import { ClusterService } from './cluster.service';
@@ -19,6 +20,7 @@ export class PlacementService {
   private readonly clusters = inject(ClusterService);
   private readonly filter = inject(FilterService);
   private shownMemo: { source: CodeGraph; relation: object | null; graph: CodeGraph } | null = null;
+  private projectsMemo: { source: CodeGraph; projects: PlacementOptions['projects'] } | null = null;
   private memo: { graph: CodeGraph; signature: string; placement: Placement } | null = null;
 
   placement(config: PhysicsConfig): Placement | null {
@@ -35,6 +37,7 @@ export class PlacementService {
       gap: GAP * unit * config.constraints.clusterSpacing,
       flat: config.constraints.flatClusters,
       projectBlocks: config.constraints.projectBlocks,
+      projects: this.projectsOf(),
       minSize: config.clusterMinSize,
       layerOf: config.constraints.layerOf,
       groupAttribute: groupBy === 'attribute' ? attribute : null,
@@ -46,6 +49,21 @@ export class PlacementService {
     const placement = placeGraph(graph, options);
     this.memo = { graph, signature, placement };
     return placement;
+  }
+
+  /** The projects of the whole code base, whatever the view keeps of it: the blocks are the same in every reading. */
+  private projectsOf(): PlacementOptions['projects'] {
+    const all = this.pipeline.scoped();
+    if (!all) return [];
+    if (this.projectsMemo?.source === all) return this.projectsMemo.projects;
+    const own = new Map<string, string>();
+    for (const node of all.nodes) {
+      const project = node.attrs?.['project'];
+      if (typeof project === 'string') own.set(node.id, project);
+    }
+    const projects = [...new Set(own.values())].sort().map((name) => [name, languagesOf(all, own, name)] as const);
+    this.projectsMemo = { source: all, projects };
+    return projects;
   }
 
   /** Only the nodes the view draws take room: those no relation reaches are left out of the graph. */

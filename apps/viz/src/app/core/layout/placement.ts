@@ -33,6 +33,8 @@ export interface PlacementOptions {
   subgroupAttribute?: string | null;
   /** Each sub-project is laid out on its own in a block, the blocks standing in layers (default: yes). */
   projectBlocks?: boolean;
+  /** Every project of the code base with its languages, also those the view shows nothing of: they keep their block. */
+  projects?: readonly (readonly [string, readonly string[]])[];
 }
 
 /** Where every node of a graph stands, worked out from the graph alone: the same graph always gets the same places. */
@@ -259,8 +261,9 @@ const shifted = (at: Point, by: Point): Point => ({ x: at.x + by.x, y: at.y + by
  * as a whole.
  */
 export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placement {
-  const projectOf = options.projectBlocks === false ? new Map<string, string>() : projectsOfNodes(graph);
-  const projects = [...new Set(projectOf.values())].sort();
+  const projectOf = options.projectBlocks === false ? new Map<string, string>() : projectsOfNodes(graph, (options.projects ?? []).map(([name]) => name));
+  const known = new Map(options.projects ?? []);
+  const projects = projectOf.size === 0 ? [] : [...new Set([...projectOf.values(), ...known.keys()])].sort();
   if (projects.length < 2) return placeWhole(graph, options);
 
   const measured = projects.map((project) => {
@@ -268,7 +271,8 @@ export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placeme
     const ids = new Set(nodes.map((node) => node.id));
     const part: CodeGraph = { ...graph, nodes, edges: graph.edges.filter((edge) => ids.has(edge.source) && ids.has(edge.target)) };
     const placement = placeWhole(part, options);
-    const { min, max } = extentOf(placement);
+    // a project the view shows nothing of keeps a block, empty
+    const { min, max } = nodes.length === 0 ? { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } } : extentOf(placement);
     // the spheres seen in perspective reach past the plane of the frame: the room grows with the block
     const margin = FRAME_MARGIN * options.unit + FRAME_GROWTH * Math.max(max.x - min.x, max.y - min.y);
     return { project, nodes, placement, min, max, margin };
@@ -280,7 +284,8 @@ export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placeme
     const { project, nodes, min, max, margin } = part;
     // the caption has a band of its own: a small project is not smaller than its name
     const label = blockLabel(project);
-    const languages = languagesOf(graph, projectOf, project);
+    const shownLanguages = languagesOf(graph, projectOf, project);
+    const languages = shownLanguages.length > 0 ? shownLanguages : [...(known.get(project) ?? [])];
     const content = { width: Math.max(max.x - min.x + 2 * margin, floor), height: Math.max(max.y - min.y + 2 * margin, floor) };
     const caption = layoutCaption(captionPieces(label, languages, nodes.length), content, options.unit, biggest);
     return { ...part, label, languages, caption, content };

@@ -121,10 +121,10 @@ const repositoryName = (uri: string): string => projectName((uri.split(/[?#]/)[0
     }
   `,
   template: `
-    <dialog #dialog aria-label="Parse a code base" (close)="open.set(false)" (click)="closeOnBackdrop($event)">
+    <dialog #dialog aria-label="Import a code base" (close)="open.set(false)" (click)="closeOnBackdrop($event)">
       <div class="body">
         <header>
-          <h3>Parse a code base</h3>
+          <h3>Import a code base</h3>
           <button type="button" title="Close" (click)="open.set(false)">×</button>
         </header>
 

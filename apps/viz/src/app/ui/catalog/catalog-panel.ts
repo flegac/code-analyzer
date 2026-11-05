@@ -6,7 +6,7 @@ import { LayoutService } from '../../services/layout.service';
 import { SceneService } from '../../services/scene.service';
 import { TabsService } from '../../services/tabs.service';
 
-/** Lists the graphs of the catalogue; a click opens one in a tab, "Parse" adds one. */
+/** Lists the graphs of the catalogue; a click opens one in a tab, "Import" adds one. */
 @Component({
   selector: 'cv-catalog-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -14,7 +14,7 @@ import { TabsService } from '../../services/tabs.service';
   template: `
     <div class="catalog-search">
       <h3>Catalogue</h3>
-      <button type="button" class="primary" title="Parse a code base into the catalogue" (click)="layout.parseOpen.set(true)">＋ Parse</button>
+      <button type="button" class="primary" title="Import a code base into the catalogue" (click)="layout.parseOpen.set(true)">＋ Import</button>
     </div>
     <div class="catalog-search">
       <input
@@ -51,7 +51,7 @@ import { TabsService } from '../../services/tabs.service';
         } @else if (catalog.unreachable()) {
           The code-parser server is unreachable: start it with <code>just api</code>.
         } @else {
-          No graph found. Use <strong>Parse</strong> to add one.
+          No graph found. Use <strong>Import</strong> to add one.
         }
       </p>
     }
