@@ -26,6 +26,31 @@
 ; the members of `impl Type` and `impl Trait for Type` belong to `Type`
 (impl_item trait: (_)? @inherit.implements type: (_) @name) @scope
 
+; --- tests ---------------------------------------------------------------------------------------------------
+; they are marked, so that an audit leaves them out; what a `#[cfg(test)]` module holds nests under it
+
+((attribute_item (attribute . (identifier) @_attr))
+ . (function_item name: (identifier) @name) @def.callable
+ (#eq? @_attr "test")
+ (#set! attr.test "true"))
+
+((attribute_item (attribute . (identifier) @_attr))
+ . (attribute_item)
+ . (function_item name: (identifier) @name) @def.callable
+ (#eq? @_attr "test")
+ (#set! attr.test "true"))
+
+((attribute_item (attribute (scoped_identifier name: (identifier) @_attr)))
+ . (function_item name: (identifier) @name) @def.callable
+ (#eq? @_attr "test")
+ (#set! attr.test "true"))
+
+((attribute_item (attribute . (identifier) @_cfg arguments: (token_tree (identifier) @_test)))
+ . (mod_item name: (identifier) @name) @def.symbol
+ (#eq? @_cfg "cfg")
+ (#eq? @_test "test")
+ (#set! attr.test "true"))
+
 ; --- functions and constants --------------------------------------------------------------------------------
 
 [(function_item name: (identifier) @name)

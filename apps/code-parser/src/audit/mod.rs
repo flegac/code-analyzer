@@ -24,7 +24,8 @@ mod tests {
 
     use super::*;
     use crate::graph::{
-        CodeGraph, Confidence, Edge, EdgeKind, Generator, Meta, Node, NodeKind, Origin, SCHEMA,
+        AttrValue, CodeGraph, Confidence, Edge, EdgeKind, Generator, Meta, Node, NodeKind, Origin,
+        SCHEMA,
     };
 
     fn node(id: &str, kind: NodeKind, parent: Option<&str>) -> Node {
@@ -238,6 +239,39 @@ mod tests {
         }
         let report = audit(&guessed, Notion::Hierarchy, AuditOptions::default());
         assert!(report.findings.is_empty());
+    }
+
+    #[test]
+    fn leaves_out_what_a_marked_test_module_holds_even_when_flattened() {
+        let located = |id: &str, line: u32, end_line: u32, test: bool| {
+            let mut node = node(id, NodeKind::Function, Some("m"));
+            node.loc = Some(crate::graph::Loc {
+                file: "src/lib.rs".to_owned(),
+                line,
+                end_line,
+            });
+            if test {
+                node.attrs.insert("test".to_owned(), AttrValue::Bool(true));
+            }
+            node
+        };
+        let graph = graph(
+            vec![
+                module("m", "src/lib.rs"),
+                located("tests", 2, 9, true),
+                located("helper", 4, 5, false),
+                located("real", 11, 12, false),
+            ],
+            vec![],
+        );
+
+        let context = context::Context::new(&graph, AuditOptions::default());
+        let kept: Vec<&str> = context
+            .nodes()
+            .map(|position| context.node(position).id.as_str())
+            .collect();
+
+        assert_eq!(kept, ["m", "real"]);
     }
 
     #[test]

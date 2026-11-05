@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use crate::graph::{CodeGraph, Confidence, Edge, EdgeKind, Node, NodeKind, Origin};
+use crate::graph::{AttrValue, CodeGraph, Confidence, Edge, EdgeKind, Node, NodeKind, Origin};
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AuditOptions {
@@ -43,7 +43,7 @@ impl<'g> Context<'g> {
                     .and_then(|parent| index.get(parent).copied())
             })
             .collect();
-        let own_test: Vec<bool> = graph.nodes.iter().map(is_test).collect();
+        let own_test = test_flags(&graph.nodes);
         let active: Vec<bool> = graph
             .nodes
             .iter()
@@ -233,7 +233,32 @@ fn within(parents: &[Option<usize>], own_test: &[bool], node: usize) -> bool {
     false
 }
 
+/// Marks tests: by name or path, by the parser's `test` attribute, and whatever the source lines of a marked node
+/// hold (flattened inline modules leave their members outside the marked node's subtree).
+fn test_flags(nodes: &[Node]) -> Vec<bool> {
+    let mut flags: Vec<bool> = nodes.iter().map(is_test).collect();
+    let marked: Vec<(&str, u32, u32)> = nodes
+        .iter()
+        .zip(&flags)
+        .filter(|(node, flag)| **flag && node.attrs.contains_key("test"))
+        .filter_map(|(node, _)| node.loc.as_ref())
+        .map(|loc| (loc.file.as_str(), loc.line, loc.end_line))
+        .collect();
+    for (node, flag) in nodes.iter().zip(&mut flags) {
+        let Some(loc) = node.loc.as_ref() else {
+            continue;
+        };
+        *flag |= marked.iter().any(|(file, line, end)| {
+            *file == loc.file && *line <= loc.line && loc.end_line <= *end
+        });
+    }
+    flags
+}
+
 fn is_test(node: &Node) -> bool {
+    if node.attrs.get("test") == Some(&AttrValue::Bool(true)) {
+        return true;
+    }
     if matches!(node.kind, NodeKind::Module | NodeKind::Package)
         && matches!(node.name.as_str(), "tests" | "test")
     {
