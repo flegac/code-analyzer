@@ -744,6 +744,14 @@ DELIMITER ;
         }
 
         #[test]
+        fn sql_links_columns_named_after_a_table_when_no_foreign_key_says_so() {
+            let source = "CREATE TABLE categories (id INT);\nCREATE TABLE products (id INT, category_id INT, parent_id INT, products_id INT);\n";
+            let graph = graph(&[(Lang::Sql, "n.sql", source)]);
+            assert!(has_edge(&graph, "n::products/category_id", "n::categories", EdgeKind::TypeOf));
+            assert!(!has_edge(&graph, "n::products/products_id", "n::products", EdgeKind::TypeOf));
+        }
+
+        #[test]
         fn sql_reads_the_tables_of_a_postgres_archive() {
             let mut archive = b"PGDMP\x01\x0e\x00\xff".to_vec();
             archive.extend_from_slice(b"\x00 CREATE TABLE public.album (\n    album_id integer NOT NULL,\n    title text\n);\n\x00");

@@ -81,6 +81,22 @@ fn heading(lead: &str) -> Option<String> {
     Some(title.chars().take(60).collect())
 }
 
+/// The table name a column name stands for: `customer_id` and `customerid` give `customer`.
+fn reference_stem(column: &str) -> Option<&str> {
+    let stem = column.strip_suffix("_id").or_else(|| column.strip_suffix("id"))?;
+    let stem = stem.trim_end_matches('_');
+    (stem.len() > 1).then_some(stem)
+}
+
+/// A name without its plural, to match `categories` with `category_id`.
+fn singular(name: &str) -> String {
+    let name = name.to_lowercase();
+    match name.strip_suffix("ies") {
+        Some(stem) => format!("{stem}y"),
+        None => name.strip_suffix('s').unwrap_or(&name).to_owned(),
+    }
+}
+
 /// Reads the facts of a SQL script.
 pub fn walk(root: Node<'_>, cx: &mut Cx<'_>) {
     SqlSyntax::walk_tree(root, cx);
@@ -140,6 +156,35 @@ impl SqlSyntax {
                 _ => {}
             }
         }
+        Self::infer_references(cx);
+    }
+
+    /// Columns named after a table (`customer_id`, `customerid`) that no foreign key explains refer to that table.
+    fn infer_references(cx: &mut Cx<'_>) {
+        let tables: HashMap<String, String> = cx
+            .facts
+            .defs
+            .iter()
+            .filter(|def| def.kind == NodeKind::Class && !def.path.contains('/'))
+            .map(|def| (singular(&def.name), def.path.clone()))
+            .collect();
+        let explained: HashSet<String> = cx.facts.type_refs.iter().map(|reference| reference.owner.clone()).collect();
+        let inferred: Vec<TypeRef> = cx
+            .facts
+            .defs
+            .iter()
+            .filter(|def| def.kind == NodeKind::Field && !explained.contains(&def.path))
+            .filter_map(|def| {
+                let (table, column) = def.path.split_once('/')?;
+                let stem = reference_stem(&column.to_lowercase())?;
+                let target = tables.get(&singular(stem))?;
+                (target != table).then(|| TypeRef {
+                    owner: def.path.clone(),
+                    target: vec![target.clone()],
+                })
+            })
+            .collect();
+        cx.facts.type_refs.extend(inferred);
     }
 
     fn find<'t>(node: Node<'t>, kind: &str) -> Option<Node<'t>> {
