@@ -86,8 +86,14 @@ export class NodeAttributesService {
 
   /** When the colours show the design problems, each node takes the colour of its weight. */
   private paintProblems(): void {
-    if (!this.problems.enabled()) return;
-    for (const node of this.graphs.nodes()) node.write('color', problemColor(this.problems.nodeWeight(node.id)));
+    const enabled = this.problems.enabled();
+    for (const node of this.graphs.nodes()) {
+      // a card the viewer made of the members of a cluster is as wrong as its members are far from the classes they come from
+      const displacement = node.read<number>('displacement');
+      node.write('problemColored', enabled && displacement !== null);
+      if (!enabled) continue;
+      node.write('color', problemColor(displacement ?? this.problems.nodeWeight(node.id)));
+    }
   }
 
   private paint(): void {

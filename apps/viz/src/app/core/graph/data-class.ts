@@ -35,3 +35,23 @@ export function cardSizeInRadii(widestChars: number, sections: readonly number[]
   const radii = CARD_LINE_IN_RADII / CARD_PX.line;
   return { width: width * radii, height: height * radii };
 }
+
+/** The real home of a member in the code: `a::Class/field` belongs to `a::Class`, `a::function` to the file `a`. */
+export function ownerOf(id: string): string {
+  const slash = id.lastIndexOf('/');
+  if (slash >= 0) return id.slice(0, slash);
+  const scope = id.lastIndexOf('::');
+  return scope >= 0 ? id.slice(0, scope) : id;
+}
+
+/**
+ * How far a set of members is from the structure of the code: 0 when all live in the same class or file (the card
+ * is that of a real one), up to nearly 1 when each comes from another. `away` are the members not of the main home.
+ */
+export function displacementOf(ids: readonly string[]): { weight: number; away: string[] } {
+  const counts = new Map<string, number>();
+  for (const id of ids) counts.set(ownerOf(id), (counts.get(ownerOf(id)) ?? 0) + 1);
+  const home = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
+  if (!home) return { weight: 0, away: [] };
+  return { weight: 1 - home[1] / ids.length, away: ids.filter((id) => ownerOf(id) !== home[0]) };
+}

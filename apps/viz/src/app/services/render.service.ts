@@ -40,6 +40,8 @@ interface Snapshot {
  */
 /** Size of a particle, in node radii. */
 const PARTICLE_SIZE = 0.35;
+/** Size of the disc and the arrowhead of a link, in node radii. */
+const ARROW_SIZE = 0.5;
 /** From this weight a link counts as in error: drawn thick, and alone even in a batched graph. */
 const LINK_IN_ERROR = 0.25;
 const MAX_LINKS_IN_ERROR = 400;
@@ -227,6 +229,12 @@ export class RenderService {
       .linkColor((link) => this.linkColor(asLink(link)))
       .linkVisibility((link) => drawnAlone(asLink(link)) && isShown(asLink(link)))
       .linkOpacity(links.opacity);
+    this.batchedLinks.mark(
+      this.graphs.links().filter((link) => link.label === 'relation' && isShown(link)),
+      (link) => this.linkColor(link),
+      this.visual.expectedRadius() * ARROW_SIZE,
+      links.opacity,
+    );
     if (batched) this.batchedLinks.show(this.graphs.links().filter((link) => isShown(link) && !drawnAlone(link)), (link) => this.linkColor(link), links.opacity, links.particles);
     else this.batchedLinks.clear();
   }

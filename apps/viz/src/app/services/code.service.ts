@@ -38,7 +38,7 @@ export class CodeService {
   constructor() {
     effect(() => {
       const project = this.project();
-      const id = this.graphs.selected()?.id ?? null;
+      const id = this.graphs.selectedMember() ?? this.graphs.selected()?.id ?? null;
       const revision = this.live.revision();
       untracked(() => void this.load(project, id, revision));
     });

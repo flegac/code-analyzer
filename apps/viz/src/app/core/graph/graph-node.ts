@@ -1,9 +1,15 @@
+import type { Raycaster } from 'three';
+
 /** What the scene keeps of a node, as the graph sees it: the render layer provides it. */
 export interface NodeMeshes {
   setLabelVisible(visible: boolean): void;
   labelSize(): { width: number; height: number } | null;
   recolor(color: string): void;
   resize(radius: number): void;
+  /** Size in the scene of the card the node is drawn as; absent for a plain node. */
+  cardExtent?(): { width: number; height: number } | null;
+  /** The id of the member (field, operation) listed in the card under the ray, if the node is a card. */
+  pick?(raycaster: Raycaster): string | null;
 }
 
 export class GraphNode {

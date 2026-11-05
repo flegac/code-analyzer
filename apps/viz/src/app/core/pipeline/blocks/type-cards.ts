@@ -62,6 +62,7 @@ export function cardTypes(
         ...node.attrs,
         title,
         stereotype,
+        displacement: 0,
         ...listing(fields, 'data', 'declared'),
         ...listing(methods, 'operation', 'declared'),
         // a card takes the room of the nodes its area would hold on a sphere, a node being two radii wide, with some air between

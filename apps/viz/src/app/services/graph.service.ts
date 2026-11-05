@@ -83,8 +83,12 @@ export class GraphService {
     return this.nodeById.get(id);
   }
 
-  select(node: GraphNode | null): void {
+  /** The member (field, operation) of a card that was clicked, when one was: it is what the code panel then shows. */
+  readonly selectedMember = signal<string | null>(null);
+
+  select(node: GraphNode | null, member: string | null = null): void {
     this.selected.set(node);
+    this.selectedMember.set(member);
   }
 
   /**

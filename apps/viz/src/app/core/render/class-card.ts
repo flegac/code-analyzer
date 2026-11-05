@@ -12,12 +12,32 @@ const DEFAULT_COLOR = '#2ecc71';
 const ROLE_COLORS: Readonly<Record<string, string>> = { data: '#2ecc71', service: '#f39c12' };
 const MONO = 'ui-monospace, Menlo, Consolas, monospace';
 
+/** What is not in its place in the code is written in red. */
+const AWAY_COLOR = '#ff6b6b';
+
+interface Row {
+  text: string;
+  /** The member the row stands for; null for the row counting the others. */
+  id: string | null;
+  away: boolean;
+}
+
+const listOf = (node: GraphNode, label: string): string[] => (node.read<string>(label) ?? '').split(NAME_SEPARATOR).filter((name) => name !== '');
+
 /** The rows of one section of a card: the names it lists, then a row counting the others. */
-function rowsOf(node: GraphNode, names: string, total: string): string[] {
-  const listed = (node.read<string>(names) ?? '').split(NAME_SEPARATOR).filter((name) => name !== '');
+function rowsOf(node: GraphNode, role: 'data' | 'operation', total: string): Row[] {
+  const listed = listOf(node, `${role}Names`);
+  const ids = listOf(node, `${role}Ids`);
+  const away = new Set(listOf(node, `${role}Away`));
   const count = node.read<number>(total) ?? listed.length;
-  const shown = listed.slice(0, CARD_LINES);
-  return [...shown, ...(count > shown.length ? [`… ${count - shown.length} more`] : [])];
+  const shown: Row[] = listed.slice(0, CARD_LINES).map((text, index) => ({ text, id: ids[index] ?? null, away: away.has(ids[index] ?? '') }));
+  return [...shown, ...(count > shown.length ? [{ text: `… ${count - shown.length} more`, id: null, away: false }] : [])];
+}
+
+interface Band {
+  top: number;
+  bottom: number;
+  id: string | null;
 }
 
 /**
@@ -29,6 +49,8 @@ export class ClassCard implements NodeMeshes {
   private readonly material: THREE.SpriteMaterial;
   private aspect = 1;
   private lines = 1;
+  private bands: Band[] = [];
+  private pixelHeight = 1;
 
   constructor(
     private readonly node: GraphNode,
@@ -52,6 +74,17 @@ export class ClassCard implements NodeMeshes {
     this.draw(color);
   }
 
+  /** Size of the card in the scene. */
+  extent(): { width: number; height: number } {
+    return { width: this.mesh.scale.x, height: this.mesh.scale.y };
+  }
+
+  /** The member whose row is at height `v` of the card (0 at the bottom, 1 at the top), if there is one. */
+  memberAt(v: number): string | null {
+    const y = (1 - v) * this.pixelHeight;
+    return this.bands.find((band) => y >= band.top && y < band.bottom)?.id ?? null;
+  }
+
   resize(): void {
     const height = this.lines * CARD_LINE_IN_RADII * this.appearance.expectedRadius();
     this.mesh.scale.set(height * this.aspect, height, 1);
@@ -61,7 +94,9 @@ export class ClassCard implements NodeMeshes {
     const title = this.node.read<string>('title') ?? this.node.id;
     const kind = this.node.read<string>('stereotype');
     const stereotype = kind ? `«${kind}»` : null;
-    const sections = [rowsOf(this.node, 'dataNames', 'members'), rowsOf(this.node, 'operationNames', 'operations')].filter((rows) => rows.length > 0);
+    const sections = [rowsOf(this.node, 'data', 'members'), rowsOf(this.node, 'operation', 'operations')].filter((rows) => rows.length > 0);
+    // while the colours show the problems, a card is as green as it is where the code has it, and red as it is rebuilt
+    const toned = this.node.read<boolean>('problemColored') === true;
 
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d');
@@ -70,7 +105,7 @@ export class ClassCard implements NodeMeshes {
     const plain = `${FONT_PX}px ${MONO}`;
     const small = `italic ${FONT_PX - 3}px ${MONO}`;
     const measure = (font: string, text: string) => ((context.font = font), context.measureText(text).width);
-    const widest = Math.max(measure(bold, title), stereotype ? measure(small, stereotype) : 0, ...sections.flat().map((row) => measure(plain, row)));
+    const widest = Math.max(measure(bold, title), stereotype ? measure(small, stereotype) : 0, ...sections.flat().map((row) => measure(plain, row.text)));
     const { width, height } = cardPixels(widest / CARD_PX.char, sections.map((rows) => rows.length), stereotype !== null);
     const header = CARD_PX.line + 4 + (stereotype ? CARD_PX.stereotype : 0);
 
@@ -86,7 +121,7 @@ export class ClassCard implements NodeMeshes {
     context.fill();
     context.stroke();
     context.setLineDash([]);
-    context.fillStyle = (kind && ROLE_COLORS[kind]) || color;
+    context.fillStyle = toned ? color : (kind && ROLE_COLORS[kind]) || color;
     context.beginPath();
     context.roundRect(1, 1, width - 2, header, [6, 6, 0, 0]);
     context.fill();
@@ -104,6 +139,7 @@ export class ClassCard implements NodeMeshes {
 
     y = header;
     context.font = plain;
+    this.bands = [];
     for (const rows of sections) {
       context.strokeStyle = color;
       context.lineWidth = 1;
@@ -111,14 +147,19 @@ export class ClassCard implements NodeMeshes {
       context.moveTo(1, y + 0.5);
       context.lineTo(width - 1, y + 0.5);
       context.stroke();
-      context.fillStyle = '#e6edf3';
-      rows.forEach((row, index) => context.fillText(row, CARD_PX.pad, y + CARD_PX.section / 2 + index * CARD_PX.line + CARD_PX.line / 2));
+      rows.forEach((row, index) => {
+        const top = y + CARD_PX.section / 2 + index * CARD_PX.line;
+        this.bands.push({ top, bottom: top + CARD_PX.line, id: row.id });
+        context.fillStyle = row.away ? AWAY_COLOR : '#e6edf3';
+        context.fillText(row.text, CARD_PX.pad, top + CARD_PX.line / 2);
+      });
       y += rows.length * CARD_PX.line + CARD_PX.section;
     }
 
     this.material.map?.dispose();
     this.material.map = new THREE.CanvasTexture(canvas);
     this.material.needsUpdate = true;
+    this.pixelHeight = height;
     this.aspect = width / height;
     this.lines = height / CARD_PX.line;
     this.resize();

@@ -1,6 +1,6 @@
 import { nameClusters } from '../../cluster/cluster-names';
 import type { AttrValue, CodeGraph, CodeNode, NodeKind } from '../../graph/code-graph';
-import { CLUSTER_CARD_KINDS, NAME_SEPARATOR, cardSizeInRadii, dataName, operationName, sectionRows } from '../../graph/data-class';
+import { CLUSTER_CARD_KINDS, NAME_SEPARATOR, cardSizeInRadii, dataName, displacementOf, operationName, sectionRows } from '../../graph/data-class';
 import { type BlockDefinition, type BlockOutput, listParam } from '../block';
 import { mergeNodes } from '../graph-ops';
 
@@ -29,9 +29,10 @@ export function listing(members: readonly CodeNode[], role: Role, order: 'used' 
   if (sorted.length === 0) return {};
   const names = sorted.map((member) => (role === 'data' ? dataName(member.id) : operationName(member.id)));
   const ids = sorted.map((member) => member.id).join(NAME_SEPARATOR);
+  const away = displacementOf(sorted.map((member) => member.id)).away.join(NAME_SEPARATOR);
   return role === 'data'
-    ? { dataNames: names.join(NAME_SEPARATOR), dataIds: ids, members: sorted.length }
-    : { operationNames: names.join(NAME_SEPARATOR), operationIds: ids, operations: sorted.length };
+    ? { dataNames: names.join(NAME_SEPARATOR), dataIds: ids, dataAway: away, members: sorted.length }
+    : { operationNames: names.join(NAME_SEPARATOR), operationIds: ids, operationAway: away, operations: sorted.length };
 }
 
 /** Rows and widest line of a card holding these members, as the attributes the layout reads. */
@@ -116,6 +117,7 @@ export function gatherDataClasses(
           stereotype,
           ...listing(members, role, 'used'),
           uses: members.reduce((sum, member) => sum + usesOf(member), 0),
+          displacement: +displacementOf(members.map((member) => member.id)).weight.toFixed(3),
           ...stageOf(members),
           // the room the spheres keep for it, in nodes: as many as the rows of its card
           occupies: rows + 1,

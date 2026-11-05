@@ -38,6 +38,17 @@ export class NodeMeshModel implements NodeMeshes {
     this.card?.recolor(color);
   }
 
+  cardExtent(): { width: number; height: number } | null {
+    return this.card?.extent() ?? null;
+  }
+
+  /** The member of the card under the ray, when the node is a card. */
+  pick(raycaster: THREE.Raycaster): string | null {
+    if (!this.card) return null;
+    const hit = raycaster.intersectObject(this.card.mesh)[0];
+    return hit?.uv ? this.card.memberAt(hit.uv.y) : null;
+  }
+
   resize(radius: number): void {
     this.billboard?.resize(radius);
     this.card?.resize();

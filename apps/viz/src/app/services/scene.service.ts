@@ -1,3 +1,5 @@
+import * as THREE from 'three';
+
 import { DOCUMENT } from '@angular/common';
 import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 
@@ -108,8 +110,12 @@ export class SceneService {
       // the names of the clusters are over the nodes: a click on one is meant for it
       if (this.clusterShells.pickName(pointerOf(event))) return;
       this.clusterShells.clear();
-      this.camera.focusOn(asNode(node));
-      this.graphs.select(asNode(node));
+      const clicked = asNode(node);
+      this.camera.focusOn(clicked);
+      const pointer = pointerOf(event);
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(new THREE.Vector2(pointer.x, pointer.y), graph.camera());
+      this.graphs.select(clicked, clicked.meshes?.pick?.(ray) ?? null);
     });
     graph.onBackgroundClick((event) => {
       const pointer = pointerOf(event);

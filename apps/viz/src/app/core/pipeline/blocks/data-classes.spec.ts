@@ -93,6 +93,15 @@ describe('gatherDataClasses', () => {
     expect(model.attrs?.['stage']).toBeCloseTo(0.4);
   });
 
+  it('tells how far a card is from the classes its members come from', () => {
+    const mixed = graph([node('a::Mesh/x', 'field', '1'), node('a::Mesh/y', 'field', '1'), node('b::Cache/z', 'field', '1'), node('c::Pool/w', 'field', '1')], []);
+    const model = gatherDataClasses(mixed, data).graph.nodes.find((n) => n.id === 'model.1')!;
+    expect(model.attrs?.['displacement']).toBe(0.5);
+    expect(String(model.attrs?.['dataAway']).split('\n').sort()).toEqual(['b::Cache/z', 'c::Pool/w']);
+    const real = gatherDataClasses(g, data).graph.nodes.find((n) => n.id === 'model.2')!;
+    expect(real.attrs?.['displacement']).toBe(0);
+  });
+
   it('does nothing without clusters', () => {
     const plain = graph([{ id: 'a', kind: 'field', name: 'a', parent: null }], []);
     expect(gatherDataClasses(plain, data).graph).toBe(plain);
