@@ -149,6 +149,11 @@ export class CameraService {
     this.controls.update();
   }
 
+  /** Makes `point` the one the camera turns around, the view staying as it is. */
+  pivotOn(point: { x: number; y: number; z: number }): void {
+    this.follow(point);
+  }
+
   /** Aims at `point` from where the camera is, at `distance` from it. */
   approach({ x, y, z }: { x: number; y: number; z: number }, distance: number): void {
     const direction = new THREE.Vector3().subVectors(this.camera.position, this.target);

@@ -344,6 +344,13 @@ export class SceneService {
     this.render.simulate();
   }
 
+  /** The camera turns around the last thing picked: the node, else the cluster. */
+  private pivotOnSelection(): void {
+    const node = this.graphs.selected();
+    if (node && Number.isFinite(node.x)) this.camera.pivotOn(node);
+    else if (this.clusterShells.selected() !== null) this.clusterShells.pivotOnCluster(this.clusterShells.selected()!);
+  }
+
   private bindKeys(): void {
     const { rotationSpeed } = this.camera;
     this.keyboard
@@ -363,6 +370,7 @@ export class SceneService {
         arrowright: () => this.clusterShells.step(1),
         arrowleft: () => this.clusterShells.step(-1),
         backspace: () => this.focus.up(),
+        p: () => this.pivotOnSelection(),
         escape: () => this.clusterShells.clear(),
         '&': () => this.layout.toggleTable(),
         ...Object.fromEntries(ACTIVITIES.map((activity) => [activity.key, () => this.layout.toggleSidePanel(activity.id)])),

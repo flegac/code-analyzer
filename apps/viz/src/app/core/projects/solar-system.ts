@@ -1,3 +1,4 @@
+import { type FlatOverrides, isFlat } from '../cluster/flat-clusters';
 import type { Point } from '../cluster/cluster-bounds';
 import { type NodeLink, pairKey } from '../cluster/cluster-links';
 import { idTree } from '../graph/detail-cut';
@@ -42,6 +43,8 @@ export interface SolarOptions {
   maxLevels?: number;
   /** The centres of the clusters are kept in one plane. */
   flat?: boolean;
+  /** Clusters whose own sub-clusters are, or are not, kept in a plane whatever `flat` says. */
+  flatOverrides?: FlatOverrides;
 }
 
 interface Built {
@@ -148,7 +151,7 @@ export function solarSystem(ids: readonly string[], links: Iterable<NodeLink>, o
 function size(built: Built, options: SolarOptions, uses: Uses): void {
   built.subs.forEach((sub) => size(sub, options, uses));
   // the clusters side by side are kept in a plane at every level, each one still a sphere holding its sub-clusters
-  const flat = options.flat;
+  const flat = isFlat(options.flatOverrides, built.id, options.flat ?? false);
   const margin = options.unit * MARGIN;
   const discs = built.subs.map((sub) => ({ id: sub.id, radius: sub.radius }));
   const pull = uses.pull.get(built.id) ?? new Map<string, number>();

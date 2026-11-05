@@ -1,3 +1,4 @@
+import { type FlatOverrides, isFlat, projectFlatKey } from '../cluster/flat-clusters';
 import type { Point } from '../cluster/cluster-bounds';
 import type { NodeLink } from '../cluster/cluster-links';
 import { seedPositions } from '../forces/seed-positions';
@@ -23,6 +24,8 @@ export interface PlacementOptions {
   gap: number;
   /** The centres of the clusters are kept in one plane. */
   flat?: boolean;
+  /** Clusters and project boxes (by `projectFlatKey`) that are, or are not, kept in a plane whatever `flat` says. */
+  flatOverrides?: FlatOverrides;
   /** A part with fewer nodes than this is not a cluster. */
   minSize: number;
   /** The sphere (1 = innermost) each kind of object is bound to, 0 for none. */
@@ -149,7 +152,7 @@ function placeWhole(graph: CodeGraph, options: PlacementOptions): Placement {
   let arrangement: { weights: ReadonlyMap<string, number>; flow: ReadonlyMap<string, number> } | null = null;
 
   if (kind === 'hierarchy') {
-    const solar = solarSystem(nodes.map((node) => node.id), usage, { depth, unit, gap, minSize: options.minSize, fixedLayers, flat: options.flat });
+    const solar = solarSystem(nodes.map((node) => node.id), usage, { depth, unit, gap, minSize: options.minSize, fixedLayers, flat: options.flat, flatOverrides: options.flatOverrides });
     if (solar.systems.length >= 2) {
       systems = solar.systems;
       keyOf = (node) => solar.clusterOf.get(node.id) ?? null;
@@ -168,7 +171,7 @@ function placeWhole(graph: CodeGraph, options: PlacementOptions): Placement {
       arrangement = { weights: clusters.weights, flow: clusters.flow };
       if (options.subgroupAttribute && nodes.some((node) => node.read('subgroup') !== null)) {
         const subOf = (node: GraphNode) => (node.read<string>('subgroup') ?? null);
-        const nested = nestedClusters(weighed, clusters.keyOf, subOf, usage, { depth, unit, gap, minSize: options.minSize, fixedLayers, flat: options.flat });
+        const nested = nestedClusters(weighed, clusters.keyOf, subOf, usage, { depth, unit, gap, minSize: options.minSize, fixedLayers, flat: options.flat, flatOverrides: options.flatOverrides });
         systems = nested.systems;
         keyOf = nested.keyOf;
         solarClusters = nested.clusters;
@@ -273,7 +276,7 @@ export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placeme
     const nodes = graph.nodes.filter((node) => projectOf.get(node.id) === project);
     const ids = new Set(nodes.map((node) => node.id));
     const part: CodeGraph = { ...graph, nodes, edges: graph.edges.filter((edge) => ids.has(edge.source) && ids.has(edge.target)) };
-    const placement = placeWhole(part, options);
+    const placement = placeWhole(part, { ...options, flat: isFlat(options.flatOverrides, projectFlatKey(project), options.flat ?? false) });
     // a project the view shows nothing of keeps a block, empty
     const { min, max } = nodes.length === 0 ? { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } } : extentOf(placement);
     // the spheres seen in perspective reach past the plane of the frame: the room grows with the block

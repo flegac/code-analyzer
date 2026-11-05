@@ -1,6 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { shortName } from '../../core/cluster/cluster-bounds';
+import { projectFlatKey } from '../../core/cluster/flat-clusters';
+import type { ProjectBlock } from '../../core/cluster/project-block';
+import { CameraService } from '../../services/camera.service';
 import { ClusterFocusService } from '../../services/cluster-focus.service';
 import { ClusterShellService } from '../../services/cluster-shell.service';
 import { ClusterService } from '../../services/cluster.service';
@@ -79,6 +82,21 @@ interface ClusterRow {
       height: 10px;
       border-radius: 50%;
     }
+    .tool {
+      flex: none;
+      width: 20px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+    }
+    .flat {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      margin: 0;
+      font-size: 11px;
+    }
     .fold,
     .enter {
       flex: none;
@@ -150,6 +168,22 @@ interface ClusterRow {
         </p>
       }
 
+      @if (blocks().length > 0) {
+        <div class="list">
+          @for (block of blocks(); track block.id) {
+            <div class="row">
+              <label class="flat" title="Lay out what is inside this project in a plane (2D)">
+                <input type="checkbox" [checked]="physics.isFlat(flatKey(block.id))" (change)="physics.setFlat(flatKey(block.id), $any($event.target).checked)" />2D
+              </label>
+              <button type="button" class="name" [title]="block.id + ' – click to bring it into view'" (click)="fitBlock(block)">
+                <span>{{ block.label }}</span>
+              </button>
+              <button type="button" class="tool" title="Rotate around its middle" (click)="camera.pivotOn(block.center)">◎</button>
+            </div>
+          }
+        </div>
+      }
+
       <div class="list">
         @if (hierarchical()) {
           @for (row of rows(); track row.id) {
@@ -158,11 +192,15 @@ interface ClusterRow {
                 {{ row.hasChildren ? (row.expanded ? '▾' : '▸') : '' }}
               </button>
               <input type="checkbox" [checked]="shells.checked().has(row.id)" title="Pick this cluster" (change)="shells.toggleChecked(row.id)" />
+              <label class="flat" title="Lay out the clusters inside this one in a plane (2D)">
+                <input type="checkbox" [checked]="physics.isFlat(row.id)" (change)="physics.setFlat(row.id, $any($event.target).checked)" />2D
+              </label>
               <span class="dot" [style.background]="shells.colorFor(row.id)"></span>
               <button type="button" class="name" [title]="row.id + ' – click to bring it into view, double-click to go into it'" (click)="shells.fitCluster(row.id)" (dblclick)="shells.openIds([row.id])">
                 <span>{{ row.label }}</span>
                 <span class="muted">{{ row.size }}</span>
               </button>
+              <button type="button" class="tool" title="Rotate around its middle (P: around what was picked last)" (click)="shells.pivotOnCluster(row.id)">◎</button>
               <button type="button" class="enter" [disabled]="!row.hasChildren" title="Go into it: keep only what is inside and show the clusters inside" (click)="shells.openIds([row.id])">⏎</button>
             </div>
           } @empty {
@@ -183,7 +221,7 @@ interface ClusterRow {
           }
         }
       </div>
-      <p class="muted hint">← → move between clusters · Space: the whole graph</p>
+      <p class="muted hint">← → move between clusters · Space: the whole graph · P: rotate around the last pick</p>
     }
   `,
 })
@@ -192,7 +230,10 @@ export class ClustersPanel {
   protected readonly focus = inject(ClusterFocusService);
   protected readonly clusters = inject(ClusterService);
   private readonly pipeline = inject(PipelineService);
-  private readonly physics = inject(PhysicsService);
+  protected readonly physics = inject(PhysicsService);
+  protected readonly camera = inject(CameraService);
+  protected readonly blocks = this.physics.blocks;
+  protected readonly flatKey = projectFlatKey;
 
   protected readonly folded = signal(true);
   /** The clusters opened in the list to show the ones inside them. */
@@ -224,6 +265,11 @@ export class ClustersPanel {
       ? 'No cluster at this level: nothing is big enough inside to make one.'
       : 'Clusters are not drawn: tick their names or their spheres in the layout (Placement).';
   });
+
+  protected fitBlock(block: ProjectBlock): void {
+    this.camera.faceScreen();
+    this.camera.fitBox(block.center, block.width, block.height);
+  }
 
   protected toggle(id: string): void {
     this.expanded.update((open) => {

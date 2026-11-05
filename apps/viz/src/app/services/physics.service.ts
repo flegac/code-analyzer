@@ -1,3 +1,4 @@
+import { isFlat, withFlat } from '../core/cluster/flat-clusters';
 import { Injectable, inject, signal } from '@angular/core';
 
 import { clusterForce } from '../core/forces/cluster-force';
@@ -60,6 +61,16 @@ export class PhysicsService {
 
   patch(patch: DeepPartial<PhysicsConfig> | null | undefined): void {
     this.config.update((config) => deepMerge(config, patch));
+  }
+
+  /** Whether the sub-clusters of a cluster, or of a project box (`projectFlatKey`), are laid out in a plane. */
+  isFlat(key: string): boolean {
+    const { constraints } = this.config();
+    return isFlat(constraints.flatOverrides, key, constraints.flatClusters);
+  }
+
+  setFlat(key: string, flat: boolean): void {
+    this.patch({ constraints: { flatOverrides: withFlat(this.config().constraints.flatOverrides, key, flat) } });
   }
 
   /** The spheres a node is kept on, undefined when it is not kept on any. */
@@ -199,9 +210,9 @@ export class PhysicsService {
       this.solarClusters.set([]);
       if (by === 'hierarchy') {
         const ids = nodes.map((node) => node.id);
-        const signature = `${ids.length}|${hashOf(ids)}|${usage.length}|${sphericalDepth}|${unit}|${gap}|${config.clusterMinSize}|${flat}`;
+        const signature = `${ids.length}|${hashOf(ids)}|${usage.length}|${sphericalDepth}|${unit}|${gap}|${config.clusterMinSize}|${flat}|${JSON.stringify(config.constraints.flatOverrides)}`;
         if (this.solarMemo?.signature !== signature) {
-          this.solarMemo = { signature, solar: solarSystem(ids, usage, { depth: sphericalDepth, unit, gap, minSize: config.clusterMinSize, flat }) };
+          this.solarMemo = { signature, solar: solarSystem(ids, usage, { depth: sphericalDepth, unit, gap, minSize: config.clusterMinSize, flat, flatOverrides: config.constraints.flatOverrides }) };
         }
         const { solar } = this.solarMemo;
         if (solar.systems.length >= 2) {

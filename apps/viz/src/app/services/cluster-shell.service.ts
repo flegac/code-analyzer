@@ -249,6 +249,12 @@ export class ClusterShellService {
   }
 
   /** Brings a cluster of any level into view. */
+  /** The camera turns around the middle of cluster `id`. */
+  pivotOnCluster(id: string): void {
+    const center = this.byKey.get(id)?.center ?? this.physics.solarClusters().find((cluster) => cluster.id === id)?.center;
+    if (center) this.camera.pivotOn(center);
+  }
+
   fitCluster(id: string): void {
     const cluster = this.byKey.get(id);
     if (cluster) {

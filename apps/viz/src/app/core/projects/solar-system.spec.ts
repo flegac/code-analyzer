@@ -100,6 +100,13 @@ describe('solarSystem', () => {
     expect(apart(pulled)).toBeLessThan(apart(free));
   });
 
+  it('keeps the sub-clusters of the clusters set to a plane in that plane, the others following the general setting', () => {
+    const many = Array.from({ length: 10 }, (_, i) => `r.k${i}`);
+    const everything = ['r', ...many, ...many.flatMap((k) => [0, 1, 2, 3].map((i) => `${k}::n${i}`))];
+    const flat = solarSystem(everything, [], { ...options, flat: false, flatOverrides: { r: true } });
+    expect(flat.clusters.filter((cluster) => cluster.parent === 'r').every((cluster) => cluster.center.z === 0)).toBe(true);
+  });
+
   it('copes with several top-level parts and with nothing', () => {
     const forest = solarSystem(['a', 'a.x', 'a.y', 'a.z', 'b', 'b.x', 'b.y', 'b.z', 'lone'], [], options);
     expect(forest.clusters.length).toBeGreaterThanOrEqual(3);
