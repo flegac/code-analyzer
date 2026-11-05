@@ -16,14 +16,14 @@ const files = readdirSync(dir).filter((file) => file.endsWith('.yaml'));
 describe('shipped templates', () => {
   it('are the same readings on the three axes', () => {
     const ids = (folder: string) => readdirSync(join(root, folder)).filter((file) => file.endsWith('.yaml')).map((file) => file.replace('.yaml', '')).sort();
-    expect(ids('filters')).toEqual(['data-oriented', 'hierarchy', 'usage']);
+    expect(ids('filters')).toEqual(['data-oriented', 'dataflow', 'hierarchy', 'usage']);
     expect(ids('layouts')).toEqual(ids('filters'));
     expect(ids('styles')).toEqual(ids('filters'));
   });
 });
 
 describe('shipped filters', () => {
-  it('are found', () => expect(files.length).toBe(3));
+  it('are found', () => expect(files.length).toBe(4));
 
   it('show the hierarchy links only for the hierarchy', () => {
     const hierarchyLinks = files.filter((file) => (parse(readFileSync(join(dir, file), 'utf8')) as FilterDocument).hierarchyLinks).map((file) => file.replace('.yaml', ''));

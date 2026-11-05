@@ -87,6 +87,12 @@ describe('gatherDataClasses', () => {
     expect(model.attrs?.['cardHeight']).toBeGreaterThan(0);
   });
 
+  it('keeps the place of its members in the flow of data', () => {
+    const staged = graph([node('a::x', 'field', '1', { stage: 0.2 }), node('a::y', 'field', '1', { stage: 0.6 }), node('a::z', 'field', '1')], []);
+    const model = gatherDataClasses(staged, data).graph.nodes.find((n) => n.id === 'model.1')!;
+    expect(model.attrs?.['stage']).toBeCloseTo(0.4);
+  });
+
   it('does nothing without clusters', () => {
     const plain = graph([{ id: 'a', kind: 'field', name: 'a', parent: null }], []);
     expect(gatherDataClasses(plain, data).graph).toBe(plain);

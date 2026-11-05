@@ -5,6 +5,7 @@ description: >-
 blocks:
   - type: usage-metrics
     params: { hubFanIn: 8, godMembers: 25, unused: true }
+  - type: type-cards
 physics:
   layout: force
   showClusters: true

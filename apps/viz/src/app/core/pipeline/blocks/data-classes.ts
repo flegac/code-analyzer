@@ -42,6 +42,12 @@ export function sizing(title: string, stereotype: string | null, data: readonly 
   return { cardWidth: +width.toFixed(2), cardHeight: +height.toFixed(2) };
 }
 
+/** The place in the flow of data (see the `data-flow` block) a card takes: the mean of its members', when they have one. */
+function stageOf(members: readonly CodeNode[]): { stage?: number } {
+  const stages = members.map((member) => member.attrs?.['stage']).filter((stage): stage is number => typeof stage === 'number');
+  return stages.length === 0 ? {} : { stage: Number((stages.reduce((sum, stage) => sum + stage, 0) / stages.length).toFixed(3)) };
+}
+
 /**
  * Gathers the data of every cluster (and of every sub-cluster, when there are several groups) into one node of kind
  * `model`, like the class the data would make, and its operations into one node of kind `service`: titled with the name
@@ -110,6 +116,7 @@ export function gatherDataClasses(
           stereotype,
           ...listing(members, role, 'used'),
           uses: members.reduce((sum, member) => sum + usesOf(member), 0),
+          ...stageOf(members),
           // the room the spheres keep for it, in nodes: as many as the rows of its card
           occupies: rows + 1,
           ...(role === 'data' ? sizing(title, stereotype, members, []) : sizing(title, stereotype, [], members)),

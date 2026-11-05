@@ -2,6 +2,8 @@ name: Hierarchy
 description: >-
   The real organisation of the code: folders, files, classes and what they hold, nested as spheres. The layers of
   a sphere are the levels of detail: files, types, operations.
+blocks:
+  - type: type-cards
 physics:
   layout: force
   showClusters: true
@@ -9,4 +11,4 @@ physics:
     spherical: true
     sphericalDepth: 3
     showSpheres: true
-    layerOf: { package: 1, module: 1, class: 2, interface: 2, enum: 2, function: 3, method: 3 }
+    layerOf: { package: 1, module: 1, class: 2, interface: 2, enum: 2, field: 3, variable: 3, constant: 3, function: 3, method: 3 }
