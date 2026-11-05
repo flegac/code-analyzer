@@ -292,7 +292,8 @@ export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placeme
     const label = blockLabel(project);
     const shownLanguages = languagesOf(graph, projectOf, project);
     const languages = shownLanguages.length > 0 ? shownLanguages : [...(known.get(project) ?? [])];
-    const content = { width: Math.max(max.x - min.x + 2 * margin, floor), height: Math.max(max.y - min.y + 2 * margin, floor) };
+    // a project the view shows nothing of is folded: its title, over an empty box
+    const content = nodes.length === 0 ? { width: 0, height: 0 } : { width: Math.max(max.x - min.x + 2 * margin, floor), height: Math.max(max.y - min.y + 2 * margin, floor) };
     const caption = layoutCaption(captionPieces(label, languages, nodes.length), content, options.unit, biggest);
     return { ...part, label, languages, caption, content };
   });

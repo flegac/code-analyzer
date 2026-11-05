@@ -739,8 +739,9 @@ DELIMITER ;
         fn sql_writes_a_loaded_table_once() {
             let source = "CREATE TABLE t (id INT);\nINSERT INTO t VALUES (1);\nINSERT INTO t VALUES (2);\n";
             let graph = graph(&[(Lang::Sql, "i.sql", source)]);
-            let writes = graph.edges.iter().filter(|e| e.kind == EdgeKind::Writes).count();
-            assert!(writes <= 1);
+            let loads = graph.nodes.iter().filter(|n| n.name == "load t" && n.kind == NodeKind::Function).count();
+            assert_eq!(loads, 1);
+            assert!(has_edge(&graph, "i::load t", "i::t", EdgeKind::Writes));
         }
 
         #[test]

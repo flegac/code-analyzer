@@ -266,13 +266,13 @@ impl SqlSyntax {
             "select" | "update" | "delete" | "keyword_with" => Self::query(node, cx, columns, script, lead),
             // the rows of a data script are many: the table is written once, unless the rows come from a query
             "insert" if Self::find(inner, "select").is_some() => Self::query(node, cx, columns, script, lead),
-            "insert" => Self::load(inner, cx, script),
+            "insert" => Self::load(inner, cx, columns, script),
             _ => {}
         }
     }
 
-    /// Rows loaded into a table by the script itself: one write of the table, however many rows.
-    fn load(insert: Node<'_>, cx: &mut Cx<'_>, script: &mut Script) {
+    /// Rows loaded into a table by the script itself: one `load` operation per table, however many rows.
+    fn load(insert: Node<'_>, cx: &mut Cx<'_>, columns: &Columns, script: &mut Script) {
         let Some(table) = children(insert)
             .into_iter()
             .find(|child| child.kind() == "object_reference")
@@ -280,9 +280,19 @@ impl SqlSyntax {
         else {
             return;
         };
-        if script.loaded.insert(table.clone()) {
-            cx.access(vec![table], AccessKind::Write, pos_of(insert));
+        if !script.loaded.insert(table.clone()) {
+            return;
         }
+        let path = cx.define(
+            NodeKind::Function,
+            &format!("load {table}"),
+            insert,
+            insert,
+            Self::attrs(&[("sql", "query")]),
+        );
+        cx.enter(path, ScopeKind::Function);
+        Self::analyse(insert, cx, columns);
+        cx.leave();
     }
 
     /// The table of a foreign key that the grammar left outside of its `ALTER TABLE`.

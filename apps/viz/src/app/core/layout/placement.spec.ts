@@ -230,4 +230,13 @@ describe('placement of several sub-projects', () => {
     expect(web.languages).toEqual(['TypeScript']);
     expect(web.width).toBeGreaterThan(0);
   });
+
+  it('folds an empty block to its title', () => {
+    const onlyApi = { ...graph, nodes: graph.nodes.filter((n) => n.attrs?.['project'] === 'api'), edges: [graph.edges[0]] };
+    const placement = placeGraph(onlyApi, { ...options, projects: [['api', ['Rust']], ['web', ['TypeScript']]] });
+    const [api, web] = ['api', 'web'].map((id) => placement.blocks.find((block) => block.id === id)!);
+
+    expect(web.height).toBeCloseTo(web.caption.band);
+    expect(web.height).toBeLessThan(api.height);
+  });
 });
