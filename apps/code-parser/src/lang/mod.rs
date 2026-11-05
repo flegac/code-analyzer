@@ -716,7 +716,7 @@ DELIMITER ;
 
         #[test]
         fn sql_scripts_keep_the_queries_that_follow_a_prose_line() {
-            let source = "Query set 1\n-- Titles\nSELECT title FROM employee;\n";
+            let source = "Query set 1\n\n-- Titles\nSELECT title FROM employee;\n";
             let graph = graph(&[(Lang::Sql, "q.sql", source)]);
             assert!(graph.nodes.iter().any(|n| n.name == "Titles" && n.kind == NodeKind::Function));
         }
@@ -750,6 +750,17 @@ DELIMITER ;
             let graph = graph(&[(Lang::Sql, "n.sql", source)]);
             assert!(has_edge(&graph, "n::products/category_id", "n::categories", EdgeKind::TypeOf));
             assert!(!has_edge(&graph, "n::products/products_id", "n::products", EdgeKind::TypeOf));
+        }
+
+        #[test]
+        fn sql_names_each_query_after_the_note_right_above_it_and_links_it_to_what_it_uses() {
+            let source = "CREATE TABLE employee (title TEXT, levels INT);\nCREATE TABLE invoice (total INT, billing_country TEXT);\n\n/* Question Set 1 - Easy */\n\n/* Q1: Who is the senior most employee? */\nSELECT title FROM employee ORDER BY levels DESC LIMIT 1;\n\n/* Q2: Which countries have the most invoices? */\nSELECT COUNT(*) AS c, billing_country FROM invoice GROUP BY billing_country;\n\nUPDATE invoice SET total = 0;\n";
+            let graph = graph(&[(Lang::Sql, "q.sql", source)]);
+            let id = |name: &str| format!("q::{name}");
+            let names: Vec<_> = graph.nodes.iter().filter(|n| n.kind == NodeKind::Function).map(|n| n.name.as_str()).collect();
+            assert_eq!(names, ["Q1: Who is the senior most employee?", "Q2: Which countries have the most invoices?", "query 3"]);
+            assert!(has_edge(&graph, &id("Q1: Who is the senior most employee?"), "q::employee/title", EdgeKind::Reads));
+            assert!(has_edge(&graph, &id("query 3"), "q::invoice/total", EdgeKind::Writes));
         }
 
         #[test]

@@ -64,13 +64,13 @@ impl Script {
     }
 }
 
-/// The first line of the note above a statement (a comment, or a question written as plain text), as a name; `lead` is the
-/// text in front of the statement, back to the previous one.
+/// The first line of the note right above a statement (a comment, or a question written as plain text), as a name; `lead`
+/// is the text in front of the statement, back to the previous one. A blank line ends the note.
 fn heading(lead: &str) -> Option<String> {
-    const LOOKED_AT: usize = 12;
     let lines: Vec<&str> = lead.lines().collect();
-    let lines = &lines[lines.len().saturating_sub(LOOKED_AT)..];
-    let title = lines
+    let end = lines.iter().rposition(|line| !line.trim().is_empty())? + 1;
+    let start = lines[..end].iter().rposition(|line| line.trim().is_empty()).map_or(0, |blank| blank + 1);
+    let title = lines[start..end]
         .iter()
         .map(|line| {
             line.trim_start_matches(|c: char| matches!(c, '-' | '/' | '*' | '#') || c.is_whitespace())
@@ -431,7 +431,9 @@ impl SqlSyntax {
         let target = Self::references(constraint, cx);
         let words = Self::keywords(constraint);
         let source = cx.text(constraint).to_lowercase();
-        let foreign = target.is_some() || words.contains("foreign");
+        // `FOREIGN` is read as a plain name when no constraint is named: the whole clause tells
+        let clause = constraint.parent().map_or_else(|| source.clone(), |parent| cx.text(parent).to_lowercase());
+        let foreign = target.is_some() || words.contains("foreign") || clause.contains("foreign key");
         let key = if foreign {
             "foreign"
         } else if source.contains("primary") || words.contains("primary") {
