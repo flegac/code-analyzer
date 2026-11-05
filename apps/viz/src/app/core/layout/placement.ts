@@ -232,6 +232,8 @@ function middles(positions: ReadonlyMap<string, Point>): Map<string, Point> {
 const FRAME_MARGIN = 4;
 /** Share of the size of a block added all around it. */
 const FRAME_GROWTH = 0.1;
+/** The least side of a block, as a share of the side of the biggest one: a small project stays readable. */
+const MIN_BLOCK_SHARE = 0.4;
 
 /** The box holding the nodes, the spheres and the clusters of a placement. */
 function extentOf(placement: Placement): { min: Point; max: Point } {
@@ -261,7 +263,7 @@ export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placeme
   const projects = [...new Set(projectOf.values())].sort();
   if (projects.length < 2) return placeWhole(graph, options);
 
-  const parts = projects.map((project) => {
+  const measured = projects.map((project) => {
     const nodes = graph.nodes.filter((node) => projectOf.get(node.id) === project);
     const ids = new Set(nodes.map((node) => node.id));
     const part: CodeGraph = { ...graph, nodes, edges: graph.edges.filter((edge) => ids.has(edge.source) && ids.has(edge.target)) };
@@ -269,19 +271,27 @@ export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placeme
     const { min, max } = extentOf(placement);
     // the spheres seen in perspective reach past the plane of the frame: the room grows with the block
     const margin = FRAME_MARGIN * options.unit + FRAME_GROWTH * Math.max(max.x - min.x, max.y - min.y);
+    return { project, nodes, placement, min, max, margin };
+  });
+  const biggest = Math.max(...measured.map(({ min, max, margin }) => Math.max(max.x - min.x, max.y - min.y) + 2 * margin));
+  // a small project keeps a share of the biggest one's room, and its name is as big as theirs
+  const floor = MIN_BLOCK_SHARE * biggest;
+  const parts = measured.map((part) => {
+    const { project, nodes, min, max, margin } = part;
     // the caption has a band of its own: a small project is not smaller than its name
     const label = blockLabel(project);
     const languages = languagesOf(graph, projectOf, project);
-    const caption = layoutCaption(captionPieces(label, languages, nodes.length), { width: max.x - min.x + 2 * margin, height: max.y - min.y + 2 * margin }, options.unit);
-    return { project, nodes, placement, min, max, margin, label, languages, caption };
+    const content = { width: Math.max(max.x - min.x + 2 * margin, floor), height: Math.max(max.y - min.y + 2 * margin, floor) };
+    const caption = layoutCaption(captionPieces(label, languages, nodes.length), content, options.unit, biggest);
+    return { ...part, label, languages, caption, content };
   });
 
-  const sizeOf = ({ min, max, margin, caption }: (typeof parts)[number]): { width: number; height: number } => ({
-    width: Math.max(max.x - min.x + 2 * margin, caption.width),
-    height: max.y - min.y + 2 * margin + caption.band,
+  const sizeOf = ({ content, caption }: (typeof parts)[number]): { width: number; height: number } => ({
+    width: Math.max(content.width, caption.width),
+    height: content.height + caption.band,
   });
   const sizes: BlockSize[] = parts.map((part) => ({ id: part.project, ...sizeOf(part) }));
-  const gap = 3 * FRAME_MARGIN * options.unit;
+  const gap = 2 * FRAME_MARGIN * options.unit;
   const arrangement = arrangeBlocks(sizes, projectUses(graph, projectOf), gap);
   const partOf = new Map(parts.map((part) => [part.project, part] as const));
   // where a node stands from the middle of its block, caption band included

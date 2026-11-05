@@ -44,6 +44,11 @@ export class BatchedParticles {
     this.object.visible = count > 0;
   }
 
+  /** Follows other ends (same number of links as the last `set`, so the dots and their colours are kept). */
+  retarget(links: readonly LinkEnds[]): void {
+    if (links.length === this.ends.length) this.ends = links;
+  }
+
   /** Moves the dots along their links, `now` being a time in milliseconds. */
   update(now: number): void {
     const { positions, ends, perLink } = this;

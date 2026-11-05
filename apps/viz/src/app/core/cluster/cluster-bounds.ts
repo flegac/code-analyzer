@@ -72,6 +72,34 @@ export function clusterBounds(nodes: readonly GraphNode[], { minSize = DEFAULT_M
   return bounds;
 }
 
+/** A box a sphere must stay in, such as a project block. */
+export interface Room {
+  center: Point;
+  width: number;
+  height: number;
+  depth: number;
+}
+
+/**
+ * Keeps every sphere inside the block its middle is in: a cluster never reaches past its project. A sphere whose middle
+ * is in no block, or that already fits, is left as it is.
+ */
+export function fitInRooms(bounds: readonly ClusterBounds[], rooms: readonly Room[]): ClusterBounds[] {
+  if (rooms.length === 0) return [...bounds];
+  return bounds.map((cluster) => {
+    const room = rooms.find(
+      ({ center, width, height }) => Math.abs(cluster.center.x - center.x) <= width / 2 && Math.abs(cluster.center.y - center.y) <= height / 2,
+    );
+    if (!room) return cluster;
+    const reach = Math.min(
+      room.width / 2 - Math.abs(cluster.center.x - room.center.x),
+      room.height / 2 - Math.abs(cluster.center.y - room.center.y),
+      room.depth / 2 - Math.abs(cluster.center.z - room.center.z),
+    );
+    return reach >= cluster.radius ? cluster : { ...cluster, radius: Math.max(reach, 0) };
+  });
+}
+
 /** The sphere (1 = innermost) of its system a node is closest to, null without spheres. */
 function layerOf(node: GraphNode, { center, radii }: { center: Point; radii: readonly number[] }): number | null {
   if (radii.length === 0) return null;

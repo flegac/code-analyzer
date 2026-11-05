@@ -1,5 +1,14 @@
 import type { Point } from './cluster-bounds';
-import type { CaptionLayout } from '../projects/project-blocks';
+
+export interface CaptionLayout {
+  lines: readonly string[];
+  /** Height of a line of text in the scene. */
+  lineHeight: number;
+  /** Height of the band holding the caption, above the rendering. */
+  band: number;
+  /** Width the caption needs. */
+  width: number;
+}
 
 /** One sub-project drawn as a block of the architecture: its own rendering inside a labelled frame. */
 export interface ProjectBlock {

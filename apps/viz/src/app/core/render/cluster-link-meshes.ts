@@ -4,6 +4,8 @@ import type { Point } from '../cluster/cluster-bounds';
 import type { ClusterLink } from '../cluster/cluster-links';
 import { pairKey } from '../cluster/cluster-links';
 
+import type { LinkEnds } from './batched-links';
+import { BatchedParticles } from './batched-particles';
 import { logPosition } from './label-size';
 
 /** The sphere of a cluster: all an arrow needs of it. */
@@ -42,11 +44,22 @@ export class ClusterLinkMeshes {
   private readonly idle = material(IDLE_COLOR, IDLE_OPACITY);
   private readonly active = material(CHECKED_COLOR, CHECKED_OPACITY);
   private readonly items = new Map<string, Item>();
+  private readonly particles = new BatchedParticles();
+  private particleKey = '';
 
-  constructor(private readonly bySize = false) {}
+  constructor(private readonly bySize = false) {
+    this.group.add(this.particles.object);
+  }
 
-  update(links: readonly Scoped[], bounds: ReadonlyMap<string, Ball>, checked: ReadonlySet<string>): void {
+  /** Moves the dots that show which way the links are used. */
+  advance(now: number): void {
+    this.particles.update(now);
+  }
+
+  update(links: readonly Scoped[], bounds: ReadonlyMap<string, Ball>, checked: ReadonlySet<string>, dotsPerLink = 0): void {
     const wanted = new Set<string>();
+    const ends: LinkEnds[] = [];
+    const keys: string[] = [];
     const median = medianRadius(bounds);
     const ranges = new Map<string | undefined, { low: number; high: number }>();
     for (const link of links) {
@@ -63,8 +76,19 @@ export class ClusterLinkMeshes {
       wanted.add(key);
       const item = this.items.get(key) ?? this.create(key);
       const unit = this.bySize ? (from.radius + to.radius) / 2 : median;
-      this.place(item, link, from, to, unit, checked.has(link.from) && checked.has(link.to), ranges.get(link.scope)!);
+      const highlighted = checked.has(link.from) && checked.has(link.to);
+      this.place(item, link, from, to, unit, highlighted, ranges.get(link.scope)!);
+      const color = highlighted ? CHECKED_COLOR : IDLE_COLOR;
+      if (link.forward > 0) ends.push({ source: from.center, target: to.center, color, sourceRadius: from.radius, targetRadius: to.radius });
+      if (link.backward > 0) ends.push({ source: to.center, target: from.center, color, sourceRadius: to.radius, targetRadius: from.radius });
+      keys.push(`${key}${link.forward > 0 ? '>' : ''}${link.backward > 0 ? '<' : ''}${color}`);
     }
+
+    const signature = `${dotsPerLink}|${keys.join()}`;
+    if (signature !== this.particleKey) {
+      this.particleKey = signature;
+      this.particles.set(ends, dotsPerLink);
+    } else this.particles.retarget(ends);
 
     for (const [key, item] of this.items) {
       if (wanted.has(key)) continue;
@@ -81,6 +105,7 @@ export class ClusterLinkMeshes {
     this.clear();
     this.body.dispose();
     this.head.dispose();
+    this.particles.dispose();
     this.idle.dispose();
     this.active.dispose();
   }

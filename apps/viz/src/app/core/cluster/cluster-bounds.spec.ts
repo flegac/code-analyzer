@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { GraphNode } from '../graph/graph-node';
-import { clusterBounds, clusterLabel, clusterTitle, shortName, smallestHit } from './cluster-bounds';
+import { clusterBounds, clusterLabel, fitInRooms, clusterTitle, shortName, smallestHit } from './cluster-bounds';
 
 const node = (id: string, group: string | number | null, x: number, y = 0, z = 0, radius = 0): GraphNode => {
   const result = new GraphNode(id);
@@ -119,5 +119,20 @@ describe('clusterLabel', () => {
 
   it('tells the sphere', () => {
     expect(clusterLabel({ group: 'app', layer: 2 })).toBe('app · sphere 2');
+  });
+});
+
+describe('fitInRooms', () => {
+  const room = { center: { x: 0, y: 0, z: 0 }, width: 20, height: 20, depth: 20 };
+  const sphere = (x: number, radius: number) => ({ key: 'a', group: 'a', layer: null, size: 5, members: [], center: { x, y: 0, z: 0 }, radius });
+
+  it('shrinks a sphere that reaches past the block it is in', () => {
+    expect(fitInRooms([sphere(4, 30)], [room])[0].radius).toBe(6);
+  });
+
+  it('leaves alone a sphere that fits, or that is in no block', () => {
+    expect(fitInRooms([sphere(0, 8)], [room])[0].radius).toBe(8);
+    expect(fitInRooms([sphere(50, 30)], [room])[0].radius).toBe(30);
+    expect(fitInRooms([sphere(0, 30)], [])[0].radius).toBe(30);
   });
 });

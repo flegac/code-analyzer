@@ -1,7 +1,7 @@
 import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 import * as THREE from 'three';
 
-import { type ClusterBounds, clusterBounds, clusterLabel, isAnonymous } from '../core/cluster/cluster-bounds';
+import { type ClusterBounds, clusterBounds, clusterLabel, fitInRooms, isAnonymous } from '../core/cluster/cluster-bounds';
 import { ClusterNamer } from '../core/cluster/cluster-namer';
 import { SUBSTANTIAL, type ClusterLink, clusterLinks, showsDetail, substantialLinks } from '../core/cluster/cluster-links';
 import { NAME_SEPARATOR } from '../core/graph/data-class';
@@ -383,10 +383,13 @@ export class ClusterShellService {
     if (now - this.measuredAt >= BOUNDS_EVERY_MS || this.bounds.length === 0) {
       this.measuredAt = now;
       this.bounds = this.withNames(
-        clusterBounds(nodes, {
-          minSize: clusterMinSize,
+        fitInRooms(
+          clusterBounds(nodes, {
+            minSize: clusterMinSize,
             spheresOf: this.cutBySpheres() ? (node) => this.physics.systemOf(node) : undefined,
-        }),
+          }),
+          this.physics.blocks(),
+        ),
         nodes,
       );
       this.byKey = new Map(this.bounds.map((cluster) => [cluster.key, cluster]));
@@ -407,12 +410,15 @@ export class ClusterShellService {
     shells.showSubBubbles(boundaries ? this.subLabelsOf() : []);
     if (showClusterNames) this.subLabels?.update(this.subLabelsOf(), { camera, width: Math.max(1, screen.clientWidth), height: Math.max(1, screen.clientHeight), focused }, this.checked());
     else this.subLabels?.clear();
-    if (showClusters && this.visual.config().links.betweenClusters) linkMeshes.update(this.linksBetweenClusters(), this.byKey, this.checked());
+    if (showClusters && this.visual.config().links.betweenClusters) linkMeshes.update(this.linksBetweenClusters(), this.byKey, this.checked(), this.visual.config().links.particles);
     else linkMeshes.clear();
     if (showClusters && this.visual.config().links.betweenClusters) {
       const { links, balls } = this.nestedArrows();
-      nestedMeshes.update(this.visibleNested(links, balls, camera, screen.clientHeight), balls, new Set());
+      nestedMeshes.update(this.visibleNested(links, balls, camera, screen.clientHeight), balls, new Set(), this.visual.config().links.particles);
     } else nestedMeshes.clear();
+
+    linkMeshes.advance(now);
+    nestedMeshes.advance(now);
 
     const selected = this.byKey.get(this.selected() ?? '');
     if (selected) this.camera.follow(selected.center);

@@ -1,4 +1,5 @@
 import type { Point } from '../cluster/cluster-bounds';
+import type { CaptionLayout } from '../cluster/project-block';
 import type { CodeGraph } from '../graph/code-graph';
 
 /** The room a block takes, before it is placed. */
@@ -108,20 +109,10 @@ const MAX_CAPTION_LINES = 3;
 const MIN_LINE_RADII = 3;
 const LINE_SHARE = 0.07;
 
-export interface CaptionLayout {
-  lines: readonly string[];
-  /** Height of a line of text in the scene. */
-  lineHeight: number;
-  /** Height of the band holding the caption, above the rendering. */
-  band: number;
-  /** Width the caption needs. */
-  width: number;
-}
-
 /** The pieces of a caption a line may begin with: the parts of the path (cut after `/`, `-`, `_`, `.`), then the languages and the size. */
 export function captionPieces(label: string, languages: readonly string[], nodeCount: number): string[] {
   const path = label.split(/(?<=[/\-_.])/).filter((piece) => piece !== '');
-  const facts = [languages.slice(0, 2).join(' + '), `${nodeCount} nodes`].filter((fact) => fact !== '');
+  const facts = [languages.slice(0, 3).join(' + '), `${nodeCount} nodes`].filter((fact) => fact !== '');
   return [...path, ...facts.map((fact) => ` · ${fact}`)];
 }
 
@@ -156,10 +147,11 @@ function balance(pieces: readonly string[], count: number): string[] {
 /**
  * Puts the caption of a block in a band of its own above its rendering, on as many lines (one to three, cut between the
  * parts of the name) as bring the whole block nearest to a square, which is what packs best. The block is as wide as the
- * rendering or the caption, whichever is wider.
+ * rendering or the caption, whichever is wider. The text is as big as the one of the biggest block (`reference`), so
+ * that the names of small and big projects read alike.
  */
-export function layoutCaption(pieces: readonly string[], content: { width: number; height: number }, unit: number): CaptionLayout {
-  const lineHeight = Math.max(MIN_LINE_RADII * unit, LINE_SHARE * Math.max(content.width, content.height));
+export function layoutCaption(pieces: readonly string[], content: { width: number; height: number }, unit: number, reference = 0): CaptionLayout {
+  const lineHeight = Math.max(MIN_LINE_RADII * unit, LINE_SHARE * Math.max(content.width, content.height, reference));
   const candidates = Array.from({ length: Math.min(MAX_CAPTION_LINES, Math.max(1, pieces.length)) }, (_, index) => {
     const lines = balance(pieces, index + 1);
     const text = (Math.max(...lines.map((line) => line.length)) * CHAR_WIDTH + 2 * CAPTION_PAD) * lineHeight;
