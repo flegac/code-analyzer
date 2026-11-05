@@ -1,4 +1,4 @@
-import { type CodeGraph, type CodeNode, TYPE_KINDS } from '../../graph/code-graph';
+import { type CodeEdge, type CodeGraph, type CodeNode, TYPE_KINDS } from '../../graph/code-graph';
 import { type BlockDefinition, type BlockOutput, numberParam, textParam } from '../block';
 import { ancestorWhere, mergeNodes } from '../graph-ops';
 import { WeightedGraph, communityCount } from '../louvain';
@@ -33,8 +33,11 @@ function inheritFromContents(graph: CodeGraph, own: ReadonlyMap<string, string>)
 function communities(graph: CodeGraph, resolution: number, subResolution: number): BlockOutput {
   const index = new Map<string, number>();
   const linked = new Set<string>();
+  // a cluster never spans two sub-projects: the links between them do not bring nodes together
+  const projectOf = new Map(graph.nodes.map((node) => [node.id, node.attrs?.['project']] as const));
+  const sameProject = (edge: CodeEdge): boolean => projectOf.get(edge.source) === projectOf.get(edge.target);
   for (const edge of graph.edges) {
-    if (edge.kind === 'contains') continue;
+    if (edge.kind === 'contains' || !sameProject(edge)) continue;
     linked.add(edge.source);
     linked.add(edge.target);
   }
@@ -44,7 +47,7 @@ function communities(graph: CodeGraph, resolution: number, subResolution: number
   for (const edge of graph.edges) {
     const source = index.get(edge.source);
     const target = index.get(edge.target);
-    if (edge.kind !== 'contains' && source !== undefined && target !== undefined) {
+    if (edge.kind !== 'contains' && sameProject(edge) && source !== undefined && target !== undefined) {
       links.addEdge(source, target, edge.count ?? 1);
     }
   }

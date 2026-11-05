@@ -34,6 +34,7 @@ export class PlacementService {
       unit,
       gap: GAP * unit * config.constraints.clusterSpacing,
       flat: config.constraints.flatClusters,
+      projectBlocks: config.constraints.projectBlocks,
       minSize: config.clusterMinSize,
       layerOf: config.constraints.layerOf,
       groupAttribute: groupBy === 'attribute' ? attribute : null,

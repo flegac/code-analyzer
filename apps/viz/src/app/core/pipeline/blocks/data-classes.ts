@@ -105,6 +105,7 @@ export function gatherDataClasses(
         attrs: {
           cluster,
           ...(sub === '' ? {} : { subcluster: sub }),
+          ...(first.attrs?.['project'] === undefined ? {} : { project: first.attrs['project'] }),
           title,
           stereotype,
           ...listing(members, role, 'used'),

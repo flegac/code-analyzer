@@ -20,6 +20,7 @@ import { StyleProfileService } from './style-profile.service';
 import { ClusterShellService } from './cluster-shell.service';
 import { ClusterFocusService } from './cluster-focus.service';
 import { BatchedLinkService } from './batched-link.service';
+import { ProjectFrameService } from './project-frame.service';
 import { SphereGuideService } from './sphere-guide.service';
 import { LiveService } from './live.service';
 import { PhysicsService } from './physics.service';
@@ -47,6 +48,7 @@ export class SceneService {
   private readonly live = inject(LiveService);
   private readonly labels = inject(LabelService);
   private readonly sphereGuides = inject(SphereGuideService);
+  private readonly projectFrames = inject(ProjectFrameService);
   private readonly batchedLinks = inject(BatchedLinkService);
   private readonly clusterShells = inject(ClusterShellService);
   private readonly focus = inject(ClusterFocusService);
@@ -122,12 +124,14 @@ export class SceneService {
     this.bindKeys();
     const stopLabels = this.labels.start();
     const stopSphereGuides = this.sphereGuides.start();
+    const stopProjectFrames = this.projectFrames.start();
     const stopClusterShells = this.clusterShells.start();
     const stopBatchedLinks = this.batchedLinks.start();
 
     return () => {
       stopBatchedLinks();
       stopClusterShells();
+      stopProjectFrames();
       stopSphereGuides();
       stopLabels();
       stopOrientation();

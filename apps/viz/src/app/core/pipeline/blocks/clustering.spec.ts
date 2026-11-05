@@ -66,3 +66,21 @@ describe('communities inside communities', () => {
   });
 });
 
+
+describe('communities of several sub-projects', () => {
+  const inProject = (id: string, project: string): CodeNode => ({ ...node(id), attrs: { project } });
+  const graph: CodeGraph = {
+    schema: SCHEMA,
+    meta: { name: 't' },
+    nodes: [inProject('a', 'api'), inProject('b', 'api'), inProject('c', 'web'), inProject('d', 'web')],
+    edges: [edge('a', 'b'), edge('b', 'a'), edge('c', 'd'), edge('d', 'c'), edge('c', 'a'), edge('c', 'a'), edge('d', 'b'), edge('d', 'b')],
+  };
+  const output = definitionOf('communities')!.apply(graph, { resolution: 1 });
+  const result = 'graph' in output ? output.graph : output;
+
+  it('never puts nodes of two sub-projects in one cluster, whatever links them', () => {
+    expect(clusterOf(result, 'a')).toBe(clusterOf(result, 'b'));
+    expect(clusterOf(result, 'c')).toBe(clusterOf(result, 'd'));
+    expect(clusterOf(result, 'a')).not.toBe(clusterOf(result, 'c'));
+  });
+});

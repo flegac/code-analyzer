@@ -13,6 +13,7 @@ import type { GraphLink } from '../core/graph/graph.model';
 import { DEFAULT_PHYSICS_CONFIG, LAYOUT_OPTIONS, type PhysicsConfig } from '../core/visual-config';
 import { type DeepPartial, deepMerge } from '../core/util/deep-merge';
 import type { Placement } from '../core/layout/placement';
+import type { ProjectBlock } from '../core/cluster/project-block';
 import { ClusterService } from './cluster.service';
 import { GraphService } from './graph.service';
 import { PlacementService } from './placement.service';
@@ -79,6 +80,8 @@ export class PhysicsService {
   readonly systemsKind = signal<SystemsKind>('whole');
   /** The nested spheres of the hierarchy, outermost first, when the spheres are laid out as a solar system. */
   readonly solarClusters = signal<readonly SolarCluster[]>([]);
+  /** The sub-projects laid out as blocks, none unless there are several. */
+  readonly blocks = signal<readonly ProjectBlock[]>([]);
 
   markStopped(): void {
     this.settled.set(true);
@@ -104,6 +107,7 @@ export class PhysicsService {
 
     // on spheres, the places come from the layout alone: nothing is simulated, so nothing moves by itself
     const placement = config.constraints.spherical && dagMode === null ? this.placements.placement(config) : null;
+    this.blocks.set(placement?.blocks ?? []);
     if (placement) {
       this.place(forces, placement);
       return;

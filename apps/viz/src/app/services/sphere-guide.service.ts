@@ -19,6 +19,7 @@ export class SphereGuideService {
     effect(() => {
       this.physics.sphereSystems();
       this.physics.solarClusters();
+      this.physics.blocks();
       this.physics.config();
       this.shells.clusterNames();
       untracked(() => this.draw());
@@ -47,7 +48,8 @@ export class SphereGuideService {
     const names = this.shells.clusterNames();
     // the clusters carry their own names when they are written over them
     const kind = this.physics.systemsKind();
-    const named = systems.length > 1 && kind !== 'hierarchy' && !(kind === 'cluster' && this.physics.config().showClusterNames);
+    // the frames of the blocks already name the sub-projects
+    const named = this.physics.blocks().length === 0 && systems.length > 1 && kind !== 'hierarchy' && !(kind === 'cluster' && this.physics.config().showClusterNames);
     this.guides?.show(systems.map((system) => ({ center: system.center, radii: system.radii, name: named ? (names.get(system.id ?? '') ?? systemLabel(system.id)) : undefined })));
   }
 }

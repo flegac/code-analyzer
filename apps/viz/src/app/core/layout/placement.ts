@@ -7,8 +7,10 @@ import type { CodeGraph } from '../graph/code-graph';
 import { idTree } from '../graph/detail-cut';
 import { clusterSystems } from '../projects/cluster-systems';
 import { nestedClusters } from '../projects/nested-clusters';
+import type { ProjectBlock } from '../cluster/project-block';
+import { type BlockSize, arrangeBlocks, blockLabel, languagesOf, projectUses, projectsOfNodes } from '../projects/project-blocks';
 import { type SolarCluster, solarSystem } from '../projects/solar-system';
-import { type SphereSystem, type SystemsBy, type SystemsKind, buildSystems, countSystems, projectOf, systemLookup } from '../projects/sphere-systems';
+import { type SphereSystem, type SystemsBy, type SystemsKind, buildSystems, countSystems, outerRadius, projectOf, systemLookup } from '../projects/sphere-systems';
 
 export interface PlacementOptions {
   systems: SystemsBy;
@@ -28,6 +30,8 @@ export interface PlacementOptions {
   groupAttribute: string | null;
   /** The attribute naming the sub-cluster of a node, when the clusters hold sub-clusters. */
   subgroupAttribute?: string | null;
+  /** Each sub-project is laid out on its own in a block, the blocks standing in layers (default: yes). */
+  projectBlocks?: boolean;
 }
 
 /** Where every node of a graph stands, worked out from the graph alone: the same graph always gets the same places. */
@@ -36,6 +40,8 @@ export interface Placement {
   systems: readonly SphereSystem[];
   /** The nested spheres of the hierarchy, outermost first; none unless the clusters are the folders, files and classes. */
   solarClusters: readonly SolarCluster[];
+  /** The sub-projects, each laid out on its own, when the graph has more than one; none otherwise. */
+  blocks: readonly ProjectBlock[];
   positions: ReadonlyMap<string, Point>;
   /** The system a node lives in. */
   systemOf(id: string): SphereSystem | undefined;
@@ -102,7 +108,7 @@ const isUse = (kind: string): boolean => kind !== 'contains';
  * system) or the communities of the relations, each a system of concentric spheres; a node sits on the sphere its
  * kind is bound to, the most used ones on the inner spheres, evenly spread in the order of their ids.
  */
-export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placement {
+function placeWhole(graph: CodeGraph, options: PlacementOptions): Placement {
   const nodes = graph.nodes.map((source) => {
     const node = new GraphNode(source.id);
     node.write('kind', source.kind);
@@ -185,6 +191,7 @@ export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placeme
     kind: systems.length > 1 ? kind : 'whole',
     systems,
     solarClusters,
+    blocks: [],
     positions,
     systemOf: (id) => systemById.get(id),
     positionOf: (id, closed = false) => (closed ? (centres.get(id) ?? positions.get(id)) : (positions.get(id) ?? centres.get(id))),
@@ -218,4 +225,105 @@ function middles(positions: ReadonlyMap<string, Point>): Map<string, Point> {
   };
   roots.forEach((root) => visit(root.id));
   return new Map([...sums].filter(([, sum]) => sum.count > 0).map(([id, sum]) => [id, { x: sum.x / sum.count, y: sum.y / sum.count, z: sum.z / sum.count }]));
+}
+
+/** Room kept around the nodes of a block for its frame, in node radii. */
+const FRAME_MARGIN = 4;
+/** Share of the size of a block added all around it. */
+const FRAME_GROWTH = 0.1;
+
+/** The box holding the nodes, the spheres and the clusters of a placement. */
+function extentOf(placement: Placement): { min: Point; max: Point } {
+  const min = { x: Infinity, y: Infinity, z: Infinity };
+  const max = { x: -Infinity, y: -Infinity, z: -Infinity };
+  const include = (at: Point, reach: number): void => {
+    for (const axis of ['x', 'y', 'z'] as const) {
+      min[axis] = Math.min(min[axis], at[axis] - reach);
+      max[axis] = Math.max(max[axis], at[axis] + reach);
+    }
+  };
+  for (const at of placement.positions.values()) include(at, 0);
+  for (const system of placement.systems) include(system.center, outerRadius(system));
+  for (const cluster of placement.solarClusters) include(cluster.center, cluster.radius);
+  return { min, max };
+}
+
+const shifted = (at: Point, by: Point): Point => ({ x: at.x + by.x, y: at.y + by.y, z: at.z + by.z });
+
+/**
+ * Lays a graph out on spheres. A graph of several sub-projects gets each laid out on its own, as if it were the only
+ * one, in a block; the blocks then stand in layers worked out from the links between them. Any other graph is laid out
+ * as a whole.
+ */
+export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placement {
+  const projectOf = options.projectBlocks === false ? new Map<string, string>() : projectsOfNodes(graph);
+  const projects = [...new Set(projectOf.values())].sort();
+  if (projects.length < 2) return placeWhole(graph, options);
+
+  const parts = projects.map((project) => {
+    const nodes = graph.nodes.filter((node) => projectOf.get(node.id) === project);
+    const ids = new Set(nodes.map((node) => node.id));
+    const part: CodeGraph = { ...graph, nodes, edges: graph.edges.filter((edge) => ids.has(edge.source) && ids.has(edge.target)) };
+    const placement = placeWhole(part, options);
+    const { min, max } = extentOf(placement);
+    // the spheres seen in perspective reach past the plane of the frame: the room grows with the block
+    const margin = FRAME_MARGIN * options.unit + FRAME_GROWTH * Math.max(max.x - min.x, max.y - min.y);
+    return { project, nodes, placement, min, max, margin };
+  });
+
+  const sizes: BlockSize[] = parts.map(({ project, min, max, margin }) => ({ id: project, width: max.x - min.x + 2 * margin, height: max.y - min.y + 2 * margin }));
+  const arrangement = arrangeBlocks(sizes, projectUses(graph, projectOf), 3 * FRAME_MARGIN * options.unit);
+
+  const offsets = new Map<string, Point>();
+  const blocks: ProjectBlock[] = parts.map(({ project, nodes, min, max, margin }) => {
+    const target = arrangement.centers.get(project)!;
+    const middle = { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2, z: (min.z + max.z) / 2 };
+    offsets.set(project, { x: target.x - middle.x, y: target.y - middle.y, z: -middle.z });
+    return {
+      id: project,
+      label: blockLabel(project),
+      languages: languagesOf(graph, projectOf, project),
+      layer: arrangement.layers.get(project) ?? 0,
+      center: target,
+      width: max.x - min.x + 2 * margin,
+      height: max.y - min.y + 2 * margin,
+      depth: max.z - min.z + 2 * margin,
+      nodeCount: nodes.length,
+    };
+  });
+
+  const placementOf = new Map(parts.map((part) => [part.project, part.placement] as const));
+  const systemMoves = new Map<SphereSystem, SphereSystem>();
+  const systems = parts.flatMap(({ project, placement }) =>
+    placement.systems.map((system) => {
+      const moved = { ...system, center: shifted(system.center, offsets.get(project)!) };
+      systemMoves.set(system, moved);
+      return moved;
+    }),
+  );
+  const solarClusters = parts.flatMap(({ project, placement }) => placement.solarClusters.map((cluster) => ({ ...cluster, center: shifted(cluster.center, offsets.get(project)!) })));
+  const positions = new Map<string, Point>();
+  for (const { project, placement } of parts) for (const [id, at] of placement.positions) positions.set(id, shifted(at, offsets.get(project)!));
+
+  const owner = (id: string): { placement: Placement; offset: Point } | undefined => {
+    const project = projectOf.get(id);
+    const placement = project === undefined ? undefined : placementOf.get(project);
+    return placement && project !== undefined ? { placement, offset: offsets.get(project)! } : undefined;
+  };
+  return {
+    kind: parts.map(({ placement }) => placement.kind).find((kind) => kind !== 'whole') ?? 'whole',
+    systems,
+    solarClusters,
+    blocks,
+    positions,
+    systemOf: (id) => {
+      const found = owner(id)?.placement.systemOf(id);
+      return found ? (systemMoves.get(found) ?? found) : undefined;
+    },
+    positionOf: (id, closed = false) => {
+      const found = owner(id);
+      const at = found?.placement.positionOf(id, closed);
+      return at && found ? shifted(at, found.offset) : undefined;
+    },
+  };
 }

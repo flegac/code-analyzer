@@ -156,3 +156,42 @@ describe('placeGraph', () => {
     });
   });
 });
+
+describe('placement of several sub-projects', () => {
+  const inProject = (id: string, project: string): CodeNode => ({ id, kind: 'function', attrs: { project } });
+  const graph: CodeGraph = graphOf(
+    [inProject('a', 'api'), inProject('b', 'api'), inProject('c', 'web'), inProject('d', 'web')],
+    [
+      { source: 'a', target: 'b', kind: 'calls' },
+      { source: 'c', target: 'd', kind: 'calls' },
+      { source: 'c', target: 'a', kind: 'calls' },
+    ],
+  );
+  const options: PlacementOptions = { systems: 'whole', depth: 1, unit: 4, gap: 6, minSize: 2, layerOf: {}, groupAttribute: null };
+
+  it('puts each project in a block of its own, the one that uses the other above it', () => {
+    const placement = placeGraph(graph, options);
+    const [web, api] = ['web', 'api'].map((id) => placement.blocks.find((block) => block.id === id)!);
+
+    expect(placement.blocks).toHaveLength(2);
+    expect(web.layer).toBe(0);
+    expect(api.layer).toBe(1);
+    expect(web.center.y).toBeGreaterThan(api.center.y);
+  });
+
+  it('keeps the nodes of a project inside its block', () => {
+    const placement = placeGraph(graph, options);
+    for (const block of placement.blocks) {
+      for (const node of graph.nodes.filter((candidate) => candidate.attrs?.['project'] === block.id)) {
+        const at = placement.positionOf(node.id)!;
+        expect(Math.abs(at.x - block.center.x)).toBeLessThanOrEqual(block.width / 2);
+        expect(Math.abs(at.y - block.center.y)).toBeLessThanOrEqual(block.height / 2);
+      }
+    }
+  });
+
+  it('lays the graph out as a whole when told not to, or when it has a single project', () => {
+    expect(placeGraph(graph, { ...options, projectBlocks: false }).blocks).toEqual([]);
+    expect(placeGraph({ ...graph, nodes: graph.nodes.filter((n) => n.attrs?.['project'] === 'api') }, options).blocks).toEqual([]);
+  });
+});
