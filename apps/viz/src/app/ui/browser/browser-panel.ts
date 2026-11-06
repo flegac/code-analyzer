@@ -1,89 +1,112 @@
-import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { CdkTree, CdkTreeNode, CdkTreeNodeDef, CdkTreeNodePadding, CdkTreeNodeToggle } from '@angular/cdk/tree';
+import { ChangeDetectionStrategy, Component, effect, inject, untracked, viewChild } from '@angular/core';
 
+import { badgeOf } from '../../core/files/file-badge';
+import { ICON_PATHS } from '../../core/util/icon-paths';
 import type { TreeNode } from '../../core/files/file-tree';
 import { BrowserService } from '../../services/browser.service';
 import { DockService } from '../../services/dock.service';
 
-/** The files of the project in a tree: a click opens one as a tab of the code panel. */
+/** The files of the project in a tree (Angular CDK: keyboard, type-ahead, accessibility): a pick opens one in the code panel. */
 @Component({
   selector: 'cv-browser-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [CdkTree, CdkTreeNode, CdkTreeNodeDef, CdkTreeNodePadding, CdkTreeNodeToggle],
   styles: `
     :host {
-      display: flex;
-      flex-direction: column;
+      display: block;
       height: 100%;
-      gap: 6px;
-    }
-    .tree {
-      flex: 1;
       overflow: auto;
       font-size: 12px;
     }
-    .row {
-      display: block;
-      width: 100%;
-      padding: 1px 4px;
-      border: 0;
-      background: none;
-      color: inherit;
-      text-align: left;
-      white-space: nowrap;
+    cdk-tree-node {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 6px;
       cursor: pointer;
+      white-space: nowrap;
+      outline: none;
     }
-    .row:hover {
+    cdk-tree-node:hover {
       background: var(--hover, rgb(255 255 255 / 8%));
     }
-    .row.current {
+    cdk-tree-node:focus-visible {
+      box-shadow: inset 0 0 0 1px var(--accent, #4f8cff);
+    }
+    cdk-tree-node.current {
       background: var(--accent-soft, rgb(80 140 255 / 25%));
+    }
+    .chevron {
+      width: 10px;
+      font-size: 9px;
+      text-align: center;
+      transition: transform 0.1s;
+    }
+    cdk-tree-node[aria-expanded='true'] .chevron {
+      transform: rotate(90deg);
+    }
+    .badge {
+      min-width: 20px;
+      padding: 0 2px;
+      border-radius: 3px;
+      font-size: 9px;
+      font-weight: 600;
+      text-align: center;
+      color: #0d1117;
+    }
+    .folder {
+      margin: 0 3px;
+      opacity: 0.75;
     }
   `,
   template: `
     @if (files.project() === null) {
       <p class="muted">Open a graph from the catalogue to browse its files.</p>
     } @else {
-      <div class="tree" role="tree">
-        @for (node of files.tree(); track node.path) {
-          <ng-container *ngTemplateOutlet="entry; context: { node, depth: 0 }" />
-        }
-      </div>
-    }
-
-    <ng-template #entry let-node="node" let-depth="depth">
-      @if (node.children; as children) {
-        <button type="button" class="row" role="treeitem" [style.padding-left.px]="4 + depth * 12" (click)="toggle(node)">
-          {{ folded().has(node.path) ? '▸' : '▾' }} {{ node.name }}
-        </button>
-        @if (!folded().has(node.path)) {
-          @for (child of children; track child.path) {
-            <ng-container *ngTemplateOutlet="entry; context: { node: child, depth: depth + 1 }" />
-          }
-        }
-      } @else {
-        <button type="button" class="row" role="treeitem" [class.current]="node.path === files.current()" [style.padding-left.px]="16 + depth * 12" (click)="open(node.path)">
+      <cdk-tree [dataSource]="files.tree()" [childrenAccessor]="children" [expansionKey]="key" aria-label="Files of the project">
+        <cdk-tree-node *cdkTreeNodeDef="let node" cdkTreeNodePadding [cdkTreeNodePaddingIndent]="12" [class.current]="node.path === files.current()" [title]="node.path" (activation)="open(node)" (click)="open(node)">
+          <span class="chevron"></span>
+          <span class="badge" [style.background]="badge(node).color">{{ badge(node).label }}</span>
           {{ node.name }}@if (files.isDirty(node.path)) {<b> ●</b>}
-        </button>
-      }
-    </ng-template>
+        </cdk-tree-node>
+        <cdk-tree-node *cdkTreeNodeDef="let node; when: isFolder" cdkTreeNodePadding [cdkTreeNodePaddingIndent]="12" isExpandable cdkTreeNodeToggle [title]="node.path">
+          <span class="chevron">▶</span>
+          <svg class="folder" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path [attr.d]="folderPath" /></svg>
+          {{ node.name }}
+        </cdk-tree-node>
+      </cdk-tree>
+    }
   `,
-  imports: [NgTemplateOutlet],
 })
 export class BrowserPanel {
   protected readonly files = inject(BrowserService);
   private readonly dock = inject(DockService);
-  protected readonly folded = signal<ReadonlySet<string>>(new Set());
+  private readonly tree = viewChild(CdkTree<TreeNode>);
+  private opened: string | null = null;
 
-  protected open(path: string): void {
-    void this.files.open(path);
-    this.dock.show('code');
+  protected readonly folderPath = ICON_PATHS.folder[0];
+  protected readonly children = (node: TreeNode): TreeNode[] => node.children ?? [];
+  protected readonly key = (node: TreeNode): string => node.path;
+  protected readonly isFolder = (_: number, node: TreeNode): boolean => node.children !== null;
+  protected readonly badge = (node: TreeNode) => badgeOf(node.path);
+
+  constructor() {
+    // a project opens with its folders unfolded
+    effect(() => {
+      const project = this.files.project();
+      const tree = this.tree();
+      const roots = this.files.tree();
+      untracked(() => {
+        if (!tree || roots.length === 0 || this.opened === project) return;
+        this.opened = project;
+        queueMicrotask(() => tree.expandAll());
+      });
+    });
   }
 
-  protected toggle(node: TreeNode): void {
-    this.folded.update((all) => {
-      const next = new Set(all);
-      if (!next.delete(node.path)) next.add(node.path);
-      return next;
-    });
+  protected open(node: TreeNode): void {
+    void this.files.open(node.path);
+    this.dock.show('code');
   }
 }
