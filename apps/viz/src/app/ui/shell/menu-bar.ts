@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, HostListener, computed, inject, signal, viewChild } from '@angular/core';
 
 import { AnalysisService } from '../../services/analysis.service';
+import { ExportService } from '../../services/export.service';
 import { RecentProjectsService } from '../../services/recent-projects.service';
 import { ClusterShellService } from '../../services/cluster-shell.service';
 import { StyleProfileService } from '../../services/style-profile.service';
@@ -73,6 +74,7 @@ export class MenuBar {
   private readonly profiles = inject(StyleProfileService);
   private readonly analysis = inject(AnalysisService);
   private readonly recents = inject(RecentProjectsService);
+  private readonly exporter = inject(ExportService);
 
   private readonly folder = viewChild.required<ElementRef<HTMLInputElement>>('folder');
 
@@ -166,7 +168,12 @@ export class MenuBar {
   private operationsMenu(): Menu {
     return {
       label: 'Operations',
-      items: [{ label: 'Problems report…', disabled: !this.report.hasProject(), run: () => void this.report.show() }],
+      items: [
+        { label: 'Problems report…', disabled: !this.report.hasProject(), run: () => void this.report.show() },
+        SEPARATOR,
+        { label: 'Export the view as SVG', disabled: !this.exporter.hasView(), run: () => this.exporter.save('svg') },
+        { label: 'Export the view as an HTML page', disabled: !this.exporter.hasView(), run: () => this.exporter.save('html') },
+      ],
     };
   }
 
