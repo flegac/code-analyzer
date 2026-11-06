@@ -67,7 +67,7 @@ export class SceneService {
 
   /** Positions to restore on the next rebuild, after switching back to a tab. */
   private pendingPositions: ReadonlyMap<string, { x: number; y: number; z: number }> | null = null;
-  /** Zoom to fit once the simulation settles, after a reset. */
+  /** Zoom to fit once the simulation settles: after a project is opened or a reset. */
   private fitWhenSettled = false;
   /** False right after a project switch: nodes of the previous project must not lend their position. */
   private keepPrevious = true;
@@ -261,12 +261,13 @@ export class SceneService {
     this.applySettings(preset, saved);
     this.pendingPositions = saved?.positions ?? null;
     this.keepPrevious = false;
+    this.fitWhenSettled = true;
     this.error.set(null);
     this.pipeline.libraries.set(saved?.libraries ?? DEFAULT_LIBRARIES);
     if (saved) this.pipeline.blocks.set(saved.blocks);
     else this.pipeline.reset(project);
     this.projects.project.set(project);
-    if (!saved) void this.applyDefaultViews();
+    if (!saved) void this.applyDefaultViews().then(() => (this.fitWhenSettled = true));
   }
 
   /** A project opened for the first time reads as data and the operations on it: that placement, filter and style. */
