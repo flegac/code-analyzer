@@ -705,6 +705,17 @@ DELIMITER ;
         }
 
         #[test]
+        fn sql_queries_keep_their_text_as_an_attribute() {
+            let source = "-- Titles\nSELECT title\n    FROM employee\n    WHERE levels > 3;\n";
+            let graph = graph(&[(Lang::Sql, "q.sql", source)]);
+            let query = graph.nodes.iter().find(|n| n.name == "Titles").unwrap();
+            assert_eq!(
+                query.attrs.get("code"),
+                Some(&AttrValue::Text("SELECT title\nFROM employee\nWHERE levels > 3".into()))
+            );
+        }
+
+        #[test]
         fn sql_scripts_keep_the_queries_that_follow_a_prose_line() {
             let source = "Query set 1\n\n-- Titles\nSELECT title FROM employee;\n";
             let graph = graph(&[(Lang::Sql, "q.sql", source)]);

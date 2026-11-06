@@ -11,6 +11,7 @@ blocks:
     params: { resolution: 1, subResolution: 1 }
   - type: data-classes
     params: { kinds: [field, variable, constant, enum] }
+  - type: query-cards
 cluster:
   groupBy: attribute
   attribute: cluster

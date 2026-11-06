@@ -20,6 +20,7 @@ import {
 } from '@codemirror/view';
 
 import { offsetOfByteColumn } from './byte-column';
+import { sqlLanguage } from './sql-language';
 
 export type EditorLanguage = 'python' | 'typescript' | 'rust' | 'java' | 'cpp' | 'glsl' | 'slang' | 'sql' | 'yaml';
 
@@ -48,8 +49,7 @@ const LANGUAGES: Record<EditorLanguage, () => Extension> = {
   cpp: () => cpp(),
   glsl: () => cpp(),
   slang: () => cpp(),
-  // no SQL mode is installed: the text shows without colours
-  sql: () => [],
+  sql: () => sqlLanguage,
   yaml: () => yaml(),
 };
 

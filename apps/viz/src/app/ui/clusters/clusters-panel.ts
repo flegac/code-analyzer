@@ -27,6 +27,13 @@ interface ClusterRow {
   selector: 'cv-clusters-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
+    h4 {
+      margin: 8px 0 2px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      opacity: 0.7;
+    }
     :host {
       display: flex;
       flex-direction: column;
@@ -165,6 +172,7 @@ interface ClusterRow {
       }
 
       @if (blocks().length > 0) {
+        <h4 title="Each project of the graph is a block of its own: bring it into view, flatten it, rotate around it">Projects</h4>
         <div class="list">
           @for (block of blocks(); track block.id) {
             <div class="row">
@@ -180,6 +188,9 @@ interface ClusterRow {
         </div>
       }
 
+      <h4 title="{{ hierarchical() ? 'The folders, files and types of the code, as nested clusters' : 'The groups the graph is divided in' }}">
+        {{ hierarchical() ? 'Hierarchy of the clusters' : 'Clusters' }}
+      </h4>
       <div class="list">
         @if (hierarchical()) {
           @for (row of rows(); track row.id) {

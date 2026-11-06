@@ -77,6 +77,14 @@ export interface NodeSource {
   text: string;
 }
 
+export interface ProjectFile {
+  path: string;
+  lang: string;
+  module: string;
+  lines: number;
+  bytes: number;
+}
+
 /** A catalogue of yaml files kept by the server (layouts, styles). */
 export class YamlApi<T> {
   constructor(
@@ -171,6 +179,17 @@ export class ApiService {
   fileText(project: string, path: string): Promise<string> {
     const encoded = path.split('/').map(encodeURIComponent).join('/');
     return firstValueFrom(this.http.get(`api/live/${encodeURIComponent(project)}/source/${encoded}`, { responseType: 'text' }));
+  }
+
+  /** The files of the project the server parsed. */
+  files(project: string): Promise<ProjectFile[]> {
+    return firstValueFrom(this.http.get<ProjectFile[]>(`api/live/${encodeURIComponent(project)}/files`));
+  }
+
+  /** Replaces the text of a file, on disk and in the live session. */
+  saveFile(project: string, path: string, text: string): Promise<unknown> {
+    const encoded = path.split('/').map(encodeURIComponent).join('/');
+    return firstValueFrom(this.http.put(`api/live/${encodeURIComponent(project)}/files/${encoded}`, { text }));
   }
 
   startParse(request: ParseRequest): Promise<{ id: string; name: string }> {

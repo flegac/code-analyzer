@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 
 import { MIN_SIZE, PANELS, type PanelId, type ZoneId } from '../../core/dock/dock-model';
 import { DockService } from '../../services/dock.service';
+import { BrowserPanel } from '../browser/browser-panel';
 import { CatalogPanel } from '../catalog/catalog-panel';
 import { ClustersPanel } from '../clusters/clusters-panel';
 import { CodePanel } from '../code/code-panel';
@@ -24,7 +25,7 @@ const TITLES = new Map<PanelId, string>(PANELS.map((panel) => [panel.id, panel.t
 @Component({
   selector: 'cv-dock-zone',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CatalogPanel, ClustersPanel, CodePanel, ConfigPanel, FilterStage, LayoutsPanel, LegendPanel, NodeDetails, ProblemsTable, StylePanel, TableDock, ViewSettings],
+  imports: [BrowserPanel, CatalogPanel, ClustersPanel, CodePanel, ConfigPanel, FilterStage, LayoutsPanel, LegendPanel, NodeDetails, ProblemsTable, StylePanel, TableDock, ViewSettings],
   styles: `
     :host {
       display: contents;
@@ -170,6 +171,9 @@ const TITLES = new Map<PanelId, string>(PANELS.map((panel) => [panel.id, panel.t
           @switch (active()) {
             @case ('catalog') {
               <cv-catalog-panel />
+            }
+            @case ('browser') {
+              <cv-browser-panel />
             }
             @case ('layouts') {
               <cv-layouts-panel />

@@ -88,6 +88,37 @@ fn heading(lead: &str) -> Option<String> {
     Some(title.chars().take(60).collect())
 }
 
+const EXCERPT_LINES: usize = 24;
+const EXCERPT_WIDTH: usize = 100;
+
+/// The first lines of a statement, without the indentation it shares, each cut to a readable width.
+fn excerpt(statement: &str) -> String {
+    let lines: Vec<&str> = statement.lines().filter(|line| !line.trim().is_empty()).collect();
+    let indent = lines
+        .iter()
+        .skip(1)
+        .map(|line| line.len() - line.trim_start().len())
+        .min()
+        .unwrap_or(0);
+    let mut shown: Vec<String> = lines
+        .iter()
+        .enumerate()
+        .take(EXCERPT_LINES)
+        .map(|(index, line)| {
+            let line = if index == 0 { line.trim_start() } else { &line[indent.min(line.len() - line.trim_start().len())..] };
+            let line = line.trim_end();
+            match line.char_indices().nth(EXCERPT_WIDTH) {
+                Some((cut, _)) => format!("{}…", &line[..cut]),
+                None => line.to_owned(),
+            }
+        })
+        .collect();
+    if lines.len() > EXCERPT_LINES {
+        shown.push("…".to_owned());
+    }
+    shown.join("\n")
+}
+
 /// The table name a column name stands for: `customer_id` and `customerid` give `customer`.
 fn reference_stem(column: &str) -> Option<&str> {
     let stem = column
@@ -231,6 +262,13 @@ impl SqlSyntax {
         AttrValue::Text(value.to_owned())
     }
 
+    /// The attributes of a statement that gets its own node: its kind and an excerpt of its text.
+    fn statement_attrs(kind: &str, statement: &str) -> BTreeMap<String, AttrValue> {
+        let mut attrs = Self::attrs(&[("sql", kind)]);
+        attrs.insert("code".to_owned(), Self::text_attr(&excerpt(statement)));
+        attrs
+    }
+
     fn attrs(pairs: &[(&str, &str)]) -> BTreeMap<String, AttrValue> {
         pairs
             .iter()
@@ -316,7 +354,7 @@ impl SqlSyntax {
             &format!("load {table}"),
             insert,
             insert,
-            Self::attrs(&[("sql", "query")]),
+            Self::statement_attrs("query", cx.text(insert)),
         );
         cx.enter(path, ScopeKind::Function);
         Self::analyse(insert, cx, columns);
@@ -348,7 +386,7 @@ impl SqlSyntax {
             &name,
             node,
             node,
-            Self::attrs(&[("sql", "query")]),
+            Self::statement_attrs("query", cx.text(node)),
         );
         cx.enter(path, ScopeKind::Function);
         Self::analyse(node, cx, columns);
@@ -530,7 +568,7 @@ impl SqlSyntax {
             &name,
             node,
             reference,
-            Self::attrs(&[("sql", "view")]),
+            Self::statement_attrs("view", cx.text(node)),
         );
         cx.enter(path, ScopeKind::Function);
         if let Some(query) = Self::find(node, "create_query").or_else(|| Self::find(node, "select"))
@@ -555,7 +593,7 @@ impl SqlSyntax {
             &name,
             node,
             reference,
-            Self::attrs(&[("sql", "function")]),
+            Self::statement_attrs("function", cx.text(node)),
         );
         cx.enter(path, ScopeKind::Function);
         for argument in Self::descendants(node, "function_argument") {
@@ -609,7 +647,7 @@ impl SqlSyntax {
             &name,
             extent,
             extent,
-            Self::attrs(&[("sql", kind)]),
+            Self::statement_attrs(kind, cx.text(extent)),
         );
         cx.enter(path, ScopeKind::Function);
         for parameter in parameters {

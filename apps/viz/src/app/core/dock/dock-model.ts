@@ -3,7 +3,7 @@ export type ZoneId = 'left' | 'right' | 'bottom';
 
 export const ZONES: readonly ZoneId[] = ['left', 'right', 'bottom'];
 
-export type PanelId = 'catalog' | 'layouts' | 'filter' | 'style' | 'code' | 'clusters' | 'details' | 'view' | 'config' | 'legend' | 'nodes' | 'problems';
+export type PanelId = 'catalog' | 'browser' | 'layouts' | 'filter' | 'style' | 'code' | 'clusters' | 'details' | 'view' | 'config' | 'legend' | 'nodes' | 'problems';
 
 export interface PanelInfo {
   id: PanelId;
@@ -14,6 +14,7 @@ export interface PanelInfo {
 
 export const PANELS: readonly PanelInfo[] = [
   { id: 'catalog', title: 'Catalogue', home: 'left' },
+  { id: 'browser', title: 'Files', home: 'left' },
   { id: 'layouts', title: 'Placement', home: 'left' },
   { id: 'filter', title: 'Filter', home: 'left' },
   { id: 'style', title: 'Style', home: 'left' },

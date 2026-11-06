@@ -15,6 +15,7 @@ export interface Activity {
 /** The workflow panels, then the views of the graph, then the tables: the order of the activity bar and of the View menu. */
 export const ACTIVITIES: readonly Activity[] = [
   { id: 'catalog', label: 'Catalogue', icon: 'folder', key: '(', hint: 'Pick a project, or parse a code base' },
+  { id: 'browser', label: 'Files', icon: 'files', hint: 'Browse the files of the project, open them, edit and save' },
   { id: 'layouts', label: 'Placement', icon: 'layout', key: 'é', hint: 'Where the nodes and the clusters stand in 3D' },
   { id: 'filter', label: 'Filter', icon: 'filter', key: '"', hint: 'What is shown: nodes, links, labels' },
   { id: 'style', label: 'Style', icon: 'eye', key: "'", hint: 'The look: colours, shapes, sizes, labels, links' },
@@ -29,7 +30,7 @@ export const ACTIVITIES: readonly Activity[] = [
 ];
 
 /** Where each group of the bar and the menu ends: the workflow panels, the views, the tables. */
-export const ACTIVITY_GROUPS: readonly (readonly Activity[])[] = [ACTIVITIES.slice(0, 5), ACTIVITIES.slice(5, 10), ACTIVITIES.slice(10)];
+export const ACTIVITY_GROUPS: readonly (readonly Activity[])[] = [ACTIVITIES.slice(0, 6), ACTIVITIES.slice(6, 11), ACTIVITIES.slice(11)];
 
 @Injectable({ providedIn: 'root' })
 export class LayoutService {

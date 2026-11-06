@@ -4,6 +4,7 @@ description: >-
   a sphere are the levels of detail: files, types, operations.
 blocks:
   - type: type-cards
+  - type: query-cards
 physics:
   layout: force
   showClusters: true
