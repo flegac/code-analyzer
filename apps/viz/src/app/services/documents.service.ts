@@ -6,6 +6,7 @@ import { shortName } from '../core/render/node-tooltip';
 import { ApiService, type ParserProblem } from './api.service';
 import { BrowserService } from './browser.service';
 import { DockService } from './dock.service';
+import { GraphService } from './graph.service';
 
 const CHECK_DELAY_MS = 400;
 
@@ -38,6 +39,7 @@ export class DocumentsService {
   private readonly api = inject(ApiService);
   private readonly files = inject(BrowserService);
   private readonly dock = inject(DockService);
+  private readonly graphs = inject(GraphService);
 
   readonly documents = signal<ReadonlyMap<string, OpenDocument>>(new Map());
   readonly buffers = signal<ReadonlyMap<string, Buffer>>(new Map());
@@ -68,7 +70,7 @@ export class DocumentsService {
   /** Shows a file, a node, or both, in a tab of the bottom zone; it is put forward unless `activate` is off. */
   open(request: DocumentRequest, activate = true): void {
     const path = request.path ?? null;
-    const nodeId = request.nodeId ?? null;
+    const nodeId = request.nodeId ?? (request.path ? this.moduleOf(request.path) : null);
     if (path === null && nodeId === null) return;
     const key = path ?? `node:${nodeId}`;
     const known = this.documents().get(key);
@@ -90,6 +92,11 @@ export class DocumentsService {
       this.message.set(null);
       this.dock.show(documentTab(key));
     }
+  }
+
+  /** The node of the module a file is, so that a file opened on its own can be seen as a node too. */
+  private moduleOf(path: string): string | null {
+    return this.graphs.nodes().find((node) => node.read<string>('kind') === 'module' && node.read<string>('file') === path)?.id ?? null;
   }
 
   setView(key: string, view: DocumentView): void {
