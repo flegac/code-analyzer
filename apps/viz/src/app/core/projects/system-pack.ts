@@ -23,17 +23,16 @@ const SETTLING = 160;
 const SPREADS = [1.8, 1.4, 2.4];
 const MULTI_START_UP_TO = 40;
 const MAX_WIDENINGS = 24;
-/** A flat arrangement is chosen over a spatial one when it is at most this much bigger. */
-const PLANAR_TOLERANCE = 1.25;
 /** Spheres past this number are packed in fewer rounds, the cost being the square of their number. */
 const CROWD = 150;
+/** Fewer spheres than this are kept in a plane, unless a shell is much smaller. */
 const FLAT_FROM = 4;
-const SPATIAL_UP_TO = 60;
+const PLANAR_TOLERANCE = 1.25;
 /**
  * Packs spheres around a sun (a fixed sphere of radius `sun` at the origin, none when 0) as tightly as it can: they are
  * set on a spiral, squeezed towards the centre while overlapping ones are pushed apart, and those that use one another
- * (`weights`, by pair) are drawn together. The centres are put in one plane whenever that costs at most a few percent
- * of the room, which is easier to read and nearly as compact; `flat` asks for the plane whatever it costs. In a plane
+ * (`weights`, by pair) are drawn together. The centres are put in one plane when `flat` asks for it, and spread
+ * in space otherwise. In a plane
  * the places are then exchanged so that the links between spheres cross each other, and run through a sphere, as
  * little as possible: that comes before the way the uses go. `flow` says who uses whom (by `directedKey`): the
  * arrangement is only turned, or mirrored, to face the reading direction (right and down) as much as it can, which
@@ -97,11 +96,13 @@ function packTight(discs: readonly Disc[], weights: ReadonlyMap<string, number>,
 
   // the spheres on a shell are the other way to hold them, never worse for a few big ones around a big sun: the better wins
   const shell = onShell(discs, weights, gap, sun);
-  const spatial = discs.length < FLAT_FROM ? null : tightest(false);
-  const compact = spatial && spatial.radius < shell.radius ? spatial : shell;
-  if (discs.length > SPATIAL_UP_TO) return compact;
-  const planar = tightest(true);
-  return planar.radius <= compact.radius * PLANAR_TOLERANCE ? planar : compact;
+  if (discs.length < FLAT_FROM) {
+    // a few spheres always lie in a plane: that is the arrangement unless the shell is much smaller
+    const planar = tightest(true);
+    return planar.radius <= shell.radius * PLANAR_TOLERANCE ? planar : shell;
+  }
+  const spatial = tightest(false);
+  return spatial.radius < shell.radius ? spatial : shell;
 }
 
 /** The spheres on a shell around the sun, as `layoutOnSphere` has them. */
