@@ -34,6 +34,8 @@ import { VisualService } from './visual.service';
 
 /** The template of each axis (placement, filter, style) a project starts with. */
 const DEFAULT_TEMPLATE = 'hierarchy';
+/** How long the layout must stay still before the camera fits it. */
+const FIT_QUIET_MS = 400;
 
 const asNode = (node: object) => node as GraphNode;
 
@@ -67,8 +69,9 @@ export class SceneService {
 
   /** Positions to restore on the next rebuild, after switching back to a tab. */
   private pendingPositions: ReadonlyMap<string, { x: number; y: number; z: number }> | null = null;
-  /** Zoom to fit once the simulation settles: after a project is opened or a reset. */
+  /** Zoom to fit once the layout is stable: after a project is opened or a reset. */
   private fitWhenSettled = false;
+  private fitTimer: ReturnType<typeof setTimeout> | null = null;
   /** False right after a project switch: nodes of the previous project must not lend their position. */
   private keepPrevious = true;
 
@@ -97,10 +100,7 @@ export class SceneService {
       // a step of a graph still appearing is not the end of the layout
       if (this.graphs.revealing()) return;
       this.physics.markStopped();
-      if (this.fitWhenSettled) {
-        this.fitWhenSettled = false;
-        this.clusterShells.fitScene(400);
-      }
+      this.scheduleFit();
     });
     const pointerOf = (event: MouseEvent) => {
       const area = graph.renderer().domElement.getBoundingClientRect();
@@ -137,6 +137,7 @@ export class SceneService {
 
     return () => {
       stopBatchedLinks();
+      this.cancelFit();
       stopClusterShells();
       stopProjectFrames();
       stopSphereGuides();
@@ -267,7 +268,10 @@ export class SceneService {
     if (saved) this.pipeline.blocks.set(saved.blocks);
     else this.pipeline.reset(project);
     this.projects.project.set(project);
-    if (!saved) void this.applyDefaultViews().then(() => (this.fitWhenSettled = true));
+    if (!saved) void this.applyDefaultViews().then(() => {
+      this.fitWhenSettled = true;
+      this.scheduleFit();
+    });
   }
 
   /** A project opened for the first time reads as data and the operations on it: that placement, filter and style. */
@@ -321,6 +325,7 @@ export class SceneService {
     if (!project) return;
 
     this.graphs.select(null);
+    this.cancelFit();
 
     const ids = new Set([...relation.nodes, ...hierarchy.nodes]);
     const nodes = [...ids].map((id) => {
@@ -343,6 +348,24 @@ export class SceneService {
 
     this.render.refresh(relation);
     this.render.simulate();
+    if (this.physics.settled()) this.scheduleFit();
+  }
+
+  /** The camera fits once nothing has moved for a moment: a later rebuild or a simulation step cancels it. */
+  private scheduleFit(): void {
+    this.cancelFit();
+    if (!this.fitWhenSettled || this.graphs.revealing()) return;
+    this.fitTimer = setTimeout(() => {
+      this.fitTimer = null;
+      if (!this.fitWhenSettled || this.graphs.revealing()) return;
+      this.fitWhenSettled = false;
+      this.clusterShells.fitScene(400);
+    }, FIT_QUIET_MS);
+  }
+
+  private cancelFit(): void {
+    if (this.fitTimer !== null) clearTimeout(this.fitTimer);
+    this.fitTimer = null;
   }
 
   /** The camera turns around the last thing picked: the node, else the cluster. */

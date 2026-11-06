@@ -8,11 +8,11 @@ export interface LayerOptions {
 }
 
 /** Room kept around a sphere, in node radii. */
-export const MARGIN = 1.3;
+export const MARGIN = 1.8;
 /** Gap between two layers of nodes, in node radii. */
 const LAYER_STEP = 2.4;
 /** Room a node takes on a sphere, as a radius in node radii. */
-const NODE_SPACE = 1.7;
+const NODE_SPACE = 2.6;
 /** A cluster gets another layer for about this many more nodes. */
 const NODES_PER_LAYER = 10;
 

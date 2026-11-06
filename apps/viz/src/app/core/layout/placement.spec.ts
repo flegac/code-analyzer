@@ -111,7 +111,8 @@ describe('placeGraph', () => {
 
       for (const cluster of ['1', '2']) {
         const system = placement.systemOf(`model.${cluster}`)!;
-        expect(placement.positions.get(`model.${cluster}`)).toEqual(system.center);
+        const at = placement.positions.get(`model.${cluster}`)!;
+        expect(Math.hypot(at.x - system.center.x, at.y - system.center.y, at.z - system.center.z)).toBeCloseTo(0, 6);
         const op = placement.positions.get(`${cluster}::op0`)!;
         expect(Math.hypot(op.x - system.center.x, op.y - system.center.y, op.z - system.center.z)).toBeGreaterThan(0);
       }
