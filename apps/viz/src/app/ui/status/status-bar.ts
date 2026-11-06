@@ -4,6 +4,7 @@ import { DockService } from '../../services/dock.service';
 import { LayoutService } from '../../services/layout.service';
 import { LiveService } from '../../services/live.service';
 import { PerformanceService } from '../../services/performance.service';
+import { ServerService } from '../../services/server.service';
 import { StatsService } from '../../services/stats.service';
 import { TabsService } from '../../services/tabs.service';
 
@@ -61,6 +62,26 @@ import { TabsService } from '../../services/tabs.service';
       border-color: #5fd38d;
       background: #5fd38d;
     }
+    .server::before {
+      content: '';
+      display: inline-block;
+      width: 0.55rem;
+      height: 0.55rem;
+      margin-right: 0.4rem;
+      border: 1px solid var(--muted);
+      border-radius: 50%;
+    }
+    .server.on::before {
+      border-color: #5fd38d;
+      background: #5fd38d;
+    }
+    .server.wait::before {
+      border-style: dashed;
+    }
+    .server.off::before {
+      border-color: #ff8a8a;
+      background: #ff8a8a;
+    }
     .live.wait::before {
       border-style: dashed;
     }
@@ -80,6 +101,9 @@ import { TabsService } from '../../services/tabs.service';
     }
     <span class="grow"></span>
     <span class="figure muted" title="Frames per second"><strong>{{ performance.fps() }}</strong> fps</span>
+    <button type="button" class="figure server" [class.on]="server.status() === 'connected'" [class.wait]="server.status() === 'connecting'" [class.off]="server.status() === 'unreachable'" [title]="serverHint()" (click)="layout.serverOpen.set(true)">
+      {{ serverLabel() }}
+    </button>
     @if (tabs.tabs().length > 0) {
       <span class="live" [class.on]="live.status() === 'live'" [class.wait]="live.status() === 'connecting'" [title]="liveHint()">
         {{ live.status() === 'live' ? 'Live' : live.status() === 'connecting' ? 'Connecting…' : 'Static' }}
@@ -94,6 +118,21 @@ export class StatusBar {
   protected readonly dock = inject(DockService);
   protected readonly live = inject(LiveService);
   protected readonly tabs = inject(TabsService);
+  protected readonly server = inject(ServerService);
+
+  protected readonly serverLabel = computed(() => {
+    switch (this.server.status()) {
+      case 'connected':
+        return 'Server';
+      case 'connecting':
+        return 'Connecting…';
+      case 'unreachable':
+        return 'Server offline';
+      default:
+        return 'Server';
+    }
+  });
+  protected readonly serverHint = computed(() => `${this.server.url() || 'The default server'}: ${this.server.status()}. Click to change the server.`);
 
   protected readonly liveHint = computed(() => {
     switch (this.live.status()) {

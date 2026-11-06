@@ -18,6 +18,7 @@ import { ActivityBar } from './ui/shell/activity-bar';
 import { MenuBar } from './ui/shell/menu-bar';
 import { ReportService } from './services/report.service';
 import { ReportDialog } from './ui/report/report-dialog';
+import { LanguagesDialog } from './ui/server/languages-dialog';
 import { ServerDialog } from './ui/server/server-dialog';
 import { StatsDialog } from './ui/stats/stats-dialog';
 import { StatusBar } from './ui/status/status-bar';
@@ -33,6 +34,7 @@ import { TabBar } from './ui/tabs/tab-bar';
     GraphCanvas,
     MenuBar,
     ReportDialog,
+    LanguagesDialog,
     ServerDialog,
     StatsDialog,
     StatusBar,
@@ -56,6 +58,7 @@ export class App {
 
   constructor() {
     void this.server.connect();
+    this.server.watch();
     // a server reached later (started after the viewer, or at another address) fills the catalogue and brings the live graph back
     effect(() => {
       if (this.server.connections() === 0) return;

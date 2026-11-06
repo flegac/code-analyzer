@@ -41,4 +41,6 @@ export class LayoutService {
   readonly parseSource = signal<'folder' | 'git'>('folder');
   /** The popup to choose the address of the server. */
   readonly serverOpen = signal(false);
+  /** The popup with the languages of the parser and its plugins. */
+  readonly languagesOpen = signal(false);
 }

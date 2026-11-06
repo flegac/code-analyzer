@@ -1,13 +1,13 @@
 <header class="topbar">
   <cv-menu-bar class="menubar-host" />
-  <cv-tab-bar class="tab-strip" />
 </header>
 
 <div class="workspace">
-  <cv-activity-bar />
+  <cv-activity-bar side="left" />
   <cv-dock-zone zone="left" />
 
   <main class="view">
+    <cv-tab-bar class="tab-strip" />
     <div class="stage">
       <cv-graph-canvas />
       @if (scene.error(); as error) {
@@ -18,6 +18,7 @@
   </main>
 
   <cv-dock-zone zone="right" />
+  <cv-activity-bar side="right" />
 </div>
 
 <cv-status-bar />
@@ -30,5 +31,8 @@
 }
 @if (layout.serverOpen()) {
   <cv-server-dialog (closed)="layout.serverOpen.set(false)" />
+}
+@if (layout.languagesOpen()) {
+  <cv-languages-dialog (closed)="layout.languagesOpen.set(false)" />
 }
 <cv-parse-dialog [(open)]="layout.parseOpen" />

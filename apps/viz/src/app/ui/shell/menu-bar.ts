@@ -172,7 +172,10 @@ export class MenuBar {
   private settingsMenu(): Menu {
     return {
       label: 'Settings',
-      items: [{ label: 'Server connection…', hint: this.server.status() === 'connected' ? 'connected' : 'not connected', run: () => this.layout.serverOpen.set(true) }],
+      items: [
+        { label: 'Supported languages and plugins…', run: () => this.layout.languagesOpen.set(true) },
+        { label: 'Server connection…', hint: this.server.status() === 'connected' ? 'connected' : 'not connected', run: () => this.layout.serverOpen.set(true) },
+      ],
     };
   }
 

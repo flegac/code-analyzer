@@ -1,20 +1,22 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import type { IconName } from '../../core/util/icon-paths';
+import type { PanelId, ZoneId } from '../../core/dock/dock-model';
 import { DockService } from '../../services/dock.service';
-import { ACTIVITY_GROUPS, LayoutService } from '../../services/layout.service';
-import { ReportService } from '../../services/report.service';
+import { ACTIVITIES, type Activity } from '../../services/layout.service';
 import { Icon } from './icon';
 
-interface Button {
-  label: string;
-  icon: IconName;
-  active: boolean;
-  disabled?: boolean;
-  run: () => void;
+type Side = 'left' | 'right';
+
+interface Section {
+  zone: ZoneId;
+  buttons: readonly Activity[];
 }
 
-/** The views as buttons down the left edge, like the activity bar of an IDE: panels first, then what opens apart. */
+/**
+ * The buttons of the panels along an edge, like the tool windows bar of an IDE: the panels that open on the left are at
+ * the top of the left bar, those that open at the bottom at the bottom of it, those that open on the right in the right
+ * bar. A button dragged to another place changes where its panel opens.
+ */
 @Component({
   selector: 'cv-activity-bar',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -24,10 +26,29 @@ interface Button {
       display: flex;
       flex: 0 0 44px;
       flex-direction: column;
-      gap: 2px;
+      justify-content: space-between;
       padding: 6px 4px;
       background: #1d2026;
+    }
+    :host(.left) {
       border-right: 1px solid var(--border);
+    }
+    :host(.right) {
+      border-left: 1px solid var(--border);
+    }
+    .section {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-height: 36px;
+      border-radius: 4px;
+    }
+    .section.target {
+      outline: 1px dashed var(--muted);
+      outline-offset: -2px;
+    }
+    .section.target.over {
+      outline-color: var(--accent);
     }
     button {
       display: grid;
@@ -40,56 +61,80 @@ interface Button {
       border-radius: 4px;
       cursor: pointer;
     }
-    button:hover:not(:disabled) {
+    :host(.right) button {
+      border-left: 0;
+      border-right: 2px solid transparent;
+    }
+    button:hover {
       color: var(--text);
     }
     button.active {
       color: var(--text);
-      border-left-color: var(--accent);
-    }
-    button:disabled {
-      opacity: 0.35;
-      cursor: default;
-    }
-    hr {
-      width: 100%;
-      margin: 6px 0;
-      border: 0;
-      border-top: 1px solid var(--border);
+      border-color: var(--accent);
     }
   `,
+  host: { '[class]': 'side()' },
   template: `
-    <nav aria-label="Views">
-      @for (group of groups(); track $index) {
-        @if ($index > 0) {
-          <hr />
-        }
-        @for (button of group; track button.label) {
-          <button type="button" [class.active]="button.active" [disabled]="button.disabled" [title]="button.label" [attr.aria-label]="button.label" [attr.aria-pressed]="button.active" (click)="button.run()">
-            <cv-icon [name]="button.icon" />
+    @for (section of sections(); track section.zone) {
+      <div class="section" [class.target]="dock.dragging()" [class.over]="over === section.zone" (dragover)="allowDrop($event, section.zone)" (dragleave)="over = null" (drop)="drop($event, section.zone)">
+        @for (activity of section.buttons; track activity.id) {
+          <button
+            type="button"
+            draggable="true"
+            [class.active]="dock.isShown(activity.id)"
+            [title]="label(activity)"
+            [attr.aria-label]="activity.label"
+            [attr.aria-pressed]="dock.isShown(activity.id)"
+            (click)="dock.toggle(activity.id)"
+            (dragstart)="dragStart($event, activity.id)"
+            (dragend)="dock.dragging.set(null)"
+          >
+            <cv-icon [name]="activity.icon" />
           </button>
         }
-      }
-    </nav>
+      </div>
+    }
   `,
 })
 export class ActivityBar {
-  private readonly dock = inject(DockService);
-  private readonly layout = inject(LayoutService);
-  private readonly report = inject(ReportService);
+  protected readonly dock = inject(DockService);
+  readonly side = input.required<Side>();
 
-  protected readonly groups = computed<Button[][]>(() => [
-    ...ACTIVITY_GROUPS.map((group) =>
-      group.map((activity) => ({
-        label: `${activity.label}${activity.key ? ` (${activity.key})` : ''} — ${activity.hint}`,
-        icon: activity.icon,
-        active: this.dock.isShown(activity.id),
-        run: () => this.dock.toggle(activity.id),
-      })),
-    ),
-    [
-      { label: 'Statistics', icon: 'chart', active: this.layout.statsOpen(), run: () => this.layout.statsOpen.update((open) => !open) },
-      { label: 'Problems report', icon: 'report', active: this.report.open(), disabled: !this.report.hasProject(), run: () => void this.report.show() },
-    ],
-  ]);
+  protected over: ZoneId | null = null;
+
+  protected readonly sections = computed<Section[]>(() => {
+    const homes = this.dock.state().homes;
+    const buttons = (zone: ZoneId): Activity[] => ACTIVITIES.filter((activity) => homes[activity.id] === zone);
+    return this.side() === 'left'
+      ? [
+          { zone: 'left', buttons: buttons('left') },
+          { zone: 'bottom', buttons: buttons('bottom') },
+        ]
+      : [{ zone: 'right', buttons: buttons('right') }];
+  });
+
+  protected label(activity: Activity): string {
+    return `${activity.label}${activity.key ? ` (${activity.key})` : ''} — ${activity.hint}`;
+  }
+
+  protected dragStart(event: DragEvent, panel: PanelId): void {
+    event.dataTransfer?.setData('text/plain', panel);
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+    this.dock.dragging.set(panel);
+  }
+
+  protected allowDrop(event: DragEvent, zone: ZoneId): void {
+    if (!this.dock.dragging()) return;
+    event.preventDefault();
+    this.over = zone;
+  }
+
+  protected drop(event: DragEvent, zone: ZoneId): void {
+    const panel = this.dock.dragging();
+    this.over = null;
+    if (!panel) return;
+    event.preventDefault();
+    this.dock.dragging.set(null);
+    this.dock.move(panel, zone);
+  }
 }

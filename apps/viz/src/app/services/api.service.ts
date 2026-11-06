@@ -11,6 +11,18 @@ import type { Digest } from '../core/report/digest';
 import type { LayoutDocument } from '../core/layouts/layout-document';
 import type { CatalogSummary } from '../core/util/catalog-entry';
 
+/** A language the parser knows: shipped with it, or added as a plugin. */
+export interface LanguagePlugin {
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  extensions: string[];
+  fileNames: string[];
+  builtin: boolean;
+  enabled: boolean;
+}
+
 export interface ParseRequest {
   /** The folder to parse; not used with `git`. */
   root: string;
@@ -167,6 +179,24 @@ export class ApiService {
 
   job(id: string): Promise<ParseJob> {
     return firstValueFrom(this.http.get<ParseJob>(`api/jobs/${id}`));
+  }
+
+  plugins(): Promise<LanguagePlugin[]> {
+    return firstValueFrom(this.http.get<LanguagePlugin[]>('api/plugins'));
+  }
+
+  /** Adds a language from its zip archive, or replaces the one with the same id. */
+  installPlugin(archive: Blob): Promise<LanguagePlugin> {
+    return firstValueFrom(this.http.post<LanguagePlugin>('api/plugins', archive, { headers: { 'Content-Type': 'application/zip' } }));
+  }
+
+  /** Removes a plugin added at run time, or restores the language it replaced. */
+  removePlugin(id: string): Promise<LanguagePlugin> {
+    return firstValueFrom(this.http.delete<LanguagePlugin>(`api/plugins/${encodeURIComponent(id)}`));
+  }
+
+  pluginArchivePath(id: string): string {
+    return `api/plugins/${encodeURIComponent(id)}/archive`;
   }
 
   private orNull<T>(request: Observable<T>): Promise<T | null> {

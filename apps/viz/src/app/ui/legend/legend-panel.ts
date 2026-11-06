@@ -18,12 +18,8 @@ import { PANEL_STYLES } from './panel-styles';
     <header>
       <strong>Legend</strong>
       <cv-info topic="legend" />
-      <button type="button" class="fold" [title]="folded() ? 'Show the legend' : 'Hide the legend'" (click)="folded.set(!folded())">
-        {{ folded() ? '▴' : '▾' }}
-      </button>
     </header>
-    @if (!folded()) {
-      <div class="look">
+          <div class="look">
       @if (betweenClustersShown()) {
         <section>
           <h4>Arrows between clusters <cv-info topic="betweenClusters" /></h4>
@@ -63,7 +59,7 @@ import { PANEL_STYLES } from './panel-styles';
         <div class="note">Name of a cluster: at the centre of its bubble; its size follows the cluster's</div>
       </section>
       </div>
-    }
+    
   `,
   styles: [
     PANEL_STYLES,
@@ -82,7 +78,6 @@ export class LegendPanel {
   private readonly shells = inject(ClusterShellService);
   private readonly problems = inject(ProblemService);
 
-  protected readonly folded = signal(false);
 
   protected readonly legend = computed(() => {
     const links = this.graphs.links();

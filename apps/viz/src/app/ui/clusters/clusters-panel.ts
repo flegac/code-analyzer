@@ -128,11 +128,9 @@ interface ClusterRow {
   template: `
     <header>
       <h3>Clusters</h3>
-      <button type="button" [title]="folded() ? 'Show the list' : 'Fold the list'" (click)="folded.set(!folded())">{{ folded() ? '▸' : '▾' }}</button>
     </header>
 
-    @if (!folded()) {
-      <nav class="path" aria-label="Where you are in the hierarchy">
+          <nav class="path" aria-label="Where you are in the hierarchy">
         <button type="button" [disabled]="focus.scope().length === 0" title="The whole graph" (click)="focus.reset()">All</button>
         @for (step of path(); track step.id) {
           <span class="muted">›</span>
@@ -220,7 +218,7 @@ interface ClusterRow {
         }
       </div>
       <p class="muted hint">← → move between clusters · Space: the whole graph · P: rotate around the last pick</p>
-    }
+    
   `,
 })
 export class ClustersPanel {
@@ -233,7 +231,6 @@ export class ClustersPanel {
   protected readonly blocks = this.physics.blocks;
   protected readonly flatKey = projectFlatKey;
 
-  protected readonly folded = signal(true);
   /** The clusters opened in the list to show the ones inside them. */
   protected readonly expanded = signal<ReadonlySet<string>>(new Set());
 

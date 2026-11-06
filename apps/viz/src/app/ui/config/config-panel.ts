@@ -31,12 +31,8 @@ const NEUTRAL = '#8a94a6';
     <header>
       <strong>Configuration</strong>
       <cv-info topic="config" />
-      <button type="button" class="fold" [title]="folded() ? 'Show the configuration' : 'Hide the configuration'" (click)="folded.set(!folded())">
-        {{ folded() ? '▾' : '▴' }}
-      </button>
     </header>
-    @if (!folded()) {
-      <div class="scroll">
+          <div class="scroll">
       <div class="pickers">
         <label class="picker">
           <span class="head">Placement <cv-info [heading]="help('Placement', layouts, 'placement')" [text]="helpText(layouts, 'placement')" /></span>
@@ -118,7 +114,7 @@ const NEUTRAL = '#8a94a6';
         </label>
       </section>
       </div>
-    }
+    
   `,
   styles: [
     PANEL_STYLES,
@@ -158,7 +154,6 @@ export class ConfigPanel {
   protected readonly filters = inject(FilterCatalogService);
   private readonly projects = inject(ProjectService);
 
-  protected readonly folded = signal(false);
 
   protected readonly nodeEntries = computed(() => {
     const shown = new Set(this.pipeline.shownNodeKinds());

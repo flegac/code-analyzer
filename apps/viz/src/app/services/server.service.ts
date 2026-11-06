@@ -4,6 +4,7 @@ const STORAGE_KEY = 'code-analyzer.server-url';
 /** Empty: the server of the page itself, which the dev server proxies to http://127.0.0.1:4201. */
 export const DEFAULT_SERVER_URL = '';
 const PROBE_TIMEOUT_MS = 3000;
+const WATCH_MS = 4000;
 
 export type ServerStatus = 'unknown' | 'connecting' | 'connected' | 'unreachable';
 
@@ -20,14 +21,36 @@ export class ServerService {
     return this.url() === '' ? path : `${this.url()}/${path}`;
   }
 
+  /** Asks the server now and then, so that its start, its stop or its return show without any action. */
+  watch(everyMs = WATCH_MS): void {
+    setInterval(() => void this.refresh(), everyMs);
+  }
+
+  private async refresh(): Promise<void> {
+    if (this.status() === 'connecting') return;
+    const answers = await this.answers(this.url());
+    if (answers && this.status() !== 'connected') {
+      this.status.set('connected');
+      this.connections.update((count) => count + 1);
+    } else if (!answers && this.status() === 'connected') {
+      this.status.set('unreachable');
+    }
+  }
+
+  private async answers(url: string): Promise<boolean> {
+    try {
+      const response = await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(PROBE_TIMEOUT_MS) });
+      return response.ok;
+    } catch {
+      return false;
+    }
+  }
+
   /** Connects to `address`, the current one by default; it becomes the server in use only if it answers. */
   async connect(address: string = this.url()): Promise<boolean> {
     const url = normalise(address);
     this.status.set('connecting');
-    try {
-      const response = await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(PROBE_TIMEOUT_MS) });
-      if (!response.ok) throw new Error(String(response.status));
-    } catch {
+    if (!(await this.answers(url))) {
       this.status.set('unreachable');
       return false;
     }

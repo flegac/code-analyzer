@@ -18,13 +18,11 @@ import { ProblemsDialog } from '../placement/problems-dialog';
     <header>
       <strong>View</strong>
       <cv-info heading="View" text="The few settings that shape the whole view, always in reach. Each one has its own ⓘ." />
-      <button type="button" class="fold" [title]="folded() ? 'Show the settings' : 'Hide the settings'" (click)="folded.set(!folded())">{{ folded() ? '▴' : '▾' }}</button>
     </header>
     @if (explaining()) {
       <cv-problems-dialog (closed)="explaining.set(false)" />
     }
-    @if (!folded()) {
-      <div class="body">
+          <div class="body">
       <cv-slider
         label="Spacing"
         help="spacing"
@@ -45,7 +43,7 @@ import { ProblemsDialog } from '../placement/problems-dialog';
       </div>
       <cv-check label="Cluster boundaries" help="boundaries" [checked]="constraints().showSpheres" (checkedChange)="physics.patch({ constraints: { showSpheres: $event } })" />
       </div>
-    }
+    
   `,
   styles: [
     PANEL_STYLES,
@@ -74,7 +72,6 @@ export class ViewSettings {
   protected readonly pipeline = inject(PipelineService);
   protected readonly problems = inject(ProblemService);
 
-  protected readonly folded = signal(false);
   protected readonly explaining = signal(false);
   protected readonly constraints = computed(() => this.physics.config().constraints);
 }
