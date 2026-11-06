@@ -7,6 +7,7 @@ import { TabsService } from './services/tabs.service';
 import { ParseDialog } from './ui/catalog/parse-dialog';
 import { GraphCanvas } from './ui/canvas/graph-canvas';
 import { ClustersPanel } from './ui/clusters/clusters-panel';
+import { ActivityBar } from './ui/shell/activity-bar';
 import { MenuBar } from './ui/shell/menu-bar';
 import { LegendPanel } from './ui/legend/legend-panel';
 import { ConfigPanel } from './ui/config/config-panel';
@@ -25,6 +26,7 @@ import { WorkflowPanel } from './ui/workflow/workflow-panel';
   selector: 'cv-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ActivityBar,
     ParseDialog,
     GraphCanvas,
     MenuBar,
