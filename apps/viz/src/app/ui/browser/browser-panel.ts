@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 
 import type { TreeNode } from '../../core/files/file-tree';
 import { BrowserService } from '../../services/browser.service';
+import { DockService } from '../../services/dock.service';
 
 /** The files of the project in a tree: a click opens one as a tab of the code panel. */
 @Component({
@@ -60,7 +61,7 @@ import { BrowserService } from '../../services/browser.service';
           }
         }
       } @else {
-        <button type="button" class="row" role="treeitem" [class.current]="node.path === files.current()" [style.padding-left.px]="16 + depth * 12" (click)="files.open(node.path)">
+        <button type="button" class="row" role="treeitem" [class.current]="node.path === files.current()" [style.padding-left.px]="16 + depth * 12" (click)="open(node.path)">
           {{ node.name }}@if (files.isDirty(node.path)) {<b> ●</b>}
         </button>
       }
@@ -70,7 +71,13 @@ import { BrowserService } from '../../services/browser.service';
 })
 export class BrowserPanel {
   protected readonly files = inject(BrowserService);
+  private readonly dock = inject(DockService);
   protected readonly folded = signal<ReadonlySet<string>>(new Set());
+
+  protected open(path: string): void {
+    void this.files.open(path);
+    this.dock.show('code');
+  }
 
   protected toggle(node: TreeNode): void {
     this.folded.update((all) => {
