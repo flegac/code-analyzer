@@ -19,7 +19,7 @@ export const PANELS: readonly PanelInfo[] = [
   { id: 'filter', title: 'Filter', home: 'left' },
   { id: 'style', title: 'Style', home: 'left' },
   { id: 'code', title: 'Code', home: 'bottom' },
-  { id: 'clusters', title: 'Clusters', home: 'left' },
+  { id: 'clusters', title: 'Clusters', home: 'right' },
   { id: 'details', title: 'Node', home: 'bottom' },
   { id: 'view', title: 'View', home: 'right' },
   { id: 'config', title: 'Configuration', home: 'right' },
@@ -49,8 +49,8 @@ const homes = (): Record<PanelId, ZoneId> => Object.fromEntries(PANELS.map((pane
 export function initialDock(): DockState {
   return {
     zones: {
-      left: { panels: ['clusters'], active: 'clusters', size: 300 },
-      right: { panels: ['config', 'legend', 'view'], active: 'config', size: 340 },
+      left: { panels: ['browser'], active: 'browser', size: 300 },
+      right: { panels: ['clusters', 'config', 'legend', 'view'], active: 'clusters', size: 340 },
       bottom: { panels: [], active: null, size: 300 },
     },
     homes: homes(),

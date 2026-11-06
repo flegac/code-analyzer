@@ -32,9 +32,9 @@ describe('dock model', () => {
   it('moves a panel to another zone at the place asked for, and remembers it as its home', () => {
     const state = move(initialDock(), 'legend', 'left', 0);
 
-    expect(state.zones.left.panels).toEqual(['legend', 'clusters']);
+    expect(state.zones.left.panels).toEqual(['legend', 'browser']);
     expect(state.zones.left.active).toBe('legend');
-    expect(state.zones.right.panels).toEqual(['config', 'view']);
+    expect(state.zones.right.panels).toEqual(['clusters', 'config', 'view']);
 
     const reopened = show(toggle(state, 'legend'), 'legend');
     expect(zoneOf(reopened, 'legend')).toBe('left');
