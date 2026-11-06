@@ -50,6 +50,11 @@ api *flags:
 viz:
     {{ pm }} run start
 
+# Serve the 3D viewer alone: the server is joined later from Settings › Server connection
+[working-directory: 'apps/viz']
+viz-front:
+    {{ pm }} run start -- --front
+
 # Run the code editor
 [working-directory: 'apps/editor']
 editor:

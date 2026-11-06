@@ -22,8 +22,12 @@ async function serverIsRunning() {
 }
 
 // `ng serve` proxies /api to the code-parser server, the backend that parses and manages the catalogue
+const frontOnly = process.argv.includes('--front');
+const ngArgs = process.argv.slice(2).filter((arg) => arg !== '--front');
 let api = null;
-if (await serverIsRunning()) {
+if (frontOnly) {
+  console.log('front only: connect to a code-parser server from Settings › Server connection');
+} else if (await serverIsRunning()) {
   console.log(`code-parser server already running on port ${PORT}: using it`);
 } else {
   api = spawn(
@@ -34,7 +38,7 @@ if (await serverIsRunning()) {
   api.on('error', (error) => console.warn(`code-parser server unavailable (is cargo installed?): ${error.message}`));
 }
 
-const server = spawn(process.execPath, [ng, 'serve', ...process.argv.slice(2)], { stdio: 'inherit' });
+const server = spawn(process.execPath, [ng, 'serve', ...ngArgs], { stdio: 'inherit' });
 
 const stopAll = () => {
   stop(api);

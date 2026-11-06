@@ -49,7 +49,7 @@ import { TabsService } from '../../services/tabs.service';
         @if (!catalog.loaded()) {
           Loading…
         } @else if (catalog.unreachable()) {
-          The code-parser server is unreachable: start it with <code>just api</code>.
+          The code-parser server is unreachable: start it with <code>just api</code>, or set its address in Settings › Server connection.
         } @else {
           No graph found. Use <strong>Import</strong> to add one.
         }

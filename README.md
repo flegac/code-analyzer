@@ -25,6 +25,7 @@ just parse ../other-repo    # parse another folder (project named after the fold
 just parse ../repo --name my-name --lang rust,python --exclude 'tests/**'
 just api                    # run the REST server alone (http://127.0.0.1:4201)
 just viz                    # serve the viewer on http://localhost:4200 (starts the server too)
+just viz-front              # serve the viewer alone; join a server later from Settings › Server connection
 just transform              # propose a data-oriented regrouping of code-analyzer as `code-analyzer-dop`
 just check                  # lint and test every app
 just fmt                    # format the Rust sources

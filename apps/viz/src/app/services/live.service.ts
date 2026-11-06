@@ -1,8 +1,8 @@
-import { DOCUMENT } from '@angular/common';
 import { Injectable, inject, signal } from '@angular/core';
 
 import { type CodeEdge, type CodeGraph, type CodeNode, parseCodeGraph } from '../core/graph/code-graph';
 import { ProjectService } from './project.service';
+import { ServerService } from './server.service';
 import { TabsService } from './tabs.service';
 
 export type LiveStatus = 'offline' | 'connecting' | 'live';
@@ -39,7 +39,7 @@ const edgeKey = (edge: { source: string; target: string; kind: string }) => `${e
 export class LiveService {
   private readonly projects = inject(ProjectService);
   private readonly tabs = inject(TabsService);
-  private readonly document = inject(DOCUMENT);
+  private readonly server = inject(ServerService);
 
   readonly status = signal<LiveStatus>('offline');
   /** Revision of the server's graph that the viewer has merged. */
@@ -64,6 +64,18 @@ export class LiveService {
     this.connect();
   }
 
+  /** Joins the server again, after its address changed. */
+  reconnect(): void {
+    if (!this.followed) return;
+    this.release();
+    const socket = this.socket;
+    this.socket = null;
+    socket?.close();
+    clearTimeout(this.retryTimer);
+    this.attempts = 0;
+    this.connect();
+  }
+
   /** Stops following; the connection closes. */
   unfollow(): void {
     this.release();
@@ -76,7 +88,7 @@ export class LiveService {
 
   private connect(): void {
     if (!this.followed) return;
-    const url = new URL('api/ws', this.document.baseURI);
+    const url = new URL('api/ws', `${this.server.url()}/`);
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
 
     this.status.set('connecting');

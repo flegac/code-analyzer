@@ -5,6 +5,7 @@ Angular (standalone components, signals, zoneless) on top of `3d-force-graph` / 
 
 ```bash
 just viz                       # serve http://localhost:4200, with the REST server (http://127.0.0.1:4201)
+just viz-front                 # the viewer alone: Settings › Server connection joins a server, now or later
 just build                     # production build in apps/viz/dist
 ```
 

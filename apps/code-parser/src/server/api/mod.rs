@@ -17,7 +17,7 @@ use std::sync::Arc;
 use axum::Json;
 pub use axum::Router;
 use axum::extract::Request;
-use axum::http::{StatusCode, header};
+use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
@@ -59,6 +59,46 @@ pub(super) fn router(services: Services, catalogues: Catalogues) -> Router {
         .nest_service("/api/filters", documents::routes(catalogues.filters))
         .nest_service("/api/styles", documents::routes(catalogues.styles))
         .layer(middleware::from_fn(local_hosts_only))
+        .layer(middleware::from_fn(local_origins_allowed))
+}
+
+/// A viewer served from another local port (or opened on its own) may call the API: CORS opens to local pages only.
+async fn local_origins_allowed(request: Request, next: Next) -> Response {
+    let origin = request
+        .headers()
+        .get(header::ORIGIN)
+        .filter(|origin| origin.to_str().is_ok_and(is_local_origin))
+        .cloned();
+    let Some(origin) = origin else {
+        return next.run(request).await;
+    };
+    let mut response = if request.method() == Method::OPTIONS {
+        let mut preflight = StatusCode::NO_CONTENT.into_response();
+        let headers = preflight.headers_mut();
+        headers.insert(
+            header::ACCESS_CONTROL_ALLOW_METHODS,
+            HeaderValue::from_static("GET, POST, PUT, DELETE, OPTIONS"),
+        );
+        headers.insert(
+            header::ACCESS_CONTROL_ALLOW_HEADERS,
+            HeaderValue::from_static("content-type"),
+        );
+        headers.insert(
+            header::ACCESS_CONTROL_MAX_AGE,
+            HeaderValue::from_static("600"),
+        );
+        preflight
+    } else {
+        next.run(request).await
+    };
+    let headers = response.headers_mut();
+    headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
+    headers.insert(header::VARY, HeaderValue::from_static("origin"));
+    response
+}
+
+pub(super) fn is_local_origin(origin: &str) -> bool {
+    is_local_host(origin.split("://").last().unwrap_or(origin))
 }
 
 /// Only local clients: a page served under another name (DNS rebinding) is refused.

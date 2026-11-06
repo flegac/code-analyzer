@@ -152,6 +152,7 @@ export class SceneService {
   async openDefault(): Promise<void> {
     try {
       await this.catalog.refresh();
+      if (this.catalog.unreachable()) return;
       await this.openProject(this.projects.defaultName());
     } catch (error) {
       this.fail(error);

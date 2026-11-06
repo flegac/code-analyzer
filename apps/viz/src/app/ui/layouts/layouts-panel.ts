@@ -81,7 +81,7 @@ type DialogTab = 'relations' | 'placement' | 'yaml';
         @if (!layouts.loaded()) {
           Loading…
         } @else if (layouts.unreachable()) {
-          The code-parser server is unreachable: start it with <code>just api</code>.
+          The code-parser server is unreachable: start it with <code>just api</code>, or set its address in Settings › Server connection.
         } @else {
           No placement yet. Save the current view below.
         }

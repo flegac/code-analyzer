@@ -84,7 +84,7 @@ type DialogTab = 'settings' | 'yaml';
         @if (!profiles.loaded()) {
           Loading…
         } @else if (profiles.unreachable()) {
-          The code-parser server is unreachable: start it with <code>just api</code>.
+          The code-parser server is unreachable: start it with <code>just api</code>, or set its address in Settings › Server connection.
         } @else {
           No profile yet. Save the current look below.
         }

@@ -1,5 +1,8 @@
 import { ChangeDetectionStrategy, Component, effect, inject, untracked } from '@angular/core';
 
+import { CatalogService } from './services/catalog.service';
+import { LiveService } from './services/live.service';
+import { ServerService } from './services/server.service';
 import { GraphService } from './services/graph.service';
 import { LayoutService } from './services/layout.service';
 import { SceneService } from './services/scene.service';
@@ -16,6 +19,7 @@ import { ViewSettings } from './ui/view/view-settings';
 import { ProblemsTable } from './ui/problems/problems-table';
 import { ReportService } from './services/report.service';
 import { ReportDialog } from './ui/report/report-dialog';
+import { ServerDialog } from './ui/server/server-dialog';
 import { StatsDialog } from './ui/stats/stats-dialog';
 import { StatusBar } from './ui/status/status-bar';
 import { TabBar } from './ui/tabs/tab-bar';
@@ -32,6 +36,7 @@ import { WorkflowPanel } from './ui/workflow/workflow-panel';
     MenuBar,
     ClustersPanel,
     ReportDialog,
+    ServerDialog,
     StatsDialog,
     StatusBar,
     LegendPanel,
@@ -51,8 +56,20 @@ export class App {
   protected readonly scene = inject(SceneService);
   protected readonly graphs = inject(GraphService);
   private readonly tabs = inject(TabsService);
+  private readonly server = inject(ServerService);
+  private readonly catalog = inject(CatalogService);
+  private readonly live = inject(LiveService);
 
   constructor() {
+    void this.server.connect();
+    // a server reached later (started after the viewer, or at another address) fills the catalogue and brings the live graph back
+    effect(() => {
+      if (this.server.connections() === 0) return;
+      untracked(() => {
+        void this.catalog.refresh();
+        this.live.reconnect();
+      });
+    });
     // the catalogue is the way in when nothing is open, and gets out of the way once a graph is
     effect(() => {
       const empty = this.tabs.tabs().length === 0;

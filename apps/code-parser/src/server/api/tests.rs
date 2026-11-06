@@ -737,3 +737,38 @@ async fn a_replaced_default_language_is_restored_by_its_removal() {
     assert_eq!(detail["builtin"], true);
     assert_ne!(detail["version"], "9.9.9");
 }
+
+#[tokio::test]
+async fn answers_a_local_page_from_another_port_and_nobody_else() {
+    let space = workspace();
+    let ask = |method: Method, origin: &'static str| {
+        let request = axum::http::Request::builder()
+            .method(method)
+            .uri("/api/projects")
+            .header(header::HOST, "localhost:4201")
+            .header(header::ORIGIN, origin)
+            .body(Body::empty())
+            .unwrap();
+        space.app.clone().oneshot(request)
+    };
+
+    let listing = ask(Method::GET, "http://localhost:4200").await.unwrap();
+    let preflight = ask(Method::OPTIONS, "http://127.0.0.1:4200").await.unwrap();
+    let stranger = ask(Method::GET, "https://example.com").await.unwrap();
+
+    assert_eq!(
+        listing.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN],
+        "http://localhost:4200"
+    );
+    assert_eq!(preflight.status(), StatusCode::NO_CONTENT);
+    assert_eq!(
+        preflight.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN],
+        "http://127.0.0.1:4200"
+    );
+    assert!(
+        stranger
+            .headers()
+            .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
+            .is_none()
+    );
+}

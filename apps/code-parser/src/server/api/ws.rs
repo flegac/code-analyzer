@@ -18,7 +18,7 @@ use axum::response::{IntoResponse, Response};
 use serde::{Deserialize, Serialize};
 use tokio::sync::broadcast::error::RecvError;
 
-use super::{AppState, is_local_host};
+use super::{AppState, is_local_origin};
 use crate::graph::CodeGraph;
 use crate::incremental::{Change, TextEdit};
 use crate::server::service::{Live, LiveError, LiveEvent};
@@ -94,7 +94,7 @@ pub async fn handler(
     let origin_is_local = headers
         .get(header::ORIGIN)
         .and_then(|origin| origin.to_str().ok())
-        .is_none_or(|origin| is_local_host(origin.split("://").last().unwrap_or(origin)));
+        .is_none_or(is_local_origin);
     if !origin_is_local {
         return (StatusCode::FORBIDDEN, "forbidden origin").into_response();
     }

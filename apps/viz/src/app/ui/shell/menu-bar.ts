@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, HostListener, computed,
 
 import { AnalysisService } from '../../services/analysis.service';
 import { ExportService } from '../../services/export.service';
+import { ServerService } from '../../services/server.service';
 import { RecentProjectsService } from '../../services/recent-projects.service';
 import { ClusterShellService } from '../../services/cluster-shell.service';
 import { StyleProfileService } from '../../services/style-profile.service';
@@ -75,6 +76,7 @@ export class MenuBar {
   private readonly analysis = inject(AnalysisService);
   private readonly recents = inject(RecentProjectsService);
   private readonly exporter = inject(ExportService);
+  private readonly server = inject(ServerService);
 
   private readonly folder = viewChild.required<ElementRef<HTMLInputElement>>('folder');
 
@@ -84,6 +86,7 @@ export class MenuBar {
     this.fileMenu(),
     this.viewMenu(),
     this.operationsMenu(),
+    this.settingsMenu(),
   ]);
 
   constructor() {
@@ -162,6 +165,13 @@ export class MenuBar {
       })),
       { label: 'Clear the recent projects', run: () => this.recents.clear() },
     ];
+  }
+
+  private settingsMenu(): Menu {
+    return {
+      label: 'Settings',
+      items: [{ label: 'Server connection…', hint: this.server.status() === 'connected' ? 'connected' : 'not connected', run: () => this.layout.serverOpen.set(true) }],
+    };
   }
 
   /** Operations that produce something from the project; each opens its result in a popup. */
