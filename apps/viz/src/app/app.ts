@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, effect, inject, untracked } from '@angular/core';
 
 import { CatalogService } from './services/catalog.service';
+import { CodeService } from './services/code.service';
 import { LiveService } from './services/live.service';
 import { ServerService } from './services/server.service';
 import { FilterCatalogService } from './services/filter-catalog.service';
@@ -57,6 +58,8 @@ export class App {
   private readonly styles = inject(StyleProfileService);
 
   constructor() {
+    // selecting a node opens its tab in the bottom zone
+    inject(CodeService);
     void this.server.connect();
     this.server.watch();
     // a server reached later (started after the viewer, or at another address) fills the catalogue and brings the live graph back
@@ -75,10 +78,6 @@ export class App {
         if (empty) this.dock.show('catalog');
         else this.dock.hide('catalog');
       });
-    });
-    // selecting a node brings up what is known of it, and its code, as tabs of the same zone
-    effect(() => {
-      if (this.graphs.selected()) untracked(() => this.dock.openGroup(['details', 'code']));
     });
   }
 }

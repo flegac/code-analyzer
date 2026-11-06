@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type DockState, activate, initialDock, isShown, move, openGroup, resize, restore, show, toggle, zoneOf } from './dock-model';
+import { type DockState, documentTab, initialDock, hide, isShown, move, resize, restore, show, toggle, zoneOf } from './dock-model';
 
 describe('dock model', () => {
   it('opens a panel in its own zone, as the tab on show', () => {
@@ -21,12 +21,12 @@ describe('dock model', () => {
     expect(closed.zones.right.active).toBe('view');
   });
 
-  it('opens grouped panels as tabs of one zone, keeping the one on show', () => {
-    const opened = openGroup(initialDock(), ['details', 'code']);
-    expect(opened.zones.bottom.panels).toEqual(['details', 'code']);
-    expect(opened.zones.bottom.active).toBe('details');
-    const onCode = activate(opened, 'bottom', 'code');
-    expect(openGroup(onCode, ['details', 'code']).zones.bottom.active).toBe('code');
+  it('opens a document in the bottom zone, as a tab among the others, and forgets it when it is closed', () => {
+    const tab = documentTab('src/main.rs');
+    const opened = show(show(initialDock(), 'nodes'), tab);
+
+    expect(opened.zones.bottom).toMatchObject({ panels: ['nodes', tab], active: tab });
+    expect(zoneOf(hide(opened, tab), tab)).toBeNull();
   });
 
   it('moves a panel to another zone at the place asked for, and remembers it as its home', () => {
@@ -54,17 +54,16 @@ describe('dock model', () => {
   it('restores a saved layout, dropping what it cannot place twice or does not know', () => {
     const saved: unknown = {
       zones: {
-        left: { panels: ['code', 'nope', 'code'], active: 'gone', size: 420 },
-        right: { panels: ['code', 'legend'], active: 'legend', size: 'wide' },
+        left: { panels: ['legend', 'nope', 'legend', 'doc:a.rs'], active: 'gone', size: 420 },
+        right: { panels: ['legend', 'view'], active: 'legend', size: 'wide' },
       },
-      homes: { code: 'bottom', legend: 'sideways' },
+      homes: { legend: 'sideways' },
     };
 
     const state: DockState = restore(saved);
 
-    expect(state.zones.left).toEqual({ panels: ['code'], active: 'code', size: 420 });
-    expect(state.zones.right).toMatchObject({ panels: ['legend'], active: 'legend', size: 340 });
-    expect(state.homes.code).toBe('bottom');
+    expect(state.zones.left).toEqual({ panels: ['legend'], active: 'legend', size: 420 });
+    expect(state.zones.right).toMatchObject({ panels: ['view'], size: 340 });
     expect(state.homes.legend).toBe('right');
     expect(restore('junk')).toEqual(initialDock());
   });

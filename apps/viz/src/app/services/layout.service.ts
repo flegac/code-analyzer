@@ -18,9 +18,7 @@ export const ACTIVITIES: readonly Activity[] = [
   { id: 'layouts', label: 'Placement', icon: 'layout', key: 'é', hint: 'Where the nodes and the clusters stand in 3D' },
   { id: 'filter', label: 'Filter', icon: 'filter', key: '"', hint: 'What is shown: nodes, links, labels' },
   { id: 'style', label: 'Style', icon: 'eye', key: "'", hint: 'The look: colours, shapes, sizes, labels, links' },
-  { id: 'code', label: 'Code', icon: 'code', key: '-', hint: 'Read the code of the selected node, in its file' },
   { id: 'clusters', label: 'Clusters', icon: 'clusters', hint: 'The clusters of the hierarchy: go into one, list its parts' },
-  { id: 'details', label: 'Node', icon: 'details', hint: 'What is known of the selected node' },
   { id: 'view', label: 'View', icon: 'view', hint: 'Camera, layout and display of the graph' },
   { id: 'config', label: 'Configuration', icon: 'config', hint: 'What the graph shows: notions, nodes, links' },
   { id: 'legend', label: 'Legend', icon: 'legend', hint: 'The colours, sizes and arrows of the view' },
@@ -29,7 +27,7 @@ export const ACTIVITIES: readonly Activity[] = [
 ];
 
 /** Where each group of the bar and the menu ends: the workflow panels, the views, the tables. */
-export const ACTIVITY_GROUPS: readonly (readonly Activity[])[] = [ACTIVITIES.slice(0, 5), ACTIVITIES.slice(5, 10), ACTIVITIES.slice(10)];
+export const ACTIVITY_GROUPS: readonly (readonly Activity[])[] = [ACTIVITIES.slice(0, 4), ACTIVITIES.slice(4, 8), ACTIVITIES.slice(8)];
 
 @Injectable({ providedIn: 'root' })
 export class LayoutService {

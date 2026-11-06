@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { MIN_SIZE, PANELS, type PanelId, type ZoneId } from '../../core/dock/dock-model';
+import { MIN_SIZE, PANELS, type PanelId, type TabId, type ZoneId, documentKey, isDocumentTab } from '../../core/dock/dock-model';
 import { DockService } from '../../services/dock.service';
+import { DocumentsService } from '../../services/documents.service';
 import { BrowserPanel } from '../browser/browser-panel';
 import { CatalogPanel } from '../catalog/catalog-panel';
 import { ClustersPanel } from '../clusters/clusters-panel';
-import { CodePanel } from '../code/code-panel';
 import { ConfigPanel } from '../config/config-panel';
-import { NodeDetails } from '../details/node-details';
+import { DocumentPanel } from '../document/document-panel';
 import { FilterStage } from '../filter/filter-stage';
 import { LayoutsPanel } from '../layouts/layouts-panel';
 import { LegendPanel } from '../legend/legend-panel';
@@ -25,7 +25,7 @@ const TITLES = new Map<PanelId, string>(PANELS.map((panel) => [panel.id, panel.t
 @Component({
   selector: 'cv-dock-zone',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BrowserPanel, CatalogPanel, ClustersPanel, CodePanel, ConfigPanel, FilterStage, LayoutsPanel, LegendPanel, NodeDetails, ProblemsTable, StylePanel, TableDock, ViewSettings],
+  imports: [BrowserPanel, CatalogPanel, ClustersPanel, ConfigPanel, DocumentPanel, FilterStage, LayoutsPanel, LegendPanel, ProblemsTable, StylePanel, TableDock, ViewSettings],
   styles: `
     :host {
       display: contents;
@@ -184,14 +184,8 @@ const TITLES = new Map<PanelId, string>(PANELS.map((panel) => [panel.id, panel.t
             @case ('style') {
               <cv-style-panel />
             }
-            @case ('code') {
-              <cv-code-panel />
-            }
             @case ('clusters') {
               <cv-clusters-panel />
-            }
-            @case ('details') {
-              <cv-node-details />
             }
             @case ('view') {
               <cv-view-settings />
@@ -209,7 +203,11 @@ const TITLES = new Map<PanelId, string>(PANELS.map((panel) => [panel.id, panel.t
               <cv-problems-table />
             }
             @default {
-              <p class="drop muted">Drop a tab here</p>
+              @if (document(); as tab) {
+                <cv-document-panel [tab]="tab" />
+              } @else {
+                <p class="drop muted">Drop a tab here</p>
+              }
             }
           }
         </div>
@@ -219,24 +217,29 @@ const TITLES = new Map<PanelId, string>(PANELS.map((panel) => [panel.id, panel.t
 })
 export class DockZone {
   protected readonly dock = inject(DockService);
+  private readonly documents = inject(DocumentsService);
   readonly zone = input.required<ZoneId>();
 
   protected readonly panels = computed(() => this.dock.zone(this.zone()).panels);
   protected readonly active = computed(() => this.dock.zone(this.zone()).active);
   protected readonly side = computed(() => this.zone() !== 'bottom');
-  protected readonly bare = computed(() => this.active() === 'nodes' || this.active() === 'problems');
+  protected readonly document = computed(() => {
+    const active = this.active();
+    return active !== null && isDocumentTab(active) ? active : null;
+  });
+  protected readonly bare = computed(() => this.active() === 'nodes' || this.active() === 'problems' || this.document() !== null);
   protected readonly width = computed(() => (this.panels().length === 0 ? DROP_SIZE : this.dock.zone(this.zone()).size));
 
-  protected title(panel: PanelId): string {
-    return TITLES.get(panel) ?? panel;
+  protected title(tab: TabId): string {
+    return isDocumentTab(tab) ? this.documents.label(documentKey(tab)) : (TITLES.get(tab) ?? tab);
   }
 
-  protected close(event: Event, panel: PanelId): void {
+  protected close(event: Event, panel: TabId): void {
     event.stopPropagation();
     this.dock.hide(panel);
   }
 
-  protected dragStart(event: DragEvent, panel: PanelId): void {
+  protected dragStart(event: DragEvent, panel: TabId): void {
     event.dataTransfer?.setData('text/plain', panel);
     if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
     this.dock.dragging.set(panel);

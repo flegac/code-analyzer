@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input } from '@angular/core';
 
 import { problemColor } from '../../core/problems/problem-color';
 import type { ShownFinding } from '../../core/problems/report';
@@ -90,7 +90,9 @@ const short = (id: string): string => shortName(id);
         @if (kind(); as kind) {
           <span class="tag">{{ kind }}</span>
         }
-        <button type="button" title="Unselect the node" (click)="graphs.select(null)">×</button>
+        @if (nodeId() === null) {
+          <button type="button" title="Unselect the node" (click)="graphs.select(null)">×</button>
+        }
       </header>
       <p class="path">{{ node.id }}</p>
 
@@ -120,7 +122,13 @@ export class NodeDetails {
   private readonly problems = inject(ProblemService);
   private readonly focus = inject(ProblemFocusService);
 
-  protected readonly node = this.graphs.selected;
+  /** The node to describe; the selected one when none is given. */
+  readonly nodeId = input<string | null>(null);
+
+  protected readonly node = computed(() => {
+    const id = this.nodeId();
+    return id === null ? this.graphs.selected() : (this.graphs.findNode(id) ?? null);
+  });
   protected readonly name = computed(() => short(this.node()?.id ?? ''));
   protected readonly kind = computed(() => this.node()?.read<string>('kind') ?? null);
   protected readonly verdict = computed(() => {

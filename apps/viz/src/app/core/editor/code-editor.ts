@@ -36,12 +36,21 @@ const MONACO_LANGUAGE: Record<EditorLanguage, string> = {
   yaml: 'yaml',
 };
 
+const fileUri = (monaco: MonacoApi, path: string) => monaco.Uri.from({ scheme: 'file', path: `/${path}` });
+
+/** Drops what is kept of a file once its tab is closed: its model, with the undo history, and its cursor. */
+export async function forgetFile(path: string): Promise<void> {
+  const monaco = await loadMonaco();
+  CodeEditor.viewStates.delete(path);
+  monaco.editor.getModel(fileUri(monaco, path))?.dispose();
+}
+
 /**
- * A code editor (Monaco) over the files of a project: one model per file, so that each keeps its undo history, its
- * cursor and its scroll while another one is shown. Search, folding, minimap and the rest come with Monaco.
+ * A code editor (Monaco) on one file at a time: the model of a file outlives the editor, so that the file keeps its
+ * undo history, its cursor and its scroll while another tab is shown. Search, folding, minimap and the rest come with Monaco.
  */
 export class CodeEditor {
-  private readonly viewStates = new Map<string, Monaco.editor.ICodeEditorViewState | null>();
+  static readonly viewStates = new Map<string, Monaco.editor.ICodeEditorViewState | null>();
   private readonly focused: Monaco.editor.IEditorDecorationsCollection;
   private path: string | null = null;
   private silent = false;
@@ -78,14 +87,14 @@ export class CodeEditor {
   /** Shows a file: its model is made the first time, and its text follows `text` when that was changed from outside. */
   open(path: string, text: string, language: EditorLanguage): void {
     const { monaco, editor } = this;
-    const uri = monaco.Uri.from({ scheme: 'file', path: `/${path}` });
+    const uri = fileUri(monaco, path);
     let model = monaco.editor.getModel(uri);
     if (!model) model = monaco.editor.createModel(text, MONACO_LANGUAGE[language], uri);
     else monaco.editor.setModelLanguage(model, MONACO_LANGUAGE[language]);
     if (this.path !== path) {
-      if (this.path !== null) this.viewStates.set(this.path, editor.saveViewState());
+      if (this.path !== null) CodeEditor.viewStates.set(this.path, editor.saveViewState());
       this.silently(() => editor.setModel(model));
-      const state = this.viewStates.get(path);
+      const state = CodeEditor.viewStates.get(path);
       if (state) editor.restoreViewState(state);
       this.path = path;
       this.focused.clear();
@@ -93,16 +102,6 @@ export class CodeEditor {
     if (model.getValue() !== text) {
       // an edit, not a new text, so that the change can still be undone
       this.silently(() => model.pushEditOperations([], [{ range: model.getFullModelRange(), text }], () => null));
-    }
-  }
-
-  /** Drops the models of the files that are not open any more. */
-  keepOnly(paths: ReadonlySet<string>): void {
-    for (const model of this.monaco.editor.getModels()) {
-      const path = model.uri.path.slice(1);
-      if (paths.has(path)) continue;
-      this.viewStates.delete(path);
-      if (path !== this.path) model.dispose();
     }
   }
 
@@ -135,8 +134,8 @@ export class CodeEditor {
   }
 
   destroy(): void {
+    if (this.path !== null) CodeEditor.viewStates.set(this.path, this.editor.saveViewState());
     this.editor.dispose();
-    for (const model of this.monaco.editor.getModels()) model.dispose();
   }
 
   private silently(action: () => void): void {

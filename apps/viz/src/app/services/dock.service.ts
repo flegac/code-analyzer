@@ -1,17 +1,17 @@
 import { Injectable, computed, effect, signal } from '@angular/core';
 
 import * as model from '../core/dock/dock-model';
-import type { DockState, PanelId, ZoneId } from '../core/dock/dock-model';
+import type { DockState, TabId, ZoneId } from '../core/dock/dock-model';
 
 // bumped when the default zones change, so a saved layout does not keep the old homes
-const STORAGE_KEY = 'code-analyzer.dock.3';
+const STORAGE_KEY = 'code-analyzer.dock.4';
 
 /** Where the panels are: three zones around the graph, each holding its panels as tabs, with a size of its own. */
 @Injectable({ providedIn: 'root' })
 export class DockService {
   readonly state = signal<DockState>(read());
   /** The panel being dragged from one zone to another. */
-  readonly dragging = signal<PanelId | null>(null);
+  readonly dragging = signal<TabId | null>(null);
 
   private readonly shown = computed(() => new Set(Object.values(this.state().zones).map((zone) => zone.active)));
 
@@ -19,42 +19,40 @@ export class DockService {
     effect(() => store(this.state()));
   }
 
+  /** Every tab open, in any zone. */
+  readonly tabs = computed(() => new Set(Object.values(this.state().zones).flatMap((zone) => zone.panels)));
+
   zone(id: ZoneId) {
     return this.state().zones[id];
   }
 
   /** The panel is the tab on show in its zone. */
-  isShown(panel: PanelId): boolean {
+  isShown(panel: TabId): boolean {
     return this.shown().has(panel);
   }
 
   /** The panel is in a zone, on show or behind another tab. */
-  isOpen(panel: PanelId): boolean {
+  isOpen(panel: TabId): boolean {
     return model.zoneOf(this.state(), panel) !== null;
   }
 
-  show(panel: PanelId): void {
+  show(panel: TabId): void {
     this.update(model.show, panel);
   }
 
-  /** Opens panels that describe the same thing as tabs of one zone, keeping the one on show if there is one. */
-  openGroup(group: readonly PanelId[]): void {
-    this.state.update((state) => model.openGroup(state, group));
-  }
-
-  hide(panel: PanelId): void {
+  hide(panel: TabId): void {
     this.update(model.hide, panel);
   }
 
-  toggle(panel: PanelId): void {
+  toggle(panel: TabId): void {
     this.update(model.toggle, panel);
   }
 
-  move(panel: PanelId, zone: ZoneId, index?: number): void {
+  move(panel: TabId, zone: ZoneId, index?: number): void {
     this.state.update((state) => model.move(state, panel, zone, index));
   }
 
-  activate(zone: ZoneId, panel: PanelId): void {
+  activate(zone: ZoneId, panel: TabId): void {
     this.state.update((state) => model.activate(state, zone, panel));
   }
 
@@ -66,7 +64,7 @@ export class DockService {
     this.state.set(model.initialDock());
   }
 
-  private update(change: (state: DockState, panel: PanelId) => DockState, panel: PanelId): void {
+  private update(change: (state: DockState, panel: TabId) => DockState, panel: TabId): void {
     this.state.update((state) => change(state, panel));
   }
 }

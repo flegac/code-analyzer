@@ -5,7 +5,7 @@ import { badgeOf } from '../../core/files/file-badge';
 import { ICON_PATHS } from '../../core/util/icon-paths';
 import type { TreeNode } from '../../core/files/file-tree';
 import { BrowserService } from '../../services/browser.service';
-import { DockService } from '../../services/dock.service';
+import { DocumentsService } from '../../services/documents.service';
 
 /** The files of the project in a tree (Angular CDK: keyboard, type-ahead, accessibility): a pick opens one in the code panel. */
 @Component({
@@ -65,10 +65,10 @@ import { DockService } from '../../services/dock.service';
       <p class="muted">Open a graph from the catalogue to browse its files.</p>
     } @else {
       <cdk-tree [dataSource]="files.tree()" [childrenAccessor]="children" [expansionKey]="key" aria-label="Files of the project">
-        <cdk-tree-node *cdkTreeNodeDef="let node" cdkTreeNodePadding [cdkTreeNodePaddingIndent]="12" [class.current]="node.path === files.current()" [title]="node.path" (activation)="open(node)" (click)="open(node)">
+        <cdk-tree-node *cdkTreeNodeDef="let node" cdkTreeNodePadding [cdkTreeNodePaddingIndent]="12" [class.current]="node.path === documents.current()" [title]="node.path" (activation)="open(node)" (click)="open(node)">
           <span class="chevron"></span>
           <span class="badge" [style.background]="badge(node).color">{{ badge(node).label }}</span>
-          {{ node.name }}@if (files.isDirty(node.path)) {<b> ●</b>}
+          {{ node.name }}@if (documents.isDirty(node.path)) {<b> ●</b>}
         </cdk-tree-node>
         <cdk-tree-node *cdkTreeNodeDef="let node; when: isFolder" cdkTreeNodePadding [cdkTreeNodePaddingIndent]="12" isExpandable cdkTreeNodeToggle [title]="node.path">
           <span class="chevron">▶</span>
@@ -81,7 +81,7 @@ import { DockService } from '../../services/dock.service';
 })
 export class BrowserPanel {
   protected readonly files = inject(BrowserService);
-  private readonly dock = inject(DockService);
+  protected readonly documents = inject(DocumentsService);
   private readonly tree = viewChild(CdkTree<TreeNode>);
   private opened: string | null = null;
 
@@ -106,7 +106,6 @@ export class BrowserPanel {
   }
 
   protected open(node: TreeNode): void {
-    void this.files.open(node.path);
-    this.dock.show('code');
+    this.documents.open({ path: node.path, view: 'code' });
   }
 }
