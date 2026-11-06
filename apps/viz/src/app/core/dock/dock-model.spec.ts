@@ -18,7 +18,7 @@ describe('dock model', () => {
 
     const closed = toggle(shown, 'legend');
     expect(zoneOf(closed, 'legend')).toBeNull();
-    expect(closed.zones.right.active).toBe('view');
+    expect(closed.zones.right.active).toBe('config');
   });
 
   it('opens a document in the bottom zone, as a tab among the others, and forgets it when it is closed', () => {
@@ -34,7 +34,7 @@ describe('dock model', () => {
 
     expect(state.zones.left.panels).toEqual(['legend', 'browser']);
     expect(state.zones.left.active).toBe('legend');
-    expect(state.zones.right.panels).toEqual(['clusters', 'config', 'view']);
+    expect(state.zones.right.panels).toEqual(['clusters', 'config']);
 
     const reopened = show(toggle(state, 'legend'), 'legend');
     expect(zoneOf(reopened, 'legend')).toBe('left');
@@ -55,7 +55,7 @@ describe('dock model', () => {
     const saved: unknown = {
       zones: {
         left: { panels: ['legend', 'nope', 'legend', 'doc:a.rs'], active: 'gone', size: 420 },
-        right: { panels: ['legend', 'view'], active: 'legend', size: 'wide' },
+        right: { panels: ['legend', 'style'], active: 'legend', size: 'wide' },
       },
       homes: { legend: 'sideways' },
     };
@@ -63,7 +63,7 @@ describe('dock model', () => {
     const state: DockState = restore(saved);
 
     expect(state.zones.left).toEqual({ panels: ['legend'], active: 'legend', size: 420 });
-    expect(state.zones.right).toMatchObject({ panels: ['view'], size: 340 });
+    expect(state.zones.right).toMatchObject({ panels: ['style'], size: 340 });
     expect(state.homes.legend).toBe('right');
     expect(restore('junk')).toEqual(initialDock());
   });

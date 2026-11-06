@@ -15,18 +15,18 @@ import { VisualService } from '../../services/visual.service';
 import { SliderField } from '../fields/slider-field';
 import { InfoIcon } from '../info/info-icon';
 import { PANEL_STYLES } from '../legend/panel-styles';
+import { ViewSettings } from '../view/view-settings';
 
 /** The colour of a swatch when the view does not colour by type. */
 const NEUTRAL = '#8a94a6';
 
 /**
- * What to study and what to show: the three readings (placement, filter, style), the kinds of node and of link, and the
- * few settings that shape the whole view. The legend, apart, says what the result stands for.
+ * What to study and what to show: the three readings (placement, filter, style), the settings that shape the whole view, and the kinds of node and of link. The legend, apart, says what the result stands for.
  */
 @Component({
   selector: 'cv-config',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InfoIcon, SliderField],
+  imports: [InfoIcon, SliderField, ViewSettings],
   template: `
     <header>
       <strong>Configuration</strong>
@@ -62,6 +62,9 @@ const NEUTRAL = '#8a94a6';
           </select>
         </label>
       </div>
+      <section>
+        <cv-view-settings />
+      </section>
       <section>
         <h4>Show <cv-info topic="notions" /></h4>
         <div class="group">Nodes</div>

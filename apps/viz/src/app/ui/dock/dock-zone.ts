@@ -14,7 +14,6 @@ import { LegendPanel } from '../legend/legend-panel';
 import { ProblemsTable } from '../problems/problems-table';
 import { StylePanel } from '../style/style-panel';
 import { TableDock } from '../table/table-dock';
-import { ViewSettings } from '../view/view-settings';
 
 /** Room a zone keeps while a panel is dragged and the zone is empty, so that it can be dropped there. */
 const DROP_SIZE = 140;
@@ -25,7 +24,7 @@ const TITLES = new Map<PanelId, string>(PANELS.map((panel) => [panel.id, panel.t
 @Component({
   selector: 'cv-dock-zone',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BrowserPanel, CatalogPanel, ClustersPanel, ConfigPanel, DocumentPanel, FilterStage, LayoutsPanel, LegendPanel, ProblemsTable, StylePanel, TableDock, ViewSettings],
+  imports: [BrowserPanel, CatalogPanel, ClustersPanel, ConfigPanel, DocumentPanel, FilterStage, LayoutsPanel, LegendPanel, ProblemsTable, StylePanel, TableDock],
   styles: `
     :host {
       display: contents;
@@ -186,9 +185,6 @@ const TITLES = new Map<PanelId, string>(PANELS.map((panel) => [panel.id, panel.t
             }
             @case ('clusters') {
               <cv-clusters-panel />
-            }
-            @case ('view') {
-              <cv-view-settings />
             }
             @case ('config') {
               <cv-config />

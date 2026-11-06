@@ -9,16 +9,13 @@ import { InfoIcon } from '../info/info-icon';
 import { PANEL_STYLES } from '../legend/panel-styles';
 import { ProblemsDialog } from '../placement/problems-dialog';
 
-/** The few settings that shape the whole view, always in reach: the room between clusters, how many nodes, flat arrangement. */
+/** The few settings that shape the whole view, in the Configuration panel: the room between clusters, how many nodes, flat arrangement. */
 @Component({
   selector: 'cv-view-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CheckField, InfoIcon, ProblemsDialog, SliderField],
   template: `
-    <header>
-      <strong>View</strong>
-      <cv-info heading="View" text="The few settings that shape the whole view, always in reach. Each one has its own ⓘ." />
-    </header>
+    <h4>View <cv-info heading="View" text="The few settings that shape the whole view: spacing, how many nodes, blocks, flat clusters, boundaries. Each one has its own ⓘ." /></h4>
     @if (explaining()) {
       <cv-problems-dialog (closed)="explaining.set(false)" />
     }
