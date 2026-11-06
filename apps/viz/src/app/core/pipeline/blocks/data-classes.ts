@@ -21,6 +21,21 @@ const subclusterOf = (node: CodeNode): string => {
 };
 const usesOf = (node: CodeNode): number => Number(node.attrs?.['uses'] ?? 0);
 
+/** The names the clusters and their groups were given (by the structure of the code), over the ones found in what they hold. */
+function givenNames(graph: CodeGraph): { clusters: Map<string, string>; groups: Map<string, string> } {
+  const clusters = new Map<string, string>();
+  const groups = new Map<string, string>();
+  for (const node of graph.nodes) {
+    const cluster = clusterOf(node);
+    if (cluster === null) continue;
+    const name = node.attrs?.['clusterName'];
+    const sub = node.attrs?.['subclusterName'];
+    if (typeof name === 'string') clusters.set(cluster, name);
+    if (typeof sub === 'string') groups.set(`${cluster}\u0000${subclusterOf(node)}`, sub);
+  }
+  return { clusters, groups };
+}
+
 /** The attributes listing the members of a card in one section, the most used first. */
 export function listing(members: readonly CodeNode[], role: Role, order: 'used' | 'declared'): Record<string, AttrValue> {
   const sorted = [...members].sort((a, b) =>
@@ -79,11 +94,12 @@ export function gatherDataClasses(
   if (sizes.size === 0) return { graph, classes: 0, gathered: 0 };
 
   const names = nameClusters(naming);
+  const given = givenNames(graph);
   const titles = new Map<string, string>();
   for (const [cluster, groups] of sizes) {
-    const base = names.get(cluster) ?? `cluster ${cluster}`;
+    const base = given.clusters.get(cluster) ?? names.get(cluster) ?? `cluster ${cluster}`;
     const ordered = [...groups].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-    ordered.forEach(([sub], index) => titles.set(`${cluster}\u0000${sub}`, ordered.length === 1 ? base : `${base} ${index + 1}`));
+    ordered.forEach(([sub], index) => titles.set(`${cluster}\u0000${sub}`, given.groups.get(`${cluster}\u0000${sub}`) ?? (ordered.length === 1 ? base : `${base} ${index + 1}`)));
   }
 
   const idOf = (node: CodeNode): string => {
@@ -112,6 +128,8 @@ export function gatherDataClasses(
         attrs: {
           cluster,
           ...(sub === '' ? {} : { subcluster: sub }),
+          ...(typeof first.attrs?.['clusterName'] === 'string' ? { clusterName: first.attrs['clusterName'] } : {}),
+          ...(typeof first.attrs?.['subclusterName'] === 'string' ? { subclusterName: first.attrs['subclusterName'] } : {}),
           ...(first.attrs?.['project'] === undefined ? {} : { project: first.attrs['project'] }),
           title,
           stereotype,
