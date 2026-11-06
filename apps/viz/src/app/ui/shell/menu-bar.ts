@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, ElementRef, HostListener, computed, inject, signal, viewChild } from '@angular/core';
 
+import { DockService } from '../../services/dock.service';
 import { AnalysisService } from '../../services/analysis.service';
 import { ExportService } from '../../services/export.service';
 import { ServerService } from '../../services/server.service';
 import { RecentProjectsService } from '../../services/recent-projects.service';
 import { ClusterShellService } from '../../services/cluster-shell.service';
 import { StyleProfileService } from '../../services/style-profile.service';
-import { ACTIVITIES, LayoutService } from '../../services/layout.service';
+import { ACTIVITY_GROUPS, LayoutService } from '../../services/layout.service';
 import { FilterCatalogService } from '../../services/filter-catalog.service';
 import { LayoutCatalogService } from '../../services/layout-catalog.service';
 import { ReportService } from '../../services/report.service';
@@ -66,6 +67,7 @@ const SEPARATOR: MenuItem = { separator: true };
 export class MenuBar {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly layout = inject(LayoutService);
+  private readonly dock = inject(DockService);
   private readonly scene = inject(SceneService);
   private readonly tabs = inject(TabsService);
   private readonly shells = inject(ClusterShellService);
@@ -134,7 +136,7 @@ export class MenuBar {
     return {
       label: 'File',
       items: [
-        { label: 'Open a project…', hint: '(', run: () => this.layout.openPanel('catalog') },
+        { label: 'Open a project…', hint: '(', run: () => this.dock.show('catalog') },
         { label: 'Open a folder of this computer…', run: () => this.folder().nativeElement.click() },
         ...this.recentItems(),
         SEPARATOR,
@@ -188,24 +190,22 @@ export class MenuBar {
   }
 
   private viewMenu(): Menu {
-    const panels = ACTIVITIES.map((activity): MenuItem => ({
-      label: activity.label,
-      hint: activity.key,
-      checked: this.layout.sidePanel() === activity.id,
-      keepOpen: true,
-      run: () => this.layout.toggleSidePanel(activity.id),
-    }));
+    const group = (activities: (typeof ACTIVITY_GROUPS)[number]): MenuItem[] =>
+      activities.map((activity) => ({
+        label: activity.label,
+        hint: activity.key,
+        checked: this.dock.isOpen(activity.id),
+        keepOpen: true,
+        run: () => this.dock.toggle(activity.id),
+      }));
     return {
       label: 'View',
       items: [
-        ...panels,
+        ...ACTIVITY_GROUPS.flatMap((activities, index) => (index === 0 ? group(activities) : [SEPARATOR, ...group(activities)])),
         SEPARATOR,
-        { label: 'Table of the problems', checked: this.layout.problemsTableVisible(), keepOpen: true, run: () => this.layout.toggleProblemsTable() },
-        { label: 'Table of the nodes', hint: '&', checked: this.layout.tableVisible(), keepOpen: true, run: () => this.layout.toggleTable() },
-        SEPARATOR,
-        { label: 'Clusters list', checked: this.layout.clustersVisible(), keepOpen: true, run: () => this.layout.toggleClusters() },
         { label: 'Statistics…', run: () => this.layout.statsOpen.set(true) },
         SEPARATOR,
+        { label: 'Reset the layout of the panels', run: () => this.dock.reset() },
         { label: 'Reset the view', hint: 'Space', run: () => this.shells.showAll() },
         { label: 'Reset the render', run: () => this.scene.resetRender() },
       ],

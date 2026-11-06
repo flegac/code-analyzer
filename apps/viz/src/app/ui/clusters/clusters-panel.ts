@@ -31,8 +31,6 @@ interface ClusterRow {
       display: flex;
       flex-direction: column;
       gap: 6px;
-      width: 290px;
-      max-height: 72%;
     }
     header,
     .path,

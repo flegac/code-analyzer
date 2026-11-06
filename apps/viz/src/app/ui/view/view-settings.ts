@@ -52,7 +52,6 @@ import { ProblemsDialog } from '../placement/problems-dialog';
     `
       :host {
         display: block;
-        width: 19rem;
         font-size: 0.78rem;
       }
       .body {

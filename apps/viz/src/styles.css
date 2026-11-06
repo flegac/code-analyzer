@@ -53,18 +53,6 @@ button.primary {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
 }
 
-.side-panel {
-  flex: 0 0 300px;
-  box-sizing: border-box;
-  padding: 8px;
-  overflow-y: auto;
-  border-radius: 0;
-}
-
-.side-panel.wide {
-  flex-basis: 560px;
-}
-
 .card {
   margin-top: 8px;
   padding: 8px;
@@ -174,46 +162,6 @@ button.primary {
   z-index: 5;
   box-sizing: border-box;
   padding: 8px;
-}
-
-.leftdock {
-  top: 0.5em;
-  left: 0.5em;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5em;
-  padding: 0;
-  max-height: calc(100% - 15rem);
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-
-.leftdock > .panel {
-  box-sizing: border-box;
-  padding: 8px;
-}
-
-.view-settings {
-  bottom: 1em;
-  left: 1em;
-}
-
-.dock {
-  top: 0.5em;
-  right: 0.5em;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  width: 21rem;
-  max-width: calc(100% - 1em);
-  max-height: calc(100% - 1em);
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-
-.dock cv-legend {
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--border);
 }
 
 .workspace {

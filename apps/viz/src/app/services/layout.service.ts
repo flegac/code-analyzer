@@ -1,63 +1,44 @@
 import { Injectable, signal } from '@angular/core';
 
+import type { PanelId } from '../core/dock/dock-model';
 import type { IconName } from '../core/util/icon-paths';
 
-/** The panels of the side bar; each one opens on the left. */
-export type SidePanel = 'catalog' | 'layouts' | 'filter' | 'style' | 'code';
-
 export interface Activity {
-  id: SidePanel;
+  id: PanelId;
   label: string;
   icon: IconName;
   /** Keyboard shortcut (AZERTY top row). */
-  key: string;
+  key?: string;
   hint: string;
 }
 
-/** In the order of the activity bar. */
+/** The workflow panels, then the views of the graph, then the tables: the order of the activity bar and of the View menu. */
 export const ACTIVITIES: readonly Activity[] = [
   { id: 'catalog', label: 'Catalogue', icon: 'folder', key: '(', hint: 'Pick a project, or parse a code base' },
   { id: 'layouts', label: 'Placement', icon: 'layout', key: 'é', hint: 'Where the nodes and the clusters stand in 3D' },
   { id: 'filter', label: 'Filter', icon: 'filter', key: '"', hint: 'What is shown: nodes, links, labels' },
   { id: 'style', label: 'Style', icon: 'eye', key: "'", hint: 'The look: colours, shapes, sizes, labels, links' },
   { id: 'code', label: 'Code', icon: 'code', key: '-', hint: 'Read the code of the selected node, in its file' },
+  { id: 'clusters', label: 'Clusters', icon: 'clusters', hint: 'The clusters of the hierarchy: go into one, list its parts' },
+  { id: 'details', label: 'Node', icon: 'details', hint: 'What is known of the selected node' },
+  { id: 'view', label: 'View', icon: 'view', hint: 'Camera, layout and display of the graph' },
+  { id: 'config', label: 'Configuration', icon: 'config', hint: 'What the graph shows: notions, nodes, links' },
+  { id: 'legend', label: 'Legend', icon: 'legend', hint: 'The colours, sizes and arrows of the view' },
+  { id: 'nodes', label: 'Table of the nodes', icon: 'table', key: '&', hint: 'Search, pick and act on the nodes' },
+  { id: 'problems', label: 'Table of the problems', icon: 'alert', hint: 'The design problems the audit found' },
 ];
+
+/** Where each group of the bar and the menu ends: the workflow panels, the views, the tables. */
+export const ACTIVITY_GROUPS: readonly (readonly Activity[])[] = [ACTIVITIES.slice(0, 5), ACTIVITIES.slice(5, 10), ACTIVITIES.slice(10)];
 
 @Injectable({ providedIn: 'root' })
 export class LayoutService {
-  readonly sidePanel = signal<SidePanel | null>(null);
-  readonly tableVisible = signal(false);
-  /** The table of the design problems, heaviest first. */
-  readonly problemsTableVisible = signal(false);
   /** The popup with the figures about the view. */
   readonly statsOpen = signal(false);
-  readonly clustersVisible = signal(true);
   /** The popup to parse a code base. */
   readonly parseOpen = signal(false);
-  /** The popup to choose the address of the server. */
-  readonly serverOpen = signal(false);
   /** What the parse popup reads: a folder of the machine or a git repository the server downloads. */
   readonly parseSource = signal<'folder' | 'git'>('folder');
-  /** Height of the table dock, in pixels. */
-  readonly tableHeight = signal(320);
-
-  toggleSidePanel(panel: SidePanel): void {
-    this.sidePanel.update((current) => (current === panel ? null : panel));
-  }
-
-  openPanel(panel: SidePanel): void {
-    this.sidePanel.set(panel);
-  }
-
-  toggleProblemsTable(): void {
-    this.problemsTableVisible.update((visible) => !visible);
-  }
-
-  toggleTable(): void {
-    this.tableVisible.update((visible) => !visible);
-  }
-
-  toggleClusters(): void {
-    this.clustersVisible.update((visible) => !visible);
-  }
+  /** The popup to choose the address of the server. */
+  readonly serverOpen = signal(false);
 }

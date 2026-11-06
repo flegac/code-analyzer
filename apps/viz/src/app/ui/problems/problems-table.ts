@@ -4,7 +4,7 @@ import { LEVELS, type Level, type ShownFinding } from '../../core/problems/repor
 import { problemColor } from '../../core/problems/problem-color';
 import { ProblemFocusService } from '../../services/problem-focus.service';
 import { GraphService } from '../../services/graph.service';
-import { LayoutService } from '../../services/layout.service';
+import { DockService } from '../../services/dock.service';
 import { ProblemService } from '../../services/problem.service';
 import { InfoIcon } from '../info/info-icon';
 
@@ -22,11 +22,8 @@ const PAGE = 200;
     :host {
       display: flex;
       flex-direction: column;
-      flex: 0 0 auto;
-      height: 300px;
+      flex: 1;
       min-height: 0;
-      background: #1b1e24;
-      border-top: 1px solid var(--border);
     }
     .bar {
       display: flex;
@@ -112,7 +109,7 @@ const PAGE = 200;
       </select>
       <input class="grow" type="text" placeholder="Filter by words (node, message, rule)…" (input)="words.set($any($event.target).value)" />
       <span class="muted">{{ rows().length }} of {{ total() }}</span>
-      <button type="button" title="Close the table" (click)="layout.toggleProblemsTable()">✕</button>
+      <button type="button" title="Close the table" (click)="dock.hide('problems')">✕</button>
     </div>
     @if (problems.status() === 'unavailable') {
       <p class="muted" style="padding: 0 8px">{{ problems.message() }}</p>
@@ -152,7 +149,7 @@ const PAGE = 200;
 })
 export class ProblemsTable {
   protected readonly problems = inject(ProblemService);
-  protected readonly layout = inject(LayoutService);
+  protected readonly dock = inject(DockService);
   private readonly graphs = inject(GraphService);
   private readonly focus = inject(ProblemFocusService);
 

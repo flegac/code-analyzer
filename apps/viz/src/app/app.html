@@ -5,39 +5,19 @@
 
 <div class="workspace">
   <cv-activity-bar />
-  @if (layout.sidePanel()) {
-    <aside class="side-panel panel" [class.wide]="layout.sidePanel() === 'code'">
-      <cv-workflow-panel />
-    </aside>
-  }
+  <cv-dock-zone zone="left" />
 
   <main class="view">
     <div class="stage">
       <cv-graph-canvas />
-      <div class="overlay leftdock">
-        @if (layout.clustersVisible()) {
-          <cv-clusters-panel class="panel" />
-        }
-        @if (graphs.selected()) {
-          <cv-node-details class="panel" />
-        }
-      </div>
-      <cv-view-settings class="overlay view-settings panel" />
-      <aside class="overlay dock panel">
-        <cv-config />
-        <cv-legend />
-      </aside>
       @if (scene.error(); as error) {
         <div class="overlay error panel">{{ error }}</div>
       }
     </div>
-    @if (layout.problemsTableVisible()) {
-      <cv-problems-table />
-    }
-    @if (layout.tableVisible()) {
-      <cv-table-dock [style.height.px]="layout.tableHeight()" />
-    }
+    <cv-dock-zone zone="bottom" />
   </main>
+
+  <cv-dock-zone zone="right" />
 </div>
 
 <cv-status-bar />

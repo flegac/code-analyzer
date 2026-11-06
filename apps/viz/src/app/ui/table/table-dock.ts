@@ -2,11 +2,10 @@ import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, comput
 
 import { rowWindow } from '../../core/table/window';
 import { GraphService } from '../../services/graph.service';
-import { LayoutService } from '../../services/layout.service';
+import { DockService } from '../../services/dock.service';
 import { TableService } from '../../services/table.service';
 
 const ROW_HEIGHT = 24;
-const MIN_HEIGHT = 140;
 
 /**
  * The nodes as raw data, docked under the graph: a search with column filters, sortable columns, sets of
@@ -20,18 +19,8 @@ const MIN_HEIGHT = 140;
     :host {
       display: flex;
       flex-direction: column;
-      flex: 0 0 auto;
+      flex: 1;
       min-height: 0;
-      background: #1b1e24;
-      border-top: 1px solid var(--border);
-    }
-    .grip {
-      height: 5px;
-      cursor: ns-resize;
-      background: transparent;
-    }
-    .grip:hover {
-      background: var(--accent);
     }
     .bar {
       display: flex;
@@ -125,8 +114,6 @@ const MIN_HEIGHT = 140;
     }
   `,
   template: `
-    <div class="grip" title="Drag to resize" (pointerdown)="startResize($event)"></div>
-
     <div class="bar">
       <input
         class="search"
@@ -161,7 +148,7 @@ const MIN_HEIGHT = 140;
           </div>
         }
       </span>
-      <button type="button" title="Close the table" (click)="layout.toggleTable()">×</button>
+      <button type="button" title="Close the table" (click)="dock.hide('nodes')">×</button>
     </div>
     @if (table.parsed().unknownColumns.length > 0) {
       <div class="bar muted">No such column: {{ table.parsed().unknownColumns.join(', ') }}</div>
@@ -212,7 +199,7 @@ const MIN_HEIGHT = 140;
 })
 export class TableDock {
   protected readonly table = inject(TableService);
-  protected readonly layout = inject(LayoutService);
+  protected readonly dock = inject(DockService);
   protected readonly graphs = inject(GraphService);
 
   private readonly scroller = viewChild.required<ElementRef<HTMLElement>>('scroller');
@@ -247,15 +234,4 @@ export class TableDock {
     URL.revokeObjectURL(url);
   }
 
-  protected startResize(event: PointerEvent): void {
-    const startY = event.clientY;
-    const startHeight = this.layout.tableHeight();
-    const move = (pointer: PointerEvent) => this.layout.tableHeight.set(Math.max(MIN_HEIGHT, Math.min(window.innerHeight * 0.8, startHeight + startY - pointer.clientY)));
-    const stop = () => {
-      removeEventListener('pointermove', move);
-      removeEventListener('pointerup', stop);
-    };
-    addEventListener('pointermove', move);
-    addEventListener('pointerup', stop);
-  }
 }

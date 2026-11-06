@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
 import type { IconName } from '../../core/util/icon-paths';
-import { ACTIVITIES, LayoutService } from '../../services/layout.service';
+import { DockService } from '../../services/dock.service';
+import { ACTIVITY_GROUPS, LayoutService } from '../../services/layout.service';
 import { ReportService } from '../../services/report.service';
 import { Icon } from './icon';
 
@@ -73,20 +74,20 @@ interface Button {
   `,
 })
 export class ActivityBar {
+  private readonly dock = inject(DockService);
   private readonly layout = inject(LayoutService);
   private readonly report = inject(ReportService);
 
   protected readonly groups = computed<Button[][]>(() => [
-    ACTIVITIES.map((activity) => ({
-      label: `${activity.label} (${activity.key}) — ${activity.hint}`,
-      icon: activity.icon,
-      active: this.layout.sidePanel() === activity.id,
-      run: () => this.layout.toggleSidePanel(activity.id),
-    })),
+    ...ACTIVITY_GROUPS.map((group) =>
+      group.map((activity) => ({
+        label: `${activity.label}${activity.key ? ` (${activity.key})` : ''} — ${activity.hint}`,
+        icon: activity.icon,
+        active: this.dock.isShown(activity.id),
+        run: () => this.dock.toggle(activity.id),
+      })),
+    ),
     [
-      { label: 'Table of the nodes (&)', icon: 'table', active: this.layout.tableVisible(), run: () => this.layout.toggleTable() },
-      { label: 'Table of the problems', icon: 'alert', active: this.layout.problemsTableVisible(), run: () => this.layout.toggleProblemsTable() },
-      { label: 'Clusters list', icon: 'clusters', active: this.layout.clustersVisible(), run: () => this.layout.toggleClusters() },
       { label: 'Statistics', icon: 'chart', active: this.layout.statsOpen(), run: () => this.layout.statsOpen.update((open) => !open) },
       { label: 'Problems report', icon: 'report', active: this.report.open(), disabled: !this.report.hasProject(), run: () => void this.report.show() },
     ],

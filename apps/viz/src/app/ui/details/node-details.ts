@@ -16,7 +16,6 @@ const short = (id: string): string => shortName(id);
   styles: `
     :host {
       display: block;
-      width: 19rem;
       font-size: 0.78rem;
     }
     header {

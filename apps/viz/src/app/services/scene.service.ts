@@ -14,7 +14,8 @@ import { ClusterService } from './cluster.service';
 import { FilterService } from './filter.service';
 import { GraphService } from './graph.service';
 import { KeyboardService } from './keyboard.service';
-import { ACTIVITIES, LayoutService } from './layout.service';
+import { DockService } from './dock.service';
+import { ACTIVITIES } from './layout.service';
 import { LabelService } from './label.service';
 import { FilterCatalogService } from './filter-catalog.service';
 import { LayoutCatalogService } from './layout-catalog.service';
@@ -59,7 +60,7 @@ export class SceneService {
   private readonly focus = inject(ClusterFocusService);
   private readonly camera = inject(CameraService);
   private readonly keyboard = inject(KeyboardService);
-  private readonly layout = inject(LayoutService);
+  private readonly dock = inject(DockService);
   private readonly tabs = inject(TabsService);
   private readonly pipeline = inject(PipelineService);
   private readonly catalog = inject(CatalogService);
@@ -402,8 +403,7 @@ export class SceneService {
         backspace: () => this.focus.up(),
         p: () => this.pivotOnSelection(),
         escape: () => this.clusterShells.clear(),
-        '&': () => this.layout.toggleTable(),
-        ...Object.fromEntries(ACTIVITIES.map((activity) => [activity.key, () => this.layout.toggleSidePanel(activity.id)])),
+        ...Object.fromEntries(ACTIVITIES.filter((activity) => activity.key).map((activity) => [activity.key, () => this.dock.toggle(activity.id)])),
         pagedown: () => this.cycleTab(1),
         pageup: () => this.cycleTab(-1),
       })

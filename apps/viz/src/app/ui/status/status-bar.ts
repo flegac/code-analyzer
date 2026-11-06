@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
+import { DockService } from '../../services/dock.service';
 import { LayoutService } from '../../services/layout.service';
 import { LiveService } from '../../services/live.service';
 import { PerformanceService } from '../../services/performance.service';
@@ -70,7 +71,7 @@ import { TabsService } from '../../services/tabs.service';
         <strong>{{ stats.nodes() }}</strong> / {{ stats.totalNodes() }} nodes · <strong>{{ stats.links() }}</strong> links · <strong>{{ stats.clusters() }}</strong> clusters
       </button>
       @if (stats.problems(); as problems) {
-        <button type="button" class="figure" title="List the design problems found by the audit" (click)="layout.problemsTableVisible.set(true)">
+        <button type="button" class="figure" title="List the design problems found by the audit" (click)="dock.show('problems')">
           <strong class="critical">{{ problems.critical }}</strong> critical · <strong>{{ problems.high }}</strong> high
         </button>
       }
@@ -90,6 +91,7 @@ export class StatusBar {
   protected readonly stats = inject(StatsService);
   protected readonly performance = inject(PerformanceService);
   protected readonly layout = inject(LayoutService);
+  protected readonly dock = inject(DockService);
   protected readonly live = inject(LiveService);
   protected readonly tabs = inject(TabsService);
 

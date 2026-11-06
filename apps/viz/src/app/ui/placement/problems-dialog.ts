@@ -4,7 +4,7 @@ import { NOTION_IDS, NOTION_LABELS, type NotionId, type ShownFinding } from '../
 import { PROBLEM_GRADIENT, problemColor } from '../../core/problems/problem-color';
 import { ProblemFocusService } from '../../services/problem-focus.service';
 import { GraphService } from '../../services/graph.service';
-import { LayoutService } from '../../services/layout.service';
+import { DockService } from '../../services/dock.service';
 import { ProblemService } from '../../services/problem.service';
 import { Dialog } from '../dialog/dialog';
 import { InfoIcon } from '../info/info-icon';
@@ -166,7 +166,7 @@ export class ProblemsDialog {
   protected readonly problems = inject(ProblemService);
   private readonly graphs = inject(GraphService);
   private readonly focus = inject(ProblemFocusService);
-  private readonly layout = inject(LayoutService);
+  private readonly dock = inject(DockService);
 
   protected readonly labels = NOTION_LABELS;
   protected readonly ids = NOTION_IDS;
@@ -198,7 +198,7 @@ export class ProblemsDialog {
   }
 
   protected openTable(): void {
-    if (!this.layout.problemsTableVisible()) this.layout.toggleProblemsTable();
+    this.dock.show('problems');
     this.closed.emit();
   }
 
