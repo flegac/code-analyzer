@@ -45,6 +45,8 @@ const CORE_MAY_IMPORT: Record<string, readonly string[]> = {
   'core/cluster': ['core/graph'],
   'core/dock': [],
   'core/editor': [],
+  'core/export': [],
+  'core/files': [],
   'core/filters': ['core', 'core/pipeline', 'core/util'],
   'core/forces': ['core', 'core/cluster', 'core/graph', 'core/projects'],
   'core/graph': ['core', 'core/util'],

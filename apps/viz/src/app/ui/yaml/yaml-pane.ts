@@ -59,30 +59,26 @@ export class YamlPane implements OnDestroy {
   readonly source = input.required<YamlCatalog<{ name: string }>>();
   private readonly host = viewChild.required<ElementRef<HTMLElement>>('host');
 
-  private editor: CodeEditor | null = null;
-  private shown: string | null = null;
+  private ready: Promise<CodeEditor> | null = null;
+  private destroyed = false;
 
   constructor() {
     effect(() => {
       const catalog = this.source();
-      const key = `${catalog.selected()}\u0000${catalog.savedText()}`;
-      untracked(() => {
-        if (!this.editor) {
-          this.editor = new CodeEditor(
-            this.host().nativeElement,
-            { onChange: (text) => catalog.edit(text), onSubmit: () => void catalog.save() },
-            { text: catalog.text(), language: 'yaml', firstLine: 1 },
-          );
-          this.editor.focus();
-        } else if (this.shown !== key) {
-          this.editor.setText(catalog.text(), 1, 'yaml');
-        }
-        this.shown = key;
-      });
+      const name = catalog.selected();
+      const text = catalog.text();
+      untracked(() => void this.show(catalog, `${name}.yaml`, text));
     });
   }
 
   ngOnDestroy(): void {
-    this.editor?.destroy();
+    this.destroyed = true;
+    void this.ready?.then((editor) => editor.destroy());
+  }
+
+  private async show(catalog: YamlCatalog<{ name: string }>, path: string, text: string): Promise<void> {
+    this.ready ??= CodeEditor.create(this.host().nativeElement, { onChange: (value) => catalog.edit(value), onSubmit: () => void catalog.save() }).then((editor) => (editor.focus(), editor));
+    const editor = await this.ready;
+    if (!this.destroyed) editor.open(path, text, 'yaml');
   }
 }

@@ -87,39 +87,27 @@ export class CodePanel implements OnDestroy {
   protected readonly code = inject(CodeService);
   private readonly host = viewChild<ElementRef<HTMLElement>>('host');
 
-  private editor: CodeEditor | null = null;
+  private ready: Promise<CodeEditor> | null = null;
   private mounted: HTMLElement | null = null;
-  private shown: string | null = null;
   private revealed: object | null = null;
+  private destroyed = false;
 
   constructor() {
     effect(() => {
       const element = this.host()?.nativeElement;
       const path = this.files.current();
-      const saved = this.files.savedText();
+      const text = this.files.text();
       const target = this.files.target();
       const language = (this.files.language() ?? 'glsl') as EditorLanguage;
+      const opened = new Set(this.files.opened());
       untracked(() => {
         if (!element || path === null) return;
-        const text = this.files.text();
-        if (this.mounted !== element) {
-          this.editor?.destroy();
-          this.editor = null;
-          this.shown = null;
-          this.mounted = element;
-        }
-        this.editor ??= new CodeEditor(element, { onChange: (value) => this.files.edit(value), onSubmit: () => void this.files.save() }, { text, language, firstLine: 1 });
-        const key = `${path}\u0000${saved}`;
-        if (this.shown !== key) {
-          this.editor.setText(text, 1, language);
-          this.shown = key;
-          this.revealed = null;
-        }
-        if (target?.path === path && this.revealed !== target) {
-          this.editor.reveal(target.range);
-          this.revealed = target;
-        }
+        void this.show(element, { path, text, language, target, opened });
       });
+    });
+    effect(() => {
+      const problems = this.files.problems();
+      untracked(() => void this.ready?.then((editor) => editor.showProblems(problems)));
     });
   }
 
@@ -133,6 +121,26 @@ export class CodePanel implements OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.editor?.destroy();
+    this.destroyed = true;
+    void this.ready?.then((editor) => editor.destroy());
+  }
+
+  private async show(element: HTMLElement, view: { path: string; text: string; language: EditorLanguage; target: Target; opened: ReadonlySet<string> }): Promise<void> {
+    if (this.mounted !== element) {
+      const previous = this.ready;
+      this.mounted = element;
+      this.ready = CodeEditor.create(element, { onChange: (value) => this.files.edit(value), onSubmit: () => void this.files.save() });
+      void previous?.then((editor) => editor.destroy());
+    }
+    const editor = await (this.ready as Promise<CodeEditor>);
+    if (this.destroyed) return;
+    editor?.keepOnly(view.opened);
+    editor.open(view.path, view.text, view.language);
+    if (view.target?.path === view.path && this.revealed !== view.target) {
+      editor.reveal(view.target.range);
+      this.revealed = view.target;
+    }
   }
 }
+
+type Target = ReturnType<BrowserService['target']>;

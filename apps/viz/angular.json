@@ -18,6 +18,8 @@
           "options": {
             "browser": "src/main.ts",
             "tsConfig": "tsconfig.app.json",
+            "webWorkerTsConfig": "tsconfig.worker.json",
+            "loader": { ".ttf": "file" },
             "assets": [
               {
                 "glob": "**/*",

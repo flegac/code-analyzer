@@ -2,9 +2,11 @@ import { Injectable, computed, effect, inject, signal, untracked } from '@angula
 
 import type { LineRange } from '../core/editor/code-editor';
 import { buildTree, languageOf } from '../core/files/file-tree';
-import { ApiService, type ProjectFile } from './api.service';
+import { ApiService, type ParserProblem, type ProjectFile } from './api.service';
 import { LiveService } from './live.service';
 import { TabsService } from './tabs.service';
+
+const CHECK_DELAY_MS = 400;
 
 interface Buffer {
   saved: string;
@@ -25,6 +27,8 @@ export class BrowserService {
   readonly current = signal<string | null>(null);
   readonly message = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
   readonly busy = signal(false);
+  /** What the parser finds wrong in the shown file as it reads now. */
+  readonly problems = signal<readonly ParserProblem[]>([]);
   /** The lines of a file to put forward, as asked by the last `open`. */
   readonly target = signal<{ path: string; range: LineRange | null } | null>(null);
 
@@ -47,6 +51,15 @@ export class BrowserService {
         this.message.set(null);
         void this.refresh(project);
       });
+    });
+    effect((onCleanup) => {
+      const project = this.project();
+      const path = this.current();
+      const text = this.text();
+      const saved = this.savedText();
+      if (!project || path === null || !this.files().some((file) => file.path === path)) return untracked(() => this.problems.set([]));
+      const timer = setTimeout(() => void this.check(project, path, saved, text), CHECK_DELAY_MS);
+      onCleanup(() => clearTimeout(timer));
     });
     effect(() => {
       const revision = this.live.revision();
@@ -104,6 +117,15 @@ export class BrowserService {
       this.message.set({ kind: 'error', text: describe(error) });
     } finally {
       this.busy.set(false);
+    }
+  }
+
+  private async check(project: string, path: string, saved: string, text: string): Promise<void> {
+    try {
+      const problems = await this.api.checkText(project, path, saved, text);
+      if (this.current() === path && this.text() === text) this.problems.set(problems);
+    } catch {
+      this.problems.set([]);
     }
   }
 

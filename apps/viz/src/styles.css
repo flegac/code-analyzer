@@ -377,3 +377,11 @@ select.add {
   font-variant-numeric: tabular-nums;
   opacity: 0.85;
 }
+
+/* the lines of a node put forward in the code editor */
+.cv-focused-lines {
+  background: rgb(79 140 255 / 20%);
+}
+.cv-focused-bar {
+  border-left: 3px solid #4f8cff;
+}
