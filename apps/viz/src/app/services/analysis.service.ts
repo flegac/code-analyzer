@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { ApiService, type ParseJob, type ParseRequest } from './api.service';
 import { CatalogService } from './catalog.service';
+import { RecentProjectsService } from './recent-projects.service';
 import { SceneService } from './scene.service';
 
 const POLL_MS = 800;
@@ -12,6 +13,7 @@ export class AnalysisService {
   private readonly api = inject(ApiService);
   private readonly catalog = inject(CatalogService);
   private readonly scene = inject(SceneService);
+  private readonly recents = inject(RecentProjectsService);
 
   readonly job = signal<ParseJob | null>(null);
   readonly busy = computed(() => this.job()?.status === 'running');
@@ -20,11 +22,25 @@ export class AnalysisService {
     if (this.busy()) return;
     try {
       const { id, name } = await this.api.startParse(request);
+      this.recents.analysed(name, request);
       this.job.set({ id, name, status: 'running', log: '' });
       await this.follow(id);
     } catch (error) {
       this.job.set({ id: '', name: request.name, status: 'failed', log: describe(error) });
     }
+  }
+
+  /** Opens a recent project: as it is when the server still has it, else analysed again from its source. */
+  async openRecent(name: string): Promise<void> {
+    if (this.catalog.find(name)) return this.scene.openProject(name);
+    const source = this.recents.sourceOf(name);
+    if (source) await this.start(source);
+  }
+
+  /** Analyses a project again from where it came from, to get its latest state. */
+  async reload(name: string): Promise<void> {
+    const source = this.recents.sourceOf(name);
+    if (source) await this.start({ ...source, name });
   }
 
   private async follow(id: string): Promise<void> {

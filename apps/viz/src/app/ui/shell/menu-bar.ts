@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, HostListener, computed, inject, signal, viewChild } from '@angular/core';
 
+import { AnalysisService } from '../../services/analysis.service';
+import { RecentProjectsService } from '../../services/recent-projects.service';
 import { ClusterShellService } from '../../services/cluster-shell.service';
 import { StyleProfileService } from '../../services/style-profile.service';
 import { ACTIVITIES, LayoutService } from '../../services/layout.service';
@@ -69,6 +71,8 @@ export class MenuBar {
   private readonly layouts = inject(LayoutCatalogService);
   private readonly filters = inject(FilterCatalogService);
   private readonly profiles = inject(StyleProfileService);
+  private readonly analysis = inject(AnalysisService);
+  private readonly recents = inject(RecentProjectsService);
 
   private readonly folder = viewChild.required<ElementRef<HTMLInputElement>>('folder');
 
@@ -121,19 +125,41 @@ export class MenuBar {
 
   private fileMenu(): Menu {
     const activeTab = this.tabs.activeId();
+    const source = activeTab !== null && this.recents.sourceOf(activeTab);
     return {
       label: 'File',
       items: [
         { label: 'Open a project…', hint: '(', run: () => this.layout.openPanel('catalog') },
         { label: 'Open a folder of this computer…', run: () => this.folder().nativeElement.click() },
+        ...this.recentItems(),
         SEPARATOR,
         { label: 'Import a code base from the server…', run: () => this.openParse('folder') },
         { label: 'Import a git repository…', run: () => this.openParse('git') },
         SEPARATOR,
+        {
+          label: 'Analyse again from its source',
+          disabled: !source || this.analysis.busy(),
+          run: () => activeTab !== null && void this.analysis.reload(activeTab),
+        },
         { label: 'Refresh the graph', run: () => this.scene.refresh() },
         { label: 'Close the tab', disabled: activeTab === null, run: () => activeTab !== null && this.scene.closeTab(activeTab) },
       ],
     };
+  }
+
+  private recentItems(): MenuItem[] {
+    const recent = this.recents.projects();
+    if (recent.length === 0) return [SEPARATOR, { label: 'No recent project', disabled: true }];
+    return [
+      SEPARATOR,
+      { label: 'Recent projects', disabled: true },
+      ...recent.map((project): MenuItem => ({
+        label: project.name,
+        hint: project.source?.git ? 'git' : project.source ? 'folder' : '',
+        run: () => void this.analysis.openRecent(project.name),
+      })),
+      { label: 'Clear the recent projects', run: () => this.recents.clear() },
+    ];
   }
 
   /** Operations that produce something from the project; each opens its result in a popup. */

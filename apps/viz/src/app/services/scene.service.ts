@@ -26,6 +26,7 @@ import { ProjectFrameService } from './project-frame.service';
 import { SphereGuideService } from './sphere-guide.service';
 import { LiveService } from './live.service';
 import { PhysicsService } from './physics.service';
+import { RecentProjectsService } from './recent-projects.service';
 import { PipelineService } from './pipeline.service';
 import { RenderService } from './render.service';
 import { type LoadedProject, ProjectService } from './project.service';
@@ -66,6 +67,7 @@ export class SceneService {
   private readonly filters = inject(FilterCatalogService);
   private readonly styles = inject(StyleProfileService);
   private readonly document = inject(DOCUMENT);
+  private readonly recents = inject(RecentProjectsService);
 
   /** Positions to restore on the next rebuild, after switching back to a tab. */
   private pendingPositions: ReadonlyMap<string, { x: number; y: number; z: number }> | null = null;
@@ -241,7 +243,10 @@ export class SceneService {
     this.apply(loaded, tab.saved);
     this.syncUrl(id);
     if (id.startsWith('local:')) this.live.unfollow();
-    else this.live.follow(id);
+    else {
+      this.live.follow(id);
+      this.recents.opened(id);
+    }
   }
 
   /** Remembers what the active tab looks like, to restore it when the user comes back. */
