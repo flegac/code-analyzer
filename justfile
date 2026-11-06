@@ -10,12 +10,12 @@ default:
     @just --list --unsorted
 
 # Install the dependencies of every app
-setup: viz-install editor-install
+setup: viz-install
     cargo fetch --manifest-path {{ parser }}
     cargo fetch --manifest-path {{ transform_manifest }}
 
 # Build every app
-build: viz-build editor-build
+build: viz-build
     cargo build --release --all-features --manifest-path {{ parser }}
     cargo build --release --manifest-path {{ transform_manifest }}
 
@@ -55,11 +55,6 @@ viz:
 viz-front:
     {{ pm }} run start -- --front
 
-# Run the code editor
-[working-directory: 'apps/editor']
-editor:
-    {{ pm }} run dev
-
 [private]
 [working-directory: 'apps/viz']
 viz-install:
@@ -74,13 +69,3 @@ viz-build: viz-install
 [working-directory: 'apps/viz']
 viz-check:
     {{ pm }} x ng test --no-watch
-
-[private]
-[working-directory: 'apps/editor']
-editor-install:
-    {{ pm }} install
-
-[private]
-[working-directory: 'apps/editor']
-editor-build:
-    {{ pm }} run build

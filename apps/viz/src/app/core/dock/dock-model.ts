@@ -18,7 +18,7 @@ export const PANELS: readonly PanelInfo[] = [
   { id: 'layouts', title: 'Placement', home: 'left' },
   { id: 'filter', title: 'Filter', home: 'left' },
   { id: 'style', title: 'Style', home: 'left' },
-  { id: 'code', title: 'Code', home: 'left' },
+  { id: 'code', title: 'Code', home: 'bottom' },
   { id: 'clusters', title: 'Clusters', home: 'left' },
   { id: 'details', title: 'Node', home: 'left' },
   { id: 'view', title: 'View', home: 'right' },

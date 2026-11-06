@@ -8,7 +8,6 @@ methods) and explores it in 3D.
 | `apps/code-parser` | Rust executable: parses a folder (Python, TypeScript/JavaScript, Rust, Java, C/C++, GLSL, Slang, SQL) into `graph.json` |
 | `apps/code-transform` | Rust executable: proposes a data-oriented regrouping of a parsed graph (`<name>-dop`) |
 | `apps/viz` | Angular 3D viewer: catalogue of graphs, one tab per open graph |
-| `apps/editor` | Electron + WebGL code editor (experimental) |
 | `data/projects` | Parsed projects, written by the parser and served to the viewer by the REST server |
 | `docs/graph-format.md` | The `code-graph/3` exchange format |
 
@@ -29,7 +28,6 @@ just viz-front              # serve the viewer alone; join a server later from S
 just transform              # propose a data-oriented regrouping of code-analyzer as `code-analyzer-dop`
 just check                  # lint and test every app
 just fmt                    # format the Rust sources
-just editor                 # run the code editor (experimental)
 ```
 
 The viewer is laid out like a desktop application. A **menu bar** runs along the top: *File* (open from the
