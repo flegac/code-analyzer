@@ -76,9 +76,9 @@ export class App {
         else this.dock.hide('catalog');
       });
     });
-    // selecting a node brings up what is known of it
+    // selecting a node brings up what is known of it, and its code, as tabs of the same zone
     effect(() => {
-      if (this.graphs.selected()) untracked(() => this.dock.show('details'));
+      if (this.graphs.selected()) untracked(() => this.dock.openGroup(['details', 'code']));
     });
   }
 }

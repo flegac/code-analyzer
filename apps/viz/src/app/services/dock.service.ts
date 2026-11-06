@@ -36,6 +36,11 @@ export class DockService {
     this.update(model.show, panel);
   }
 
+  /** Opens panels that describe the same thing as tabs of one zone, keeping the one on show if there is one. */
+  openGroup(group: readonly PanelId[]): void {
+    this.state.update((state) => model.openGroup(state, group));
+  }
+
   hide(panel: PanelId): void {
     this.update(model.hide, panel);
   }

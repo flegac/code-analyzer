@@ -8,9 +8,10 @@ import { rust } from '@codemirror/lang-rust';
 import { yaml } from '@codemirror/lang-yaml';
 import { bracketMatching, defaultHighlightStyle, indentOnInput, syntaxHighlighting } from '@codemirror/language';
 import { type Diagnostic, lintGutter, setDiagnostics } from '@codemirror/lint';
-import { EditorState, type Extension } from '@codemirror/state';
+import { EditorState, type Extension, RangeSetBuilder, StateEffect, StateField } from '@codemirror/state';
 import { oneDark } from '@codemirror/theme-one-dark';
 import {
+  Decoration,
   EditorView,
   drawSelection,
   highlightActiveLine,
@@ -21,6 +22,32 @@ import {
 
 import { offsetOfByteColumn } from './byte-column';
 import { sqlLanguage } from './sql-language';
+
+/** The lines (one-based, both included) put forward in the file. */
+export interface LineRange {
+  from: number;
+  to: number;
+}
+
+const setRange = StateEffect.define<LineRange | null>();
+const focusedLine = Decoration.line({ class: 'cm-focused-lines' });
+
+const focusedLines = StateField.define({
+  create: () => Decoration.none,
+  update(lines, transaction) {
+    for (const effect of transaction.effects) {
+      if (!effect.is(setRange)) continue;
+      const builder = new RangeSetBuilder<Decoration>();
+      const { doc } = transaction.state;
+      if (effect.value) {
+        for (let number = Math.max(effect.value.from, 1); number <= Math.min(effect.value.to, doc.lines); number++) builder.add(doc.line(number).from, doc.line(number).from, focusedLine);
+      }
+      return builder.finish();
+    }
+    return lines.map(transaction.changes);
+  },
+  provide: (field) => EditorView.decorations.from(field),
+});
 
 export type EditorLanguage = 'python' | 'typescript' | 'rust' | 'java' | 'cpp' | 'glsl' | 'slang' | 'sql' | 'yaml';
 
@@ -52,9 +79,6 @@ const LANGUAGES: Record<EditorLanguage, () => Extension> = {
   sql: () => sqlLanguage,
   yaml: () => yaml(),
 };
-
-/** The highlighting of a language. */
-export const languageExtension = (language: EditorLanguage): Extension => LANGUAGES[language]();
 
 /** A code editor (CodeMirror 6) for one piece of code: highlighting, undo, problems underlined. */
 export class CodeEditor {
@@ -99,6 +123,14 @@ export class CodeEditor {
     return marks.length;
   }
 
+  /** Puts the lines forward and scrolls to them, with a few lines of context above; `null` clears them. */
+  reveal(range: LineRange | null): void {
+    this.view.dispatch({ effects: setRange.of(range) });
+    if (!range) return;
+    const line = this.view.state.doc.line(Math.min(Math.max(range.from, 1), this.view.state.doc.lines));
+    this.view.dispatch({ effects: EditorView.scrollIntoView(line.from, { y: 'start', yMargin: 3 * this.view.defaultLineHeight }) });
+  }
+
   focus(): void {
     this.view.focus();
   }
@@ -122,10 +154,12 @@ export class CodeEditor {
         lintGutter(),
         syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
         oneDark,
+        focusedLines,
         LANGUAGES[language](),
         EditorView.theme({
           '&': { height: '100%', fontSize: '12px' },
           '.cm-scroller': { fontFamily: 'ui-monospace, Consolas, monospace' },
+          '.cm-focused-lines': { backgroundColor: 'rgba(79, 140, 255, 0.2)', boxShadow: 'inset 3px 0 0 #4f8cff' },
         }),
         keymap.of([
           {

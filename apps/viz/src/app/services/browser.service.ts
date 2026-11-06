@@ -1,5 +1,6 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
+import type { LineRange } from '../core/editor/code-editor';
 import { buildTree, languageOf } from '../core/files/file-tree';
 import { ApiService, type ProjectFile } from './api.service';
 import { LiveService } from './live.service';
@@ -24,6 +25,8 @@ export class BrowserService {
   readonly current = signal<string | null>(null);
   readonly message = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
   readonly busy = signal(false);
+  /** The lines of a file to put forward, as asked by the last `open`. */
+  readonly target = signal<{ path: string; range: LineRange | null } | null>(null);
 
   readonly project = computed(() => {
     const id = this.tabs.activeId();
@@ -40,6 +43,7 @@ export class BrowserService {
       untracked(() => {
         this.buffers.set(new Map());
         this.current.set(null);
+        this.target.set(null);
         this.message.set(null);
         void this.refresh(project);
       });
@@ -55,10 +59,11 @@ export class BrowserService {
     return buffer !== undefined && buffer.text !== buffer.saved;
   }
 
-  async open(path: string): Promise<void> {
+  async open(path: string, range: LineRange | null = null): Promise<void> {
     const project = this.project();
     if (!project) return;
     this.current.set(path);
+    this.target.set({ path, range });
     this.message.set(null);
     if (this.buffers().has(path)) return;
     try {

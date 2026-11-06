@@ -20,7 +20,7 @@ export const PANELS: readonly PanelInfo[] = [
   { id: 'style', title: 'Style', home: 'left' },
   { id: 'code', title: 'Code', home: 'bottom' },
   { id: 'clusters', title: 'Clusters', home: 'left' },
-  { id: 'details', title: 'Node', home: 'left' },
+  { id: 'details', title: 'Node', home: 'bottom' },
   { id: 'view', title: 'View', home: 'right' },
   { id: 'config', title: 'Configuration', home: 'right' },
   { id: 'legend', title: 'Legend', home: 'right' },
@@ -71,6 +71,21 @@ export function show(state: DockState, panel: PanelId): DockState {
   const id = state.homes[panel];
   const zone = state.zones[id];
   return withZone(state, id, { ...zone, panels: [...zone.panels, panel], active: panel });
+}
+
+/** Adds the panel to its zone as a tab behind the others; a zone with nothing on show shows it. */
+function addBehind(state: DockState, panel: PanelId): DockState {
+  if (zoneOf(state, panel)) return state;
+  const id = state.homes[panel];
+  const zone = state.zones[id];
+  return withZone(state, id, { ...zone, panels: [...zone.panels, panel], active: zone.active ?? panel });
+}
+
+/** Opens panels that go together as tabs of their zones: the first is put forward unless one of them already is. */
+export function openGroup(state: DockState, group: readonly PanelId[]): DockState {
+  const [first, ...others] = group;
+  const forward = group.some((panel) => isShown(state, panel)) ? state : show(state, first);
+  return [first, ...others].reduce(addBehind, forward);
 }
 
 /** Closes the panel; the zone shows the tab next to it. */

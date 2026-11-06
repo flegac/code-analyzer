@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, ElementRef, effect, inject, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, effect, inject, untracked, viewChild } from '@angular/core';
 
-import { CodeViewer } from '../../core/editor/code-viewer';
+import { CodeEditor, type EditorLanguage } from '../../core/editor/code-editor';
+import { BrowserService } from '../../services/browser.service';
 import { CodeService } from '../../services/code.service';
 
-/** The code of the selected node, in its whole file with the node put forward: to read, not to change. */
+/** The files opened from the tree or from a node, as tabs over one editor: read, change, save back to the disk. */
 @Component({
   selector: 'cv-code-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -12,69 +13,126 @@ import { CodeService } from '../../services/code.service';
       display: flex;
       flex-direction: column;
       height: 100%;
-    }
-    .head {
-      display: flex;
-      align-items: baseline;
-      flex-wrap: wrap;
       gap: 6px;
     }
-    .head strong {
-      overflow-wrap: anywhere;
+    .open {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px;
+    }
+    .open span {
+      padding: 1px 6px;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      cursor: pointer;
+      font-size: 11px;
+    }
+    .open .current {
+      background: var(--accent-soft, rgb(80 140 255 / 25%));
     }
     .host {
       flex: 1;
-      min-height: 240px;
-      margin: 6px 0 0;
+      min-height: 120px;
       overflow: hidden;
       border: 1px solid var(--border);
       border-radius: 4px;
     }
+    footer {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .grow {
+      flex: 1;
+    }
+    .ok {
+      color: #7bd88f;
+    }
+    .error {
+      color: #ff8a8a;
+    }
   `,
   template: `
-    @if (code.project() === null) {
-      <p class="muted">Open a graph from the catalogue, then select a node.</p>
-    } @else if (code.view(); as view) {
-      <div class="head">
-        <span class="tag">{{ view.node.kind }}</span>
-        <strong [title]="view.node.id">{{ view.node.id }}</strong>
-      </div>
-      <p class="muted">{{ view.node.path }} · lines {{ view.node.startLine }}–{{ view.node.endLine }}</p>
-      <div #host class="host"></div>
-    } @else if (code.message(); as message) {
-      <p class="muted">{{ message }}</p>
+    @if (files.project() === null) {
+      <p class="muted">Open a graph from the catalogue, then select a node or open a file.</p>
     } @else {
-      <p class="muted">Click a node of the graph to read its code in its file: a file, a class, a function.</p>
+      @if (files.opened().length) {
+        <div class="open">
+          @for (path of files.opened(); track path) {
+            <span [class.current]="path === files.current()" [title]="path" (click)="files.open(path)">
+              {{ name(path) }}@if (files.isDirty(path)) {<b> ●</b>}
+              <button type="button" class="close" title="Close" aria-label="Close" (click)="close($event, path)">×</button>
+            </span>
+          }
+        </div>
+      } @else {
+        <p class="muted">{{ code.message() ?? 'Select a node of the graph, or open a file from the Files panel.' }}</p>
+      }
+      <div #host class="host" [hidden]="files.current() === null"></div>
+      @if (files.current() !== null) {
+        @if (files.message(); as message) {
+          <p [class]="message.kind">{{ message.text }}</p>
+        }
+        <footer>
+          <span class="muted grow">{{ files.current() }}</span>
+          <button type="button" [disabled]="!files.dirty()" (click)="files.revert()">Revert</button>
+          <button type="button" class="primary" [disabled]="!files.dirty() || files.busy()" title="Write the file (Ctrl+Enter)" (click)="files.save()">Save</button>
+        </footer>
+      }
     }
   `,
 })
-export class CodePanel {
+export class CodePanel implements OnDestroy {
+  protected readonly files = inject(BrowserService);
   protected readonly code = inject(CodeService);
   private readonly host = viewChild<ElementRef<HTMLElement>>('host');
 
-  private viewer: CodeViewer | null = null;
-  private shown: object | null = null;
+  private editor: CodeEditor | null = null;
+  private mounted: HTMLElement | null = null;
+  private shown: string | null = null;
+  private revealed: object | null = null;
 
   constructor() {
     effect(() => {
       const element = this.host()?.nativeElement;
-      const view = this.code.view();
+      const path = this.files.current();
+      const saved = this.files.savedText();
+      const target = this.files.target();
+      const language = (this.files.language() ?? 'glsl') as EditorLanguage;
       untracked(() => {
-        if (!element || !view) {
-          this.dispose();
-          return;
+        if (!element || path === null) return;
+        const text = this.files.text();
+        if (this.mounted !== element) {
+          this.editor?.destroy();
+          this.editor = null;
+          this.shown = null;
+          this.mounted = element;
         }
-        this.viewer ??= new CodeViewer(element);
-        if (this.shown === view) return;
-        this.shown = view;
-        this.viewer.show(view.file, view.node.lang, { from: view.node.startLine, to: view.node.endLine });
+        this.editor ??= new CodeEditor(element, { onChange: (value) => this.files.edit(value), onSubmit: () => void this.files.save() }, { text, language, firstLine: 1 });
+        const key = `${path}\u0000${saved}`;
+        if (this.shown !== key) {
+          this.editor.setText(text, 1, language);
+          this.shown = key;
+          this.revealed = null;
+        }
+        if (target?.path === path && this.revealed !== target) {
+          this.editor.reveal(target.range);
+          this.revealed = target;
+        }
       });
     });
   }
 
-  private dispose(): void {
-    this.viewer?.destroy();
-    this.viewer = null;
-    this.shown = null;
+  protected name(path: string): string {
+    return path.slice(path.lastIndexOf('/') + 1);
+  }
+
+  protected close(event: Event, path: string): void {
+    event.stopPropagation();
+    this.files.close(path);
+  }
+
+  ngOnDestroy(): void {
+    this.editor?.destroy();
   }
 }

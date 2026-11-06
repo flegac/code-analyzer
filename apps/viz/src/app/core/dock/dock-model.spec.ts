@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type DockState, initialDock, isShown, move, resize, restore, show, toggle, zoneOf } from './dock-model';
+import { type DockState, activate, initialDock, isShown, move, openGroup, resize, restore, show, toggle, zoneOf } from './dock-model';
 
 describe('dock model', () => {
   it('opens a panel in its own zone, as the tab on show', () => {
@@ -19,6 +19,14 @@ describe('dock model', () => {
     const closed = toggle(shown, 'legend');
     expect(zoneOf(closed, 'legend')).toBeNull();
     expect(closed.zones.right.active).toBe('view');
+  });
+
+  it('opens grouped panels as tabs of one zone, keeping the one on show', () => {
+    const opened = openGroup(initialDock(), ['details', 'code']);
+    expect(opened.zones.bottom.panels).toEqual(['details', 'code']);
+    expect(opened.zones.bottom.active).toBe('details');
+    const onCode = activate(opened, 'bottom', 'code');
+    expect(openGroup(onCode, ['details', 'code']).zones.bottom.active).toBe('code');
   });
 
   it('moves a panel to another zone at the place asked for, and remembers it as its home', () => {
