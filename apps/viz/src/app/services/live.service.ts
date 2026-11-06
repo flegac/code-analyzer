@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { Injectable, inject, signal } from '@angular/core';
 
 import { type CodeEdge, type CodeGraph, type CodeNode, parseCodeGraph } from '../core/graph/code-graph';
@@ -40,6 +41,7 @@ export class LiveService {
   private readonly projects = inject(ProjectService);
   private readonly tabs = inject(TabsService);
   private readonly server = inject(ServerService);
+  private readonly document = inject(DOCUMENT);
 
   readonly status = signal<LiveStatus>('offline');
   /** Revision of the server's graph that the viewer has merged. */
@@ -88,7 +90,7 @@ export class LiveService {
 
   private connect(): void {
     if (!this.followed) return;
-    const url = new URL('api/ws', `${this.server.url()}/`);
+    const url = new URL('api/ws', this.server.url() === '' ? this.document.baseURI : `${this.server.url()}/`);
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
 
     this.status.set('connecting');

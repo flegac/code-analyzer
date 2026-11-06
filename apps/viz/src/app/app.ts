@@ -3,6 +3,9 @@ import { ChangeDetectionStrategy, Component, effect, inject, untracked } from '@
 import { CatalogService } from './services/catalog.service';
 import { LiveService } from './services/live.service';
 import { ServerService } from './services/server.service';
+import { FilterCatalogService } from './services/filter-catalog.service';
+import { LayoutCatalogService } from './services/layout-catalog.service';
+import { StyleProfileService } from './services/style-profile.service';
 import { GraphService } from './services/graph.service';
 import { LayoutService } from './services/layout.service';
 import { SceneService } from './services/scene.service';
@@ -59,6 +62,9 @@ export class App {
   private readonly server = inject(ServerService);
   private readonly catalog = inject(CatalogService);
   private readonly live = inject(LiveService);
+  private readonly layouts = inject(LayoutCatalogService);
+  private readonly filters = inject(FilterCatalogService);
+  private readonly styles = inject(StyleProfileService);
 
   constructor() {
     void this.server.connect();
@@ -67,6 +73,7 @@ export class App {
       if (this.server.connections() === 0) return;
       untracked(() => {
         void this.catalog.refresh();
+        for (const catalogue of [this.layouts, this.filters, this.styles]) void catalogue.refresh();
         this.live.reconnect();
       });
     });

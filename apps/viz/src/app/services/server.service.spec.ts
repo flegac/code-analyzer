@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_SERVER_URL, normalise } from './server.service';
 
 describe('normalise', () => {
-  it('falls back to the local server when nothing is typed', () => {
+  it('falls back to the server of the page when nothing is typed', () => {
     expect(normalise('  ')).toBe(DEFAULT_SERVER_URL);
   });
 

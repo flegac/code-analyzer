@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, output, signal } from '@angular/core';
 
-import { DEFAULT_SERVER_URL, ServerService } from '../../services/server.service';
+import { ServerService } from '../../services/server.service';
 import { Dialog } from '../dialog/dialog';
 
 /** Where the code-parser server is: the address is changed and joined while the viewer runs. */
@@ -40,7 +40,7 @@ import { Dialog } from '../dialog/dialog';
           the analyses and the live updates. Start it with <code>just api</code>.
         </p>
         <form (submit)="connect($event)">
-          <input type="text" aria-label="Server address" [placeholder]="defaultUrl" [value]="address()" (input)="address.set($any($event.target).value)" />
+          <input type="text" aria-label="Server address" placeholder="Default: the server of the dev proxy (http://127.0.0.1:4201)" [value]="address()" (input)="address.set($any($event.target).value)" />
           <button type="submit" [disabled]="server.status() === 'connecting'">Connect</button>
         </form>
         <p class="state" [class]="server.status()" role="status">{{ state() }}</p>
@@ -52,12 +52,11 @@ export class ServerDialog {
   protected readonly server = inject(ServerService);
   readonly closed = output<void>();
 
-  protected readonly defaultUrl = DEFAULT_SERVER_URL;
   protected readonly address = signal(this.server.url());
   protected readonly state = computed(() => {
     switch (this.server.status()) {
       case 'connected':
-        return `Connected to ${this.server.url()}`;
+        return `Connected to ${this.server.url() || 'the default server'}`;
       case 'connecting':
         return 'Connecting…';
       case 'unreachable':

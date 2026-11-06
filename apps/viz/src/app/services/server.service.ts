@@ -1,7 +1,8 @@
 import { Injectable, signal } from '@angular/core';
 
 const STORAGE_KEY = 'code-analyzer.server-url';
-export const DEFAULT_SERVER_URL = 'http://127.0.0.1:4201';
+/** Empty: the server of the page itself, which the dev server proxies to http://127.0.0.1:4201. */
+export const DEFAULT_SERVER_URL = '';
 const PROBE_TIMEOUT_MS = 3000;
 
 export type ServerStatus = 'unknown' | 'connecting' | 'connected' | 'unreachable';
@@ -16,7 +17,7 @@ export class ServerService {
 
   /** The address of a path of the API (`api/projects`) on the server. */
   resolve(path: string): string {
-    return `${this.url()}/${path}`;
+    return this.url() === '' ? path : `${this.url()}/${path}`;
   }
 
   /** Connects to `address`, the current one by default; it becomes the server in use only if it answers. */
