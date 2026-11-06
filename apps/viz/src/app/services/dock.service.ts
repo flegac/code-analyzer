@@ -3,7 +3,8 @@ import { Injectable, computed, effect, signal } from '@angular/core';
 import * as model from '../core/dock/dock-model';
 import type { DockState, PanelId, ZoneId } from '../core/dock/dock-model';
 
-const STORAGE_KEY = 'code-analyzer.dock';
+// bumped when the default zones change, so a saved layout does not keep the old homes
+const STORAGE_KEY = 'code-analyzer.dock.2';
 
 /** Where the panels are: three zones around the graph, each holding its panels as tabs, with a size of its own. */
 @Injectable({ providedIn: 'root' })
