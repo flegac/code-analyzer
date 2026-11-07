@@ -1,6 +1,6 @@
 import { Injectable, computed, inject } from '@angular/core';
 
-import { type Direction, directionWeight, linkDirections } from '../core/cluster/link-direction';
+import { type Direction, directionWeight, directionWidth, linkDirections } from '../core/cluster/link-direction';
 import { endpointId, linkKey } from '../core/graph/graph.model';
 import { GraphService } from './graph.service';
 import { PhysicsService } from './physics.service';
@@ -37,5 +37,11 @@ export class LinkDirectionService {
   weight(source: string, target: string): number | null {
     const direction = this.directions().get(linkKey(source, target));
     return direction ? directionWeight(direction) : null;
+  }
+
+  /** How many times wider a link is drawn for the way it goes; null for a link inside a cluster. */
+  widthFactor(source: string, target: string): number | null {
+    const direction = this.directions().get(linkKey(source, target));
+    return direction ? directionWidth(direction) : null;
   }
 }

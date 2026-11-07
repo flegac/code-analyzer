@@ -214,6 +214,8 @@ export class RenderService {
   private linkWidth(link: GraphLink): number {
     const base = this.visual.linkWidth(link);
     if (!this.problems.enabled() || link.label !== 'relation') return base;
+    const factor = this.directions.widthFactor(endpointId(link.source), endpointId(link.target));
+    if (factor !== null) return factor > 1 ? Math.max(base, 1) * factor : base;
     const weight = this.problemWeight(link);
     return weight < LINK_IN_ERROR ? base : Math.max(base, 1) * (1 + 3 * weight);
   }

@@ -4,8 +4,8 @@ import { clusterChains, siblingsHolding } from './nested-links';
 /** The cluster around the clusters of the top level. */
 const ROOT = '';
 
-/** How far from correct a link going the way most of the traffic goes is, at worst. */
-export const MAJOR_REACH = 0.3;
+/** How far from correct a link going the way most of the traffic goes is, at worst: the greens stay well apart from the reds. */
+export const MAJOR_REACH = 0.15;
 
 /** Where the link of a use is among the uses between the two sibling clusters it goes between. */
 export interface Direction {
@@ -63,4 +63,12 @@ export function linkDirections(
 export function directionWeight({ major, share }: Direction): number {
   const clamped = Math.min(1, Math.max(0, share));
   return major ? MAJOR_REACH * (1 - 2 * (clamped - 0.5)) : 1 - MAJOR_REACH * 2 * clamped;
+}
+
+/**
+ * How many times wider than usual a link is drawn: the minor way is thicker, the more so the fewer the uses that go
+ * that way; the major way is drawn as usual.
+ */
+export function directionWidth({ major, share }: Direction): number {
+  return major ? 1 : 1.5 + 3.5 * (1 - 2 * Math.min(0.5, Math.max(0, share)));
 }

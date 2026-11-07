@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { MAJOR_REACH, directionWeight, linkDirections } from './link-direction';
+import { MAJOR_REACH, directionWeight, directionWidth, linkDirections } from './link-direction';
 
 const key = (source: string, target: string) => `${source}>${target}`;
 const clusterOf = new Map([['a1', 'A'], ['a2', 'A'], ['b1', 'B'], ['b2', 'B'], ['a3', 'A.x'], ['b3', 'B']]);
@@ -36,5 +36,14 @@ describe('directionWeight', () => {
     expect(directionWeight({ major: false, share: 0 })).toBe(1);
     expect(directionWeight({ major: true, share: 0.5 })).toBeCloseTo(MAJOR_REACH);
     expect(directionWeight({ major: false, share: 0.5 })).toBeCloseTo(1 - MAJOR_REACH);
+  });
+});
+
+describe('directionWidth', () => {
+  it('draws the minor way wider, the most when it is rare, and the major way as usual', () => {
+    expect(directionWidth({ major: true, share: 0.9 })).toBe(1);
+    expect(directionWidth({ major: false, share: 0.5 })).toBeCloseTo(1.5);
+    expect(directionWidth({ major: false, share: 0.02 })).toBeGreaterThan(directionWidth({ major: false, share: 0.3 }));
+    expect(directionWidth({ major: false, share: 0 })).toBe(5);
   });
 });

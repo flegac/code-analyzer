@@ -181,7 +181,7 @@ function placeWhole(graph: CodeGraph, options: PlacementOptions): Placement {
     }
   }
 
-  systems ??= buildSystems(counts, { depth, unit, gap, fixedLayers, arrangement: arrangement ?? 'ring', flat: options.flat });
+  systems ??= buildSystems(counts, { depth, unit, gap, fixedLayers, arrangement: arrangement ?? 'ring', flat: kind === 'project' || options.flat });
   const lookup = systemLookup(systems, keyOf);
   const systemById = new Map<string, SphereSystem | undefined>(nodes.map((node) => [node.id, lookup(node)]));
   const first = systems[0];

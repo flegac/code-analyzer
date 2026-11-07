@@ -237,7 +237,7 @@ export class PhysicsService {
         }
       }
 
-      systems ??= buildSystems(counts, { depth: sphericalDepth, unit, gap, arrangement, flat });
+      systems ??= buildSystems(counts, { depth: sphericalDepth, unit, gap, arrangement, flat: by === 'project' || flat });
       this.sphereSystems.set(systems);
       this.systemsKind.set(systems.length > 1 ? by : 'whole');
       this.centerNodes(forces, systems.length === 1);
