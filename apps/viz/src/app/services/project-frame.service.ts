@@ -1,5 +1,5 @@
 import { Injectable, effect, inject, untracked } from '@angular/core';
-import { CameraService } from './camera.service';
+import { ActionService } from './actions.service';
 import { ProjectFrames } from '../core/render/project-frames';
 import { GraphService } from './graph.service';
 import { PhysicsService } from './physics.service';
@@ -9,7 +9,7 @@ import { PhysicsService } from './physics.service';
 export class ProjectFrameService {
   private readonly graphs = inject(GraphService);
   private readonly physics = inject(PhysicsService);
-  private readonly camera = inject(CameraService);
+  private readonly actions = inject(ActionService);
   private frames: ProjectFrames | null = null;
 
   constructor() {
@@ -35,12 +35,16 @@ export class ProjectFrameService {
 
   /** Brings the block whose caption is under the pointer into view. True when there is one. */
   pickCaption(pointer: { x: number; y: number }): boolean {
-    if (!this.frames || !this.graphs.ready()) return false;
-    const block = this.frames.captionAt(pointer, this.graphs.graph.camera());
-    if (!block) return false;
-    this.camera.faceScreen();
-    this.camera.fitBox(block.center, block.width, block.height);
+    const id = this.captionAt(pointer);
+    if (id === null) return false;
+    this.actions.run('project.focus', { kind: 'project', id });
     return true;
+  }
+
+  /** The project whose caption is under the pointer, if any. */
+  captionAt(pointer: { x: number; y: number }): string | null {
+    if (!this.frames || !this.graphs.ready()) return null;
+    return this.frames.captionAt(pointer, this.graphs.graph.camera())?.id ?? null;
   }
 
   private draw(): void {

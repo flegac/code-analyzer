@@ -28,9 +28,9 @@ export interface PanelInfo {
 export const PANELS: readonly PanelInfo[] = [
   { id: 'catalog', title: 'Catalogue', home: 'left' },
   { id: 'browser', title: 'Files', home: 'left' },
-  { id: 'layouts', title: 'Placement', home: 'left' },
-  { id: 'filter', title: 'Filter', home: 'left' },
-  { id: 'style', title: 'Style', home: 'left' },
+  { id: 'layouts', title: 'Placement', home: 'bottom' },
+  { id: 'filter', title: 'Filter', home: 'bottom' },
+  { id: 'style', title: 'Style', home: 'bottom' },
   { id: 'clusters', title: 'Clusters', home: 'right' },
   { id: 'config', title: 'Configuration', home: 'right' },
   { id: 'nodes', title: 'Nodes', home: 'bottom' },

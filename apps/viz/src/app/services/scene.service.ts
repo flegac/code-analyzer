@@ -127,7 +127,9 @@ export class SceneService {
     graph.onNodeRightClick((node, event) => this.menus.open(event, { kind: 'node', id: asNode(node).id }));
     graph.onBackgroundRightClick((event) => {
       const cluster = this.clusterShells.clusterAt(pointerOf(event));
-      const target = cluster !== null ? ({ kind: 'cluster', id: cluster } as const) : this.selections.current();
+      const project = this.projectFrames.captionAt(pointerOf(event));
+      const target =
+        project !== null ? ({ kind: 'project', id: project } as const) : cluster !== null ? ({ kind: 'cluster', id: cluster } as const) : this.selections.current();
       if (target) this.menus.open(event, target);
       else event.preventDefault();
     });
