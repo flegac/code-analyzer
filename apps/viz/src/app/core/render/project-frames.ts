@@ -48,11 +48,24 @@ function captionTexture(block: ProjectBlock): THREE.CanvasTexture {
 export class ProjectFrames {
   readonly group = new THREE.Group();
   private readonly captions = new Map<THREE.Object3D, ProjectBlock>();
+  private readonly frames = new Map<string, THREE.Group>();
   private readonly raycaster = new THREE.Raycaster();
 
   show(blocks: readonly ProjectBlock[]): void {
     this.clear();
-    for (const block of blocks) this.group.add(this.frameOf(block));
+    for (const block of blocks) {
+      const frame = this.frameOf(block);
+      this.frames.set(block.id, frame);
+      this.group.add(frame);
+    }
+  }
+
+  /** Turns each frame, so that its front is the one given. */
+  face(turns: ReadonlyMap<string, THREE.Quaternion>): void {
+    for (const [id, frame] of this.frames) {
+      const turn = turns.get(id);
+      if (turn) frame.quaternion.copy(turn);
+    }
   }
 
   /** The block whose caption is under the pointer (in normalised screen coordinates), if any. */
@@ -64,6 +77,7 @@ export class ProjectFrames {
 
   clear(): void {
     this.captions.clear();
+    this.frames.clear();
     this.group.traverse((child) => {
       if (child instanceof THREE.Mesh || child instanceof THREE.Line) {
         const material = child.material as THREE.MeshBasicMaterial;

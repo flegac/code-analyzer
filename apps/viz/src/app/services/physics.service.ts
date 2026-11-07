@@ -8,6 +8,7 @@ import { Fixers, sphericalConstraint } from '../core/forces/spherical-constraint
 import { type SolarCluster, type SolarSystem, solarSystem } from '../core/projects/solar-system';
 import { clusterSystems } from '../core/projects/cluster-systems';
 import { type SphereSystem, type SystemOptions, type SystemsKind, buildSystems, countSystems, projectOf, systemLookup } from '../core/projects/sphere-systems';
+import type { Point } from '../core/cluster/cluster-bounds';
 import { endpointId } from '../core/graph/graph.model';
 import type { GraphNode } from '../core/graph/graph-node';
 import type { GraphLink } from '../core/graph/graph.model';
@@ -82,6 +83,8 @@ export class PhysicsService {
     return renderTier(this.graphs.nodes().length, this.graphs.links().length);
   }
 
+  /** Where the layout put each node, before the project blocks turn to face the camera. */
+  readonly homes = new Map<string, Point>();
   /** True once the simulation has cooled down; it is not the user's choice, so it leaves `config` alone. */
   readonly settled = signal(false);
 
@@ -149,10 +152,12 @@ export class PhysicsService {
     this.systemsKind.set(placement.kind);
     this.solarClusters.set(placement.solarClusters);
     this.lookup = (node) => placement.systemOf(node.id);
+    this.homes.clear();
 
     for (const node of this.graphs.nodes()) {
       const at = placement.positionOf(node.id);
       if (!at) continue;
+      this.homes.set(node.id, at);
       node.x = at.x;
       node.y = at.y;
       node.z = at.z;
