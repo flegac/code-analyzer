@@ -19,6 +19,7 @@ import { CameraService } from './camera.service';
 import { ClusterFocusService } from './cluster-focus.service';
 import { ClusterService } from './cluster.service';
 import { ancestorIds } from '../core/graph/detail-cut';
+import { clusterToken } from '../core/projects/nested-clusters';
 import { GraphService } from './graph.service';
 import { PhysicsService } from './physics.service';
 import { VisualService } from './visual.service';
@@ -233,6 +234,12 @@ export class ClusterShellService {
       if (color) return color;
     }
     return '#6b7a99';
+  }
+
+  /** What the layout calls a cluster, which keeps whether its clusters are in a plane: the group when the clusters are not the hierarchy. */
+  flatKey(id: string): string {
+    const cluster = this.byKey.get(id);
+    return cluster && this.physics.systemsKind() === 'cluster' ? clusterToken(String(cluster.group)) : id;
   }
 
   /** The sphere holding the displayed nodes inside a cluster of the hierarchy, whatever its level. */

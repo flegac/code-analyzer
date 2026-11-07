@@ -20,7 +20,9 @@ const namingIds = (node: GraphNode): string[] => {
   return gathered.length > 0 ? gathered : [node.id];
 };
 
-const tokenOf = (name: string): string => name.replace(/[.:/\s]+/g, '_');
+/** How a cluster is named among the clusters of the layout. */
+export const clusterToken = (name: string): string => name.replace(/[.:/\s]+/g, '_');
+const tokenOf = clusterToken;
 
 /**
  * Clusters that hold sub-clusters, laid out like the folders of the hierarchy: each cluster is a sphere, its

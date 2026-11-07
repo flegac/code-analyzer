@@ -1,0 +1,171 @@
+import { Injectable, inject } from '@angular/core';
+
+import { type Action, type ActionTarget, type TargetKind, type TargetOf, defineAction } from '../core/actions/action';
+import { projectFlatKey } from '../core/cluster/flat-clusters';
+import { CameraService } from './camera.service';
+import { ClusterFocusService } from './cluster-focus.service';
+import { ClusterShellService } from './cluster-shell.service';
+import { DocumentsService } from './documents.service';
+import { GraphService } from './graph.service';
+import { PhysicsService } from './physics.service';
+
+/** Room around a node brought into view, in node radii. */
+const NODE_REACH = 8;
+
+/** An action as an interface shows it for one target: its state is read now, so a view that reads it stays up to date. */
+export interface ActionView {
+  readonly id: string;
+  readonly label: string;
+  readonly glyph: string;
+  readonly hint: string;
+  readonly compact: boolean;
+  /** Null for an action that does not switch anything. */
+  readonly checked: boolean | null;
+}
+
+/**
+ * Every action of the interface, in one place. Panels, cards and menus list the actions of a target with `actionsFor`
+ * and run them with `run`: none of them does the work itself.
+ */
+@Injectable({ providedIn: 'root' })
+export class ActionService {
+  private readonly camera = inject(CameraService);
+  private readonly shells = inject(ClusterShellService);
+  private readonly focus = inject(ClusterFocusService);
+  private readonly physics = inject(PhysicsService);
+  private readonly graphs = inject(GraphService);
+  private readonly documents = inject(DocumentsService);
+
+  private readonly catalog: readonly Action[] = [
+    defineAction<'node'>({
+      id: 'node.focus', kind: 'node', label: 'Focus', glyph: '⤢', hint: 'Bring it into view', compact: true,
+      run: ({ id }) => {
+        const node = this.graphs.findNode(id);
+        if (node) this.camera.fitSphere(node, Math.max((node.read<number>('radius') ?? 1) * NODE_REACH, 20));
+      },
+    }),
+    defineAction<'node'>({
+      id: 'node.rotate', kind: 'node', label: 'Rotate', glyph: '◎', hint: 'Rotate around it', compact: true,
+      run: ({ id }) => {
+        const node = this.graphs.findNode(id);
+        if (node) this.camera.pivotOn(node);
+      },
+    }),
+    defineAction<'node'>({
+      id: 'node.code', kind: 'node', label: 'Code', glyph: '', hint: 'Show its code', compact: true,
+      available: ({ id }) => this.documents.hasDocument(id),
+      run: ({ id }) => this.documents.reveal(id, 'code'),
+    }),
+    defineAction<'node'>({
+      id: 'node.details', kind: 'node', label: 'Details', glyph: '', hint: 'Show what is known of it', compact: true,
+      available: ({ id }) => this.documents.hasDocument(id),
+      run: ({ id }) => this.documents.reveal(id, 'node'),
+    }),
+    defineAction<'node'>({
+      id: 'node.unselect', kind: 'node', label: 'Unselect', glyph: '×', hint: 'Unselect it', compact: false,
+      run: () => this.graphs.select(null),
+    }),
+
+    defineAction<'cluster'>({
+      id: 'cluster.focus', kind: 'cluster', label: 'Focus', glyph: '⤢', hint: 'Bring it into view', compact: true,
+      run: ({ id }) => this.shells.fitCluster(id),
+    }),
+    defineAction<'cluster'>({
+      id: 'cluster.rotate', kind: 'cluster', label: 'Rotate', glyph: '◎', hint: 'Rotate around its middle', compact: true,
+      run: ({ id }) => this.shells.pivotOnCluster(id),
+    }),
+    defineAction<'cluster'>({
+      id: 'cluster.flat', kind: 'cluster', label: '2D', glyph: '', hint: 'Lay out the clusters inside it in a plane (2D) or in space (3D)', compact: true,
+      checked: ({ id }) => this.physics.isFlat(this.shells.flatKey(id)),
+      run: ({ id }, value) => this.physics.setFlat(this.shells.flatKey(id), value ?? !this.physics.isFlat(this.shells.flatKey(id))),
+    }),
+    defineAction<'cluster'>({
+      id: 'cluster.enter', kind: 'cluster', label: 'Enter', glyph: '⏎', hint: 'Go into it: keep only what is inside and show the clusters inside', compact: true,
+      available: ({ id }) => this.focus.childrenOf(id).length > 0,
+      run: ({ id }) => this.shells.openIds([id]),
+    }),
+    defineAction<'cluster'>({
+      id: 'cluster.pick', kind: 'cluster', label: 'Pick', glyph: '', hint: 'Pick this cluster', compact: false,
+      checked: ({ id }) => this.shells.checked().has(id),
+      run: ({ id }) => this.shells.toggleChecked(id),
+    }),
+    defineAction<'cluster'>({
+      id: 'cluster.unselect', kind: 'cluster', label: 'Unselect', glyph: '×', hint: 'Unselect it', compact: false,
+      run: ({ id }) => {
+        this.shells.clear();
+        if (this.shells.checked().has(id)) this.shells.toggleChecked(id);
+      },
+    }),
+
+    defineAction<'clusters'>({
+      id: 'clusters.focus', kind: 'clusters', label: 'Focus', glyph: '⤢', hint: 'Bring them into view', compact: true,
+      run: () => this.shells.fit(),
+    }),
+    defineAction<'clusters'>({
+      id: 'clusters.enter', kind: 'clusters', label: 'Enter', glyph: '⏎', hint: 'Go into them: keep only what is inside', compact: true,
+      run: () => this.shells.openChecked(),
+    }),
+    defineAction<'clusters'>({
+      id: 'clusters.unselect', kind: 'clusters', label: 'Unselect', glyph: '×', hint: 'Unpick them', compact: false,
+      run: () => this.shells.uncheckAll(),
+    }),
+
+    defineAction<'project'>({
+      id: 'project.focus', kind: 'project', label: 'Focus', glyph: '⤢', hint: 'Bring it into view', compact: true,
+      run: ({ id }) => {
+        const block = this.physics.blocks().find((candidate) => candidate.id === id);
+        if (!block) return;
+        this.camera.faceScreen();
+        this.camera.fitBox(block.center, block.width, block.height);
+      },
+    }),
+    defineAction<'project'>({
+      id: 'project.rotate', kind: 'project', label: 'Rotate', glyph: '◎', hint: 'Rotate around its middle', compact: true,
+      run: ({ id }) => {
+        const block = this.physics.blocks().find((candidate) => candidate.id === id);
+        if (block) this.camera.pivotOn(block.center);
+      },
+    }),
+    defineAction<'project'>({
+      id: 'project.flat', kind: 'project', label: '2D', glyph: '', hint: 'Lay out what is inside this project in a plane (2D)', compact: true,
+      checked: ({ id }) => this.physics.isFlat(projectFlatKey(id)),
+      run: ({ id }, value) => this.physics.setFlat(projectFlatKey(id), value ?? !this.physics.isFlat(projectFlatKey(id))),
+    }),
+  ];
+
+  /** The actions that can be done to a target now. */
+  actionsFor(target: ActionTarget): readonly ActionView[] {
+    return this.catalog
+      .filter((action) => action.kind === target.kind && (action.available?.(target as never) ?? true))
+      .map((action) => ({
+        id: action.id,
+        label: action.label,
+        glyph: action.glyph,
+        hint: action.hint,
+        compact: action.compact,
+        checked: action.checked?.(target as never) ?? null,
+      }));
+  }
+
+  /** Whether a switch is on, for a target. */
+  checked(id: string, target: ActionTarget): boolean {
+    return this.find(id, target.kind)?.checked?.(target as never) ?? false;
+  }
+
+  isAvailable(id: string, target: ActionTarget): boolean {
+    const action = this.find(id, target.kind);
+    return !!action && (action.available?.(target as never) ?? true);
+  }
+
+  /** Does an action; a switch is set to `value`, or turned over when none is given. */
+  run(id: string, target: ActionTarget, value?: boolean): void {
+    const action = this.find(id, target.kind);
+    if (action && (action.available?.(target as never) ?? true)) action.run(target as never, value);
+  }
+
+  private find(id: string, kind: TargetKind): Action | undefined {
+    return this.catalog.find((action) => action.id === id && action.kind === kind);
+  }
+}
+
+export type { TargetOf };

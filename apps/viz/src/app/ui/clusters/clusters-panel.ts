@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { shortName } from '../../core/cluster/cluster-bounds';
-import { projectFlatKey } from '../../core/cluster/flat-clusters';
-import type { ProjectBlock } from '../../core/cluster/project-block';
-import { CameraService } from '../../services/camera.service';
+import { type ActionTarget } from '../../core/actions/action';
+import { ActionService } from '../../services/actions.service';
 import { ClusterFocusService } from '../../services/cluster-focus.service';
 import { ClusterShellService } from '../../services/cluster-shell.service';
 import { ClusterService } from '../../services/cluster.service';
@@ -177,12 +176,12 @@ interface ClusterRow {
           @for (block of blocks(); track block.id) {
             <div class="row">
               <label class="flat" title="Lay out what is inside this project in a plane (2D)">
-                <input type="checkbox" [checked]="physics.isFlat(flatKey(block.id))" (change)="physics.setFlat(flatKey(block.id), $any($event.target).checked)" />2D
+                <input type="checkbox" [checked]="actions.checked('project.flat', projectTarget(block.id))" (change)="actions.run('project.flat', projectTarget(block.id), $any($event.target).checked)" />2D
               </label>
-              <button type="button" class="name" [title]="block.id + ' – click to bring it into view'" (click)="fitBlock(block)">
+              <button type="button" class="name" [title]="block.id + ' – click to bring it into view'" (click)="actions.run('project.focus', projectTarget(block.id))">
                 <span>{{ block.label }}</span>
               </button>
-              <button type="button" class="tool" title="Rotate around its middle" (click)="camera.pivotOn(block.center)">◎</button>
+              <button type="button" class="tool" title="Rotate around its middle" (click)="actions.run('project.rotate', projectTarget(block.id))">◎</button>
             </div>
           }
         </div>
@@ -198,17 +197,17 @@ interface ClusterRow {
               <button type="button" class="fold" [disabled]="!row.hasChildren" [title]="row.expanded ? 'Fold' : 'Show the clusters inside'" (click)="toggle(row.id)">
                 {{ row.hasChildren ? (row.expanded ? '▾' : '▸') : '' }}
               </button>
-              <input type="checkbox" [checked]="shells.checked().has(row.id)" title="Pick this cluster" (change)="shells.toggleChecked(row.id)" />
+              <input type="checkbox" [checked]="shells.checked().has(row.id)" title="Pick this cluster" (change)="actions.run('cluster.pick', clusterTarget(row.id))" />
               <label class="flat" title="Lay out the clusters inside this one in a plane (2D)">
-                <input type="checkbox" [checked]="physics.isFlat(row.id)" (change)="physics.setFlat(row.id, $any($event.target).checked)" />2D
+                <input type="checkbox" [checked]="actions.checked('cluster.flat', clusterTarget(row.id))" (change)="actions.run('cluster.flat', clusterTarget(row.id), $any($event.target).checked)" />2D
               </label>
               <span class="dot" [style.background]="shells.colorFor(row.id)"></span>
-              <button type="button" class="name" [title]="row.id + ' – click to bring it into view, double-click to go into it'" (click)="shells.fitCluster(row.id)" (dblclick)="shells.openIds([row.id])">
+              <button type="button" class="name" [title]="row.id + ' – click to bring it into view, double-click to go into it'" (click)="actions.run('cluster.focus', clusterTarget(row.id))" (dblclick)="actions.run('cluster.enter', clusterTarget(row.id))">
                 <span>{{ row.label }}</span>
                 <span class="muted">{{ row.size }}</span>
               </button>
-              <button type="button" class="tool" title="Rotate around its middle (P: around what was picked last)" (click)="shells.pivotOnCluster(row.id)">◎</button>
-              <button type="button" class="enter" [disabled]="!row.hasChildren" title="Go into it: keep only what is inside and show the clusters inside" (click)="shells.openIds([row.id])">⏎</button>
+              <button type="button" class="tool" title="Rotate around its middle (P: around what was picked last)" (click)="actions.run('cluster.rotate', clusterTarget(row.id))">◎</button>
+              <button type="button" class="enter" [disabled]="!row.hasChildren" title="Go into it: keep only what is inside and show the clusters inside" (click)="actions.run('cluster.enter', clusterTarget(row.id))">⏎</button>
             </div>
           } @empty {
             <p class="muted hint row">{{ empty() }}</p>
@@ -216,7 +215,7 @@ interface ClusterRow {
         } @else {
           @for (cluster of shells.clusters(); track cluster.key) {
             <div class="row" [class.followed]="shells.selected() === cluster.key" [class.picked]="shells.checked().has(cluster.key)">
-              <input type="checkbox" [checked]="shells.checked().has(cluster.key)" title="Pick this cluster" (change)="shells.toggleChecked(cluster.key)" />
+              <input type="checkbox" [checked]="shells.checked().has(cluster.key)" title="Pick this cluster" (change)="actions.run('cluster.pick', clusterTarget(cluster.key))" />
               <span class="dot" [style.background]="cluster.color"></span>
               <button type="button" class="name" [title]="cluster.label" (click)="shells.select(cluster.key)">
                 <span>{{ cluster.label }}</span>
@@ -238,9 +237,8 @@ export class ClustersPanel {
   protected readonly clusters = inject(ClusterService);
   private readonly pipeline = inject(PipelineService);
   protected readonly physics = inject(PhysicsService);
-  protected readonly camera = inject(CameraService);
+  protected readonly actions = inject(ActionService);
   protected readonly blocks = this.physics.blocks;
-  protected readonly flatKey = projectFlatKey;
 
   /** The clusters opened in the list to show the ones inside them. */
   protected readonly expanded = signal<ReadonlySet<string>>(new Set());
@@ -272,9 +270,12 @@ export class ClustersPanel {
       : 'Clusters are not drawn: tick their names or their spheres in the layout (Placement).';
   });
 
-  protected fitBlock(block: ProjectBlock): void {
-    this.camera.faceScreen();
-    this.camera.fitBox(block.center, block.width, block.height);
+  protected clusterTarget(id: string): ActionTarget {
+    return { kind: 'cluster', id };
+  }
+
+  protected projectTarget(id: string): ActionTarget {
+    return { kind: 'project', id };
   }
 
   protected toggle(id: string): void {

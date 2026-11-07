@@ -1,15 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
+import { type ActionTarget } from '../../core/actions/action';
 import { shortName } from '../../core/cluster/cluster-bounds';
-import { CameraService } from '../../services/camera.service';
-import { ClusterFocusService } from '../../services/cluster-focus.service';
+import { ActionService } from '../../services/actions.service';
 import { ClusterShellService } from '../../services/cluster-shell.service';
-import { DocumentsService } from '../../services/documents.service';
 import { GraphService } from '../../services/graph.service';
-import { PhysicsService } from '../../services/physics.service';
-
-/** Room around a node brought into view, in node radii. */
-const NODE_REACH = 8;
 
 /** What is selected in the view, and what can be done with it: a small card in a corner, out of the way. */
 @Component({
@@ -77,98 +72,64 @@ const NODE_REACH = 8;
         @if (selection.color) {
           <span class="dot" [style.background]="selection.color"></span>
         }
-        <strong [title]="selection.id">{{ selection.title }}</strong>
-        <button type="button" class="close" title="Unselect" (click)="clear()">×</button>
+        <strong [title]="selection.title">{{ selection.title }}</strong>
+        <button type="button" class="close" title="Unselect" (click)="actions.run(selection.unselect, selection.target)">×</button>
       </div>
       <div class="sub">{{ selection.subtitle }}</div>
       <div class="actions">
-        @if (selection.kind === 'node') {
-          <button type="button" title="Bring it into view" (click)="fitNode()">⤢ Focus</button>
-          <button type="button" title="Rotate around it" (click)="pivotNode()">◎ Rotate</button>
-          @if (selection.hasDocument) {
-            <button type="button" title="Show its code" (click)="reveal('code')">Code</button>
-            <button type="button" title="Show what is known of it" (click)="reveal('node')">Details</button>
+        @for (action of selection.actions; track action.id) {
+          @if (action.checked === null) {
+            <button type="button" [title]="action.hint" (click)="actions.run(action.id, selection.target)">{{ action.glyph }} {{ action.label }}</button>
+          } @else {
+            <label [title]="action.hint">
+              <input type="checkbox" [checked]="action.checked" (change)="actions.run(action.id, selection.target, $any($event.target).checked)" /> {{ action.label }}
+            </label>
           }
-        } @else if (selection.kind === 'cluster') {
-          <button type="button" title="Bring it into view" (click)="shells.fitCluster(selection.id)">⤢ Focus</button>
-          <button type="button" title="Rotate around its middle" (click)="shells.pivotOnCluster(selection.id)">◎ Rotate</button>
-          <label title="Lay out what is inside in a plane (2D) or in space (3D)">
-            <input type="checkbox" [checked]="physics.isFlat(selection.id)" (change)="physics.setFlat(selection.id, $any($event.target).checked)" /> 2D
-          </label>
-          @if (selection.canEnter) {
-            <button type="button" title="Go into it: keep only what is inside" (click)="shells.openIds([selection.id])">⏎ Enter</button>
-          }
-        } @else {
-          <button type="button" title="Bring them into view" (click)="shells.fit()">⤢ Focus</button>
-          <button type="button" title="Go into them: keep only what is inside" (click)="shells.openChecked()">⏎ Enter</button>
         }
       </div>
     }
   `,
 })
 export class SelectionCard {
-  protected readonly shells = inject(ClusterShellService);
-  protected readonly physics = inject(PhysicsService);
+  protected readonly actions = inject(ActionService);
+  private readonly shells = inject(ClusterShellService);
   private readonly graphs = inject(GraphService);
-  private readonly focus = inject(ClusterFocusService);
-  private readonly camera = inject(CameraService);
-  private readonly documents = inject(DocumentsService);
 
   protected readonly selection = computed(() => {
     const node = this.graphs.selected();
     if (node) {
-      const kind = node.read<string>('kind');
-      const file = node.read<string>('file');
+      const target: ActionTarget = { kind: 'node', id: node.id };
       return {
-        kind: 'node' as const,
-        id: node.id,
+        target,
+        unselect: 'node.unselect',
         title: node.read<string>('title') ?? node.read<string>('name') ?? shortName(node.id),
-        subtitle: [kind, file].filter(Boolean).join(' · '),
+        subtitle: [node.read<string>('kind'), node.read<string>('file')].filter(Boolean).join(' · '),
         color: null,
-        canEnter: false,
-        hasDocument: this.documents.hasDocument(node.id),
+        actions: this.compactActions(target),
       };
     }
     const checked = this.shells.checked();
     const key = this.shells.selected() ?? (checked.size === 1 ? [...checked][0] : null);
     if (key !== null) {
       const cluster = this.shells.clusters().find((entry) => entry.key === key);
+      const target: ActionTarget = { kind: 'cluster', id: key };
       return {
-        kind: 'cluster' as const,
-        id: key,
+        target,
+        unselect: 'cluster.unselect',
         title: cluster?.label ?? shortName(key),
         subtitle: cluster ? `cluster · ${cluster.size} nodes` : 'cluster',
         color: this.shells.colorFor(key),
-        canEnter: this.focus.childrenOf(key).length > 0,
-        hasDocument: false,
+        actions: this.compactActions(target),
       };
     }
     if (checked.size > 1) {
-      return { kind: 'clusters' as const, id: '', title: `${checked.size} clusters picked`, subtitle: '', color: null, canEnter: false, hasDocument: false };
+      const target: ActionTarget = { kind: 'clusters', ids: [...checked] };
+      return { target, unselect: 'clusters.unselect', title: `${checked.size} clusters picked`, subtitle: '', color: null, actions: this.compactActions(target) };
     }
     return null;
   });
 
-  protected clear(): void {
-    if (this.graphs.selected()) this.graphs.select(null);
-    else {
-      this.shells.clear();
-      this.shells.uncheckAll();
-    }
-  }
-
-  protected fitNode(): void {
-    const node = this.graphs.selected();
-    if (node) this.camera.fitSphere(node, Math.max((node.read<number>('radius') ?? 1) * NODE_REACH, 20));
-  }
-
-  protected pivotNode(): void {
-    const node = this.graphs.selected();
-    if (node) this.camera.pivotOn(node);
-  }
-
-  protected reveal(view: 'code' | 'node'): void {
-    const node = this.graphs.selected();
-    if (node) this.documents.reveal(node.id, view);
+  private compactActions(target: ActionTarget) {
+    return this.actions.actionsFor(target).filter((action) => action.compact);
   }
 }
