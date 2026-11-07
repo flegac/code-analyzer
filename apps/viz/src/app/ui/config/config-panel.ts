@@ -15,6 +15,7 @@ import { VisualService } from '../../services/visual.service';
 import { SliderField } from '../fields/slider-field';
 import { InfoIcon } from '../info/info-icon';
 import { PANEL_STYLES } from '../legend/panel-styles';
+import { LegendPanel } from '../legend/legend-panel';
 import { ViewSettings } from '../view/view-settings';
 
 /** The colour of a swatch when the view does not colour by type. */
@@ -26,7 +27,7 @@ const NEUTRAL = '#8a94a6';
 @Component({
   selector: 'cv-config',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InfoIcon, SliderField, ViewSettings],
+  imports: [InfoIcon, LegendPanel, SliderField, ViewSettings],
   template: `
     <header>
       <strong>Configuration</strong>
@@ -115,6 +116,9 @@ const NEUTRAL = '#8a94a6';
           <span>Contains (folder, file, class)</span>
           <cv-info topic="contains" />
         </label>
+      </section>
+      <section>
+        <cv-legend />
       </section>
       </div>
     

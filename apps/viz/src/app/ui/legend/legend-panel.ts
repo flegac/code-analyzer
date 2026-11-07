@@ -15,10 +15,7 @@ import { PANEL_STYLES } from './panel-styles';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [InfoIcon],
   template: `
-    <header>
-      <strong>Legend</strong>
-      <cv-info topic="legend" />
-    </header>
+    <h4>Legend <cv-info topic="legend" /></h4>
           <div class="look">
       @if (betweenClustersShown()) {
         <section>

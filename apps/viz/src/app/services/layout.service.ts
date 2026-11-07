@@ -19,14 +19,13 @@ export const ACTIVITIES: readonly Activity[] = [
   { id: 'filter', label: 'Filter', icon: 'filter', key: '"', hint: 'What is shown: nodes, links, labels' },
   { id: 'style', label: 'Style', icon: 'eye', key: "'", hint: 'The look: colours, shapes, sizes, labels, links' },
   { id: 'clusters', label: 'Clusters', icon: 'clusters', hint: 'The clusters of the hierarchy: go into one, list its parts' },
-  { id: 'config', label: 'Configuration', icon: 'config', hint: 'What the graph shows: notions, nodes, links' },
-  { id: 'legend', label: 'Legend', icon: 'legend', hint: 'The colours, sizes and arrows of the view' },
+  { id: 'config', label: 'Configuration', icon: 'config', hint: 'What the graph shows and what it stands for: settings, nodes, links, legend' },
   { id: 'nodes', label: 'Table of the nodes', icon: 'table', key: '&', hint: 'Search, pick and act on the nodes' },
   { id: 'problems', label: 'Table of the problems', icon: 'alert', hint: 'The design problems the audit found' },
 ];
 
 /** Where each group of the bar and the menu ends: the workflow panels, the views, the tables. */
-export const ACTIVITY_GROUPS: readonly (readonly Activity[])[] = [ACTIVITIES.slice(0, 4), ACTIVITIES.slice(4, 7), ACTIVITIES.slice(7)];
+export const ACTIVITY_GROUPS: readonly (readonly Activity[])[] = [ACTIVITIES.slice(0, 4), ACTIVITIES.slice(4, 6), ACTIVITIES.slice(6)];
 
 @Injectable({ providedIn: 'root' })
 export class LayoutService {

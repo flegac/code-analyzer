@@ -3,7 +3,7 @@ export type ZoneId = 'left' | 'right' | 'bottom';
 
 export const ZONES: readonly ZoneId[] = ['left', 'right', 'bottom'];
 
-export type PanelId = 'catalog' | 'browser' | 'layouts' | 'filter' | 'style' | 'clusters' | 'config' | 'legend' | 'nodes' | 'problems';
+export type PanelId = 'catalog' | 'browser' | 'layouts' | 'filter' | 'style' | 'clusters' | 'config' | 'nodes' | 'problems';
 
 /** A tab for one open document (a file, a node): `doc:` and what identifies it. */
 export type DocumentTab = `doc:${string}`;
@@ -33,7 +33,6 @@ export const PANELS: readonly PanelInfo[] = [
   { id: 'style', title: 'Style', home: 'left' },
   { id: 'clusters', title: 'Clusters', home: 'right' },
   { id: 'config', title: 'Configuration', home: 'right' },
-  { id: 'legend', title: 'Legend', home: 'right' },
   { id: 'nodes', title: 'Nodes', home: 'bottom' },
   { id: 'problems', title: 'Problems', home: 'bottom' },
 ];
@@ -60,7 +59,7 @@ export function initialDock(): DockState {
   return {
     zones: {
       left: { panels: ['browser'], active: 'browser', size: 300 },
-      right: { panels: ['clusters', 'config', 'legend'], active: 'clusters', size: 340 },
+      right: { panels: ['clusters', 'config'], active: 'clusters', size: 340 },
       bottom: { panels: [], active: null, size: 300 },
     },
     homes: homes(),

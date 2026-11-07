@@ -99,6 +99,18 @@ export class DocumentsService {
     return this.graphs.nodes().find((node) => node.read<string>('kind') === 'module' && node.read<string>('file') === path)?.id ?? null;
   }
 
+  hasDocument(nodeId: string): boolean {
+    return [...this.documents().values()].some((document) => document.nodeId === nodeId);
+  }
+
+  /** Brings forward the tab that holds a node, as text or as the node it is. */
+  reveal(nodeId: string, view: DocumentView): void {
+    const document = [...this.documents().values()].find((candidate) => candidate.nodeId === nodeId);
+    if (!document) return;
+    if (document.path || view === 'node') this.setView(document.key, view);
+    this.dock.show(documentTab(document.key));
+  }
+
   setView(key: string, view: DocumentView): void {
     const known = this.documents().get(key);
     if (known) this.documents.update((all) => new Map(all).set(key, { ...known, view }));

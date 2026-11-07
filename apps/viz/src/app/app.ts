@@ -15,6 +15,7 @@ import { TabsService } from './services/tabs.service';
 import { DockZone } from './ui/dock/dock-zone';
 import { ParseDialog } from './ui/catalog/parse-dialog';
 import { GraphCanvas } from './ui/canvas/graph-canvas';
+import { SelectionCard } from './ui/selection/selection-card';
 import { ActivityBar } from './ui/shell/activity-bar';
 import { MenuBar } from './ui/shell/menu-bar';
 import { ReportService } from './services/report.service';
@@ -33,6 +34,7 @@ import { TabBar } from './ui/tabs/tab-bar';
     DockZone,
     ParseDialog,
     GraphCanvas,
+    SelectionCard,
     MenuBar,
     ReportDialog,
     LanguagesDialog,
