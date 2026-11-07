@@ -5,7 +5,7 @@ import { clusterChains, siblingsHolding } from './nested-links';
 const ROOT = '';
 
 /** How far from correct a link going the way most of the traffic goes is, at worst: the greens stay well apart from the reds. */
-export const MAJOR_REACH = 0.15;
+export const MAJOR_REACH = 0.05;
 
 /** Where the link of a use is among the uses between the two sibling clusters it goes between. */
 export interface Direction {
