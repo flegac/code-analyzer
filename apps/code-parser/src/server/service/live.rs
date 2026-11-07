@@ -22,7 +22,7 @@ mod error;
 mod watching;
 
 pub use self::error::*;
-pub use self::watching::*;
+use self::watching::*;
 
 /// The watcher reports bursts (saving a file, switching branch); changes are taken once it is quiet.
 const QUIET_PERIOD: Duration = Duration::from_millis(150);
