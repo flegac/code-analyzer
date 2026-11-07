@@ -1,6 +1,8 @@
 import type { AttrValue, CodeEdge, CodeGraph, CodeNode, NodeKind } from '../../graph/code-graph';
 import { type BlockDefinition, type BlockOutput, numberParam } from '../block';
-import { WeightedGraph, communityCount, renumber } from '../louvain';
+import { groupNames, simpleName } from './dop-naming';
+import { currentPartition, homeOf, proposedPartition } from './dop-partition';
+import { evaluate, groupCohesion, type Metrics, similarityGraph, usageOf, type Usage } from './dop-usage';
 
 /**
  * Data-oriented regrouping: data used by the same transformations is gathered into new types.
@@ -8,238 +10,12 @@ import { WeightedGraph, communityCount, renumber } from '../louvain';
  */
 
 const MODULE = 'proposed';
-const DATA: ReadonlySet<NodeKind> = new Set(['field', 'variable', 'constant']);
-const TRANSFORMATION: ReadonlySet<NodeKind> = new Set(['function', 'method']);
-
-interface Usage {
-  data: string[];
-  currentGroup: string[];
-  transformations: string[];
-  usedBy: [number, number][][];
-  uses: [number, number][][];
-}
 
 export interface DopOptions {
   writeWeight: number;
   exactOnly: boolean;
   resolution: number;
   minSimilarity: number;
-}
-
-export interface Metrics {
-  groups: number;
-  modularity: number;
-  cohesion: number;
-  coupling: number;
-}
-
-export function usageOf(graph: CodeGraph, writeWeight: number, exactOnly: boolean): Usage {
-  const usage: Usage = { data: [], currentGroup: [], transformations: [], usedBy: [], uses: [] };
-  const dataIndex = new Map<string, number>();
-  const transformationIndex = new Map<string, number>();
-
-  for (const node of graph.nodes) {
-    if (node.origin === 'external') continue;
-    if (DATA.has(node.kind)) {
-      dataIndex.set(node.id, usage.data.length);
-      usage.data.push(node.id);
-      usage.currentGroup.push(node.parent ?? '');
-    } else if (TRANSFORMATION.has(node.kind)) {
-      transformationIndex.set(node.id, usage.transformations.length);
-      usage.transformations.push(node.id);
-    }
-  }
-
-  const weights = new Map<string, number>();
-  for (const edge of graph.edges) {
-    if (edge.kind !== 'reads' && edge.kind !== 'writes') continue;
-    if (exactOnly && edge.confidence === 'heuristic') continue;
-    const transformation = transformationIndex.get(edge.source);
-    const data = dataIndex.get(edge.target);
-    if (transformation === undefined || data === undefined) continue;
-    const key = `${data}:${transformation}`;
-    weights.set(key, (weights.get(key) ?? 0) + (edge.kind === 'writes' ? writeWeight : 1) * (edge.count ?? 1));
-  }
-
-  usage.usedBy = usage.data.map(() => []);
-  usage.uses = usage.transformations.map(() => []);
-  const ordered = [...weights].map(([key, weight]) => [...key.split(':').map(Number), weight] as [number, number, number]);
-  ordered.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  for (const [data, transformation, weight] of ordered) {
-    usage.usedBy[data].push([transformation, weight]);
-    usage.uses[transformation].push([data, weight]);
-  }
-  return usage;
-}
-
-const unusedData = (usage: Usage): number[] =>
-  usage.usedBy.flatMap((row, data) => (row.length === 0 ? [data] : []));
-
-/** Data linked by the cosine similarity of their usage vectors; weak links are dropped. */
-export function similarityGraph(usage: Usage, minSimilarity: number): WeightedGraph {
-  const norms = usage.usedBy.map((row) => Math.sqrt(row.reduce((sum, [, weight]) => sum + weight * weight, 0)));
-  const dots = new Map<string, number>();
-  for (const row of usage.uses) {
-    for (let i = 0; i < row.length; i++) {
-      for (let j = i + 1; j < row.length; j++) {
-        const key = `${row[i][0]}:${row[j][0]}`;
-        dots.set(key, (dots.get(key) ?? 0) + row[i][1] * row[j][1]);
-      }
-    }
-  }
-  const graph = new WeightedGraph(usage.data.length);
-  const ordered = [...dots].map(([key, dot]) => [...key.split(':').map(Number), dot] as [number, number, number]);
-  ordered.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  for (const [a, b, dot] of ordered) {
-    const similarity = dot / (norms[a] * norms[b]);
-    if (similarity >= minSimilarity) graph.addEdge(a, b, similarity);
-  }
-  return graph;
-}
-
-function cohesionTerms(usage: Usage, partition: readonly number[], group: number): [number, number] {
-  const size = partition.filter((g) => g === group).length;
-  const touching = new Map<number, number>();
-  usage.usedBy.forEach((row, data) => {
-    if (partition[data] !== group) return;
-    for (const [transformation] of row) touching.set(transformation, (touching.get(transformation) ?? 0) + 1);
-  });
-  const touched = [...touching.values()].reduce((sum, count) => sum + count, 0);
-  return [touched, size * touching.size];
-}
-
-export function groupCohesion(usage: Usage, partition: readonly number[], group: number): number {
-  const [touched, possible] = cohesionTerms(usage, partition, group);
-  return possible > 0 ? touched / possible : 0;
-}
-
-export function evaluate(usage: Usage, similarity: WeightedGraph, partition: readonly number[], resolution: number): Metrics {
-  const groups = new Set(partition);
-  let touched = 0;
-  let possible = 0;
-  for (const group of groups) {
-    const [groupTouched, groupPossible] = cohesionTerms(usage, partition, group);
-    touched += groupTouched;
-    possible += groupPossible;
-  }
-  const coupling = usage.uses.reduce(
-    (sum, row) => sum + Math.max(0, new Set(row.map(([data]) => partition[data])).size - 1),
-    0,
-  );
-  return {
-    groups: groups.size,
-    modularity: similarity.modularity(partition, resolution),
-    cohesion: possible > 0 ? touched / possible : 0,
-    coupling,
-  };
-}
-
-function currentPartition(usage: Usage): number[] {
-  const indices = new Map<string, number>();
-  return usage.currentGroup.map((group) => {
-    let index = indices.get(group);
-    if (index === undefined) {
-      index = indices.size;
-      indices.set(group, index);
-    }
-    return index;
-  });
-}
-
-/** Louvain communities, with every unused data node moved to one dedicated group. */
-function proposedPartition(usage: Usage, communities: readonly number[]): number[] {
-  const unused = new Set(unusedData(usage));
-  const deadGroup = communityCount(communities);
-  return renumber(communities.map((community, data) => (unused.has(data) ? deadGroup : community)));
-}
-
-function homeOf(usage: Usage, partition: readonly number[], transformation: number): number | null {
-  const weights = new Map<number, number>();
-  for (const [data, weight] of usage.uses[transformation]) {
-    weights.set(partition[data], (weights.get(partition[data]) ?? 0) + weight);
-  }
-  let best: [number, number] | null = null;
-  for (const [group, weight] of [...weights].sort((a, b) => a[0] - b[0])) {
-    if (best === null || weight > best[1]) best = [group, weight];
-  }
-  return best ? best[0] : null;
-}
-
-export const simpleName = (id: string): string => id.split(/[/:.]/).pop() ?? id;
-
-/** Words of an identifier: snake_case, camelCase and PascalCase alike, lowercased. */
-export function tokens(name: string): string[] {
-  const words: string[] = [];
-  let current = '';
-  let previousLower = false;
-  for (const character of name) {
-    const alphanumeric = /\p{L}|\p{N}/u.test(character);
-    if (!alphanumeric) {
-      if (current) words.push(current);
-      current = '';
-      previousLower = false;
-      continue;
-    }
-    const upper = character !== character.toLowerCase();
-    if (upper && previousLower && current) {
-      words.push(current);
-      current = '';
-    }
-    previousLower = (character === character.toLowerCase() && character !== character.toUpperCase()) || /\p{N}/u.test(character);
-    current += character.toLowerCase();
-  }
-  if (current) words.push(current);
-  return words;
-}
-
-const pascal = (words: readonly string[]): string =>
-  words.map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join('');
-
-function baseName(usage: Usage, before: readonly number[], data: readonly number[], spread: Map<number, Set<number>>): string {
-  const frequency = new Map<string, number>();
-  for (const d of data) {
-    for (const word of tokens(simpleName(usage.data[d]))) frequency.set(word, (frequency.get(word) ?? 0) + 1);
-  }
-  const top = [...frequency]
-    .sort((a, b) => b[1] - a[1] || b[0].length - a[0].length || (a[0] < b[0] ? -1 : 1))
-    .slice(0, 2)
-    .map(([word]) => word);
-
-  const origin = new Map<number, number>();
-  for (const d of data) origin.set(before[d], (origin.get(before[d]) ?? 0) + 1);
-  let dominant: [number, number] | null = null;
-  for (const [old, count] of origin) {
-    if (dominant === null || count > dominant[1] || (count === dominant[1] && old < dominant[0])) dominant = [old, count];
-  }
-  if (dominant === null || dominant[1] * 5 < data.length * 3) {
-    return top.length > 0 ? `${pascal(top)}Data` : 'Group';
-  }
-
-  const [old, count] = dominant;
-  const sample = data.find((d) => before[d] === old);
-  const ownerName = sample === undefined ? '' : pascal(tokens(simpleName(usage.currentGroup[sample])));
-  const owner = ownerName || 'Group';
-  const whole = spread.get(old)?.size === 1 && count === data.length;
-  return whole ? owner : `${owner}${pascal(top)}`;
-}
-
-function groupNames(usage: Usage, before: readonly number[], after: readonly number[]): Map<number, string> {
-  const members = new Map<number, number[]>();
-  after.forEach((group, data) => members.set(group, [...(members.get(group) ?? []), data]));
-  const spread = new Map<number, Set<number>>();
-  before.forEach((old, data) => spread.set(old, (spread.get(old) ?? new Set<number>()).add(after[data])));
-  const unused = new Set(unusedData(usage));
-
-  const taken = new Set<string>();
-  const names = new Map<number, string>();
-  for (const [group, data] of [...members].sort((a, b) => a[0] - b[0])) {
-    const base = data.every((d) => unused.has(d)) ? 'Unused' : baseName(usage, before, data, spread);
-    let name = base;
-    for (let suffix = 2; taken.has(name); suffix++) name = `${base}${suffix}`;
-    taken.add(name);
-    names.set(group, name);
-  }
-  return names;
 }
 
 function build(
@@ -363,3 +139,7 @@ const dopBlock: BlockDefinition = {
 };
 
 export const TRANSFORM_BLOCKS: readonly BlockDefinition[] = [dopBlock];
+
+export { usageOf, similarityGraph, groupCohesion, evaluate } from './dop-usage';
+export type { Metrics } from './dop-usage';
+export { simpleName, tokens } from './dop-naming';
