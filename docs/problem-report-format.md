@@ -32,6 +32,7 @@ removed are not reused.
 | `ARC003` | a chain of four inheritance levels or more (with the chain)                              |
 | `ARC004` | a file that imports many files (with the folders they are in)                            |
 | `ARC005` | uses (imports, calls, reads, writes...) from a folder to a folder beside it that mostly uses the other way (with the uses to move) |
+| `ARC006` | a file with many lines (200 or fewer is fine, 1000 or more is the worst), with its largest members |
 | `DOP001` | fields written by operations of another type and another file (with who writes what)     |
 
 A new notion is a new prefix and a list of rules in `src/audit/rules/`; the viewer needs no change to show it.

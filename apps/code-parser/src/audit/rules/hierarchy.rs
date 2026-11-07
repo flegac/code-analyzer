@@ -77,10 +77,60 @@ pub fn rules() -> Vec<Box<dyn Rule>> {
             applies_to: AppliesTo::Both,
             run: against_the_grain,
         },
+        FnRule {
+            code: "ARC006",
+            title: "Large file",
+            summary: "A file with many lines.",
+            why: "A long file has several jobs and cannot be read at a glance: every change risks touching something unrelated.",
+            weight: "Up to 200 lines 0, 1000 lines or more 1, a straight line between.",
+            needs: "The lines of the files in the graph.",
+            fix: "Split it along its largest members (listed), each part becoming a file of its own with one job.",
+            ignore: "Generated code, or a file that is one table of data.",
+            applies_to: AppliesTo::Nodes,
+            run: large_files,
+        },
     ];
     list.into_iter()
         .map(|rule| Box::new(rule) as Box<dyn Rule>)
         .collect()
+}
+
+/// Lines up to which a file is fine, and from which it is the worst.
+const FILE_LINES: (f64, f64) = (200.0, 1000.0);
+
+fn large_files(context: &Context<'_>, found: &mut crate::audit::engine::Findings<'_>) {
+    for node in context
+        .nodes()
+        .filter(|&node| context.kind(node) == NodeKind::Module)
+    {
+        let lines = f64::from(context.lines(node));
+        if lines <= FILE_LINES.0 {
+            continue;
+        }
+        let mut biggest: Vec<usize> = context.members(node).to_vec();
+        biggest.sort_by_key(|&member| std::cmp::Reverse(context.lines(member)));
+        let involves = biggest
+            .into_iter()
+            .take(3)
+            .filter(|&member| context.lines(member) > 1)
+            .map(|member| {
+                involved(
+                    &context.node(member).id,
+                    format!(
+                        "one of the largest members ({} lines)",
+                        context.lines(member)
+                    ),
+                )
+            })
+            .collect();
+        found.node(
+            context,
+            node,
+            ramp(lines, FILE_LINES.0, FILE_LINES.1),
+            format!("is {lines} lines long."),
+            involves,
+        );
+    }
 }
 
 fn import_cycles(context: &Context<'_>, found: &mut crate::audit::engine::Findings<'_>) {

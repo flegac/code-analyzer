@@ -100,6 +100,33 @@ mod tests {
     }
 
     #[test]
+    fn flags_the_files_longer_the_more_the_longer_they_are() {
+        let long = |id: &str, last: u32| {
+            let mut file = module(id, &format!("src/{id}.rs"));
+            file.loc.as_mut().unwrap().end_line = last;
+            file
+        };
+        let graph = graph(
+            vec![long("fine", 200), long("long", 600), long("huge", 3000)],
+            vec![],
+        );
+        let report = audit(&graph, Notion::Hierarchy, AuditOptions::default());
+        let weight = |id: &str| {
+            report
+                .findings
+                .iter()
+                .find(|finding| {
+                    finding.code == "ARC006"
+                        && matches!(&finding.subject, Subject::Node { id: found } if found == id)
+                })
+                .map(|finding| finding.weight)
+        };
+        assert_eq!(weight("fine"), None);
+        assert!((weight("long").unwrap() - 0.5).abs() < 1e-9);
+        assert_eq!(weight("huge"), Some(1.0));
+    }
+
+    #[test]
     fn every_notion_documents_its_rules_with_codes_of_its_own() {
         for notion in Notion::ALL {
             let rules = catalogue(notion);
