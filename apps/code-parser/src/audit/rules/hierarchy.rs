@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 
+use super::direction::against_the_grain;
 use super::{counted, involved, listed, ramp};
 use crate::audit::context::Context;
 use crate::audit::engine::{FnRule, Rule};
@@ -63,6 +64,18 @@ pub fn rules() -> Vec<Box<dyn Rule>> {
             ignore: "The root that wires the application together.",
             applies_to: AppliesTo::Nodes,
             run: imports_a_lot,
+        },
+        FnRule {
+            code: "ARC005",
+            title: "Import against the main direction",
+            summary: "An import from a folder to a folder beside it, when most imports between the two go the other way.",
+            why: "Folders that depend on one another in both ways cannot be told apart from one: the rare way is the one that ties them together.",
+            weight: "0.2 when the way is almost as common as the other, up to 1 when it is the rarest (0.2 + 0.8 × (1 − 2 × the share of the imports that go that way)). An even split has no wrong way and is not reported.",
+            needs: "Imports in the graph, and the folders that hold the files.",
+            fix: "Move the file, or the part of it that is imported, so that the dependency goes the way of the others; or move what both folders need into a folder below them both.",
+            ignore: "Two folders that are two halves of one thing, where neither is meant to sit above the other.",
+            applies_to: AppliesTo::Both,
+            run: against_the_grain,
         },
     ];
     list.into_iter()

@@ -197,6 +197,123 @@ mod tests {
         assert!(report.findings.is_empty());
     }
 
+    fn folders_with_files(folders: &[&str], files: &[(&str, &str)]) -> Vec<Node> {
+        let mut nodes: Vec<Node> = folders
+            .iter()
+            .map(|id| node(id, NodeKind::Package, None))
+            .collect();
+        for (id, folder) in files {
+            let mut file = module(id, &format!("src/{id}.rs"));
+            file.parent = Some((*folder).to_owned());
+            nodes.push(file);
+        }
+        nodes
+    }
+
+    fn against_the_grain(report: &Report) -> Vec<&Finding> {
+        report
+            .findings
+            .iter()
+            .filter(|finding| finding.code == "ARC005")
+            .collect()
+    }
+
+    #[test]
+    fn finds_the_imports_that_go_against_the_way_most_imports_between_two_folders_go() {
+        let graph = graph(
+            folders_with_files(
+                &["a", "b"],
+                &[("a1", "a"), ("a2", "a"), ("b1", "b"), ("b2", "b")],
+            ),
+            vec![
+                edge("b1", "a1", EdgeKind::Imports, 5),
+                edge("b2", "a2", EdgeKind::Imports, 4),
+                edge("a1", "b2", EdgeKind::Imports, 1),
+            ],
+        );
+
+        let report = audit(&graph, Notion::Hierarchy, AuditOptions::default());
+
+        let found = against_the_grain(&report);
+        assert_eq!(found.len(), 2);
+        let folder = found
+            .iter()
+            .find(|finding| matches!(&finding.subject, Subject::Node { id } if id == "a"))
+            .unwrap();
+        assert!(
+            folder
+                .message
+                .starts_with("1 import from `a` to `b`, while 9 go from `b` to `a`"),
+            "{}",
+            folder.message
+        );
+        assert!(
+            folder.message.contains("`src/a1.rs → src/b2.rs`")
+                || folder.message.contains("a1 → b2"),
+            "{}",
+            folder.message
+        );
+        assert!((folder.weight - 0.84).abs() < 1e-9, "{}", folder.weight);
+        assert_eq!(folder.involves[0].id, "b");
+        assert!(found.iter().any(|finding| matches!(
+            &finding.subject,
+            Subject::Link { source, target, edge } if source == "a1" && target == "b2" && edge == "imports"
+        )));
+        assert!(report.measures.nodes["b"] > 0.0);
+    }
+
+    #[test]
+    fn an_even_split_or_a_folder_in_a_folder_has_no_wrong_way() {
+        let even = graph(
+            folders_with_files(&["a", "b"], &[("a1", "a"), ("b1", "b")]),
+            vec![
+                edge("a1", "b1", EdgeKind::Imports, 2),
+                edge("b1", "a1", EdgeKind::Imports, 2),
+            ],
+        );
+        let mut nested_files = folders_with_files(&["a", "a.b"], &[("a1", "a"), ("b1", "a.b")]);
+        nested_files[1].parent = Some("a".to_owned());
+        let nested = graph(
+            nested_files,
+            vec![
+                edge("a1", "b1", EdgeKind::Imports, 5),
+                edge("b1", "a1", EdgeKind::Imports, 1),
+            ],
+        );
+
+        for graph in [even, nested] {
+            let report = audit(&graph, Notion::Hierarchy, AuditOptions::default());
+            assert!(against_the_grain(&report).is_empty());
+        }
+    }
+
+    #[test]
+    fn compares_the_folders_side_by_side_inside_the_folder_that_holds_them() {
+        let mut nodes = folders_with_files(
+            &["p", "p.a", "p.b"],
+            &[("a1", "p.a"), ("a2", "p.a"), ("b1", "p.b")],
+        );
+        nodes[1].parent = Some("p".to_owned());
+        nodes[2].parent = Some("p".to_owned());
+        let graph = graph(
+            nodes,
+            vec![
+                edge("a1", "b1", EdgeKind::Imports, 3),
+                edge("a2", "b1", EdgeKind::Imports, 3),
+                edge("b1", "a1", EdgeKind::Imports, 1),
+            ],
+        );
+
+        let report = audit(&graph, Notion::Hierarchy, AuditOptions::default());
+
+        let found = against_the_grain(&report);
+        assert!(
+            found
+                .iter()
+                .any(|finding| matches!(&finding.subject, Subject::Node { id } if id == "p.b"))
+        );
+    }
+
     #[test]
     fn says_how_a_file_importing_a_lot_spreads() {
         let report = audit(&hub(14), Notion::Hierarchy, AuditOptions::default());

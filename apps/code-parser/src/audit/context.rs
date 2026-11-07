@@ -178,6 +178,32 @@ impl<'g> Context<'g> {
         self.nearest(node, |kind| kind == NodeKind::Module)
     }
 
+    /// The folders around the file of a node, the outermost first.
+    pub fn folders_of(&self, node: usize) -> Vec<usize> {
+        let Some(file) = self.file_of(node) else {
+            return Vec::new();
+        };
+        let mut folders = Vec::new();
+        let mut current = self.parents[file];
+        while let Some(parent) = current {
+            if self.kind(parent) == NodeKind::Package {
+                folders.push(parent);
+            }
+            current = self.parents[parent];
+        }
+        folders.reverse();
+        folders
+    }
+
+    /// The two folders side by side that hold two nodes, with the folder that holds both (none at the top): `None` when
+    /// the nodes are in the same folder, or one folder holds the other.
+    pub fn siblings_between(&self, a: usize, b: usize) -> Option<(Option<usize>, usize, usize)> {
+        let (a, b) = (self.folders_of(a), self.folders_of(b));
+        let shared = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
+        let (&from, &to) = (a.get(shared)?, b.get(shared)?);
+        Some((shared.checked_sub(1).map(|above| a[above]), from, to))
+    }
+
     /// What a node belongs to: its class, interface or enum, else its file.
     pub fn home(&self, node: usize) -> usize {
         let above = self.parents[node];

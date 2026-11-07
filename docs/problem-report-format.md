@@ -19,7 +19,7 @@ the prefix of the notion and are never reused:
 | Notion          | Prefix | Judges                                                                          |
 | --------------- | ------ | ------------------------------------------------------------------------------- |
 | `data-oriented` | `DOP`  | data belongs to the type that holds it: data written from outside its type      |
-| `hierarchy`     | `ARC`  | architecture: import cycles, parts that hold or import too much, deep inheritance |
+| `hierarchy`     | `ARC`  | architecture: import cycles, parts that hold or import too much, deep inheritance, uses against the main direction |
 
 A rule is kept only when what it finds is an error that can be corrected: no rule counts what is merely big, used or unused
 (dead code, hubs and utilities are not design errors, and cannot be told from entry points and public API). Codes of the rules
@@ -31,6 +31,7 @@ removed are not reused.
 | `ARC002` | a file, folder or type that holds too much (with its makeup, its largest members and the groups it splits into) |
 | `ARC003` | a chain of four inheritance levels or more (with the chain)                              |
 | `ARC004` | a file that imports many files (with the folders they are in)                            |
+| `ARC005` | uses (imports, calls, reads, writes...) from a folder to a folder beside it that mostly uses the other way (with the uses to move) |
 | `DOP001` | fields written by operations of another type and another file (with who writes what)     |
 
 A new notion is a new prefix and a list of rules in `src/audit/rules/`; the viewer needs no change to show it.

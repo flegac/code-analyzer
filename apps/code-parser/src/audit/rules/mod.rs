@@ -1,6 +1,7 @@
 //! The rules of each notion; the codes start with the prefix of the notion and are never reused.
 
 mod data_oriented;
+mod direction;
 mod hierarchy;
 
 use super::engine::Rule;
