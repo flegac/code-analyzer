@@ -1,0 +1,150 @@
+use std::fs;
+
+use super::*;
+use crate::graph::{Generator, Loc, Meta, Node, Origin};
+use crate::lang::Lang;
+
+fn file(path: &str) -> FileFacts {
+    FileFacts::new(path.to_owned(), path.replace('/', "."), Lang::Rust, 1)
+}
+
+fn node(id: &str, kind: NodeKind, parent: Option<&str>, file: Option<&str>) -> Node {
+    Node {
+        id: id.to_owned(),
+        kind,
+        name: id.to_owned(),
+        parent: parent.map(str::to_owned),
+        origin: Origin::Internal,
+        loc: file.map(|file| Loc {
+            file: file.to_owned(),
+            line: 1,
+            end_line: 1,
+        }),
+        attrs: Default::default(),
+    }
+}
+
+fn graph(nodes: Vec<Node>) -> CodeGraph {
+    CodeGraph {
+        schema: crate::graph::SCHEMA.to_owned(),
+        meta: Meta {
+            name: "t".into(),
+            languages: vec![],
+            root: ".".into(),
+            generator: Generator {
+                name: "code-parser".into(),
+                version: "0".into(),
+            },
+            generated_at: String::new(),
+            revision: None,
+            format: 0,
+        },
+        nodes,
+        edges: Vec::new(),
+        views: Vec::new(),
+    }
+}
+
+fn repository() -> (tempfile::TempDir, Vec<FileFacts>) {
+    let root = tempfile::tempdir().unwrap();
+    for manifest in ["apps/parser/Cargo.toml", "apps/viz/package.json"] {
+        let path = root.path().join(manifest);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, "").unwrap();
+    }
+    let files = vec![
+        file("apps/parser/src/lib.rs"),
+        file("apps/viz/src/main.ts"),
+        file("scripts/tool.py"),
+    ];
+    (root, files)
+}
+
+fn project_of(graph: &CodeGraph, id: &str) -> Option<String> {
+    let node = graph.nodes.iter().find(|node| node.id == id)?;
+    match node.attrs.get(ATTRIBUTE)? {
+        AttrValue::Text(text) => Some(text.clone()),
+        _ => None,
+    }
+}
+
+#[test]
+fn a_file_belongs_to_the_deepest_manifest_folder_above_it() {
+    let (root, files) = repository();
+    let projects = Projects::detect(root.path(), "repo", &files);
+
+    assert_eq!(projects.of_file("apps/parser/src/lib.rs"), "apps/parser");
+    assert_eq!(projects.of_file("apps/viz/src/main.ts"), "apps/viz");
+    assert_eq!(projects.of_file("scripts/tool.py"), "repo");
+}
+
+#[test]
+fn nodes_get_their_project_and_shared_folders_none() {
+    let (root, files) = repository();
+    let projects = Projects::detect(root.path(), "repo", &files);
+    let mut graph = graph(vec![
+        node("apps", NodeKind::Package, None, None),
+        node("apps.parser", NodeKind::Package, Some("apps"), None),
+        node("apps.viz", NodeKind::Package, Some("apps"), None),
+        node(
+            "apps.parser.lib",
+            NodeKind::Module,
+            Some("apps.parser"),
+            Some("apps/parser/src/lib.rs"),
+        ),
+        node(
+            "apps.parser.lib::run",
+            NodeKind::Function,
+            Some("apps.parser.lib"),
+            Some("apps/parser/src/lib.rs"),
+        ),
+        node(
+            "apps.viz.main",
+            NodeKind::Module,
+            Some("apps.viz"),
+            Some("apps/viz/src/main.ts"),
+        ),
+        node("numpy", NodeKind::Symbol, None, None),
+    ]);
+
+    projects.assign(&mut graph);
+
+    assert_eq!(
+        project_of(&graph, "apps.parser.lib::run").as_deref(),
+        Some("apps/parser")
+    );
+    assert_eq!(
+        project_of(&graph, "apps.parser").as_deref(),
+        Some("apps/parser")
+    );
+    assert_eq!(project_of(&graph, "apps.viz").as_deref(), Some("apps/viz"));
+    assert_eq!(project_of(&graph, "apps"), None);
+    assert_eq!(project_of(&graph, "numpy"), None);
+}
+
+#[test]
+fn a_single_project_is_left_unmarked() {
+    let root = tempfile::tempdir().unwrap();
+    fs::write(root.path().join("Cargo.toml"), "").unwrap();
+    let files = vec![file("src/lib.rs"), file("src/main.rs")];
+    let projects = Projects::detect(root.path(), "repo", &files);
+    let mut graph = graph(vec![node(
+        "src.lib",
+        NodeKind::Module,
+        None,
+        Some("src/lib.rs"),
+    )]);
+
+    projects.assign(&mut graph);
+
+    assert_eq!(project_of(&graph, "src.lib"), None);
+}
+
+#[test]
+fn ancestors_end_with_the_root() {
+    assert_eq!(
+        ancestors("a/b/c.rs").collect::<Vec<_>>(),
+        vec!["a/b", "a", ""]
+    );
+    assert_eq!(ancestors("c.rs").collect::<Vec<_>>(), vec![""]);
+}

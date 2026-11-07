@@ -1,8 +1,11 @@
 //! The rules of each notion; the codes start with the prefix of the notion and are never reused.
 
+mod cycles;
 mod data_oriented;
 mod direction;
 mod hierarchy;
+mod inheritance;
+mod size;
 
 use super::engine::Rule;
 use super::report::{Involved, Notion};
