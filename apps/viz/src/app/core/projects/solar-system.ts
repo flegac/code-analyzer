@@ -18,6 +18,8 @@ export interface SolarCluster {
   radius: number;
   /** What to call it when its id is not a name (the sub-clusters of a community). */
   name?: string;
+  /** The name the cluster was made from, when its id is that name made fit to be an id. */
+  key?: string;
 }
 
 export interface SolarSystem {
@@ -49,6 +51,7 @@ export interface SolarOptions {
 
 interface Built {
   id: string;
+  name?: string;
   direct: string[];
   subs: Built[];
   /** Radii of the spheres of the direct nodes, innermost first; none without. */
@@ -59,6 +62,10 @@ interface Built {
 }
 
 const ROOT = '\u0000root';
+/** A cluster with this many nodes of its own has them told apart by the way they use one another. */
+const FLOW_SPLIT_FROM = 100;
+/** Neither side of such a split holds less than this share of the nodes: a cluster that hardly has a side is left whole. */
+const FLOW_SPLIT_SHARE = 0.1;
 const MAX_LEVELS = 12;
 /** The nodes of a cluster stay at its middle unless that makes the sphere this much bigger. */
 const SUN_TOLERANCE = 1.25;
@@ -70,7 +77,8 @@ const ORIGIN: Point = { x: 0, y: 0, z: 0 };
  * another most (`links`) stand side by side. The size of each sphere comes from what is inside it, so that no sphere
  * overlaps another and the space is used evenly.
  */
-export function solarSystem(ids: readonly string[], links: Iterable<NodeLink>, options: SolarOptions): SolarSystem {
+export function solarSystem(ids: readonly string[], linkList: Iterable<NodeLink>, options: SolarOptions): SolarSystem {
+  const links = [...linkList];
   const tree = idTree(ids);
   const levels = options.maxLevels ?? MAX_LEVELS;
   const roots = [...tree.values()].filter((entry) => entry.parent === null).map((entry) => entry.id);
@@ -123,6 +131,8 @@ export function solarSystem(ids: readonly string[], links: Iterable<NodeLink>, o
     }
   }
 
+  splitByFlow(top, links);
+
   // which cluster each node sits in, and the chain of clusters holding it, for the weights between neighbours
   const clusterOf = new Map<string, string>();
   const parentOf = new Map<string, string | null>();
@@ -140,6 +150,31 @@ export function solarSystem(ids: readonly string[], links: Iterable<NodeLink>, o
   const systems: SphereSystem[] = [];
   place(top, null, ORIGIN, 0, options, clusters, systems);
   return { clusters, systems, clusterOf };
+}
+
+/**
+ * A cluster with a great many nodes of its own mixes what uses and what is used: its nodes are put in two sub-clusters,
+ * the ones that use more than they are used and the others, which then stand side by side along the reading direction.
+ */
+function splitByFlow(built: Built, links: readonly NodeLink[]): void {
+  built.subs.forEach((sub) => splitByFlow(sub, links));
+  if (built.direct.length < FLOW_SPLIT_FROM) return;
+  const balance = new Map<string, number>(built.direct.map((id) => [id, 0]));
+  const settle = (id: string, change: number) => {
+    const known = balance.get(id);
+    if (known !== undefined) balance.set(id, known + change);
+  };
+  for (const { source, target, weight } of links) {
+    if (source === target) continue;
+    settle(source, weight);
+    settle(target, -weight);
+  }
+  const users = built.direct.filter((id) => balance.get(id)! > 0);
+  const used = built.direct.filter((id) => balance.get(id)! <= 0);
+  if (Math.min(users.length, used.length) < built.direct.length * FLOW_SPLIT_SHARE) return;
+  const side = (key: string, name: string, direct: string[]): Built => ({ id: `${built.id}\u0000${key}`, name, direct, subs: [], layers: [], radius: 0, offsets: new Map() });
+  built.subs.push(side('users', 'users', users), side('used', 'used', used));
+  built.direct = [];
 }
 
 /**
@@ -186,7 +221,7 @@ function size(built: Built, options: SolarOptions, uses: Uses): void {
 }
 
 function place(built: Built, parent: string | null, center: Point, depth: number, options: SolarOptions, clusters: SolarCluster[], systems: SphereSystem[]): void {
-  clusters.push({ id: built.id, parent, depth, center, radius: built.radius });
+  clusters.push({ id: built.id, parent, depth, center, radius: built.radius, ...(built.name === undefined ? {} : { name: built.name }) });
   if (built.direct.length > 0) systems.push({ id: built.id, center, radii: built.layers, nodeCount: built.direct.length });
   for (const sub of built.subs) {
     const offset = built.offsets.get(sub.id) ?? ORIGIN;

@@ -13,6 +13,8 @@ export interface ClusterLink {
   /** Uses from `from` to `to`, and from `to` to `from`. */
   forward: number;
   backward: number;
+  /** Neither way is the wrong one (one cluster is a folder of the other): the link is not coloured by direction. */
+  plain?: boolean;
 }
 
 export const pairKey = (a: string, b: string): string => (a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`);

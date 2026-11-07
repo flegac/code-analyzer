@@ -25,6 +25,11 @@ describe('linkDirections', () => {
     expect(found.get('a3>b3')).toEqual({ major: true, share: 2 / 3 });
   });
 
+  it('gives no major way between two clusters when `skip` says one holds the other', () => {
+    const skip = (a: string, b: string) => [a, b].sort().join() === 'A,B';
+    expect(linkDirections([use('a1', 'b1', 3), use('b1', 'a1', 1)], clusterOf, parentOf, key, skip).size).toBe(0);
+  });
+
   it('leaves out the uses inside a cluster', () => {
     expect(linkDirections([use('a1', 'a2')], clusterOf, parentOf, key).size).toBe(0);
   });

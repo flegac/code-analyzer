@@ -39,6 +39,7 @@ export function nestedClusters(
   const stand = new Map<string, string>();
   const real = new Map<string, string>();
   const given = new Map<string, string>();
+  const keys = new Map<string, string>();
   const subMembers = new Map<string, Map<string, string[]>>();
   nodes.forEach((node, index) => {
     const cluster = clusterOf(node);
@@ -51,6 +52,7 @@ export function nestedClusters(
           : `${tokenOf(cluster)}.${tokenOf(sub)}::${index}`;
     stand.set(node.id, id);
     real.set(id, node.id);
+    if (cluster !== null) keys.set(tokenOf(cluster), cluster);
     if (cluster !== null && sub !== null) {
       const subs = subMembers.get(tokenOf(cluster)) ?? new Map<string, string[]>();
       subs.set(tokenOf(sub), [...(subs.get(tokenOf(sub)) ?? []), ...namingIds(node)]);
@@ -73,7 +75,7 @@ export function nestedClusters(
     for (const [sub, name] of nameClusters(subs)) names.set(`${cluster}.${sub}`, name);
   }
   for (const [id, name] of given) names.set(id, name);
-  const clusters = solar.clusters.map((cluster) => (names.has(cluster.id) ? { ...cluster, name: names.get(cluster.id) } : cluster));
+  const clusters = solar.clusters.map((cluster) => ({ ...cluster, ...(names.has(cluster.id) ? { name: names.get(cluster.id) } : {}), ...(keys.has(cluster.id) ? { key: keys.get(cluster.id) } : {}) }));
 
   return {
     systems: solar.systems,

@@ -90,7 +90,7 @@ export class ClusterLinkMeshes {
       const item = this.items.get(key) ?? this.create(key);
       const unit = this.bySize ? (from.radius + to.radius) / 2 : median;
       const highlighted = checked.has(link.from) && checked.has(link.to);
-      const ways = byDirection ? pairWeights(link.forward, link.backward) : null;
+      const ways = byDirection && !link.plain ? pairWeights(link.forward, link.backward) : null;
       this.place(item, link, from, to, unit, highlighted, ranges.get(link.scope)!, ways);
       const color = highlighted ? CHECKED_COLOR : IDLE_COLOR;
       const forwardColor = ways ? problemColor(ways.forward) : color;

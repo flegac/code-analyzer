@@ -18,13 +18,15 @@ export interface Direction {
 /**
  * The way each use goes among the uses between the sub-clusters, side by side in one cluster, that hold its two ends:
  * the way most of them go is the major one. With as many uses each way, the major way is the one from the cluster that
- * sorts first, so that a tie is settled the same way every time. Keyed by `key(source, target)`.
+ * sorts first, so that a tie is settled the same way every time. Keyed by `key(source, target)`. The pairs `skip` says so
+ * (one cluster holds the other in the real organisation) have no major way.
  */
 export function linkDirections(
   links: Iterable<NodeLink>,
   clusterOf: ReadonlyMap<string, string>,
   parentOf: ReadonlyMap<string, string | null>,
   key: (source: string, target: string) => string,
+  skip: (a: string, b: string) => boolean = () => false,
 ): Map<string, Direction> {
   const chain = clusterChains(parentOf);
   const pairs = new Map<string, { from: string; forward: number; backward: number }>();
@@ -35,7 +37,7 @@ export function linkDirections(
     const b = clusterOf.get(target);
     if (a === undefined || b === undefined || a === b) continue;
     const found = siblingsHolding([ROOT, ...chain(a)], [ROOT, ...chain(b)]);
-    if (!found) continue;
+    if (!found || skip(found.from, found.to)) continue;
     const pairId = `${found.scope}\u0001${pairKey(found.from, found.to)}`;
     const first = found.from < found.to ? found.from : found.to;
     const pair = pairs.get(pairId) ?? pairs.set(pairId, { from: first, forward: 0, backward: 0 }).get(pairId)!;

@@ -114,6 +114,28 @@ describe('solarSystem', () => {
     expect(solarSystem([], [], options).clusters.length).toBe(1);
   });
 
+  describe('a cluster with a great many nodes of its own', () => {
+    const nodes = Array.from({ length: 120 }, (_, i) => `r::n${i}`);
+    const calls = nodes.slice(0, 60).map((source, i) => ({ source, target: nodes[60 + i], weight: 1 }));
+
+    it('tells apart the nodes that use from the nodes that are used, as two sub-clusters', () => {
+      const split = solarSystem(['r', ...nodes], calls, options);
+      const byId = new Map(split.clusters.map((cluster) => [cluster.id, cluster]));
+      expect(byId.get('r\u0000users')).toMatchObject({ parent: 'r', name: 'users' });
+      expect(byId.get('r\u0000used')).toMatchObject({ parent: 'r', name: 'used' });
+      expect(split.clusterOf.get('r::n0')).toBe('r\u0000users');
+      expect(split.clusterOf.get('r::n119')).toBe('r\u0000used');
+      expect(split.clusterOf.size).toBe(nodes.length + 1);
+    });
+
+    it('is left whole when one side is hardly there, or when there are few nodes', () => {
+      const one = solarSystem(['r', ...nodes], [{ source: nodes[0], target: nodes[1], weight: 1 }], options);
+      expect(one.clusters.map((cluster) => cluster.id)).toEqual(['r']);
+      const few = solarSystem(['r', ...nodes.slice(0, 20)], calls, options);
+      expect(few.clusters.map((cluster) => cluster.id)).toEqual(['r']);
+    });
+  });
+
   it('gives the same layout for the same input', () => {
     expect(solarSystem(ids, [], options)).toEqual(solarSystem(ids, [], options));
   });

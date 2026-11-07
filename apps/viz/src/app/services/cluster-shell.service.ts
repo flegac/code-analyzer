@@ -9,6 +9,7 @@ import type { GraphNode } from '../core/graph/graph-node';
 import { groupColors } from '../core/cluster/group-colors';
 import { endpointId, type GraphLink } from '../core/graph/graph.model';
 import type { ProjectBlock } from '../core/cluster/project-block';
+import { holdEachOther, holdEachOtherBy } from '../core/cluster/enclosure';
 import { type ScopedLink, nestedClusterLinks } from '../core/cluster/nested-links';
 import { type Ball, ClusterLinkMeshes } from '../core/render/cluster-link-meshes';
 import type { SolarCluster } from '../core/projects/solar-system';
@@ -27,6 +28,11 @@ import { ProblemService } from './problem.service';
 import { VisualService } from './visual.service';
 
 /** Room left around a cluster that is brought into view. */
+/** The links between two clusters one of which is a folder of the other keep the plain colour: neither way is the wrong one. */
+function plainWhenHolding<T extends ClusterLink>(links: readonly T[], holding: (a: string, b: string) => boolean): T[] {
+  return links.map((link) => (holding(link.from, link.to) ? { ...link, plain: true } : link));
+}
+
 const FIT_PADDING = 1.15;
 const LIST_REFRESH_MS = 250;
 const DOUBLE_CLICK_MS = 400;
@@ -474,13 +480,13 @@ export class ClusterShellService {
     if (showClusterNames) this.subLabels?.update(subs, { camera, width: Math.max(1, screen.clientWidth), height: Math.max(1, screen.clientHeight), focused, reference }, this.checked());
     else this.subLabels?.clear();
     if (showClusters && this.visual.config().links.betweenClusters) linkMeshes.update(
-        this.linksBetweenClusters().filter((pair) => !isolation.active || ((drawnByKey.get(pair.from)?.members.some((id) => isolation.touches([id])) ?? false) || (drawnByKey.get(pair.to)?.members.some((id) => isolation.touches([id])) ?? false))),
+        plainWhenHolding(this.linksBetweenClusters(), holdEachOther).filter((pair) => !isolation.active || ((drawnByKey.get(pair.from)?.members.some((id) => isolation.touches([id])) ?? false) || (drawnByKey.get(pair.to)?.members.some((id) => isolation.touches([id])) ?? false))),
         drawnByKey,
         this.checked(), this.visual.config().links.particles, this.problems.enabled());
     else linkMeshes.clear();
     if (showClusters && this.visual.config().links.betweenClusters) {
       const { links, balls } = this.nestedArrows();
-      nestedMeshes.update(this.visibleNested(links, balls, camera, screen.clientHeight).filter((link) => isolation.keepsCluster(link.from) && isolation.keepsCluster(link.to)), balls, new Set(), this.visual.config().links.particles, this.problems.enabled());
+      nestedMeshes.update(plainWhenHolding(this.visibleNested(links, balls, camera, screen.clientHeight), this.nestedHold()).filter((link) => isolation.keepsCluster(link.from) && isolation.keepsCluster(link.to)), balls, new Set(), this.visual.config().links.particles, this.problems.enabled());
     } else nestedMeshes.clear();
 
     const blocks = this.physics.blocks();
@@ -509,7 +515,7 @@ export class ClusterShellService {
     const byId = new Map(solar.map((cluster) => [cluster.id, cluster]));
     const list: SubLabel[] = [];
     for (const cluster of solar) {
-      if (frontier.has(cluster.id) || cluster.id.startsWith('\u0000')) continue;
+      if (frontier.has(cluster.id) || (cluster.id.startsWith('\u0000') && cluster.name === undefined)) continue;
       let above = cluster.parent;
       let hops = 1;
       while (above !== null && !frontier.has(above)) {
@@ -517,7 +523,7 @@ export class ClusterShellService {
         hops++;
       }
       if (above === null) continue;
-      list.push({ id: cluster.id, text: shortName(cluster.id), center: cluster.center, radius: cluster.radius, tier: hops === 1 ? 2 : 3, color: this.colors.get(above) ?? '#6b7a99' });
+      list.push({ id: cluster.id, text: cluster.name ?? shortName(cluster.id), center: cluster.center, radius: cluster.radius, tier: hops === 1 ? 2 : 3, color: this.colors.get(above) ?? '#6b7a99' });
     }
     this.subs = { solar, frontier, list };
     return list;
@@ -579,6 +585,18 @@ export class ClusterShellService {
     const balls = new Map<string, Ball>(solar.map((cluster) => [cluster.id, { center: cluster.center, radius: cluster.radius }] as const));
     this.nestedFor = { solar, links, nodes, share, links2: found, balls };
     return { links: found, balls };
+  }
+
+  private holdFor: { solar: readonly SolarCluster[]; holding: (a: string, b: string) => boolean } | null = null;
+
+  /** Whether one of two clusters of the layout is a folder of the other. */
+  private nestedHold(): (a: string, b: string) => boolean {
+    const solar = this.physics.solarClusters();
+    if (this.holdFor?.solar !== solar) {
+      const names = new Map(solar.flatMap((cluster) => (cluster.key === undefined ? [] : [[cluster.id, cluster.key] as const])));
+      this.holdFor = { solar, holding: holdEachOtherBy(names) };
+    }
+    return this.holdFor.holding;
   }
 
   /** The arrows inside the clusters big enough on the screen to tell their parts apart, but not the ones the clusters at the level looked at already have. */

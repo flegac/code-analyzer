@@ -1,5 +1,6 @@
 import { Injectable, computed, inject } from '@angular/core';
 
+import { holdEachOtherBy } from '../core/cluster/enclosure';
 import { type Direction, directionWeight, directionWidth, linkDirections } from '../core/cluster/link-direction';
 import { endpointId, linkKey } from '../core/graph/graph.model';
 import { GraphService } from './graph.service';
@@ -27,7 +28,8 @@ export class LinkDirectionService {
       .links()
       .filter((link) => link.label === 'relation')
       .map((link) => ({ source: endpointId(link.source), target: endpointId(link.target), weight: link.count ?? 1 }));
-    return linkDirections(usage, clusterOf, parentOf, linkKey);
+    const names = new Map(solar.flatMap((cluster) => (cluster.key === undefined ? [] : [[cluster.id, cluster.key] as const])));
+    return linkDirections(usage, clusterOf, parentOf, linkKey, holdEachOtherBy(names));
   });
 
   /** Changes when the directions do. */
