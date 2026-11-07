@@ -20,7 +20,7 @@ const METRICS: readonly MetricName[] = ['centrality', 'cycles'];
     <h3>Nodes and labels</h3>
     <div class="row">
       <cv-check label="Nodes" [checked]="config().mesh.isVisible" (checkedChange)="update({ mesh: { isVisible: $event } })" />
-      <cv-slider label="Scale" [min]="0.1" [max]="1" [value]="config().mesh.scaling" (valueChange)="update({ mesh: { scaling: $event } })" />
+      <cv-slider label="Node and card size" [min]="0.05" [max]="1.5" [step]="0.01" [value]="config().mesh.scaling" (valueChange)="update({ mesh: { scaling: $event } })" />
     </div>
     <cv-select label="Radius" emptyLabel="(constant)" [options]="radiusOptions()" [value]="config().mesh.size" (valueChange)="update({ mesh: { size: $event } })" />
     <cv-select label="Color by" emptyLabel="(type or cluster)" [options]="colorOptions()" [value]="config().mesh.color" (valueChange)="update({ mesh: { color: $event } })" />

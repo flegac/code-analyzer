@@ -194,7 +194,7 @@ export class PhysicsService {
 
     if (config.constraints.spherical) {
       const nodes = this.graphs.nodes();
-      const unit = this.visual.expectedRadius();
+      const unit = this.visual.layoutUnit();
       const { sphericalDepth } = config.constraints;
       const gap = PROJECT_GAP * unit * config.constraints.clusterSpacing;
       const flat = config.constraints.flatClusters;

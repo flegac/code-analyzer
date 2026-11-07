@@ -25,9 +25,18 @@ export class VisualService {
     this.config.update((config) => deepMerge(config, patch));
   }
 
+  /** How big a node is drawn, with the size slider: the spheres of the clusters do not follow it. */
   expectedRadius(value = 1): number {
-    const radius = Math.max(1, Math.cbrt(1 + value));
-    return radius * this.config().mesh.scaling * MAX_NODE_SIZE;
+    return this.radiusAt(this.config().mesh.scaling, value);
+  }
+
+  /** The size of a node the layout is made for: the clusters hold their nodes at this size, however big they are drawn. */
+  layoutUnit(): number {
+    return this.radiusAt(DEFAULT_VISUAL_CONFIG.mesh.scaling, 1);
+  }
+
+  private radiusAt(scaling: number, value: number): number {
+    return Math.max(1, Math.cbrt(1 + value)) * scaling * MAX_NODE_SIZE;
   }
 
   textSize(node: GraphNode): number {

@@ -28,7 +28,7 @@ export class PlacementService {
     if (!source) return null;
     const graph = this.shown(source);
 
-    const unit = this.visual.expectedRadius();
+    const unit = this.visual.layoutUnit();
     const { attribute, groupBy } = this.clusters.state();
     const options: PlacementOptions = {
       systems: config.constraints.systems,
