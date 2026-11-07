@@ -4,6 +4,7 @@ import type { ActionTarget } from '../core/actions/action';
 import { ancestorIds } from '../core/graph/detail-cut';
 import { projectOf } from '../core/projects/sphere-systems';
 import { ClusterShellService } from './cluster-shell.service';
+import { ClusterFocusService } from './cluster-focus.service';
 import { GraphService } from './graph.service';
 import { PhysicsService } from './physics.service';
 
@@ -19,6 +20,7 @@ export class SelectionService {
   private readonly graphs = inject(GraphService);
   private readonly shells = inject(ClusterShellService);
   private readonly physics = inject(PhysicsService);
+  private readonly focus = inject(ClusterFocusService);
 
   /** The project selected as a whole. */
   readonly project = signal<string | null>(null);
@@ -48,6 +50,34 @@ export class SelectionService {
     effect(() => {
       if (this.graphs.selected() || this.shells.region() !== null) this.project.set(null);
     });
+  }
+
+  /** What holds a node or a cluster: the next level up of the hierarchy, then its project. */
+  parentOf(target: ActionTarget): ActionTarget | null {
+    if (target.kind !== 'node' && target.kind !== 'cluster') return null;
+    const hierarchical = target.kind === 'node' || this.physics.systemsKind() === 'hierarchy';
+    const [above] = hierarchical ? ancestorIds(target.id) : [];
+    if (above !== undefined) return target.kind === 'node' && !this.graphs.findNode(above) ? { kind: 'cluster', id: above } : { kind: target.kind, id: above };
+    const project = this.projectContaining(target);
+    return project ? { kind: 'project', id: project } : null;
+  }
+
+  /** The nodes or clusters next to a target, inside what holds it, biggest first. */
+  siblingsOf(target: ActionTarget): readonly ActionTarget[] {
+    if (target.kind !== 'node' && target.kind !== 'cluster') return [];
+    if (target.kind === 'cluster' && this.physics.systemsKind() !== 'hierarchy') return this.shells.clusters().map((cluster) => ({ kind: 'cluster' as const, id: cluster.key }));
+    const [above] = ancestorIds(target.id);
+    const ids = (above === undefined ? this.focus.topLevel() : this.focus.childrenOf(above)).map((child) => child.id);
+    const alike = target.kind === 'node' ? ids.filter((id) => this.graphs.findNode(id)) : ids;
+    return alike.map((id) => ({ kind: target.kind, id }));
+  }
+
+  /** The sibling `step` places after the target, going round. */
+  sibling(target: ActionTarget, step: 1 | -1): ActionTarget | null {
+    const siblings = this.siblingsOf(target);
+    const index = siblings.findIndex((candidate) => 'id' in target && 'id' in candidate && candidate.id === target.id);
+    if (index < 0 || siblings.length < 2) return null;
+    return siblings[(index + step + siblings.length) % siblings.length];
   }
 
   /** Makes a target the selection, the camera staying where it is. */

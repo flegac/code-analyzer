@@ -7,6 +7,7 @@ import { ClusterFocusService } from './cluster-focus.service';
 import { ClusterShellService } from './cluster-shell.service';
 import { DocumentsService } from './documents.service';
 import { GraphService } from './graph.service';
+import { IsolationService } from './isolation.service';
 import { PhysicsService } from './physics.service';
 import { SelectionService } from './selection.service';
 
@@ -37,6 +38,7 @@ export class ActionService {
   private readonly graphs = inject(GraphService);
   private readonly documents = inject(DocumentsService);
   private readonly selection = inject(SelectionService);
+  private readonly isolation = inject(IsolationService);
 
   private readonly catalog: readonly Action[] = [
     defineAction<'node'>({
@@ -64,6 +66,21 @@ export class ActionService {
       run: ({ id }) => this.documents.reveal(id, 'node'),
     }),
     defineAction<'node'>({
+      id: 'node.parent', kind: 'node', label: 'Parent', glyph: '↑', hint: 'Go to what holds it', compact: true,
+      available: (target) => this.selection.parentOf(target) !== null,
+      run: (target) => this.go(this.selection.parentOf(target)),
+    }),
+    defineAction<'node'>({
+      id: 'node.previous', kind: 'node', label: 'Prev', glyph: '‹', hint: 'Go to the previous one beside it', compact: true,
+      available: (target) => this.selection.sibling(target, -1) !== null,
+      run: (target) => this.go(this.selection.sibling(target, -1)),
+    }),
+    defineAction<'node'>({
+      id: 'node.next', kind: 'node', label: 'Next', glyph: '›', hint: 'Go to the next one beside it', compact: true,
+      available: (target) => this.selection.sibling(target, 1) !== null,
+      run: (target) => this.go(this.selection.sibling(target, 1)),
+    }),
+    defineAction<'node'>({
       id: 'node.unselect', kind: 'node', label: 'Unselect', glyph: '×', hint: 'Unselect it', compact: false,
       run: () => this.graphs.select(null),
     }),
@@ -85,6 +102,26 @@ export class ActionService {
       id: 'cluster.enter', kind: 'cluster', label: 'Enter', glyph: '⏎', hint: 'Go into it: keep only what is inside and show the clusters inside', compact: true,
       available: ({ id }) => this.focus.childrenOf(id).length > 0,
       run: ({ id }) => this.shells.openIds([id]),
+    }),
+    defineAction<'cluster'>({
+      id: 'cluster.parent', kind: 'cluster', label: 'Parent', glyph: '↑', hint: 'Go to what holds it', compact: true,
+      available: (target) => this.selection.parentOf(target) !== null,
+      run: (target) => this.go(this.selection.parentOf(target)),
+    }),
+    defineAction<'cluster'>({
+      id: 'cluster.previous', kind: 'cluster', label: 'Prev', glyph: '‹', hint: 'Go to the previous one beside it', compact: true,
+      available: (target) => this.selection.sibling(target, -1) !== null,
+      run: (target) => this.go(this.selection.sibling(target, -1)),
+    }),
+    defineAction<'cluster'>({
+      id: 'cluster.next', kind: 'cluster', label: 'Next', glyph: '›', hint: 'Go to the next one beside it', compact: true,
+      available: (target) => this.selection.sibling(target, 1) !== null,
+      run: (target) => this.go(this.selection.sibling(target, 1)),
+    }),
+    defineAction<'cluster'>({
+      id: 'cluster.isolate', kind: 'cluster', label: 'Isolate', glyph: '', hint: 'Hide the rest, but what it is linked to', compact: true,
+      checked: () => this.isolation.enabled(),
+      run: (_, value) => this.isolation.enabled.set(value ?? !this.isolation.enabled()),
     }),
     defineAction<'cluster'>({
       id: 'cluster.pick', kind: 'cluster', label: 'Pick', glyph: '', hint: 'Pick this cluster', compact: false,
@@ -130,6 +167,11 @@ export class ActionService {
       },
     }),
     defineAction<'project'>({
+      id: 'project.isolate', kind: 'project', label: 'Isolate', glyph: '', hint: 'Hide the rest, but what it is linked to', compact: true,
+      checked: () => this.isolation.enabled(),
+      run: (_, value) => this.isolation.enabled.set(value ?? !this.isolation.enabled()),
+    }),
+    defineAction<'project'>({
       id: 'project.flat', kind: 'project', label: '2D', glyph: '', hint: 'Lay out what is inside this project in a plane (2D)', compact: true,
       checked: ({ id }) => this.physics.isFlat(projectFlatKey(id)),
       run: ({ id }, value) => this.physics.setFlat(projectFlatKey(id), value ?? !this.physics.isFlat(projectFlatKey(id))),
@@ -139,6 +181,13 @@ export class ActionService {
       run: () => this.selection.clearProject(),
     }),
   ];
+
+  /** Selects a target and brings it into view. */
+  private go(target: ActionTarget | null): void {
+    if (!target) return;
+    this.selection.choose(target);
+    this.run(`${target.kind}.focus`, target);
+  }
 
   /** The actions that can be done to a target now. */
   actionsFor(target: ActionTarget): readonly ActionView[] {

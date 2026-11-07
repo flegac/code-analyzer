@@ -1,4 +1,4 @@
-import { Injectable, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, Injector, effect, inject, signal, untracked } from '@angular/core';
 import * as THREE from 'three';
 
 import { type ClusterBounds, clusterBounds, clusterLabel, fitInRooms, isAnonymous } from '../core/cluster/cluster-bounds';
@@ -22,6 +22,7 @@ import { ancestorIds } from '../core/graph/detail-cut';
 import { clusterToken } from '../core/projects/nested-clusters';
 import { GraphService } from './graph.service';
 import { PhysicsService } from './physics.service';
+import { IsolationService } from './isolation.service';
 import { VisualService } from './visual.service';
 
 /** Room left around a cluster that is brought into view. */
@@ -63,6 +64,7 @@ export class ClusterShellService {
   private readonly focus = inject(ClusterFocusService);
   private readonly grouping = inject(ClusterService);
   private readonly visual = inject(VisualService);
+  private readonly injector = inject(Injector);
 
   /** The clusters in the scene, biggest first; refreshed a few times a second. */
   readonly clusters = signal<readonly ClusterEntry[]>([]);
@@ -155,6 +157,12 @@ export class ClusterShellService {
     this.selected.set(key);
     this.region.set(key);
     this.camera.fitSphere(cluster.center, cluster.radius * FIT_PADDING);
+  }
+
+  /** The nodes of a cluster drawn at the level being looked at; null for another one. */
+  membersOf(id: string): ReadonlySet<string> | null {
+    const cluster = this.byKey.get(id);
+    return cluster ? new Set(cluster.members) : null;
   }
 
   /** Makes a cluster of any level the one the interface is about, without moving the camera. */
@@ -444,31 +452,38 @@ export class ClusterShellService {
       this.colors = groupColors(nodes.map((node) => node.read('group')));
     }
 
+    const isolation = this.injector.get(IsolationService);
+    const drawn = isolation.active ? this.bounds.filter((cluster) => isolation.showsAny(cluster.members)) : this.bounds;
+    const drawnByKey = isolation.active ? new Map(drawn.map((cluster) => [cluster.key, cluster] as const)) : this.byKey;
     const camera = this.graphs.graph.camera() as THREE.PerspectiveCamera;
     const screen = this.graphs.graph.renderer().domElement;
     const focused = this.selected() !== null || this.focus.scope().length > 0;
     const boundaries = showClusters && this.physics.config().constraints.showSpheres;
     const reference = this.nameReference();
-    shells.update(this.bounds, this.colors, this.selected(), this.checked(), {
+    shells.update(drawn, this.colors, this.selected(), this.checked(), {
       spheres: boundaries,
       names: showClusterNames,
       view: { camera, width: Math.max(1, screen.clientWidth), height: Math.max(1, screen.clientHeight) },
       focused,
       reference,
     });
-    shells.showSubBubbles(boundaries ? this.subLabelsOf() : []);
-    if (showClusterNames) this.subLabels?.update(this.subLabelsOf(), { camera, width: Math.max(1, screen.clientWidth), height: Math.max(1, screen.clientHeight), focused, reference }, this.checked());
+    const subs = this.subLabelsOf().filter((sub) => isolation.keepsCluster(sub.id));
+    shells.showSubBubbles(boundaries ? subs : []);
+    if (showClusterNames) this.subLabels?.update(subs, { camera, width: Math.max(1, screen.clientWidth), height: Math.max(1, screen.clientHeight), focused, reference }, this.checked());
     else this.subLabels?.clear();
-    if (showClusters && this.visual.config().links.betweenClusters) linkMeshes.update(this.linksBetweenClusters(), this.byKey, this.checked(), this.visual.config().links.particles);
+    if (showClusters && this.visual.config().links.betweenClusters) linkMeshes.update(
+        this.linksBetweenClusters().filter((pair) => !isolation.active || ((drawnByKey.get(pair.from)?.members.some((id) => isolation.touches([id])) ?? false) || (drawnByKey.get(pair.to)?.members.some((id) => isolation.touches([id])) ?? false))),
+        drawnByKey,
+        this.checked(), this.visual.config().links.particles);
     else linkMeshes.clear();
     if (showClusters && this.visual.config().links.betweenClusters) {
       const { links, balls } = this.nestedArrows();
-      nestedMeshes.update(this.visibleNested(links, balls, camera, screen.clientHeight), balls, new Set(), this.visual.config().links.particles);
+      nestedMeshes.update(this.visibleNested(links, balls, camera, screen.clientHeight).filter((link) => isolation.keepsCluster(link.from) && isolation.keepsCluster(link.to)), balls, new Set(), this.visual.config().links.particles);
     } else nestedMeshes.clear();
 
     const blocks = this.physics.blocks();
     if (showClusters && this.visual.config().links.betweenClusters && blocks.length > 0) {
-      projectMeshes.update(this.linksBetweenProjects(), this.blockBalls(blocks), new Set(), this.visual.config().links.particles);
+      projectMeshes.update(this.linksBetweenProjects().filter((pair) => !isolation.active || (isolation.project !== null && (pair.from === isolation.project || pair.to === isolation.project))), this.blockBalls(blocks), new Set(), this.visual.config().links.particles);
     } else projectMeshes.clear();
     linkMeshes.advance(now);
     nestedMeshes.advance(now);

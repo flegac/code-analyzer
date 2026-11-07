@@ -16,6 +16,7 @@ import { LabelService } from './label.service';
 import { NodeAttributesService } from './node-attributes.service';
 import { PhysicsService } from './physics.service';
 import { VisualService } from './visual.service';
+import { IsolationService } from './isolation.service';
 import { LinkDirectionService } from './link-direction.service';
 import { ProblemService } from './problem.service';
 import { problemColor } from '../core/problems/problem-color';
@@ -60,6 +61,7 @@ export class RenderService {
   private readonly clusterShells = inject(ClusterShellService);
   private readonly problems = inject(ProblemService);
   private readonly directions = inject(LinkDirectionService);
+  private readonly isolation = inject(IsolationService);
 
   private snapshot: Snapshot | null = null;
   private pending = new Set<RenderStep>();
@@ -77,6 +79,7 @@ export class RenderService {
     });
     effect(() => {
       this.clusterShells.linkRevision();
+      this.isolation.view();
       untracked(() => this.request(new Set<RenderStep>(['links'])));
     });
     effect(() => {
@@ -227,11 +230,13 @@ export class RenderService {
       links.width > 0 &&
       links[link.label].isVisible &&
       (links.crossProject.isVisible || !this.visual.isCrossProject(link)) &&
-      !this.clusterShells.hidesLink(link);
+      !this.clusterShells.hidesLink(link) &&
+      !this.isolation.hidesLink(link);
     const inError = batched ? this.linksInError(this.graphs.links().filter(isShown)) : new Set<string>();
     const drawnAlone = (link: GraphLink) => !batched || inError.has(linkKey(endpointId(link.source), endpointId(link.target)));
     this.graphs.graph
       .nodeLabel((node) => this.visual.nodeTooltip(asNode(node), this.problems.nodeVerdict(asNode(node).id)))
+      .nodeVisibility((node) => !this.isolation.hides(asNode(node)))
       .linkCurvature(0)
       .linkDirectionalParticles((link) => (!batched && asLink(link).label === 'relation' ? links.particles : 0))
       .linkDirectionalParticleWidth(this.visual.expectedRadius() * PARTICLE_SIZE)
