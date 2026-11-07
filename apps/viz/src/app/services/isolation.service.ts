@@ -17,6 +17,8 @@ interface Isolated {
   clusters: ReadonlySet<string>;
   /** The project selected, if it is one. */
   project: string | null;
+  /** Whether the nodes at the other end of the links of the selection stay: not for a project, which is shown alone. */
+  neighbours: boolean;
 }
 
 /**
@@ -41,7 +43,8 @@ export class IsolationService {
     if (inside.size === 0) return null;
 
     const shown = new Set(inside);
-    for (const link of this.graphs.links()) {
+    const neighbours = target.kind === 'cluster';
+    for (const link of neighbours ? this.graphs.links() : []) {
       if (link.label !== 'relation') continue;
       const source = endpointId(link.source);
       const sink = endpointId(link.target);
@@ -49,7 +52,7 @@ export class IsolationService {
     }
     const clusters = new Set<string>();
     for (const id of shown) for (const cluster of [id, ...ancestorIds(id)]) clusters.add(cluster);
-    return { inside, shown, clusters, project: target.kind === 'project' ? target.id : null };
+    return { inside, shown, clusters, project: target.kind === 'project' ? target.id : null, neighbours };
   });
 
   hides(node: GraphNode): boolean {
@@ -57,13 +60,13 @@ export class IsolationService {
     return view !== null && !view.shown.has(node.id);
   }
 
-  /** A link stays when it joins two nodes of the selection, or is a use between the selection and something else. */
+  /** A link stays when it joins two nodes of the selection, or (for a cluster) is a use between the selection and something else. */
   hidesLink(link: GraphLink): boolean {
     const view = this.view();
     if (!view) return false;
     const source = view.inside.has(endpointId(link.source));
     const sink = view.inside.has(endpointId(link.target));
-    return !(source && sink) && !(link.label === 'relation' && (source || sink));
+    return !(source && sink) && !(view.neighbours && link.label === 'relation' && (source || sink));
   }
 
   /** Whether a cluster of the hierarchy still holds something shown. */

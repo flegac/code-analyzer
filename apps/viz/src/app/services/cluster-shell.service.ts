@@ -483,7 +483,7 @@ export class ClusterShellService {
 
     const blocks = this.physics.blocks();
     if (showClusters && this.visual.config().links.betweenClusters && blocks.length > 0) {
-      projectMeshes.update(this.linksBetweenProjects().filter((pair) => !isolation.active || (isolation.project !== null && (pair.from === isolation.project || pair.to === isolation.project))), this.blockBalls(blocks), new Set(), this.visual.config().links.particles);
+      projectMeshes.update(this.linksBetweenProjects().filter(() => !isolation.active), this.blockBalls(blocks), new Set(), this.visual.config().links.particles);
     } else projectMeshes.clear();
     linkMeshes.advance(now);
     nestedMeshes.advance(now);

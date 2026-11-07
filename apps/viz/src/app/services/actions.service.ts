@@ -167,6 +167,13 @@ export class ActionService {
       },
     }),
     defineAction<'project'>({
+      id: 'project.parent', kind: 'project', label: 'Parent', glyph: '↑', hint: 'Back to the whole graph', compact: true,
+      run: () => {
+        this.selection.clearProject();
+        this.shells.showAll();
+      },
+    }),
+    defineAction<'project'>({
       id: 'project.isolate', kind: 'project', label: 'Isolate', glyph: '', hint: 'Hide the rest, but what it is linked to', compact: true,
       checked: () => this.isolation.enabled(),
       run: (_, value) => this.isolation.enabled.set(value ?? !this.isolation.enabled()),

@@ -1,6 +1,7 @@
 import { Injectable, effect, inject, untracked } from '@angular/core';
 import { ActionService } from './actions.service';
 import { ProjectFrames } from '../core/render/project-frames';
+import { IsolationService } from './isolation.service';
 import { GraphService } from './graph.service';
 import { PhysicsService } from './physics.service';
 
@@ -10,11 +11,13 @@ export class ProjectFrameService {
   private readonly graphs = inject(GraphService);
   private readonly physics = inject(PhysicsService);
   private readonly actions = inject(ActionService);
+  private readonly isolation = inject(IsolationService);
   private frames: ProjectFrames | null = null;
 
   constructor() {
     effect(() => {
       this.physics.blocks();
+      this.isolation.view();
       untracked(() => this.draw());
     });
   }
@@ -48,6 +51,7 @@ export class ProjectFrameService {
   }
 
   private draw(): void {
-    this.frames?.show(this.physics.blocks());
+    const alone = this.isolation.project;
+    this.frames?.show(alone === null ? this.physics.blocks() : this.physics.blocks().filter((block) => block.id === alone));
   }
 }
