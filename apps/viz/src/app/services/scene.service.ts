@@ -21,6 +21,8 @@ import { FilterCatalogService } from './filter-catalog.service';
 import { LayoutCatalogService } from './layout-catalog.service';
 import { StyleProfileService } from './style-profile.service';
 import { ClusterShellService } from './cluster-shell.service';
+import { ContextMenuService } from './context-menu.service';
+import { SelectionService } from './selection.service';
 import { ClusterFocusService } from './cluster-focus.service';
 import { BatchedLinkService } from './batched-link.service';
 import { ProjectFrameService } from './project-frame.service';
@@ -69,6 +71,8 @@ export class SceneService {
   private readonly styles = inject(StyleProfileService);
   private readonly document = inject(DOCUMENT);
   private readonly recents = inject(RecentProjectsService);
+  private readonly selections = inject(SelectionService);
+  private readonly menus = inject(ContextMenuService);
 
   /** Positions to restore on the next rebuild, after switching back to a tab. */
   private pendingPositions: ReadonlyMap<string, { x: number; y: number; z: number }> | null = null;
@@ -119,6 +123,13 @@ export class SceneService {
       const ray = new THREE.Raycaster();
       ray.setFromCamera(new THREE.Vector2(pointer.x, pointer.y), graph.camera());
       this.graphs.select(clicked, clicked.meshes?.pick?.(ray) ?? null);
+    });
+    graph.onNodeRightClick((node, event) => this.menus.open(event, { kind: 'node', id: asNode(node).id }));
+    graph.onBackgroundRightClick((event) => {
+      const cluster = this.clusterShells.clusterAt(pointerOf(event));
+      const target = cluster !== null ? ({ kind: 'cluster', id: cluster } as const) : this.selections.current();
+      if (target) this.menus.open(event, target);
+      else event.preventDefault();
     });
     graph.onBackgroundClick((event) => {
       const pointer = pointerOf(event);

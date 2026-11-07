@@ -8,6 +8,7 @@ import { ClusterShellService } from './cluster-shell.service';
 import { DocumentsService } from './documents.service';
 import { GraphService } from './graph.service';
 import { PhysicsService } from './physics.service';
+import { SelectionService } from './selection.service';
 
 /** Room around a node brought into view, in node radii. */
 const NODE_REACH = 8;
@@ -35,6 +36,7 @@ export class ActionService {
   private readonly physics = inject(PhysicsService);
   private readonly graphs = inject(GraphService);
   private readonly documents = inject(DocumentsService);
+  private readonly selection = inject(SelectionService);
 
   private readonly catalog: readonly Action[] = [
     defineAction<'node'>({
@@ -115,6 +117,7 @@ export class ActionService {
       run: ({ id }) => {
         const block = this.physics.blocks().find((candidate) => candidate.id === id);
         if (!block) return;
+        this.selection.choose({ kind: 'project', id });
         this.camera.faceScreen();
         this.camera.fitBox(block.center, block.width, block.height);
       },
@@ -130,6 +133,10 @@ export class ActionService {
       id: 'project.flat', kind: 'project', label: '2D', glyph: '', hint: 'Lay out what is inside this project in a plane (2D)', compact: true,
       checked: ({ id }) => this.physics.isFlat(projectFlatKey(id)),
       run: ({ id }, value) => this.physics.setFlat(projectFlatKey(id), value ?? !this.physics.isFlat(projectFlatKey(id))),
+    }),
+    defineAction<'project'>({
+      id: 'project.unselect', kind: 'project', label: 'Unselect', glyph: '×', hint: 'Unselect it', compact: false,
+      run: () => this.selection.clearProject(),
     }),
   ];
 

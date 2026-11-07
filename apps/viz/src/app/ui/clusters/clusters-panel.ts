@@ -1,8 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, untracked } from '@angular/core';
 
+import { ancestorIds } from '../../core/graph/detail-cut';
 import { shortName } from '../../core/cluster/cluster-bounds';
 import { type ActionTarget } from '../../core/actions/action';
 import { ActionService } from '../../services/actions.service';
+import { ContextMenuService } from '../../services/context-menu.service';
+import { SelectionService } from '../../services/selection.service';
 import { ClusterFocusService } from '../../services/cluster-focus.service';
 import { ClusterShellService } from '../../services/cluster-shell.service';
 import { ClusterService } from '../../services/cluster.service';
@@ -74,8 +77,13 @@ interface ClusterRow {
     .row:hover {
       background: rgba(255, 255, 255, 0.07);
     }
-    .row.followed {
-      background: rgba(79, 140, 255, 0.28);
+    .row.within {
+      background: rgba(79, 140, 255, 0.12);
+    }
+    .row.selected {
+      background: rgba(79, 140, 255, 0.38);
+      outline: 1px solid var(--accent);
+      outline-offset: -1px;
     }
     .row.picked {
       box-shadow: inset 3px 0 var(--accent);
@@ -174,7 +182,7 @@ interface ClusterRow {
         <h4 title="Each project of the graph is a block of its own: bring it into view, flatten it, rotate around it">Projects</h4>
         <div class="list">
           @for (block of blocks(); track block.id) {
-            <div class="row">
+            <div class="row" [class.selected]="selections.isProject(block.id)" (contextmenu)="menus.open($event, projectTarget(block.id))">
               <label class="flat" title="Lay out what is inside this project in a plane (2D)">
                 <input type="checkbox" [checked]="actions.checked('project.flat', projectTarget(block.id))" (change)="actions.run('project.flat', projectTarget(block.id), $any($event.target).checked)" />2D
               </label>
@@ -193,7 +201,7 @@ interface ClusterRow {
       <div class="list">
         @if (hierarchical()) {
           @for (row of rows(); track row.id) {
-            <div class="row" [class.followed]="shells.selected() === row.id" [class.picked]="shells.checked().has(row.id)" [style.padding-left.px]="6 + row.depth * 14">
+            <div class="row" [class.selected]="selections.isCluster(row.id)" [class.within]="selections.isInside(row.id)" [class.picked]="shells.checked().has(row.id)" [style.padding-left.px]="6 + row.depth * 14" (contextmenu)="menus.open($event, clusterTarget(row.id))">
               <button type="button" class="fold" [disabled]="!row.hasChildren" [title]="row.expanded ? 'Fold' : 'Show the clusters inside'" (click)="toggle(row.id)">
                 {{ row.hasChildren ? (row.expanded ? '▾' : '▸') : '' }}
               </button>
@@ -214,7 +222,7 @@ interface ClusterRow {
           }
         } @else {
           @for (cluster of shells.clusters(); track cluster.key) {
-            <div class="row" [class.followed]="shells.selected() === cluster.key" [class.picked]="shells.checked().has(cluster.key)">
+            <div class="row" [class.selected]="selections.isCluster(cluster.key)" [class.picked]="shells.checked().has(cluster.key)" (contextmenu)="menus.open($event, clusterTarget(cluster.key))">
               <input type="checkbox" [checked]="shells.checked().has(cluster.key)" title="Pick this cluster" (change)="actions.run('cluster.pick', clusterTarget(cluster.key))" />
               <span class="dot" [style.background]="cluster.color"></span>
               <button type="button" class="name" [title]="cluster.label" (click)="shells.select(cluster.key)">
@@ -232,12 +240,16 @@ interface ClusterRow {
   `,
 })
 export class ClustersPanel {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
   protected readonly shells = inject(ClusterShellService);
   protected readonly focus = inject(ClusterFocusService);
   protected readonly clusters = inject(ClusterService);
   private readonly pipeline = inject(PipelineService);
   protected readonly physics = inject(PhysicsService);
   protected readonly actions = inject(ActionService);
+  protected readonly selections = inject(SelectionService);
+  protected readonly menus = inject(ContextMenuService);
   protected readonly blocks = this.physics.blocks;
 
   /** The clusters opened in the list to show the ones inside them. */
@@ -269,6 +281,18 @@ export class ClustersPanel {
       ? 'No cluster at this level: nothing is big enough inside to make one.'
       : 'Clusters are not drawn: tick their names or their spheres in the layout (Placement).';
   });
+
+  constructor() {
+    effect(() => {
+      const current = this.selections.current();
+      if (current?.kind !== 'cluster' && current?.kind !== 'node') return;
+      const chain = ancestorIds(current.id);
+      untracked(() => {
+        this.expanded.update((open) => (chain.every((id) => open.has(id)) ? open : new Set([...open, ...chain])));
+        setTimeout(() => this.host.nativeElement.querySelector('.row.selected')?.scrollIntoView({ block: 'nearest' }), 60);
+      });
+    });
+  }
 
   protected clusterTarget(id: string): ActionTarget {
     return { kind: 'cluster', id };

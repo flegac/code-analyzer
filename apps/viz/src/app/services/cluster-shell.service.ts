@@ -68,6 +68,8 @@ export class ClusterShellService {
   readonly clusters = signal<readonly ClusterEntry[]>([]);
   /** The cluster the camera follows. */
   readonly selected = signal<string | null>(null);
+  /** The cluster of any level the interface is about: the one followed, or one marked from a list, a menu or a path. */
+  readonly region = signal<string | null>(null);
   /** The clusters whose links with the other checked ones are shown in detail. */
   readonly checked = signal<ReadonlySet<string>>(new Set());
   /** Changes when what decides which links are drawn does: the render service restyles the links then. */
@@ -142,25 +144,39 @@ export class ClusterShellService {
       this.bounds = [];
       this.byKey = new Map();
       this.membership = new Map();
-      this.selected.set(null);
+      this.dropSelection();
     };
   }
 
   select(key: string): void {
     const cluster = this.byKey.get(key);
     if (!cluster) return;
+    this.graphs.select(null);
     this.selected.set(key);
+    this.region.set(key);
     this.camera.fitSphere(cluster.center, cluster.radius * FIT_PADDING);
+  }
+
+  /** Makes a cluster of any level the one the interface is about, without moving the camera. */
+  mark(id: string): void {
+    this.graphs.select(null);
+    this.dropSelection();
+    this.region.set(id);
+  }
+
+  private dropSelection(): void {
+    this.selected.set(null);
+    this.region.set(null);
   }
 
   /** Drops the selection; the camera stays where it is. */
   clear(): void {
-    this.selected.set(null);
+    this.dropSelection();
   }
 
   /** Back to the whole graph. */
   showAll(): void {
-    this.selected.set(null);
+    this.dropSelection();
     this.fitScene();
   }
 
@@ -205,7 +221,7 @@ export class ClusterShellService {
       z: checked.reduce((sum, cluster) => sum + cluster.center.z, 0) / checked.length,
     };
     const radius = Math.max(...checked.map((cluster) => Math.hypot(cluster.center.x - center.x, cluster.center.y - center.y, cluster.center.z - center.z) + cluster.radius));
-    this.selected.set(null);
+    this.dropSelection();
     this.camera.fitSphere(center, radius * FIT_PADDING);
   }
 
@@ -223,7 +239,7 @@ export class ClusterShellService {
   openIds(ids: readonly string[]): void {
     if (this.grouping.state().groupBy !== 'hierarchy' || ids.length === 0) return;
     this.checked.set(new Set());
-    this.selected.set(null);
+    this.dropSelection();
     this.focus.open(ids);
   }
 
@@ -271,7 +287,7 @@ export class ClusterShellService {
     // a sub-cluster is a sphere of its own, whatever it is made of
     const region = this.physics.solarClusters().find((solar) => solar.id === id) ?? this.regionOf(id);
     if (!region) return;
-    this.selected.set(null);
+    this.mark(id);
     this.camera.fitSphere(region.center, region.radius * FIT_PADDING);
   }
 
@@ -337,8 +353,17 @@ export class ClusterShellService {
 
   /** Acts on the cluster under a click at `pointer` (in normalised device coordinates): follows it, or checks it; true when there is one. */
   pick(pointer: { x: number; y: number }, toggle = false): boolean {
+    const key = this.clusterAt(pointer);
+    if (key === null) return false;
+    if (toggle) this.toggleChecked(key);
+    else this.select(key);
+    return true;
+  }
+
+  /** The cluster drawn in front at `pointer` (in normalised device coordinates), if any. */
+  clusterAt(pointer: { x: number; y: number }): string | null {
     const shells = this.shells;
-    if (!shells) return false;
+    if (!shells) return null;
     const camera = this.graphs.graph.camera();
     const origin = new THREE.Vector3();
     camera.getWorldPosition(origin);
@@ -346,12 +371,7 @@ export class ClusterShellService {
 
     // the sphere met first is the one that is seen in front
     const [nearest] = shells.hits(origin, direction);
-    const cluster = nearest === undefined ? null : (this.byKey.get(nearest) ?? null);
-    if (cluster) {
-      if (toggle) this.toggleChecked(cluster.key);
-      else this.select(cluster.key);
-    }
-    return cluster !== null;
+    return nearest !== undefined && this.byKey.has(nearest) ? nearest : null;
   }
 
   /** A cluster is the whole system of spheres it is drawn on, with one name at its middle, unless the systems are sub-projects. */
@@ -456,7 +476,7 @@ export class ClusterShellService {
 
     const selected = this.byKey.get(this.selected() ?? '');
     if (selected) this.camera.follow(selected.center);
-    else if (this.selected() !== null) this.selected.set(null);
+    else if (this.selected() !== null) this.dropSelection();
   }
 
   /**

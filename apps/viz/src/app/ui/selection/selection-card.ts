@@ -4,6 +4,8 @@ import { type ActionTarget } from '../../core/actions/action';
 import { shortName } from '../../core/cluster/cluster-bounds';
 import { ActionService } from '../../services/actions.service';
 import { ClusterShellService } from '../../services/cluster-shell.service';
+import { PhysicsService } from '../../services/physics.service';
+import { SelectionService } from '../../services/selection.service';
 import { GraphService } from '../../services/graph.service';
 
 /** What is selected in the view, and what can be done with it: a small card in a corner, out of the way. */
@@ -61,6 +63,30 @@ import { GraphService } from '../../services/graph.service';
       padding: 1px 6px;
       font-size: 0.72rem;
     }
+    .path {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px;
+      margin-top: 2px;
+    }
+    .crumb {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      padding: 0 4px;
+      border: 0;
+      background: transparent;
+      opacity: 0.7;
+      font-size: 0.7rem;
+    }
+    .crumb:hover {
+      opacity: 1;
+      text-decoration: underline;
+    }
+    .crumb + .crumb::before {
+      content: '› ';
+    }
     .close {
       padding: 0 5px;
       line-height: 1.2;
@@ -75,6 +101,13 @@ import { GraphService } from '../../services/graph.service';
         <strong [title]="selection.title">{{ selection.title }}</strong>
         <button type="button" class="close" title="Unselect" (click)="actions.run(selection.unselect, selection.target)">×</button>
       </div>
+      @if (levelsUp().length > 0) {
+        <div class="path">
+          @for (level of levelsUp(); track level.target.kind + level.label) {
+            <button type="button" class="crumb" [title]="'Select ' + level.label" (click)="selections.choose(level.target)">{{ level.label }}</button>
+          }
+        </div>
+      }
       <div class="sub">{{ selection.subtitle }}</div>
       <div class="actions">
         @for (action of selection.actions; track action.id) {
@@ -93,43 +126,38 @@ import { GraphService } from '../../services/graph.service';
 export class SelectionCard {
   protected readonly actions = inject(ActionService);
   private readonly shells = inject(ClusterShellService);
+  protected readonly selections = inject(SelectionService);
+  private readonly physics = inject(PhysicsService);
   private readonly graphs = inject(GraphService);
 
   protected readonly selection = computed(() => {
-    const node = this.graphs.selected();
-    if (node) {
-      const target: ActionTarget = { kind: 'node', id: node.id };
-      return {
-        target,
-        unselect: 'node.unselect',
-        title: node.read<string>('title') ?? node.read<string>('name') ?? shortName(node.id),
-        subtitle: [node.read<string>('kind'), node.read<string>('file')].filter(Boolean).join(' · '),
-        color: null,
-        actions: this.compactActions(target),
-      };
-    }
-    const checked = this.shells.checked();
-    const key = this.shells.selected() ?? (checked.size === 1 ? [...checked][0] : null);
-    if (key !== null) {
-      const cluster = this.shells.clusters().find((entry) => entry.key === key);
-      const target: ActionTarget = { kind: 'cluster', id: key };
-      return {
-        target,
-        unselect: 'cluster.unselect',
-        title: cluster?.label ?? shortName(key),
-        subtitle: cluster ? `cluster · ${cluster.size} nodes` : 'cluster',
-        color: this.shells.colorFor(key),
-        actions: this.compactActions(target),
-      };
-    }
-    if (checked.size > 1) {
-      const target: ActionTarget = { kind: 'clusters', ids: [...checked] };
-      return { target, unselect: 'clusters.unselect', title: `${checked.size} clusters picked`, subtitle: '', color: null, actions: this.compactActions(target) };
-    }
-    return null;
+    const target = this.selections.current();
+    if (!target) return null;
+    return { target, unselect: `${target.kind}.unselect`, ...this.describe(target), actions: this.actions.actionsFor(target).filter((action) => action.compact) };
   });
 
-  private compactActions(target: ActionTarget) {
-    return this.actions.actionsFor(target).filter((action) => action.compact);
+  protected readonly levelsUp = computed(() => this.selections.levelsUp().map((target) => ({ target, label: target.kind === 'cluster' ? (target.id.split('.').pop() ?? target.id) : this.describe(target).title })));
+
+  private describe(target: ActionTarget): { title: string; subtitle: string; color: string | null } {
+    switch (target.kind) {
+      case 'node': {
+        const node = this.graphs.findNode(target.id);
+        return {
+          title: node?.read<string>('title') ?? node?.read<string>('name') ?? shortName(target.id),
+          subtitle: [node?.read<string>('kind'), node?.read<string>('file')].filter(Boolean).join(' · '),
+          color: null,
+        };
+      }
+      case 'cluster': {
+        const cluster = this.shells.clusters().find((entry) => entry.key === target.id);
+        return { title: cluster?.label ?? shortName(target.id), subtitle: cluster ? `cluster · ${cluster.size} nodes` : 'cluster', color: this.shells.colorFor(target.id) };
+      }
+      case 'project': {
+        const block = this.physics.blocks().find((candidate) => candidate.id === target.id);
+        return { title: block?.label ?? target.id, subtitle: block ? `project · ${block.languages.join(', ')}` : 'project', color: null };
+      }
+      case 'clusters':
+        return { title: `${target.ids.length} clusters picked`, subtitle: '', color: null };
+    }
   }
 }
