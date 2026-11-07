@@ -1,0 +1,48 @@
+import { type Point, shortName } from '../cluster/cluster-bounds';
+import type { SubLabel } from './sub-cluster-labels';
+
+/** What is read of a cluster of the layout. */
+interface Region {
+  id: string;
+  parent: string | null;
+  depth: number;
+  center: Point;
+  radius: number;
+  name?: string | undefined;
+}
+
+const NEUTRAL = '#6b7a99';
+
+/**
+ * The names of the clusters inside the ones being looked at (`frontier`): their centre, and the colour of the cluster
+ * around them. The sub-clusters of communities are named once they are big enough on the screen.
+ */
+export function subLabels(solar: readonly Region[], frontier: ReadonlySet<string>, communities: boolean, colorOf: (id: string) => string | undefined): SubLabel[] {
+  const byId = new Map(solar.map((cluster) => [cluster.id, cluster]));
+  if (communities) {
+    return solar
+      .filter((cluster) => cluster.depth >= 2 && cluster.parent !== null && cluster.name !== undefined)
+      .map((cluster): SubLabel => ({
+        id: cluster.id,
+        text: cluster.name ?? '',
+        center: cluster.center,
+        radius: cluster.radius,
+        tier: 3,
+        color: colorOf(byId.get(cluster.parent ?? '')?.id ?? '') ?? NEUTRAL,
+      }));
+  }
+
+  const list: SubLabel[] = [];
+  for (const cluster of solar) {
+    if (frontier.has(cluster.id) || (cluster.id.startsWith('\u0000') && cluster.name === undefined)) continue;
+    let above = cluster.parent;
+    let hops = 1;
+    while (above !== null && !frontier.has(above)) {
+      above = byId.get(above)?.parent ?? null;
+      hops++;
+    }
+    if (above === null) continue;
+    list.push({ id: cluster.id, text: cluster.name ?? shortName(cluster.id), center: cluster.center, radius: cluster.radius, tier: hops === 1 ? 2 : 3, color: colorOf(above) ?? NEUTRAL });
+  }
+  return list;
+}
