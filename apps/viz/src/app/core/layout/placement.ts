@@ -22,6 +22,8 @@ export interface PlacementOptions {
   unit: number;
   /** Room between two spheres. */
   gap: number;
+  /** Room around the nodes inside a cluster, as a multiple of the tightest one. */
+  spacing?: number;
   /** The centres of the clusters are kept in one plane. */
   flat?: boolean;
   /** Clusters and project boxes (by `projectFlatKey`) that are, or are not, kept in a plane whatever `flat` says. */
@@ -142,7 +144,7 @@ function placeWhole(graph: CodeGraph, options: PlacementOptions): Placement {
   }
   for (const node of nodes) node.write('relation.in', incoming.get(node.id) ?? []);
 
-  const { unit, gap, depth } = options;
+  const { unit, gap, depth, spacing } = options;
   const fixedLayers = Object.values(options.layerOf).some((layer) => layer >= 1);
   let kind: SystemsKind = options.systems === 'auto' ? 'hierarchy' : options.systems;
   let keyOf: (node: GraphNode) => string | null = () => null;
@@ -152,7 +154,7 @@ function placeWhole(graph: CodeGraph, options: PlacementOptions): Placement {
   let arrangement: { weights: ReadonlyMap<string, number>; flow: ReadonlyMap<string, number> } | null = null;
 
   if (kind === 'hierarchy') {
-    const solar = solarSystem(nodes.map((node) => node.id), usage, { depth, unit, gap, minSize: options.minSize, fixedLayers, flat: options.flat, flatOverrides: options.flatOverrides });
+    const solar = solarSystem(nodes.map((node) => node.id), usage, { depth, unit, gap, spacing, minSize: options.minSize, fixedLayers, flat: options.flat, flatOverrides: options.flatOverrides });
     if (solar.systems.length >= 2) {
       systems = solar.systems;
       keyOf = (node) => solar.clusterOf.get(node.id) ?? null;
@@ -171,7 +173,7 @@ function placeWhole(graph: CodeGraph, options: PlacementOptions): Placement {
       arrangement = { weights: clusters.weights, flow: clusters.flow };
       if (options.subgroupAttribute && nodes.some((node) => node.read('subgroup') !== null)) {
         const subOf = (node: GraphNode) => (node.read<string>('subgroup') ?? null);
-        const nested = nestedClusters(weighed, clusters.keyOf, subOf, usage, { depth, unit, gap, minSize: options.minSize, fixedLayers, flat: options.flat, flatOverrides: options.flatOverrides });
+        const nested = nestedClusters(weighed, clusters.keyOf, subOf, usage, { depth, unit, gap, spacing, minSize: options.minSize, fixedLayers, flat: options.flat, flatOverrides: options.flatOverrides });
         systems = nested.systems;
         keyOf = nested.keyOf;
         solarClusters = nested.clusters;
@@ -181,7 +183,7 @@ function placeWhole(graph: CodeGraph, options: PlacementOptions): Placement {
     }
   }
 
-  systems ??= buildSystems(counts, { depth, unit, gap, fixedLayers, arrangement: arrangement ?? 'ring', flat: kind === 'project' || options.flat });
+  systems ??= buildSystems(counts, { depth, unit, gap, spacing, fixedLayers, arrangement: arrangement ?? 'ring', flat: kind === 'project' || options.flat });
   const lookup = systemLookup(systems, keyOf);
   const systemById = new Map<string, SphereSystem | undefined>(nodes.map((node) => [node.id, lookup(node)]));
   const first = systems[0];

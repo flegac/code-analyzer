@@ -28,6 +28,7 @@ export const HELP = {
     'Data oriented: data (fields, variables, constants) and the operations on it are gathered in clusters; data is inside, operations around it. Links are uses: an operation reads or writes data.',
   ),
   spacing: topic('Spacing', 'The room kept between clusters. More space reads better but spreads the graph wider.'),
+  nodeSpacing: topic('Node spacing', 'The room kept around the nodes inside a cluster. More space shows the relations better but makes the clusters bigger.'),
   maxNodes: topic(
     'Max nodes',
     'The most nodes drawn at once. Beyond it the folders, files and classes that hold the detail stay closed, so a big project stays readable and fast. 0 removes the limit.',

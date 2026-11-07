@@ -139,4 +139,10 @@ describe('solarSystem', () => {
   it('gives the same layout for the same input', () => {
     expect(solarSystem(ids, [], options)).toEqual(solarSystem(ids, [], options));
   });
+
+  it('gives the nodes of a cluster more room with a bigger spacing', () => {
+    const roomy = solarSystem(ids, [], { ...options, spacing: 2 });
+    const radius = (system: typeof solar) => Math.max(...system.clusters.map((cluster) => cluster.radius));
+    expect(radius(roomy)).toBeGreaterThan(radius(solar));
+  });
 });

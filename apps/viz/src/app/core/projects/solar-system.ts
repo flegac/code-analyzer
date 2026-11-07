@@ -41,6 +41,8 @@ export interface SolarOptions {
   minSize: number;
   /** Every cluster gets `depth` layers, whatever its size: each layer is a dimension (data, operations...) of its own. */
   fixedLayers?: boolean;
+  /** Room around the nodes inside a cluster, as a multiple of the tightest one. */
+  spacing?: number;
   /** Deepest level of clusters; none are made below it. */
   maxLevels?: number;
   /** The centres of the clusters are kept in one plane. */

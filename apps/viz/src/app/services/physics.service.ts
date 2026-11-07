@@ -197,6 +197,7 @@ export class PhysicsService {
       const unit = this.visual.layoutUnit();
       const { sphericalDepth } = config.constraints;
       const gap = PROJECT_GAP * unit * config.constraints.clusterSpacing;
+      const spacing = config.constraints.nodeSpacing;
       const flat = config.constraints.flatClusters;
 
       const usage = this.graphs.links().filter((link) => link.label === 'relation').map((link) => ({ source: endpointId(link.source), target: endpointId(link.target), weight: link.count ?? 1 }));
@@ -210,9 +211,9 @@ export class PhysicsService {
       this.solarClusters.set([]);
       if (by === 'hierarchy') {
         const ids = nodes.map((node) => node.id);
-        const signature = `${ids.length}|${hashOf(ids)}|${usage.length}|${sphericalDepth}|${unit}|${gap}|${config.clusterMinSize}|${flat}|${JSON.stringify(config.constraints.flatOverrides)}`;
+        const signature = `${ids.length}|${hashOf(ids)}|${usage.length}|${sphericalDepth}|${unit}|${gap}|${spacing}|${config.clusterMinSize}|${flat}|${JSON.stringify(config.constraints.flatOverrides)}`;
         if (this.solarMemo?.signature !== signature) {
-          this.solarMemo = { signature, solar: solarSystem(ids, usage, { depth: sphericalDepth, unit, gap, minSize: config.clusterMinSize, flat, flatOverrides: config.constraints.flatOverrides }) };
+          this.solarMemo = { signature, solar: solarSystem(ids, usage, { depth: sphericalDepth, unit, gap, spacing, minSize: config.clusterMinSize, flat, flatOverrides: config.constraints.flatOverrides }) };
         }
         const { solar } = this.solarMemo;
         if (solar.systems.length >= 2) {
@@ -237,7 +238,7 @@ export class PhysicsService {
         }
       }
 
-      systems ??= buildSystems(counts, { depth: sphericalDepth, unit, gap, arrangement, flat: by === 'project' || flat });
+      systems ??= buildSystems(counts, { depth: sphericalDepth, unit, gap, spacing, arrangement, flat: by === 'project' || flat });
       this.sphereSystems.set(systems);
       this.systemsKind.set(systems.length > 1 ? by : 'whole');
       this.centerNodes(forces, systems.length === 1);

@@ -30,6 +30,16 @@ import { ProblemsDialog } from '../placement/problems-dialog';
         [live]="false"
         (valueChange)="physics.patch({ constraints: { clusterSpacing: $event } })"
       />
+      <cv-slider
+        label="Node spacing"
+        help="nodeSpacing"
+        [min]="0.5"
+        [max]="4"
+        [step]="0.1"
+        [value]="constraints().nodeSpacing"
+        [live]="false"
+        (valueChange)="physics.patch({ constraints: { nodeSpacing: $event } })"
+      />
       <cv-slider label="Max nodes (0: no limit)" help="maxNodes" [min]="0" [max]="10000" [step]="100" [value]="pipeline.detail() ?? 0" [live]="false" (valueChange)="pipeline.setMaxNodes($event)" />
       <cv-check label="Sub-projects as blocks" help="projectBlocks" [checked]="constraints().projectBlocks" (checkedChange)="physics.patch({ constraints: { projectBlocks: $event } })" />
       <cv-check label="One block per language" help="splitLanguages" [checked]="pipeline.splitLanguages()" (checkedChange)="pipeline.splitLanguages.set($event)" />

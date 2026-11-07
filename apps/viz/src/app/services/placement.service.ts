@@ -35,6 +35,7 @@ export class PlacementService {
       depth: config.constraints.sphericalDepth,
       unit,
       gap: GAP * unit * config.constraints.clusterSpacing,
+      spacing: config.constraints.nodeSpacing,
       flat: config.constraints.flatClusters,
       flatOverrides: config.constraints.flatOverrides,
       projectBlocks: config.constraints.projectBlocks,
