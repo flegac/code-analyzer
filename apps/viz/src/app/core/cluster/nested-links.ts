@@ -12,6 +12,20 @@ function chainOf(id: string, parentOf: ReadonlyMap<string, string | null>): stri
   return chain;
 }
 
+/** The sub-clusters, side by side in one cluster `scope`, that hold two clusters: null when one holds the other. */
+export function siblingsHolding(up: readonly string[], down: readonly string[]): { scope: string; from: string; to: string } | null {
+  let shared = 0;
+  while (shared < up.length && shared < down.length && up[shared] === down[shared]) shared++;
+  // one holds the other, or they share nothing: no pair of sub-clusters side by side
+  if (shared === 0 || shared >= up.length || shared >= down.length) return null;
+  return { scope: up[shared - 1], from: up[shared], to: down[shared] };
+}
+
+export const clusterChains = (parentOf: ReadonlyMap<string, string | null>): ((id: string) => string[]) => {
+  const chains = new Map<string, string[]>();
+  return (id) => chains.get(id) ?? chains.set(id, chainOf(id, parentOf)).get(id)!;
+};
+
 /**
  * The links between the sub-clusters of each cluster, at every level of the hierarchy: a use between two nodes counts for
  * the two sub-clusters, side by side in one cluster, that hold them. Only the substantial ones are kept in each cluster
@@ -24,22 +38,16 @@ export function nestedClusterLinks(
   parentOf: ReadonlyMap<string, string | null>,
   limits: { minUses: number; minShare: number } = SUBSTANTIAL,
 ): ScopedLink[] {
-  const chains = new Map<string, string[]>();
-  const chain = (id: string): string[] => chains.get(id) ?? chains.set(id, chainOf(id, parentOf)).get(id)!;
+  const chain = clusterChains(parentOf);
   const byScope = new Map<string, Map<string, ClusterLink>>();
 
   for (const { source, target, weight } of links) {
     const a = clusterOf.get(source);
     const b = clusterOf.get(target);
     if (a === undefined || b === undefined || a === b) continue;
-    const up = chain(a);
-    const down = chain(b);
-    let shared = 0;
-    while (shared < up.length && shared < down.length && up[shared] === down[shared]) shared++;
-    // one holds the other, or they share nothing: no pair of sub-clusters side by side
-    if (shared === 0 || shared >= up.length || shared >= down.length) continue;
-    const scope = up[shared - 1];
-    const [from, to] = [up[shared], down[shared]];
+    const found = siblingsHolding(chain(a), chain(b));
+    if (!found) continue;
+    const { scope, from, to } = found;
     const pairs = byScope.get(scope) ?? byScope.set(scope, new Map()).get(scope)!;
     const key = pairKey(from, to);
     let pair = pairs.get(key);

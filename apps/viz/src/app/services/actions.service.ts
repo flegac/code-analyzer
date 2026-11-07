@@ -59,7 +59,7 @@ export class ActionService {
       run: ({ id }) => this.documents.reveal(id, 'code'),
     }),
     defineAction<'node'>({
-      id: 'node.details', kind: 'node', label: 'Details', glyph: '', hint: 'Show what is known of it', compact: true,
+      id: 'node.details', kind: 'node', label: 'Node', glyph: '', hint: 'Show what is known of it', compact: true,
       available: ({ id }) => this.documents.hasDocument(id),
       run: ({ id }) => this.documents.reveal(id, 'node'),
     }),

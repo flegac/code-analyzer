@@ -16,6 +16,7 @@ import { LabelService } from './label.service';
 import { NodeAttributesService } from './node-attributes.service';
 import { PhysicsService } from './physics.service';
 import { VisualService } from './visual.service';
+import { LinkDirectionService } from './link-direction.service';
 import { ProblemService } from './problem.service';
 import { problemColor } from '../core/problems/problem-color';
 
@@ -58,6 +59,7 @@ export class RenderService {
   private readonly labels = inject(LabelService);
   private readonly clusterShells = inject(ClusterShellService);
   private readonly problems = inject(ProblemService);
+  private readonly directions = inject(LinkDirectionService);
 
   private snapshot: Snapshot | null = null;
   private pending = new Set<RenderStep>();
@@ -80,6 +82,7 @@ export class RenderService {
     effect(() => {
       this.problems.enabled();
       this.problems.report();
+      this.directions.revision();
       untracked(() => this.request(new Set<RenderStep>(['colors', 'links'])));
     });
     effect(() => {
@@ -183,10 +186,17 @@ export class RenderService {
     return renderTier(this.graphs.nodes().length, this.graphs.links().length);
   }
 
+  /** How wrong a link is shown to be: by the way it goes among the uses between its clusters, else by the audit. */
+  private problemWeight(link: GraphLink): number {
+    const source = endpointId(link.source);
+    const target = endpointId(link.target);
+    return this.directions.weight(source, target) ?? this.problems.linkWeight(source, target);
+  }
+
   /** The colour of a link: that of its weight while the design problems are shown, else its own. */
   private linkColor(link: GraphLink): string {
     if (!this.problems.enabled() || link.label !== 'relation') return this.visual.linkColor(link);
-    return problemColor(this.problems.linkWeight(endpointId(link.source), endpointId(link.target)));
+    return problemColor(this.problemWeight(link));
   }
 
   /** The links in error that stay drawn one by one, thick, even when the rest is batched into hairlines: the heaviest first. */
@@ -194,7 +204,7 @@ export class RenderService {
     if (!this.problems.enabled()) return new Set();
     const weighted = candidates
       .filter((link) => link.label === 'relation')
-      .map((link) => ({ key: linkKey(endpointId(link.source), endpointId(link.target)), weight: this.problems.linkWeight(endpointId(link.source), endpointId(link.target)) }))
+      .map((link) => ({ key: linkKey(endpointId(link.source), endpointId(link.target)), weight: this.problemWeight(link) }))
       .filter((entry) => entry.weight >= LINK_IN_ERROR)
       .sort((a, b) => b.weight - a.weight);
     return new Set(weighted.slice(0, MAX_LINKS_IN_ERROR).map((entry) => entry.key));
@@ -204,7 +214,7 @@ export class RenderService {
   private linkWidth(link: GraphLink): number {
     const base = this.visual.linkWidth(link);
     if (!this.problems.enabled() || link.label !== 'relation') return base;
-    const weight = this.problems.linkWeight(endpointId(link.source), endpointId(link.target));
+    const weight = this.problemWeight(link);
     return weight < LINK_IN_ERROR ? base : Math.max(base, 1) * (1 + 3 * weight);
   }
 
