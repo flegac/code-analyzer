@@ -6,6 +6,7 @@ import { ProblemFocusService } from '../../services/problem-focus.service';
 import { GraphService } from '../../services/graph.service';
 import { DockService } from '../../services/dock.service';
 import { ProblemService } from '../../services/problem.service';
+import { subjectLabel } from '../../core/problems/subject-label';
 import { InfoIcon } from '../info/info-icon';
 
 const PAGE = 200;
@@ -199,7 +200,7 @@ export class ProblemsTable {
   }
 
   protected subject(row: ShownFinding): string {
-    return row.subject.kind === 'node' ? short(row.subject.id) : `${short(row.subject.source)} → ${short(row.subject.target)} (${row.subject.edge})`;
+    return subjectLabel(row.subject);
   }
 
   /** Goes to the node of the finding, or to the link it is about. */
@@ -211,5 +212,3 @@ export class ProblemsTable {
     return `${row.code} ${row.title} ${this.subject(row)} ${row.message} ${row.level}`.toLowerCase();
   }
 }
-
-const short = (id: string): string => (id.includes('::') ? id.slice(id.indexOf('::') + 2) : id).split('/').slice(-2).join('/');

@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 
 import type { Subject } from '../core/problems/report';
+import { subjectEnds } from '../core/problems/subject-label';
 import { CameraService } from './camera.service';
 import { GraphService } from './graph.service';
 
@@ -27,6 +28,26 @@ export class ProblemFocusService {
     const reach = Math.hypot(user.x - used.x, user.y - used.y, user.z - used.z) / 2;
     this.camera.fitSphere(middle, Math.max(reach, MIN_REACH));
     return true;
+  }
+
+  /** Brings what several problems are about into view together: the sphere round their nodes. False when none is in the view. */
+  focusAll(subjects: readonly Subject[]): boolean {
+    const nodes = [...new Set(subjects.flatMap(subjectEnds))].flatMap((id) => this.graphs.findNode(id) ?? []);
+    if (nodes.length === 0) return false;
+    const sum = nodes.reduce((total, node) => ({ x: total.x + node.x, y: total.y + node.y, z: total.z + node.z }), { x: 0, y: 0, z: 0 });
+    const middle = { x: sum.x / nodes.length, y: sum.y / nodes.length, z: sum.z / nodes.length };
+    const reach = Math.max(...nodes.map((node) => Math.hypot(node.x - middle.x, node.y - middle.y, node.z - middle.z)));
+    this.camera.fitSphere(middle, Math.max(reach, MIN_REACH));
+    return true;
+  }
+
+  /** Dims every node but these ones, so that what a problem is about stands out. */
+  highlight(ids: Iterable<string>): void {
+    this.graphs.highlighted.set(new Set(ids));
+  }
+
+  clearHighlight(): void {
+    this.graphs.highlighted.set(new Set());
   }
 }
 

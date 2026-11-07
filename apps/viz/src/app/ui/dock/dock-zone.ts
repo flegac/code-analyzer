@@ -10,6 +10,7 @@ import { ConfigPanel } from '../config/config-panel';
 import { DocumentPanel } from '../document/document-panel';
 import { FilterStage } from '../filter/filter-stage';
 import { LayoutsPanel } from '../layouts/layouts-panel';
+import { ErrorsPanel } from '../errors/errors-panel';
 import { ProblemsTable } from '../problems/problems-table';
 import { StylePanel } from '../style/style-panel';
 import { TableDock } from '../table/table-dock';
@@ -23,7 +24,7 @@ const TITLES = new Map<PanelId, string>(PANELS.map((panel) => [panel.id, panel.t
 @Component({
   selector: 'cv-dock-zone',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BrowserPanel, CatalogPanel, ClustersPanel, ConfigPanel, DocumentPanel, FilterStage, LayoutsPanel, ProblemsTable, StylePanel, TableDock],
+  imports: [BrowserPanel, CatalogPanel, ClustersPanel, ConfigPanel, DocumentPanel, ErrorsPanel, FilterStage, LayoutsPanel, ProblemsTable, StylePanel, TableDock],
   styles: `
     :host {
       display: contents;
@@ -190,6 +191,9 @@ const TITLES = new Map<PanelId, string>(PANELS.map((panel) => [panel.id, panel.t
             }
             @case ('nodes') {
               <cv-table-dock />
+            }
+            @case ('errors') {
+              <cv-errors-panel />
             }
             @case ('problems') {
               <cv-problems-table />
