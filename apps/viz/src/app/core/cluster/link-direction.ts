@@ -72,3 +72,14 @@ export function directionWeight({ major, share }: Direction): number {
 export function directionWidth({ major, share }: Direction): number {
   return major ? 1 : 1.5 + 3.5 * (1 - 2 * Math.min(0.5, Math.max(0, share)));
 }
+
+/** The weights of the two ways of a link between two clusters, by the uses each way has: the major one is the way with more, the way from `from` when even. */
+export function pairWeights(forward: number, backward: number): { forward: number; backward: number } {
+  const total = forward + backward;
+  if (total <= 0) return { forward: 0, backward: 0 };
+  const forwardMajor = forward >= backward;
+  return {
+    forward: directionWeight({ major: forwardMajor, share: forward / total }),
+    backward: directionWeight({ major: !forwardMajor, share: backward / total }),
+  };
+}

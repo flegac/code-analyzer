@@ -23,6 +23,7 @@ import { clusterToken } from '../core/projects/nested-clusters';
 import { GraphService } from './graph.service';
 import { PhysicsService } from './physics.service';
 import { IsolationService } from './isolation.service';
+import { ProblemService } from './problem.service';
 import { VisualService } from './visual.service';
 
 /** Room left around a cluster that is brought into view. */
@@ -65,6 +66,7 @@ export class ClusterShellService {
   private readonly grouping = inject(ClusterService);
   private readonly visual = inject(VisualService);
   private readonly injector = inject(Injector);
+  private readonly problems = inject(ProblemService);
 
   /** The clusters in the scene, biggest first; refreshed a few times a second. */
   readonly clusters = signal<readonly ClusterEntry[]>([]);
@@ -474,16 +476,16 @@ export class ClusterShellService {
     if (showClusters && this.visual.config().links.betweenClusters) linkMeshes.update(
         this.linksBetweenClusters().filter((pair) => !isolation.active || ((drawnByKey.get(pair.from)?.members.some((id) => isolation.touches([id])) ?? false) || (drawnByKey.get(pair.to)?.members.some((id) => isolation.touches([id])) ?? false))),
         drawnByKey,
-        this.checked(), this.visual.config().links.particles);
+        this.checked(), this.visual.config().links.particles, this.problems.enabled());
     else linkMeshes.clear();
     if (showClusters && this.visual.config().links.betweenClusters) {
       const { links, balls } = this.nestedArrows();
-      nestedMeshes.update(this.visibleNested(links, balls, camera, screen.clientHeight).filter((link) => isolation.keepsCluster(link.from) && isolation.keepsCluster(link.to)), balls, new Set(), this.visual.config().links.particles);
+      nestedMeshes.update(this.visibleNested(links, balls, camera, screen.clientHeight).filter((link) => isolation.keepsCluster(link.from) && isolation.keepsCluster(link.to)), balls, new Set(), this.visual.config().links.particles, this.problems.enabled());
     } else nestedMeshes.clear();
 
     const blocks = this.physics.blocks();
     if (showClusters && this.visual.config().links.betweenClusters && blocks.length > 0) {
-      projectMeshes.update(this.linksBetweenProjects().filter(() => !isolation.active), this.blockBalls(blocks), new Set(), this.visual.config().links.particles);
+      projectMeshes.update(this.linksBetweenProjects().filter(() => !isolation.active), this.blockBalls(blocks), new Set(), this.visual.config().links.particles, this.problems.enabled());
     } else projectMeshes.clear();
     linkMeshes.advance(now);
     nestedMeshes.advance(now);

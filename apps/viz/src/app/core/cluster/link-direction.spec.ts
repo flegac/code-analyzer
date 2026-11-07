@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { MAJOR_REACH, directionWeight, directionWidth, linkDirections } from './link-direction';
+import { MAJOR_REACH, directionWeight, directionWidth, linkDirections, pairWeights } from './link-direction';
 
 const key = (source: string, target: string) => `${source}>${target}`;
 const clusterOf = new Map([['a1', 'A'], ['a2', 'A'], ['b1', 'B'], ['b2', 'B'], ['a3', 'A.x'], ['b3', 'B']]);
@@ -45,5 +45,19 @@ describe('directionWidth', () => {
     expect(directionWidth({ major: false, share: 0.5 })).toBeCloseTo(1.5);
     expect(directionWidth({ major: false, share: 0.02 })).toBeGreaterThan(directionWidth({ major: false, share: 0.3 }));
     expect(directionWidth({ major: false, share: 0 })).toBe(5);
+  });
+});
+
+describe('pairWeights', () => {
+  it('gives the way with more uses the green side and the other one the red side', () => {
+    const { forward, backward } = pairWeights(9, 1);
+    expect(forward).toBeLessThan(0.1);
+    expect(backward).toBeGreaterThan(0.9);
+  });
+
+  it('keeps the two ways apart at an even split, the way from the first cluster being the major one', () => {
+    const { forward, backward } = pairWeights(4, 4);
+    expect(forward).toBeCloseTo(MAJOR_REACH);
+    expect(backward).toBeCloseTo(1 - MAJOR_REACH);
   });
 });
