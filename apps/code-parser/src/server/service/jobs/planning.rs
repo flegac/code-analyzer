@@ -1,0 +1,130 @@
+//! Checking a request and working out what to parse, and from where.
+
+use super::*;
+
+impl Jobs {
+    /// The address and reference of a repository to fetch, checked: only `https://` addresses are taken.
+    pub(super) fn repository(request: &ParseRequest) -> Result<Option<Origin>, StartError> {
+        let Some(uri) = request
+            .git
+            .as_deref()
+            .map(str::trim)
+            .filter(|uri| !uri.is_empty())
+        else {
+            return Ok(None);
+        };
+        let rest = uri.strip_prefix("https://").unwrap_or_default();
+        let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+        if host.is_empty()
+            || !rest.contains('/')
+            || uri.len() > MAX_URI_LEN
+            || uri.chars().any(|c| c.is_whitespace() || c.is_control())
+        {
+            return Err(StartError::Invalid(
+                "a git repository is an address like https://github.com/team/app".into(),
+            ));
+        }
+        let reference = request
+            .reference
+            .as_deref()
+            .map(str::trim)
+            .filter(|name| !name.is_empty());
+        if let Some(name) = reference
+            && (name.len() > MAX_REFERENCE_LEN
+                || name.starts_with('-')
+                || !name
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-' | '/')))
+        {
+            return Err(StartError::Invalid(format!(
+                "{name:?} is not a branch or a tag"
+            )));
+        }
+        Ok(Some(Origin::Git {
+            uri: uri.to_owned(),
+            reference: reference.map(str::to_owned),
+        }))
+    }
+
+    pub(super) fn plan(&self, request: &ParseRequest) -> Result<Plan, StartError> {
+        let origin = Self::repository(request)?;
+        let (root, default_name) = match &origin {
+            Some(Origin::Git { uri, .. }) => (PathBuf::new(), Some(Plan::repository_name(uri))),
+            _ => {
+                let root = self.existing(&request.root, Path::is_dir, "folder")?;
+                let folder = Plan::folder_name(&root).map(|folder| Plan::project_name(&folder));
+                (root, folder)
+            }
+        };
+        let name = match request.name.as_deref().map(str::trim) {
+            Some(name) if !name.is_empty() => name.to_owned(),
+            _ => default_name
+                .filter(|name| !name.is_empty())
+                .ok_or_else(|| StartError::Invalid("give the project a name".into()))?,
+        };
+        if !is_valid_name(&name) {
+            return Err(StartError::Invalid(format!(
+                "{name:?} is not a valid project name (letters, digits, . _ -)"
+            )));
+        }
+
+        let langs = request
+            .langs
+            .iter()
+            .map(|lang| {
+                lang.parse::<Lang>()
+                    .map_err(|_| StartError::Invalid(format!("unknown language {lang:?}")))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let excludes: Vec<String> = request
+            .exclude
+            .iter()
+            .map(|glob| glob.trim().to_owned())
+            .filter(|glob| !glob.is_empty())
+            .collect();
+        if excludes.iter().any(|glob| glob.len() > MAX_GLOB_LEN) {
+            return Err(StartError::Invalid("exclude pattern too long".into()));
+        }
+        let scip = request
+            .scip
+            .iter()
+            .map(|path| self.existing(path, Path::is_file, "file"))
+            .collect::<Result<Vec<_>, _>>()?;
+
+        Ok(Plan {
+            root,
+            origin: origin.unwrap_or(Origin::Folder),
+            name,
+            options: Options {
+                walk: WalkOptions {
+                    langs,
+                    excludes,
+                    respect_ignore_files: request.gitignore.unwrap_or(true),
+                    max_bytes: MAX_SIZE_BYTES,
+                },
+                scip,
+            },
+        })
+    }
+
+    pub(super) fn existing(
+        &self,
+        value: &str,
+        exists: fn(&Path) -> bool,
+        kind: &str,
+    ) -> Result<PathBuf, StartError> {
+        let value = value.trim();
+        if value.is_empty() {
+            return Err(StartError::Invalid("root is required".into()));
+        }
+        let path = self.repo_root.join(value);
+        if exists(&path) {
+            Ok(path)
+        } else {
+            Err(StartError::Invalid(format!(
+                "{} is not a {kind}",
+                path.display()
+            )))
+        }
+    }
+}
