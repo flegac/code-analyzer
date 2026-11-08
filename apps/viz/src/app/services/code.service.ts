@@ -4,6 +4,7 @@ import { ApiService } from './api.service';
 import { BrowserService } from './browser.service';
 import { DocumentsService } from './documents.service';
 import { GraphService } from './graph.service';
+import { LayoutModeService } from './layout-mode.service';
 import { LiveService } from './live.service';
 
 /** Follows the selected node: it opens as a tab of the bottom zone, in its file when it has one, with its lines put forward. */
@@ -14,6 +15,7 @@ export class CodeService {
   private readonly files = inject(BrowserService);
   private readonly documents = inject(DocumentsService);
   private readonly live = inject(LiveService);
+  private readonly layoutMode = inject(LayoutModeService);
 
   private requested = '';
   private selection = '';
@@ -35,7 +37,8 @@ export class CodeService {
     this.requested = key;
     // a new revision of the same selection only refreshes the lines, it does not bring the tab back
     const selection = `${project}|${id}`;
-    const activate = selection !== this.selection;
+    // a phone keeps the graph in view: the code opens on demand, not at every tap
+    const activate = selection !== this.selection && !this.layoutMode.mobile();
     this.selection = selection;
     try {
       const node = await this.api.nodeSource(project, id);

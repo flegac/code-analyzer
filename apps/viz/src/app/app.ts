@@ -12,7 +12,9 @@ import { GraphService } from './services/graph.service';
 import { LayoutService } from './services/layout.service';
 import { SceneService } from './services/scene.service';
 import { TabsService } from './services/tabs.service';
+import { LayoutModeService } from './services/layout-mode.service';
 import { DockZone } from './ui/dock/dock-zone';
+import { MobileSheet } from './ui/dock/mobile-sheet';
 import { ParseDialog } from './ui/catalog/parse-dialog';
 import { GraphCanvas } from './ui/canvas/graph-canvas';
 import { ContextMenu } from './ui/menu/context-menu';
@@ -38,6 +40,7 @@ import { TabBar } from './ui/tabs/tab-bar';
     SelectionCard,
     ContextMenu,
     MenuBar,
+    MobileSheet,
     ReportDialog,
     LanguagesDialog,
     ServerDialog,
@@ -51,7 +54,8 @@ export class App {
   protected readonly layout = inject(LayoutService);
   protected readonly report = inject(ReportService);
   protected readonly scene = inject(SceneService);
-  private readonly dock = inject(DockService);
+  protected readonly dock = inject(DockService);
+  protected readonly mode = inject(LayoutModeService);
   private readonly graphs = inject(GraphService);
   private readonly tabs = inject(TabsService);
   private readonly server = inject(ServerService);

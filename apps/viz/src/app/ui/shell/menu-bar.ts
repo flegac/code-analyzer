@@ -13,31 +13,21 @@ import { LayoutCatalogService } from '../../services/layout-catalog.service';
 import { ReportService } from '../../services/report.service';
 import { SceneService } from '../../services/scene.service';
 import { TabsService } from '../../services/tabs.service';
-
-interface MenuItem {
-  label?: string;
-  hint?: string;
-  checked?: boolean;
-  disabled?: boolean;
-  separator?: boolean;
-  /** A toggle: the menu stays open so that several can be switched in a row. */
-  keepOpen?: boolean;
-  run?: () => void;
-}
-
-interface Menu {
-  label: string;
-  items: MenuItem[];
-}
-
-const SEPARATOR: MenuItem = { separator: true };
+import { LayoutModeService } from '../../services/layout-mode.service';
+import { MODE_PREFERENCES, type ModePreference } from '../../core/dock/layout-mode';
+import { MobileMenu } from './mobile-menu';
+import { type Menu, type MenuItem, SEPARATOR } from './menu-types';
 
 /** The menus along the top: File, View and Operations. */
 @Component({
   selector: 'cv-menu-bar',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [MobileMenu],
   template: `
     <input #folder type="file" webkitdirectory hidden (change)="openFolder($any($event.target).files)" />
+    @if (mode.mobile()) {
+      <cv-mobile-menu [menus]="menus()" [title]="title()" (picked)="run($event)" />
+    } @else {
     <nav class="menubar" role="menubar">
       @for (menu of menus(); track menu.label; let index = $index) {
         <div class="menu">
@@ -62,10 +52,12 @@ const SEPARATOR: MenuItem = { separator: true };
         </div>
       }
     </nav>
+    }
   `,
 })
 export class MenuBar {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  protected readonly mode = inject(LayoutModeService);
   private readonly layout = inject(LayoutService);
   private readonly dock = inject(DockService);
   private readonly scene = inject(SceneService);
@@ -83,6 +75,7 @@ export class MenuBar {
   private readonly folder = viewChild.required<ElementRef<HTMLInputElement>>('folder');
 
   protected readonly open = signal<number | null>(null);
+  protected readonly title = computed(() => this.tabs.active()?.title ?? 'Code Viz 3D');
 
   protected readonly menus = computed<Menu[]>(() => [
     this.fileMenu(),
@@ -198,7 +191,7 @@ export class MenuBar {
         label: activity.label,
         hint: activity.key,
         checked: this.dock.isOpen(activity.id),
-        keepOpen: true,
+        keepOpen: !this.mode.mobile(),
         run: () => this.dock.toggle(activity.id),
       }));
     return {
@@ -208,10 +201,21 @@ export class MenuBar {
         SEPARATOR,
         { label: 'Statistics…', run: () => this.layout.statsOpen.set(true) },
         SEPARATOR,
+        ...this.layoutItems(),
         { label: 'Reset the layout of the panels', run: () => this.dock.reset() },
         { label: 'Reset the view', hint: 'Space', run: () => this.shells.showAll() },
         { label: 'Reset the render', run: () => this.scene.resetRender() },
       ],
     };
+  }
+
+  /** Desktop or mobile layout, or whichever fits the screen. */
+  private layoutItems(): MenuItem[] {
+    const names: Record<ModePreference, string> = { auto: 'Layout: fit the screen', desktop: 'Layout: desktop', mobile: 'Layout: mobile' };
+    return MODE_PREFERENCES.map((preference) => ({
+      label: names[preference],
+      checked: this.mode.preference() === preference,
+      run: () => this.mode.preference.set(preference),
+    }));
   }
 }

@@ -1,30 +1,19 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { MIN_SIZE, PANELS, type PanelId, type TabId, type ZoneId, documentKey, isDocumentTab } from '../../core/dock/dock-model';
+import { MIN_SIZE, type TabId, type ZoneId, documentKey, isDocumentTab, panelTitle } from '../../core/dock/dock-model';
 import { DockService } from '../../services/dock.service';
 import { DocumentsService } from '../../services/documents.service';
-import { BrowserPanel } from '../browser/browser-panel';
-import { CatalogPanel } from '../catalog/catalog-panel';
-import { ClustersPanel } from '../clusters/clusters-panel';
-import { ConfigPanel } from '../config/config-panel';
-import { DocumentPanel } from '../document/document-panel';
-import { FilterStage } from '../filter/filter-stage';
-import { LayoutsPanel } from '../layouts/layouts-panel';
-import { ErrorsPanel } from '../errors/errors-panel';
-import { ProblemsTable } from '../problems/problems-table';
-import { StylePanel } from '../style/style-panel';
-import { TableDock } from '../table/table-dock';
+import { PanelView, isBare } from './panel-view';
 
 /** Room a zone keeps while a panel is dragged and the zone is empty, so that it can be dropped there. */
 const DROP_SIZE = 140;
 const MAX_SHARE = 0.7;
-const TITLES = new Map<PanelId, string>(PANELS.map((panel) => [panel.id, panel.title]));
 
 /** One of the three zones around the graph: the tabs of its panels, the panel on show, and an edge to resize it. */
 @Component({
   selector: 'cv-dock-zone',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BrowserPanel, CatalogPanel, ClustersPanel, ConfigPanel, DocumentPanel, ErrorsPanel, FilterStage, LayoutsPanel, ProblemsTable, StylePanel, TableDock],
+  imports: [PanelView],
   styles: `
     :host {
       display: contents;
@@ -133,11 +122,6 @@ const TITLES = new Map<PanelId, string>(PANELS.map((panel) => [panel.id, panel.t
     .body.bare {
       padding: 0;
     }
-    .drop {
-      margin: auto;
-      padding: 0.5rem;
-      text-align: center;
-    }
     .dropping {
       outline: 2px dashed var(--accent);
       outline-offset: -4px;
@@ -167,45 +151,7 @@ const TITLES = new Map<PanelId, string>(PANELS.map((panel) => [panel.id, panel.t
           }
         </div>
         <div class="body" [class.bare]="bare()" (dragover)="allowDrop($event)" (drop)="drop($event)">
-          @switch (active()) {
-            @case ('catalog') {
-              <cv-catalog-panel />
-            }
-            @case ('browser') {
-              <cv-browser-panel />
-            }
-            @case ('layouts') {
-              <cv-layouts-panel />
-            }
-            @case ('filter') {
-              <cv-filter-stage />
-            }
-            @case ('style') {
-              <cv-style-panel />
-            }
-            @case ('clusters') {
-              <cv-clusters-panel />
-            }
-            @case ('config') {
-              <cv-config />
-            }
-            @case ('nodes') {
-              <cv-table-dock />
-            }
-            @case ('errors') {
-              <cv-errors-panel />
-            }
-            @case ('problems') {
-              <cv-problems-table />
-            }
-            @default {
-              @if (document(); as tab) {
-                <cv-document-panel [tab]="tab" />
-              } @else {
-                <p class="drop muted">Drop a tab here</p>
-              }
-            }
-          }
+          <cv-panel-view [tab]="active()" />
         </div>
       </section>
     }
@@ -219,15 +165,11 @@ export class DockZone {
   protected readonly panels = computed(() => this.dock.zone(this.zone()).panels);
   protected readonly active = computed(() => this.dock.zone(this.zone()).active);
   protected readonly side = computed(() => this.zone() !== 'bottom');
-  protected readonly document = computed(() => {
-    const active = this.active();
-    return active !== null && isDocumentTab(active) ? active : null;
-  });
-  protected readonly bare = computed(() => this.active() === 'nodes' || this.active() === 'problems' || this.document() !== null);
+  protected readonly bare = computed(() => isBare(this.active()));
   protected readonly width = computed(() => (this.panels().length === 0 ? DROP_SIZE : this.dock.zone(this.zone()).size));
 
   protected title(tab: TabId): string {
-    return isDocumentTab(tab) ? this.documents.label(documentKey(tab)) : (TITLES.get(tab) ?? tab);
+    return isDocumentTab(tab) ? this.documents.label(documentKey(tab)) : panelTitle(tab);
   }
 
   protected close(event: Event, panel: TabId): void {

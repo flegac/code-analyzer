@@ -38,6 +38,9 @@ export const PANELS: readonly PanelInfo[] = [
   { id: 'errors', title: 'Errors', home: 'right' },
 ];
 
+/** The name of a panel on its tab. */
+export const panelTitle = (panel: PanelId): string => PANELS.find((info) => info.id === panel)?.title ?? panel;
+
 export interface Zone {
   /** The panels open in the zone, in tab order. */
   panels: TabId[];

@@ -3,27 +3,40 @@
 </header>
 
 <div class="workspace">
-  <cv-activity-bar side="left" />
-  <cv-dock-zone zone="left" />
+  @if (!mode.mobile()) {
+    <cv-activity-bar side="left" />
+    <cv-dock-zone zone="left" />
+  }
 
   <main class="view">
-    <cv-tab-bar class="tab-strip" />
+    @if (!mode.mobile()) {
+      <cv-tab-bar class="tab-strip" />
+    }
     <div class="stage">
       <cv-graph-canvas />
       <cv-selection-card />
       <cv-context-menu />
+      @if (mode.mobile() && dock.current()) {
+        <cv-mobile-sheet />
+      }
       @if (scene.error(); as error) {
         <div class="overlay error panel">{{ error }}</div>
       }
     </div>
-    <cv-dock-zone zone="bottom" />
+    @if (!mode.mobile()) {
+      <cv-dock-zone zone="bottom" />
+    }
   </main>
 
-  <cv-dock-zone zone="right" />
-  <cv-activity-bar side="right" />
+  @if (!mode.mobile()) {
+    <cv-dock-zone zone="right" />
+    <cv-activity-bar side="right" />
+  }
 </div>
 
-<cv-status-bar />
+@if (!mode.mobile()) {
+  <cv-status-bar />
+}
 
 @if (layout.statsOpen()) {
   <cv-stats-dialog (closed)="layout.statsOpen.set(false)" />

@@ -21,6 +21,7 @@ cv-root {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh;
   width: 100vw;
   overflow: hidden;
 }
@@ -384,4 +385,17 @@ select.add {
 }
 .cv-focused-bar {
   border-left: 3px solid #4f8cff;
+}
+
+/* touch screens: bigger targets, no accidental page scroll or zoom over the graph */
+@media (pointer: coarse) {
+  button,
+  select,
+  input {
+    min-height: 36px;
+  }
+}
+
+.graph-canvas {
+  touch-action: none;
 }
