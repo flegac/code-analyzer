@@ -68,7 +68,7 @@ just api                   # http://127.0.0.1:4201 (--port, --host, --data <fold
 | `GET` | `/api/projects/{name}/graph` | the `code-graph/3` document |
 | `GET` `PUT` | `/api/projects/{name}/config` | project configuration (`config.json`, `{}` when absent) |
 | `DELETE` | `/api/projects/{name}` | remove the project folder |
-| `GET` | `/api/projects/{name}/problems?notion=` | the `problem-report/1` of a project (see `docs/problem-report-format.md`); notions `data-oriented`, `hierarchy` |
+| `GET` | `/api/projects/{name}/problems?notion=` | the `problem-report/1` of a project (see `docs/problem-report-format.md`); notions `data-oriented`, `hierarchy`, `dead-code` |
 | `GET` | `/api/audit/rules` | the rules of every notion, with their codes |
 | `GET` | `/api/layouts`, `/api/filters`, `/api/styles` | placements, filters and styles of the viewer (`{id, name, description}`), by name |
 | `GET` `PUT` `DELETE` | `/api/layouts/{id}` | one layout as json; `PUT` stores a mapping with a `name` as yaml |

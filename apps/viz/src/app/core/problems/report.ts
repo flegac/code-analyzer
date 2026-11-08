@@ -5,11 +5,11 @@ import { linkKey } from '../graph/graph.model';
  * The `problem-report/1` document the parser writes (`docs/problem-report-format.md`) and the view of it the viewer needs.
  * The viewer measures nothing: it shows what the audit found.
  */
-export type NotionId = 'data-oriented' | 'hierarchy';
+export type NotionId = 'data-oriented' | 'hierarchy' | 'dead-code';
 export type Level = 'low' | 'medium' | 'high' | 'critical';
 
-export const NOTION_IDS: readonly NotionId[] = ['data-oriented', 'hierarchy'];
-export const NOTION_LABELS: Readonly<Record<NotionId, string>> = { 'data-oriented': 'Data oriented', hierarchy: 'Hierarchy' };
+export const NOTION_IDS: readonly NotionId[] = ['data-oriented', 'hierarchy', 'dead-code'];
+export const NOTION_LABELS: Readonly<Record<NotionId, string>> = { 'data-oriented': 'Data oriented', hierarchy: 'Hierarchy', 'dead-code': 'Dead code' };
 export const LEVELS: readonly Level[] = ['critical', 'high', 'medium', 'low'];
 
 export const isNotionId = (id: string | null): id is NotionId => id !== null && (NOTION_IDS as readonly string[]).includes(id);

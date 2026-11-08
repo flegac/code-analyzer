@@ -17,7 +17,7 @@ struct Cli {
     graph: PathBuf,
 
     /// The reading to judge by
-    #[arg(short, long, default_value = "data-oriented", value_parser = ["data-oriented", "hierarchy"])]
+    #[arg(short, long, default_value = "data-oriented", value_parser = ["data-oriented", "hierarchy", "dead-code"])]
     notion: String,
 
     /// Audit the nodes of libraries too

@@ -2,6 +2,7 @@
 
 mod cycles;
 mod data_oriented;
+mod dead_code;
 mod direction;
 mod hierarchy;
 mod inheritance;
@@ -14,6 +15,7 @@ pub fn for_notion(notion: Notion) -> Vec<Box<dyn Rule>> {
     match notion {
         Notion::DataOriented => data_oriented::rules(),
         Notion::Hierarchy => hierarchy::rules(),
+        Notion::DeadCode => dead_code::rules(),
     }
 }
 

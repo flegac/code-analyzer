@@ -151,7 +151,7 @@ async fn index() -> Json<Value> {
             "GET /api/projects",
             "GET /api/projects/{name}",
             "GET /api/projects/{name}/graph",
-            "GET /api/projects/{name}/problems?notion=data-oriented|hierarchy (a problem-report/1)",
+            "GET /api/projects/{name}/problems?notion=data-oriented|hierarchy|dead-code (a problem-report/1)",
             "GET /api/projects/{name}/report?perRule=&external= (the problems of every notion, as a problem-digest/1)",
             "GET /api/audit/rules",
             "GET|PUT /api/projects/{name}/config",

@@ -6,7 +6,7 @@ use crate::graph::{
     SCHEMA,
 };
 
-fn node(id: &str, kind: NodeKind, parent: Option<&str>) -> Node {
+pub(super) fn node(id: &str, kind: NodeKind, parent: Option<&str>) -> Node {
     Node {
         id: id.to_owned(),
         kind,
@@ -18,7 +18,7 @@ fn node(id: &str, kind: NodeKind, parent: Option<&str>) -> Node {
     }
 }
 
-fn edge(source: &str, target: &str, kind: EdgeKind, count: u32) -> Edge {
+pub(super) fn edge(source: &str, target: &str, kind: EdgeKind, count: u32) -> Edge {
     Edge {
         source: source.to_owned(),
         target: target.to_owned(),
@@ -28,7 +28,7 @@ fn edge(source: &str, target: &str, kind: EdgeKind, count: u32) -> Edge {
     }
 }
 
-fn graph(nodes: Vec<Node>, edges: Vec<Edge>) -> CodeGraph {
+pub(super) fn graph(nodes: Vec<Node>, edges: Vec<Edge>) -> CodeGraph {
     CodeGraph {
         schema: SCHEMA.to_owned(),
         meta: Meta {
@@ -57,7 +57,7 @@ fn codes(report: &Report) -> Vec<&str> {
         .collect()
 }
 
-fn module(id: &str, file: &str) -> Node {
+pub(super) fn module(id: &str, file: &str) -> Node {
     let mut module = node(id, NodeKind::Module, None);
     module.loc = Some(crate::graph::Loc {
         file: file.to_owned(),
@@ -511,7 +511,7 @@ fn digests_the_findings_of_every_notion_as_data() {
     let digest = digest(&graph, &reports, DigestOptions { per_rule: 2 });
 
     assert_eq!(digest.schema, DIGEST_SCHEMA);
-    assert_eq!(digest.notions, ["data-oriented", "hierarchy"]);
+    assert_eq!(digest.notions, ["data-oriented", "hierarchy", "dead-code"]);
     assert!(
         digest
             .rules

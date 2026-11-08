@@ -17,6 +17,7 @@ use tree_sitter::{InputEdit, Point, Tree, TreeCursor};
 use crate::facts::FileFacts;
 use crate::graph::{CodeGraph, Edge, EdgeKind, Node, NodeKind};
 use crate::lang::Lang;
+use crate::mentions::{self, Mentions};
 use crate::projects::Projects;
 use crate::scip::ScipIndex;
 use crate::walk::{self, SourceFile, WalkFilter};

@@ -12,10 +12,12 @@ pub(super) fn build(
 ) -> (CodeGraph, usize) {
     let mut seen = BTreeSet::new();
     let mut facts = Vec::new();
+    let mut written = Mentions::new();
     let mut duplicated = 0;
     for buffer in files.values() {
         if seen.insert(buffer.facts.module.clone()) {
             facts.push(buffer.facts.clone());
+            mentions::merge(&mut written, buffer.mentions.clone());
         } else {
             duplicated += 1;
         }
@@ -24,6 +26,7 @@ pub(super) fn build(
     let meta = meta_for(root, name, &languages, revision);
     let mut graph = resolve::build_graph(&facts, scip, meta);
     Projects::detect(root, name, &facts).assign(&mut graph);
+    mentions::annotate(&mut graph, &written);
     (graph, duplicated)
 }
 

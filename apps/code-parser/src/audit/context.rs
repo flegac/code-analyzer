@@ -102,6 +102,11 @@ impl<'g> Context<'g> {
         (0..self.graph.nodes.len()).filter(|&position| self.active[position])
     }
 
+    /// Whether the node is one the audit judges (not a library, not a test unless asked).
+    pub fn audited(&self, node: usize) -> bool {
+        self.active[node]
+    }
+
     pub fn position(&self, id: &str) -> Option<usize> {
         self.index.get(id).copied()
     }

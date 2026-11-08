@@ -10,6 +10,7 @@ pub mod graph;
 pub mod incremental;
 pub mod lang;
 pub mod library;
+pub mod mentions;
 pub mod projects;
 pub mod resolve;
 pub mod scip;
@@ -101,7 +102,7 @@ pub fn analyze(root: &Path, name: &str, options: &Options) -> Result<(CodeGraph,
     }
 
     let discovered = walk::discover(root, &options.walk)?;
-    let extracted: Vec<Option<FileFacts>> = discovered
+    let extracted: Vec<Option<(FileFacts, mentions::Mentions)>> = discovered
         .files
         .par_iter()
         .map(|file| extract_file(root, file))
@@ -113,13 +114,15 @@ pub fn analyze(root: &Path, name: &str, options: &Options) -> Result<(CodeGraph,
     };
     let mut seen = BTreeSet::new();
     let mut files = Vec::new();
+    let mut written = mentions::Mentions::new();
     for facts in extracted {
-        let Some(facts) = facts else {
+        let Some((facts, mentioned)) = facts else {
             stats.unreadable += 1;
             continue;
         };
         if seen.insert(facts.module.clone()) {
             files.push(facts);
+            mentions::merge(&mut written, mentioned);
         } else {
             stats.duplicated_modules += 1;
         }
@@ -134,6 +137,7 @@ pub fn analyze(root: &Path, name: &str, options: &Options) -> Result<(CodeGraph,
 
     let mut graph = resolve::build_graph(&files, scip.as_ref(), meta);
     projects::Projects::detect(root, name, &files).assign(&mut graph);
+    mentions::annotate(&mut graph, &written);
     stats.nodes = graph.nodes.len();
     stats.edges = graph.edges.len();
     Ok((graph, stats))
@@ -164,9 +168,10 @@ pub(crate) fn meta_for(
     }
 }
 
-fn extract_file(root: &Path, file: &SourceFile) -> Option<FileFacts> {
+fn extract_file(root: &Path, file: &SourceFile) -> Option<(FileFacts, mentions::Mentions)> {
     let source = fs::read(&file.path).ok()?;
-    file.lang.extract(&file.rel, &source, root)
+    let facts = file.lang.extract(&file.rel, &source, root)?;
+    Some((facts, mentions::count(&source)))
 }
 
 pub(crate) fn load_scip(root: &Path, paths: &[PathBuf]) -> Result<Option<ScipIndex>> {

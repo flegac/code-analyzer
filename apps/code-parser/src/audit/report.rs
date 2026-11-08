@@ -15,15 +15,17 @@ pub const REPORT_SCHEMA: &str = "problem-report/1";
 pub enum Notion {
     DataOriented,
     Hierarchy,
+    DeadCode,
 }
 
 impl Notion {
-    pub const ALL: [Notion; 2] = [Notion::DataOriented, Notion::Hierarchy];
+    pub const ALL: [Notion; 3] = [Notion::DataOriented, Notion::Hierarchy, Notion::DeadCode];
 
     pub fn id(self) -> &'static str {
         match self {
             Self::DataOriented => "data-oriented",
             Self::Hierarchy => "hierarchy",
+            Self::DeadCode => "dead-code",
         }
     }
 
@@ -32,6 +34,7 @@ impl Notion {
         match self {
             Self::DataOriented => "DOP",
             Self::Hierarchy => "ARC",
+            Self::DeadCode => "DEAD",
         }
     }
 
@@ -39,6 +42,7 @@ impl Notion {
         match self {
             Self::DataOriented => "Data oriented",
             Self::Hierarchy => "Hierarchy",
+            Self::DeadCode => "Dead code",
         }
     }
 
@@ -49,6 +53,9 @@ impl Notion {
             }
             Self::Hierarchy => {
                 "The architecture: files should not import one another in circles, nor hold or import too much, and types should not inherit through long chains."
+            }
+            Self::DeadCode => {
+                "Code that nothing reaches: functions, methods, data and types that no other code of the project uses, or that only unused code uses."
             }
         }
     }

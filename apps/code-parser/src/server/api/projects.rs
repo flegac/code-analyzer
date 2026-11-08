@@ -55,7 +55,7 @@ async fn get_graph(
 
 #[derive(Debug, Deserialize)]
 struct ProblemQuery {
-    /// `data-oriented` (default) or `hierarchy`.
+    /// `data-oriented` (default), `hierarchy` or `dead-code`.
     notion: Option<String>,
     /// Audit the nodes of libraries too.
     #[serde(default)]

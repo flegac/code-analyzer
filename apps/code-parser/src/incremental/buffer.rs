@@ -7,17 +7,20 @@ pub(super) struct Buffer {
     pub(super) text: String,
     pub(super) tree: Tree,
     pub(super) facts: FileFacts,
+    pub(super) mentions: Mentions,
 }
 
 impl Buffer {
     pub(super) fn parse_new(root: &Path, rel: &str, lang: Lang, text: String) -> Option<Self> {
         let tree = lang.parse(rel, text.as_bytes(), None)?;
         let facts = lang.facts_of(rel, text.as_bytes(), root, &tree);
+        let mentions = mentions::count(text.as_bytes());
         Some(Self {
             lang,
             text,
             tree,
             facts,
+            mentions,
         })
     }
 
@@ -47,6 +50,7 @@ impl Buffer {
             .parse(rel, self.text.as_bytes(), Some(&self.tree))
             .ok_or_else(|| WorkspaceError::Other(format!("cannot parse {rel:?}")))?;
         self.facts = self.lang.facts_of(rel, self.text.as_bytes(), root, &tree);
+        self.mentions = mentions::count(self.text.as_bytes());
         self.tree = tree;
         Ok(())
     }

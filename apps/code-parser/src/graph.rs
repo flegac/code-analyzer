@@ -14,7 +14,7 @@ pub const SCHEMA: &str = "code-graph/3";
 
 /// Version of what the parser writes inside the schema: bumped whenever a graph made by an older parser would
 /// lack something the viewer relies on (the `project` of a node, say). The server parses such projects again.
-pub const FORMAT_REVISION: u32 = 2;
+pub const FORMAT_REVISION: u32 = 3;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

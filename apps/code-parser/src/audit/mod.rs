@@ -19,4 +19,6 @@ pub use report::{
 };
 
 #[cfg(test)]
+mod dead_tests;
+#[cfg(test)]
 mod tests;
