@@ -2,6 +2,8 @@ import type { CodeGraph } from '../graph/code-graph';
 import { CLUSTER_BLOCKS } from './blocks/clustering';
 import { TRANSFORM_BLOCKS } from './blocks/dop';
 import { FILTER_BLOCKS } from './blocks/filters';
+import { CLUSTER_API_BLOCKS } from './blocks/cluster-api';
+import { FIELD_AFFINITY_BLOCKS } from './blocks/field-affinity';
 import { DETAIL_BLOCKS } from './blocks/detail';
 import { DEFAULT_DETAIL, DENSE_LINKS, DENSE_LINKS_PER_NODE } from './detail';
 import { DATA_CLASS_BLOCKS } from './blocks/data-classes';
@@ -13,7 +15,7 @@ import { DATA_FLOW_BLOCKS } from './blocks/dataflow';
 import { USAGE_BLOCKS } from './blocks/usage';
 import { type Block, type BlockDefinition, type BlockGroup, type BlockStage, type Params, stageOfGroup } from './block';
 
-export const BLOCK_DEFINITIONS: readonly BlockDefinition[] = [...FILTER_BLOCKS, ...PACKAGE_BLOCKS, ...DETAIL_BLOCKS, ...USAGE_BLOCKS, ...DATA_FLOW_BLOCKS, ...DATA_CLASS_BLOCKS, ...TYPE_CARD_BLOCKS, ...QUERY_CARD_BLOCKS, ...CLUSTER_BLOCKS, ...STRUCTURE_BLOCKS, ...TRANSFORM_BLOCKS];
+export const BLOCK_DEFINITIONS: readonly BlockDefinition[] = [...FILTER_BLOCKS, ...PACKAGE_BLOCKS, ...DETAIL_BLOCKS, ...USAGE_BLOCKS, ...DATA_FLOW_BLOCKS, ...DATA_CLASS_BLOCKS, ...TYPE_CARD_BLOCKS, ...QUERY_CARD_BLOCKS, ...CLUSTER_BLOCKS, ...STRUCTURE_BLOCKS, ...TRANSFORM_BLOCKS, ...FIELD_AFFINITY_BLOCKS, ...CLUSTER_API_BLOCKS];
 
 export const GROUP_LABELS: Readonly<Record<BlockGroup, string>> = {
   relations: 'Relations',
