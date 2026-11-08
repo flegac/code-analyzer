@@ -26,7 +26,7 @@ import { type Menu, type MenuItem, SEPARATOR } from './menu-types';
   template: `
     <input #folder type="file" webkitdirectory hidden (change)="openFolder($any($event.target).files)" />
     @if (mode.mobile()) {
-      <cv-mobile-menu [menus]="menus()" [title]="title()" (picked)="run($event)" />
+      <cv-mobile-menu [menus]="menus()" [panels]="panels()" [title]="title()" (picked)="run($event)" />
     } @else {
     <nav class="menubar" role="menubar">
       @for (menu of menus(); track menu.label; let index = $index) {
@@ -76,6 +76,8 @@ export class MenuBar {
 
   protected readonly open = signal<number | null>(null);
   protected readonly title = computed(() => this.tabs.active()?.title ?? 'Code Viz 3D');
+
+  protected readonly panels = computed<MenuItem[]>(() => ACTIVITY_GROUPS.flat().map((activity) => this.panelItem(activity, false)));
 
   protected readonly menus = computed<Menu[]>(() => [
     this.fileMenu(),
@@ -186,19 +188,14 @@ export class MenuBar {
   }
 
   private viewMenu(): Menu {
-    const group = (activities: (typeof ACTIVITY_GROUPS)[number]): MenuItem[] =>
-      activities.map((activity) => ({
-        label: activity.label,
-        hint: activity.key,
-        checked: this.dock.isOpen(activity.id),
-        keepOpen: !this.mode.mobile(),
-        run: () => this.dock.toggle(activity.id),
-      }));
+    const group = (activities: (typeof ACTIVITY_GROUPS)[number]): MenuItem[] => activities.map((activity) => this.panelItem(activity, true));
+    const docked = this.mode.mobile()
+      ? []
+      : [...ACTIVITY_GROUPS.flatMap((activities, index) => (index === 0 ? group(activities) : [SEPARATOR, ...group(activities)])), SEPARATOR];
     return {
       label: 'View',
       items: [
-        ...ACTIVITY_GROUPS.flatMap((activities, index) => (index === 0 ? group(activities) : [SEPARATOR, ...group(activities)])),
-        SEPARATOR,
+        ...docked,
         { label: 'Statistics…', run: () => this.layout.statsOpen.set(true) },
         SEPARATOR,
         ...this.layoutItems(),
@@ -209,11 +206,20 @@ export class MenuBar {
     };
   }
 
-  /** Desktop or mobile layout, or whichever fits the screen. */
+  private panelItem(activity: (typeof ACTIVITY_GROUPS)[number][number], keepOpen: boolean): MenuItem {
+    return { label: activity.label, hint: activity.key, checked: this.dock.isOpen(activity.id), keepOpen, run: () => this.dock.toggle(activity.id) };
+  }
+
+  /** Desktop or mobile layout, or whichever follows the size of the window. */
   private layoutItems(): MenuItem[] {
-    const names: Record<ModePreference, string> = { auto: 'Layout: fit the screen', desktop: 'Layout: desktop', mobile: 'Layout: mobile' };
+    const names: Record<ModePreference, string> = {
+      auto: 'Layout: automatic (by window size)',
+      desktop: 'Layout: always desktop (docked panels)',
+      mobile: 'Layout: always mobile (one panel)',
+    };
     return MODE_PREFERENCES.map((preference) => ({
       label: names[preference],
+      hint: preference === 'auto' ? `now ${this.mode.mode()}` : '',
       checked: this.mode.preference() === preference,
       run: () => this.mode.preference.set(preference),
     }));

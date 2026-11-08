@@ -29,19 +29,36 @@ import type { Menu, MenuItem } from './menu-types';
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .drawer {
+    .backdrop {
       position: fixed;
       inset: 44px 0 0;
+      z-index: 39;
+    }
+    .drawer {
+      position: fixed;
+      top: 48px;
+      left: 8px;
       z-index: 40;
+      width: min(300px, calc(100vw - 16px));
+      max-height: min(70dvh, calc(100dvh - 64px));
       overflow: auto;
       background: #22252c;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+    .heading {
+      padding: 10px 16px 4px;
+      color: var(--muted);
+      font-size: 0.75rem;
+      text-transform: uppercase;
     }
     .section {
       display: flex;
       align-items: center;
       justify-content: space-between;
       width: 100%;
-      min-height: 48px;
+      min-height: 44px;
       padding: 0 16px;
       font-weight: 600;
       text-align: left;
@@ -55,7 +72,7 @@ import type { Menu, MenuItem } from './menu-types';
       align-items: center;
       gap: 10px;
       width: 100%;
-      min-height: 48px;
+      min-height: 44px;
       padding: 0 16px 0 12px;
       text-align: left;
       background: transparent;
@@ -89,7 +106,16 @@ import type { Menu, MenuItem } from './menu-types';
       <span class="title">{{ title() }}</span>
     </div>
     @if (opened()) {
+      <div class="backdrop" (click)="opened.set(false)"></div>
       <nav class="drawer" role="menu">
+        <div class="heading">Panels</div>
+        @for (panel of panels(); track panel.label) {
+          <button type="button" role="menuitem" class="item" (click)="pick(panel)">
+            <span class="check">{{ panel.checked ? '✓' : '' }}</span>
+            <span class="label">{{ panel.label }}</span>
+          </button>
+        }
+        <div class="heading">Menus</div>
         @for (menu of menus(); track menu.label; let index = $index) {
           <button type="button" class="section" [attr.aria-expanded]="section() === index" (click)="section.set(section() === index ? null : index)">
             {{ menu.label }} <span>{{ section() === index ? '▾' : '▸' }}</span>
@@ -114,6 +140,8 @@ import type { Menu, MenuItem } from './menu-types';
 })
 export class MobileMenu {
   readonly menus = input.required<readonly Menu[]>();
+  /** The main panels, listed first so that one tap opens them. */
+  readonly panels = input<readonly MenuItem[]>([]);
   readonly title = input('');
   readonly picked = output<MenuItem>();
 
