@@ -14,7 +14,7 @@ const MAX_BYTES: usize = 256 * 1024;
 
 /// The revision of the shipped files, kept in the folder: bumped when they change, so that a folder made by an older
 /// program takes the new ones. Raise it with any change to the layouts, filters or styles shipped.
-pub const SEED_REVISION: u32 = 3;
+pub const SEED_REVISION: u32 = 4;
 
 /// The file of a folder telling the revision of the shipped files it holds.
 const REVISION_FILE: &str = ".seeds";
@@ -22,13 +22,14 @@ const REVISION_FILE: &str = ".seeds";
 /// A file the catalogue starts with: its id and its yaml text.
 pub type Seed = (&'static str, &'static str);
 
-/// The placements (`layouts` folder) a fresh installation starts with: the readings of code (hierarchy, data oriented), each meant to be useful as it is.
+/// The placements (`layouts` folder) a fresh installation starts with: the readings of code (hierarchy, data oriented, dead code), each meant to be useful as it is.
 pub const LAYOUT_SEEDS: &[Seed] = &[
     (
         "data-oriented",
         include_str!("../../../layouts/data-oriented.yaml"),
     ),
     ("hierarchy", include_str!("../../../layouts/hierarchy.yaml")),
+    ("dead-code", include_str!("../../../layouts/dead-code.yaml")),
 ];
 
 /// The filters a fresh installation starts with: the same readings.
@@ -38,6 +39,7 @@ pub const FILTER_SEEDS: &[Seed] = &[
         include_str!("../../../filters/data-oriented.yaml"),
     ),
     ("hierarchy", include_str!("../../../filters/hierarchy.yaml")),
+    ("dead-code", include_str!("../../../filters/dead-code.yaml")),
 ];
 
 /// The styles a fresh installation starts with: the same readings.
@@ -47,6 +49,7 @@ pub const PROFILE_SEEDS: &[Seed] = &[
         include_str!("../../../styles/data-oriented.yaml"),
     ),
     ("hierarchy", include_str!("../../../styles/hierarchy.yaml")),
+    ("dead-code", include_str!("../../../styles/dead-code.yaml")),
 ];
 
 /// A folder of yaml files.

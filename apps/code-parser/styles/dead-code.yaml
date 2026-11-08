@@ -1,0 +1,8 @@
+name: Dead code
+description: >-
+  Each kind of object has its own colour and shape, links stay faint so that the nodes nothing uses, coloured by their
+  problems, are the ones to catch the eye.
+visual:
+  links:
+    opacity: 0.25
+    hierarchy: { color: '#ffffff' }
