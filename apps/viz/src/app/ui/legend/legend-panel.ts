@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
+import { CARD_ROLES } from '../../core/render/card-roles';
 import { type LegendSection, buildLegend } from '../../core/render/legend';
 import { ClusterShellService } from '../../services/cluster-shell.service';
 import { GraphService } from '../../services/graph.service';
@@ -44,6 +45,14 @@ import { PANEL_STYLES } from './panel-styles';
           }
           @for (note of section.notes; track note) {
             <div class="note">{{ note }}</div>
+          }
+        </section>
+      }
+      @if (cards().length > 0) {
+        <section>
+          <h4>Cards</h4>
+          @for (card of cards(); track card.label) {
+            <div class="entry"><span class="glyph" [style.--color]="card.color" style="border-radius: 2px"></span><span>{{ card.label }}</span></div>
           }
         </section>
       }
@@ -92,6 +101,12 @@ export class LegendPanel {
       subProjects: this.physics.systemsKind() === 'project',
       problems: this.problems.enabled() ? { reading: this.problems.notionLabel() } : null,
     });
+  });
+
+  /** The kinds of card the view holds, each with its colour. */
+  protected readonly cards = computed(() => {
+    const present = new Set(this.graphs.nodes().map((node) => node.read<string>('stereotype')));
+    return Object.entries(CARD_ROLES).filter(([role]) => present.has(role)).map(([, { color, meaning }]) => ({ color, label: meaning }));
   });
 
   protected readonly betweenClustersShown = computed(() => this.visual.config().links.betweenClusters);

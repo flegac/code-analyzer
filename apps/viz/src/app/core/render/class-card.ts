@@ -2,14 +2,13 @@ import * as THREE from 'three';
 
 import { CARD_LINES, CARD_LINE_IN_RADII, CARD_PX, NAME_SEPARATOR, cardPixels } from '../graph/data-class';
 import type { GraphNode, NodeMeshes } from '../graph/graph-node';
+import { CARD_ROLES, roleColor } from './card-roles';
 import type { NodeAppearance } from './node-appearance';
 import { LABEL_RENDER_ORDER } from './text-sprite';
 
 const FONT_PX = 15;
 const PIXEL_RATIO = 2;
 const DEFAULT_COLOR = '#2ecc71';
-/** What a card of a cluster is, told apart at a glance: the header of the data is green, the one of the operations orange. */
-const ROLE_COLORS: Readonly<Record<string, string>> = { data: '#2ecc71', service: '#f39c12', api: '#4f8cff', gateway: '#c678ff', internal: '#7f8c9a', part: '#2ecc71', unused: '#ff6b6b' };
 const MONO = 'ui-monospace, Menlo, Consolas, monospace';
 
 /** What is not in its place in the code is written in red. */
@@ -112,16 +111,22 @@ export class ClassCard implements NodeMeshes {
     canvas.width = width * PIXEL_RATIO;
     canvas.height = height * PIXEL_RATIO;
     context.scale(PIXEL_RATIO, PIXEL_RATIO);
+    const role = toned ? undefined : roleColor(kind);
+    const outlined = role !== undefined && kind !== undefined && kind !== null && CARD_ROLES[kind]?.outlined === true;
     context.fillStyle = 'rgba(24, 28, 38, 0.92)';
-    context.strokeStyle = color;
-    context.lineWidth = 2;
+    context.strokeStyle = outlined ? role : color;
+    context.lineWidth = outlined ? 3 : 2;
     context.setLineDash(kind === 'service' || kind === 'internal' ? [6, 3] : []);
     context.beginPath();
     context.roundRect(1, 1, width - 2, height - 2, 6);
     context.fill();
+    if (role) {
+      context.fillStyle = `${role}24`;
+      context.fill();
+    }
     context.stroke();
     context.setLineDash([]);
-    context.fillStyle = toned ? color : (kind && ROLE_COLORS[kind]) || color;
+    context.fillStyle = toned ? color : (role ?? color);
     context.beginPath();
     context.roundRect(1, 1, width - 2, header, [6, 6, 0, 0]);
     context.fill();
