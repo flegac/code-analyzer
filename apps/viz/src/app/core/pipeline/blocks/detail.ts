@@ -2,7 +2,7 @@ import type { CodeNode } from '../../graph/code-graph';
 import { type BlockDefinition, type BlockOutput, listParam, numberParam } from '../block';
 import { DEFAULT_DETAIL } from '../detail';
 import { ancestorIds, detailCut } from '../../graph/detail-cut';
-import { keepEdges, keepNodes, mergeNodes } from '../graph-ops';
+import { keepEdges, keepNodes, mergeNodes, strongestEdges } from '../graph-ops';
 
 /** The cluster most of what each closed node stands for belongs to: a folder stays with its content, not in no cluster. */
 function dominantClusters(nodes: readonly CodeNode[], coverOf: ReadonlyMap<string, string>): Map<string, string> {
@@ -68,20 +68,7 @@ const strongestLinks: BlockDefinition = {
   fields: [{ key: 'perNode', label: 'Links kept per node', kind: 'number', min: 1, max: 200, step: 1 }],
   apply: (graph, params): BlockOutput => {
     const perNode = Math.max(1, numberParam(params, 'perNode', 10));
-    const usage = graph.edges.filter((edge) => edge.kind !== 'contains');
-    const strongest = new Set<(typeof usage)[number]>();
-    for (const side of ['source', 'target'] as const) {
-      const byNode = new Map<string, typeof usage>();
-      for (const edge of usage) {
-        const list = byNode.get(edge[side]);
-        if (list) list.push(edge);
-        else byNode.set(edge[side], [edge]);
-      }
-      for (const edges of byNode.values()) {
-        if (edges.length <= perNode) edges.forEach((edge) => strongest.add(edge));
-        else [...edges].sort((a, b) => (b.count ?? 1) - (a.count ?? 1)).slice(0, perNode).forEach((edge) => strongest.add(edge));
-      }
-    }
+    const strongest = strongestEdges(graph.edges.filter((edge) => edge.kind !== 'contains'), perNode);
     const result = keepEdges(graph, (edge) => edge.kind === 'contains' || strongest.has(edge));
     return { graph: result, info: `${result.edges.length} of ${graph.edges.length} links` };
   },

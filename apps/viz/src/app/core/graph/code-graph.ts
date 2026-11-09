@@ -25,6 +25,9 @@ export const NODE_KINDS = [
  */
 export const EDGE_KINDS = ['contains', 'imports', 'calls', 'reads', 'writes', 'extends', 'implements', 'type_of', 'uses', 'backs', 'within', 'along', 'against'] as const;
 
+/** The kinds of link a block of a view makes: what that view is about, so that no filter of the kinds of the code drops them. */
+export const ROLE_EDGE_KINDS: ReadonlySet<string> = new Set(['uses', 'backs', 'within', 'along', 'against']);
+
 export type NodeKind = (typeof NODE_KINDS)[number];
 export type EdgeKind = (typeof EDGE_KINDS)[number];
 export type Role = 'container' | 'data' | 'transformation' | 'unknown';

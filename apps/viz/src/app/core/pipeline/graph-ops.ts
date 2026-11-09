@@ -98,3 +98,17 @@ export function ancestorWhere(
   }
   return null;
 }
+
+/** The edges that are among the `perNode` strongest (the most used) of one of their two ends, going out or coming in. */
+export function strongestEdges(edges: readonly CodeEdge[], perNode: number): Set<CodeEdge> {
+  const strongest = new Set<CodeEdge>();
+  for (const side of ['source', 'target'] as const) {
+    const byNode = new Map<string, CodeEdge[]>();
+    for (const edge of edges) (byNode.get(edge[side]) ?? byNode.set(edge[side], []).get(edge[side])!).push(edge);
+    for (const list of byNode.values()) {
+      const kept = list.length <= perNode ? list : [...list].sort((a, b) => (b.count ?? 1) - (a.count ?? 1)).slice(0, perNode);
+      kept.forEach((edge) => strongest.add(edge));
+    }
+  }
+  return strongest;
+}

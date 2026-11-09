@@ -1,4 +1,4 @@
-import { EDGE_KINDS, NODE_KINDS, type CodeNode } from '../../graph/code-graph';
+import { EDGE_KINDS, NODE_KINDS, ROLE_EDGE_KINDS, type CodeNode } from '../../graph/code-graph';
 import { CLUSTER_CARD_KINDS } from '../../graph/data-class';
 import { GraphFilter } from '../../graph/graph-filter';
 import {
@@ -22,8 +22,8 @@ const nodeKinds: BlockDefinition = {
   fields: [{ key: 'kinds', label: 'Kinds', kind: 'multi', options: options(NODE_KINDS) }],
   apply: (graph, params) => {
     const kinds = new Set(listParam(params, 'kinds'));
-    // the data classes are made on purpose by their own block: this filter leaves them alone
-    return keepNodes(graph, (node) => kinds.has(node.kind) || CLUSTER_CARD_KINDS.has(node.kind));
+    // the data classes and the gateways are made on purpose by their own block: this filter leaves them alone
+    return keepNodes(graph, (node) => kinds.has(node.kind) || CLUSTER_CARD_KINDS.has(node.kind) || node.attrs?.['stereotype'] === 'gateway');
   },
 };
 
@@ -31,7 +31,7 @@ const edgeKinds: BlockDefinition = {
   type: 'edge-kinds',
   label: 'Edge kinds',
   group: 'relations',
-  description: 'Keeps the links of the chosen kinds; names matched heuristically can be left out.',
+  description: 'Keeps the links of the chosen kinds; names matched heuristically can be left out. The links a view makes (API uses, structure uses) stay.',
   defaults: { kinds: EDGE_KINDS.filter((kind) => kind !== 'contains'), exactOnly: false },
   fields: [
     { key: 'kinds', label: 'Kinds', kind: 'multi', options: options(EDGE_KINDS.filter((kind) => kind !== 'contains')) },
@@ -42,7 +42,7 @@ const edgeKinds: BlockDefinition = {
     const exactOnly = booleanParam(params, 'exactOnly');
     return keepEdges(
       graph,
-      (edge) => edge.kind === 'contains' || (kinds.has(edge.kind) && !(exactOnly && edge.confidence === 'heuristic')),
+      (edge) => edge.kind === 'contains' || ROLE_EDGE_KINDS.has(edge.kind) || (kinds.has(edge.kind) && !(exactOnly && edge.confidence === 'heuristic')),
     );
   },
 };

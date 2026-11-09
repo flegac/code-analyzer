@@ -5,7 +5,7 @@ description: >-
   uses they add up.
 visual:
   links:
-    opacity: 0.6
+    opacity: 0.8
     particles: 2
     interCluster: true
     betweenClusters: false

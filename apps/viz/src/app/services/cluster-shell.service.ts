@@ -1,3 +1,4 @@
+import { ROLE_EDGE_KINDS } from '../core/graph/code-graph';
 import { Injectable, Injector, effect, inject, signal, untracked } from '@angular/core';
 import * as THREE from 'three';
 
@@ -56,9 +57,6 @@ export interface ClusterEntry {
  */
 /** Cluster bounds and colours are measured at this pace: the camera and labels still follow every frame. */
 const BOUNDS_EVERY_MS = 66;
-
-/** The links a view is made of (the uses of an API and what implements it): drawn between clusters too, since no arrow stands for them. */
-const ROLE_LINKS: ReadonlySet<string> = new Set(['uses', 'backs']);
 
 @Injectable({ providedIn: 'root' })
 export class ClusterShellService {
@@ -309,7 +307,7 @@ export class ClusterShellService {
    * clusters stands for it.
    */
   hidesLink(link: GraphLink): boolean {
-    if (!this.physics.config().showClusters || link.label !== 'relation' || this.visual.config().links.interCluster || ROLE_LINKS.has(link.kind ?? '')) return false;
+    if (!this.physics.config().showClusters || link.label !== 'relation' || this.visual.config().links.interCluster || ROLE_EDGE_KINDS.has(link.kind ?? '')) return false;
     const from = this.membership.get(endpointId(link.source));
     const to = this.membership.get(endpointId(link.target));
     if (from === undefined || to === undefined || from === to) return false;

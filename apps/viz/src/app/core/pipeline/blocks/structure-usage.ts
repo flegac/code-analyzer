@@ -1,7 +1,7 @@
 import { linkDirections } from '../../cluster/link-direction';
 import type { CodeEdge, CodeGraph, CodeNode, EdgeKind } from '../../graph/code-graph';
-import { type BlockDefinition, type BlockOutput } from '../block';
-import { ancestorWhere, keepNodes } from '../graph-ops';
+import { type BlockDefinition, type BlockOutput, numberParam } from '../block';
+import { ancestorWhere, keepNodes, strongestEdges } from '../graph-ops';
 import { addLink } from './gateway-legs';
 
 const USAGE_KINDS: readonly EdgeKind[] = ['imports', 'calls', 'reads', 'writes', 'type_of', 'extends', 'implements'];
@@ -27,7 +27,7 @@ export interface StructureUsage {
  * what it holds, respects it (`within`). Between two folders or files side by side, the way most of the uses between
  * them go is the usual one (`along`) and the rare way goes against it (`against`).
  */
-export function classifyStructureUsage(graph: CodeGraph, level: Level, kinds: ReadonlySet<string>): StructureUsage {
+export function classifyStructureUsage(graph: CodeGraph, level: Level, kinds: ReadonlySet<string>, alongPerNode = 0): StructureUsage {
   const byId = new Map(graph.nodes.map((node) => [node.id, node] as const));
   const unitOf = new Map<string, string>();
   const endOf = new Map<string, string>();
@@ -65,9 +65,13 @@ export function classifyStructureUsage(graph: CodeGraph, level: Level, kinds: Re
     return { source: edge.source, target: edge.target, kind, ...(edge.count ? { count: edge.count } : {}) };
   });
 
+  const crowded = alongPerNode > 0 ? strongestEdges(classified.filter((edge) => edge.kind === 'along'), alongPerNode) : null;
+  const shown = crowded ? classified.filter((edge) => edge.kind !== 'along' || crowded.has(edge)) : classified;
+  tally.along = shown.filter((edge) => edge.kind === 'along').length;
+
   const tree = level === 'member' ? graph : keepNodes(graph, (node) => shownAt(level, node));
   const structure = tree.edges.filter((edge) => edge.kind === 'contains');
-  return { graph: { ...tree, edges: [...structure, ...classified] }, ...tally };
+  return { graph: { ...tree, edges: [...structure, ...shown] }, ...tally };
 }
 
 const levelOf = (value: unknown): Level => (value === 'file' || value === 'member' ? value : 'type');
@@ -79,8 +83,8 @@ const structureUsage: BlockDefinition = {
   description:
     'Compares the organisation of the project with its uses. Every use (import, call, read, write...) becomes one of three links: ' +
     '`within` when it stays in one file (the code level) or goes between a folder and what it holds, `along` when it joins two folders or files side by ' +
-    'side the way most of the uses between them go, `against` when it goes the rare way. The code inside the files is folded into its type (a card) or its file, as asked.',
-  defaults: { level: 'type', kinds: USAGE_KINDS as unknown as string[] },
+    'side the way most of the uses between them go, `against` when it goes the rare way. The usual-way links crowd the view, so only the strongest of each node are kept (all with 0). The code inside the files is folded into its type (a card) or its file, as asked.',
+  defaults: { level: 'type', kinds: USAGE_KINDS as unknown as string[], alongPerNode: 3 },
   fields: [
     {
       key: 'level',
@@ -92,11 +96,12 @@ const structureUsage: BlockDefinition = {
         { value: 'member', label: 'The code inside the files' },
       ],
     },
+    { key: 'alongPerNode', label: 'Usual-way links kept per node (0: all)', kind: 'number', min: 0, max: 50, step: 1 },
     { key: 'kinds', label: 'Uses', kind: 'multi', options: USAGE_KINDS.map((kind) => ({ value: kind, label: kind })) },
   ],
   apply: (graph, params): BlockOutput => {
     const kinds = new Set(Array.isArray(params['kinds']) ? params['kinds'] : USAGE_KINDS);
-    const { graph: result, within, along, against } = classifyStructureUsage(graph, levelOf(params['level']), kinds);
+    const { graph: result, within, along, against } = classifyStructureUsage(graph, levelOf(params['level']), kinds, numberParam(params, 'alongPerNode', 0));
     return { graph: result, info: `${within} within, ${along} along, ${against} against the structure` };
   },
 };

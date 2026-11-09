@@ -7,7 +7,7 @@ description: >-
 blocks:
   - type: type-cards
   - type: structure-usage
-    params: { level: type }
+    params: { level: type, alongPerNode: 3 }
 cluster:
   groupBy: hierarchy
 physics:
