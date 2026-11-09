@@ -1,14 +1,13 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
-import type { CodeGraph, CodeView } from '../core/graph/code-graph';
+import type { CodeGraph } from '../core/graph/code-graph';
 import type { Project } from '../core/graph/project';
-import type { Block, BlockStage, Params, PipelineResult } from '../core/pipeline/block';
+import type { Block, Params, PipelineResult } from '../core/pipeline/block';
 import { keptKinds, withKinds } from '../core/pipeline/filter-presets';
 import { DEFAULT_LIBRARIES, type LibraryOptions, withLibraries } from '../core/pipeline/libraries';
 import { splitLanguages } from '../core/projects/language-split';
-import { moveWithin, runPipeline, withoutClosedStructure } from '../core/pipeline/pipeline';
-import type { DetailPreset } from '../core/pipeline/detail';
-import { createBlock, seedBlocks, stageOfBlock, viewBlocks } from '../core/pipeline/registry';
+import { runPipeline, withoutClosedStructure } from '../core/pipeline/pipeline';
+import { createBlock, seedBlocks } from '../core/pipeline/registry';
 import { ProjectService } from './project.service';
 
 /** The blocks applied, in order, to the graph of the open project, and what comes out. */
@@ -113,12 +112,6 @@ export class PipelineService {
     });
   }
 
-  /** Shows what the preset says: at most so many nodes and so many links per node, with blocks added when missing. */
-  setDetail({ budget, linksPerNode }: DetailPreset): void {
-    this.setBlock('auto-detail', { budget }, true);
-    this.setBlock('strongest-links', linksPerNode > 0 ? { perNode: linksPerNode } : {}, linksPerNode > 0);
-  }
-
   /** Shows at most `budget` nodes (0: no limit), leaving the links per node as they are. */
   setMaxNodes(budget: number): void {
     this.setBlock('auto-detail', { budget }, true);
@@ -147,40 +140,8 @@ export class PipelineService {
     this.blocks.update((blocks) => blocks.filter((block) => block.id !== id));
   }
 
-  /** The blocks of one workflow stage, in order. */
-  blocksIn(stage: BlockStage): readonly Block[] {
-    return this.blocks().filter((block) => stageOfBlock(block.type) === stage);
-  }
-
-  /** Moves a block `offset` places (negative: earlier) among the blocks of its stage. */
-  move(id: string, offset: number, stage: BlockStage): void {
-    this.blocks.update((blocks) => moveWithin(blocks, id, offset, (block) => stageOfBlock(block.type) === stage));
-  }
-
-  setEnabled(id: string, enabled: boolean): void {
-    this.update(id, (block) => ({ ...block, enabled }));
-  }
-
-  setParam(id: string, key: string, value: Params[string]): void {
-    this.update(id, (block) => ({ ...block, params: { ...block.params, [key]: value } }));
-  }
-
-  /** Replaces the kind filters by those of `view`, keeping the other blocks. */
-  applyView(view: CodeView): void {
-    const project = this.projects.project();
-    if (!project) return;
-    const kindBlocks = new Set(['node-kinds', 'edge-kinds']);
-    const others = this.blocks().filter((block) => !kindBlocks.has(block.type));
-    const insertAt = Math.min(others.length, others.filter((block) => block.type === 'select-nodes').length);
-    this.blocks.set([...others.slice(0, insertAt), ...viewBlocks(view), ...others.slice(insertAt)]);
-  }
-
   clear(): void {
     this.blocks.set([]);
-  }
-
-  private update(id: string, change: (block: Block) => Block): void {
-    this.blocks.update((blocks) => blocks.map((block) => (block.id === id ? change(block) : block)));
   }
 }
 

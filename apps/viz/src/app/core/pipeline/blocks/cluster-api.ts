@@ -1,8 +1,8 @@
-import { nameClusters } from '../../cluster/cluster-names';
 import type { CodeGraph, CodeNode } from '../../graph/code-graph';
 import { type BlockDefinition, type BlockOutput, booleanParam, listParam } from '../block';
 import { keepNodes, mergeNodes } from '../graph-ops';
 import { cardAttrs } from './cards';
+import { clusterOf, clusterTitles } from './cluster-titles';
 
 const MEMBER_KINDS = ['field', 'variable', 'constant', 'function', 'method', 'class', 'interface', 'enum'];
 const USE_KINDS = ['calls', 'reads', 'writes', 'type_of', 'extends', 'implements'];
@@ -25,11 +25,6 @@ interface Exposure {
   uses: number;
   consumers: Set<string>;
 }
-
-const clusterOf = (node: CodeNode): string | null => {
-  const cluster = node.attrs?.['cluster'];
-  return typeof cluster === 'string' && cluster !== 'isolated' ? cluster : null;
-};
 
 /** What each member of a cluster is used for from the other clusters: the uses and who makes them. */
 function exposures(graph: CodeGraph, clusters: ReadonlyMap<string, string>, members: ReadonlySet<string>, useKinds: ReadonlySet<string>): Map<string, Exposure> {
@@ -55,20 +50,16 @@ function exposures(graph: CodeGraph, clusters: ReadonlyMap<string, string>, memb
 export function materializeApis(graph: CodeGraph, options: ApiOptions): ApiResult {
   const clusters = new Map<string, string>();
   const members = new Set<string>();
-  const naming = new Map<string, string[]>();
   for (const node of graph.nodes) {
     const cluster = clusterOf(node);
     if (cluster === null) continue;
     clusters.set(node.id, cluster);
-    naming.set(cluster, [...(naming.get(cluster) ?? []), node.id]);
     if (options.memberKinds.has(node.kind) && node.origin !== 'external') members.add(node.id);
   }
   const exposed = exposures(graph, clusters, members, options.useKinds);
   if (exposed.size === 0) return { graph, clusters: 0, exposed: 0, members: members.size };
 
-  const names = nameClusters(naming);
-  const given = new Map(graph.nodes.flatMap((node) => (typeof node.attrs?.['clusterName'] === 'string' && clusterOf(node) !== null ? [[clusterOf(node) as string, node.attrs['clusterName'] as string] as const] : [])));
-  const titleOf = (cluster: string): string => given.get(cluster) ?? names.get(cluster) ?? `cluster ${cluster}`;
+  const titleOf = clusterTitles(graph);
 
   const byCluster = new Map<string, { api: CodeNode[]; internal: CodeNode[] }>();
   for (const node of graph.nodes) {

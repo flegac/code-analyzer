@@ -1,0 +1,22 @@
+name: Split types by access
+description: >-
+  Each type looked at alone, in the folders of the code: the fields read or written by the same functions stay together,
+  the others are drawn as separate cards, and the fields nobody uses fill a red card. Needs the reads and writes links.
+blocks:
+  - type: usage-metrics
+    params: { hubFanIn: 8, godMembers: 25, unused: true }
+  - type: structure-clusters
+  - type: field-affinity
+cluster:
+  groupBy: attribute
+  attribute: cluster
+physics:
+  layout: force
+  showClusters: true
+  constraints:
+    spherical: true
+    sphericalDepth: 2
+    systems: cluster
+    subAttribute: subcluster
+    showSpheres: true
+    layerOf: { model: 1, field: 1, variable: 1, constant: 1, enum: 1, function: 2, method: 2, service: 2 }

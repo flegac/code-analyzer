@@ -99,7 +99,7 @@ const WORST = 10;
         oriented, ARC hierarchy, USE usage) and a <strong>weight</strong> from <strong>0.0</strong> (correct) to <strong>1.0</strong> (a design problem).
         Every node and link takes the weight of its findings, put together so that it never passes 1 (two findings of 0.5 make 0.75), and a node also takes
         half the weight of its worst link. The colours run from green through yellow and orange to red, so that warm colours mark where the design is wrong.
-        Hover a node to read its findings; <em>View › Table of the problems</em> lists every finding, heaviest first.
+        Hover a node to read its findings; <em>View › Problems</em> lists every finding, heaviest first.
       </p>
       <div class="scale" [style.background]="gradient"></div>
       <div class="ends"><span>0.0 correct</span><span>0.5</span><span>1.0 problem</span></div>

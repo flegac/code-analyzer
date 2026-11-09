@@ -6,18 +6,13 @@ import { CatalogPanel } from '../catalog/catalog-panel';
 import { ClustersPanel } from '../clusters/clusters-panel';
 import { ConfigPanel } from '../config/config-panel';
 import { DocumentPanel } from '../document/document-panel';
-import { ErrorsPanel } from '../errors/errors-panel';
-import { FilterStage } from '../filter/filter-stage';
-import { LayoutsPanel } from '../layouts/layouts-panel';
-import { ProblemsTable } from '../problems/problems-table';
-import { StylePanel } from '../style/style-panel';
-import { TableDock } from '../table/table-dock';
+import { ProblemsPanel } from '../problems/problems-panel';
 
 /** The content of a tab, wherever it is shown: in a zone of the dock, or alone on a mobile layout. */
 @Component({
   selector: 'cv-panel-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BrowserPanel, CatalogPanel, ClustersPanel, ConfigPanel, DocumentPanel, ErrorsPanel, FilterStage, LayoutsPanel, ProblemsTable, StylePanel, TableDock],
+  imports: [BrowserPanel, CatalogPanel, ClustersPanel, ConfigPanel, DocumentPanel, ProblemsPanel],
   styles: `
     :host {
       display: contents;
@@ -36,29 +31,14 @@ import { TableDock } from '../table/table-dock';
       @case ('browser') {
         <cv-browser-panel />
       }
-      @case ('layouts') {
-        <cv-layouts-panel />
-      }
-      @case ('filter') {
-        <cv-filter-stage />
-      }
-      @case ('style') {
-        <cv-style-panel />
-      }
       @case ('clusters') {
         <cv-clusters-panel />
       }
       @case ('config') {
         <cv-config />
       }
-      @case ('nodes') {
-        <cv-table-dock />
-      }
-      @case ('errors') {
-        <cv-errors-panel />
-      }
       @case ('problems') {
-        <cv-problems-table />
+        <cv-problems-panel />
       }
       @default {
         @if (document(); as id) {
@@ -80,4 +60,4 @@ export class PanelView {
 }
 
 /** Panels that fill their container edge to edge, without the padding of a form. */
-export const isBare = (tab: TabId | null): boolean => tab === 'nodes' || tab === 'problems' || (tab !== null && isDocumentTab(tab));
+export const isBare = (tab: TabId | null): boolean => tab === 'problems' || (tab !== null && isDocumentTab(tab));

@@ -1,11 +1,12 @@
 import { CdkTree, CdkTreeNode, CdkTreeNodeDef, CdkTreeNodePadding, CdkTreeNodeToggle } from '@angular/cdk/tree';
-import { ChangeDetectionStrategy, Component, effect, inject, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 
 import { badgeOf } from '../../core/files/file-badge';
 import { ICON_PATHS } from '../../core/util/icon-paths';
-import type { TreeNode } from '../../core/files/file-tree';
+import { type TreeNode, matchFiles } from '../../core/files/file-tree';
 import { BrowserService } from '../../services/browser.service';
 import { DocumentsService } from '../../services/documents.service';
+import { LayoutModeService } from '../../services/layout-mode.service';
 
 /** The files of the project in a tree (Angular CDK: keyboard, type-ahead, accessibility): a pick opens one in the code panel. */
 @Component({
@@ -14,9 +15,46 @@ import { DocumentsService } from '../../services/documents.service';
   imports: [CdkTree, CdkTreeNode, CdkTreeNodeDef, CdkTreeNodePadding, CdkTreeNodeToggle],
   styles: `
     :host {
-      display: block;
+      display: flex;
+      flex-direction: column;
       height: 100%;
+      font-size: 12px;
+    }
+    .search {
+      flex: 0 0 auto;
+      margin: 6px;
+    }
+    .scroll {
+      flex: 1;
+      min-height: 0;
       overflow: auto;
+    }
+    .match {
+      display: block;
+      width: 100%;
+      padding: 4px 8px;
+      overflow: hidden;
+      text-align: left;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+    }
+    .match.current {
+      background: var(--accent-soft, rgb(80 140 255 / 25%));
+    }
+    .touch cdk-tree-node,
+    .touch .match {
+      min-height: 44px;
+      font-size: 14px;
+    }
+    .search.touch {
+      min-height: 40px;
+      font-size: 16px;
+    }
+    .touch .chevron {
+      width: 20px;
       font-size: 12px;
     }
     cdk-tree-node {
@@ -64,6 +102,15 @@ import { DocumentsService } from '../../services/documents.service';
     @if (files.project() === null) {
       <p class="muted">Open a graph from the catalogue to browse its files.</p>
     } @else {
+      <input class="search" type="search" placeholder="Find a file…" [class.touch]="mode.mobile()" (input)="query.set($any($event.target).value)" />
+    <div class="scroll" [class.touch]="mode.mobile()">
+      @if (query().trim() !== '') {
+        @for (path of matches(); track path) {
+          <button type="button" class="match" [class.current]="path === documents.current()" [title]="path" (click)="openPath(path)">{{ path }}</button>
+        } @empty {
+          <p class="muted">No file matches.</p>
+        }
+      } @else {
       <cdk-tree [dataSource]="files.tree()" [childrenAccessor]="children" [expansionKey]="key" aria-label="Files of the project">
         <cdk-tree-node *cdkTreeNodeDef="let node" cdkTreeNodePadding [cdkTreeNodePaddingIndent]="12" [class.current]="node.path === documents.current()" [title]="node.path" (activation)="open(node)" (click)="open(node)">
           <span class="chevron"></span>
@@ -76,12 +123,17 @@ import { DocumentsService } from '../../services/documents.service';
           {{ node.name }}
         </cdk-tree-node>
       </cdk-tree>
+      }
+    </div>
     }
   `,
 })
 export class BrowserPanel {
   protected readonly files = inject(BrowserService);
   protected readonly documents = inject(DocumentsService);
+  protected readonly mode = inject(LayoutModeService);
+  protected readonly query = signal('');
+  protected readonly matches = computed(() => matchFiles(this.files.files(), this.query()));
   private readonly tree = viewChild(CdkTree<TreeNode>);
   private opened: string | null = null;
 
@@ -106,6 +158,10 @@ export class BrowserPanel {
   }
 
   protected open(node: TreeNode): void {
-    this.documents.open({ path: node.path, view: 'code' });
+    this.openPath(node.path);
+  }
+
+  protected openPath(path: string): void {
+    this.documents.open({ path, view: 'code' });
   }
 }

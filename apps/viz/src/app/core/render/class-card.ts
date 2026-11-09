@@ -9,7 +9,7 @@ const FONT_PX = 15;
 const PIXEL_RATIO = 2;
 const DEFAULT_COLOR = '#2ecc71';
 /** What a card of a cluster is, told apart at a glance: the header of the data is green, the one of the operations orange. */
-const ROLE_COLORS: Readonly<Record<string, string>> = { data: '#2ecc71', service: '#f39c12', api: '#4f8cff', internal: '#7f8c9a', part: '#2ecc71', unused: '#ff6b6b' };
+const ROLE_COLORS: Readonly<Record<string, string>> = { data: '#2ecc71', service: '#f39c12', api: '#4f8cff', gateway: '#c678ff', internal: '#7f8c9a', part: '#2ecc71', unused: '#ff6b6b' };
 const MONO = 'ui-monospace, Menlo, Consolas, monospace';
 
 /** What is not in its place in the code is written in red. */

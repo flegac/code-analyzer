@@ -1,6 +1,6 @@
 import type { CodeNode } from '../../graph/code-graph';
 import { type BlockDefinition, type BlockOutput, listParam, numberParam } from '../block';
-import { DEFAULT_DETAIL, DETAIL_PRESETS } from '../detail';
+import { DEFAULT_DETAIL } from '../detail';
 import { ancestorIds, detailCut } from '../../graph/detail-cut';
 import { keepEdges, keepNodes, mergeNodes } from '../graph-ops';
 
@@ -106,5 +106,3 @@ const withinClusters: BlockDefinition = {
 
 export const DETAIL_BLOCKS: readonly BlockDefinition[] = [autoDetail, strongestLinks, withinClusters];
 
-/** The preset closest to a budget, for showing which one is active. */
-export const presetOf = (budget: number | null) => DETAIL_PRESETS.find((preset) => preset.budget === budget) ?? null;

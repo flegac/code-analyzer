@@ -3,7 +3,7 @@ export type ZoneId = 'left' | 'right' | 'bottom';
 
 export const ZONES: readonly ZoneId[] = ['left', 'right', 'bottom'];
 
-export type PanelId = 'catalog' | 'browser' | 'layouts' | 'filter' | 'style' | 'clusters' | 'config' | 'nodes' | 'problems' | 'errors';
+export type PanelId = 'catalog' | 'browser' | 'clusters' | 'config' | 'problems';
 
 /** A tab for one open document (a file, a node): `doc:` and what identifies it. */
 export type DocumentTab = `doc:${string}`;
@@ -28,14 +28,9 @@ export interface PanelInfo {
 export const PANELS: readonly PanelInfo[] = [
   { id: 'catalog', title: 'Catalogue', home: 'left' },
   { id: 'browser', title: 'Files', home: 'left' },
-  { id: 'layouts', title: 'Placement', home: 'bottom' },
-  { id: 'filter', title: 'Filter', home: 'bottom' },
-  { id: 'style', title: 'Style', home: 'bottom' },
   { id: 'clusters', title: 'Clusters', home: 'right' },
   { id: 'config', title: 'Configuration', home: 'right' },
-  { id: 'nodes', title: 'Nodes', home: 'bottom' },
   { id: 'problems', title: 'Problems', home: 'bottom' },
-  { id: 'errors', title: 'Errors', home: 'right' },
 ];
 
 /** The name of a panel on its tab. */

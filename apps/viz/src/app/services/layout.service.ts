@@ -12,21 +12,16 @@ export interface Activity {
   hint: string;
 }
 
-/** The workflow panels, then the views of the graph, then the tables: the order of the activity bar and of the View menu. */
+/** The files, then the views of the graph, then the problems: the order of the activity bar and of the View menu. */
 export const ACTIVITIES: readonly Activity[] = [
   { id: 'browser', label: 'Files', icon: 'folder', key: '(', hint: 'Browse the files of the project, open them, edit and save' },
-  { id: 'layouts', label: 'Placement', icon: 'layout', key: 'é', hint: 'Where the nodes and the clusters stand in 3D' },
-  { id: 'filter', label: 'Filter', icon: 'filter', key: '"', hint: 'What is shown: nodes, links, labels' },
-  { id: 'style', label: 'Style', icon: 'eye', key: "'", hint: 'The look: colours, shapes, sizes, labels, links' },
   { id: 'clusters', label: 'Clusters', icon: 'clusters', hint: 'The clusters of the hierarchy: go into one, list its parts' },
   { id: 'config', label: 'Configuration', icon: 'config', hint: 'What the graph shows and what it stands for: settings, nodes, links, legend' },
-  { id: 'errors', label: 'Errors', icon: 'error', hint: 'The nodes and links in error, to pick and look at one by one' },
-  { id: 'nodes', label: 'Table of the nodes', icon: 'table', key: '&', hint: 'Search, pick and act on the nodes' },
-  { id: 'problems', label: 'Table of the problems', icon: 'alert', hint: 'The design problems the audit found' },
+  { id: 'problems', label: 'Problems', icon: 'alert', hint: 'The design problems the audit found, by rule or by file' },
 ];
 
-/** Where each group of the bar and the menu ends: the workflow panels, the views, the tables. */
-export const ACTIVITY_GROUPS: readonly (readonly Activity[])[] = [ACTIVITIES.slice(0, 4), ACTIVITIES.slice(4, 7), ACTIVITIES.slice(7)];
+/** Where each group of the bar and the menu ends: the files, the views, the problems. */
+export const ACTIVITY_GROUPS: readonly (readonly Activity[])[] = [ACTIVITIES.slice(0, 1), ACTIVITIES.slice(1, 3), ACTIVITIES.slice(3)];
 
 @Injectable({ providedIn: 'root' })
 export class LayoutService {

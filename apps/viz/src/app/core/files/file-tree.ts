@@ -45,6 +45,17 @@ function byKind(a: TreeNode, b: TreeNode): number {
   return a.name.localeCompare(b.name);
 }
 
+/** The files whose path holds every word of `query`, shortest paths first and at most `limit`. */
+export function matchFiles(entries: readonly FileEntry[], query: string, limit = 200): string[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  return entries
+    .map(({ path }) => path)
+    .filter((path) => words.every((word) => path.toLowerCase().includes(word)))
+    .sort((a, b) => a.length - b.length || a.localeCompare(b))
+    .slice(0, limit);
+}
+
 const EXTENSIONS: Record<string, string> = {
   py: 'python', ts: 'typescript', tsx: 'typescript', js: 'typescript', jsx: 'typescript', mjs: 'typescript',
   rs: 'rust', java: 'java', c: 'cpp', h: 'cpp', cc: 'cpp', cpp: 'cpp', hpp: 'cpp',

@@ -4,28 +4,28 @@ import { type DockState, documentTab, initialDock, hide, isShown, move, resize, 
 
 describe('dock model', () => {
   it('opens a panel in its own zone, as the tab on show', () => {
-    const state = show(initialDock(), 'nodes');
+    const state = show(initialDock(), 'problems');
 
-    expect(state.zones.bottom).toMatchObject({ panels: ['nodes'], active: 'nodes' });
+    expect(state.zones.bottom).toMatchObject({ panels: ['problems'], active: 'problems' });
   });
 
   it('shows a tab that is open but hidden behind another, and closes the one that is shown', () => {
     const behind = initialDock();
-    expect(isShown(behind, 'config')).toBe(false);
+    expect(isShown(behind, 'problems')).toBe(false);
 
-    const shown = toggle(behind, 'config');
-    expect(isShown(shown, 'config')).toBe(true);
+    const shown = toggle(behind, 'problems');
+    expect(isShown(shown, 'problems')).toBe(true);
 
-    const closed = toggle(shown, 'config');
-    expect(zoneOf(closed, 'config')).toBeNull();
+    const closed = toggle(shown, 'problems');
+    expect(zoneOf(closed, 'problems')).toBeNull();
     expect(closed.zones.right.active).toBe('clusters');
   });
 
   it('opens a document in the bottom zone, as a tab among the others, and forgets it when it is closed', () => {
     const tab = documentTab('src/main.rs');
-    const opened = show(show(initialDock(), 'nodes'), tab);
+    const opened = show(show(initialDock(), 'problems'), tab);
 
-    expect(opened.zones.bottom).toMatchObject({ panels: ['nodes', tab], active: tab });
+    expect(opened.zones.bottom).toMatchObject({ panels: ['problems', tab], active: tab });
     expect(zoneOf(hide(opened, tab), tab)).toBeNull();
   });
 
@@ -41,10 +41,10 @@ describe('dock model', () => {
   });
 
   it('only changes the home of a closed panel when it is moved', () => {
-    const state = move(initialDock(), 'nodes', 'right');
+    const state = move(initialDock(), 'problems', 'right');
 
-    expect(zoneOf(state, 'nodes')).toBeNull();
-    expect(zoneOf(show(state, 'nodes'), 'nodes')).toBe('right');
+    expect(zoneOf(state, 'problems')).toBeNull();
+    expect(zoneOf(show(state, 'problems'), 'problems')).toBe('right');
   });
 
   it('keeps a size above the minimum', () => {
@@ -55,7 +55,7 @@ describe('dock model', () => {
     const saved: unknown = {
       zones: {
         left: { panels: ['config', 'nope', 'config', 'doc:a.rs'], active: 'gone', size: 420 },
-        right: { panels: ['config', 'style'], active: 'config', size: 'wide' },
+        right: { panels: ['config', 'clusters'], active: 'config', size: 'wide' },
       },
       homes: { legend: 'sideways' },
     };
@@ -63,7 +63,7 @@ describe('dock model', () => {
     const state: DockState = restore(saved);
 
     expect(state.zones.left).toEqual({ panels: ['config'], active: 'config', size: 420 });
-    expect(state.zones.right).toMatchObject({ panels: ['style'], size: 340 });
+    expect(state.zones.right).toMatchObject({ panels: ['clusters'], size: 340 });
     expect(state.homes.config).toBe('right');
     expect(restore('junk')).toEqual(initialDock());
   });

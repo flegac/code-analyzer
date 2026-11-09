@@ -55,6 +55,9 @@ import { PanelView, isBare } from './panel-view';
   `,
   template: `
     <header>
+      @if (isDocument()) {
+        <button type="button" aria-label="Back to the files" (click)="dock.show('browser')">‹ Files</button>
+      }
       <h2>{{ title() }}</h2>
       <button type="button" aria-label="Back to the graph" (click)="close()">3D ✕</button>
     </header>
@@ -67,6 +70,10 @@ export class MobileSheet {
   protected readonly dock = inject(DockService);
   private readonly documents = inject(DocumentsService);
 
+  protected readonly isDocument = computed(() => {
+    const tab = this.dock.current();
+    return tab !== null && isDocumentTab(tab);
+  });
   protected readonly bare = computed(() => isBare(this.dock.current()));
   protected readonly title = computed(() => {
     const tab = this.dock.current();

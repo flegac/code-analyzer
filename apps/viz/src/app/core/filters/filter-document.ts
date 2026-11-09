@@ -83,14 +83,6 @@ export function captureFilter(name: string, description: string | undefined, sta
   };
 }
 
-/** What the filter owns in the visual and physics settings, which placements and styles leave as it is. */
-export function ownedByFilter(visual: VisualConfig, physics: PhysicsConfig): { visual: DeepPartial<VisualConfig>; physics: Partial<PhysicsConfig> } {
-  return {
-    visual: { text: { isVisible: visual.text.isVisible }, links: { hierarchy: { isVisible: visual.links.hierarchy.isVisible } } },
-    physics: { showClusterNames: physics.showClusterNames },
-  };
-}
-
 /** The visual settings with those the filter owns at their defaults, so that a style never writes them. */
 export const withoutFilterSettings = (visual: VisualConfig): VisualConfig => ({
   ...visual,

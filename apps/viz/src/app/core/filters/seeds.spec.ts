@@ -12,22 +12,21 @@ const root = fileURLToPath(new URL('../../../../../code-parser', import.meta.url
 const dir = join(root, 'filters');
 const files = readdirSync(dir).filter((file) => file.endsWith('.yaml'));
 
-/** The three axes (placement, filter, style) ship the same readings of the code, which can be set against one another. */
+/** Every filter and style shipped is a reading of the code that has a placement of the same name (a placement can also stand on a filter of another reading). */
 describe('shipped templates', () => {
-  it('are the same readings on the three axes', () => {
+  it('have a placement for each filter and style', () => {
     const ids = (folder: string) => readdirSync(join(root, folder)).filter((file) => file.endsWith('.yaml')).map((file) => file.replace('.yaml', '')).sort();
-    expect(ids('filters')).toEqual(['data-oriented', 'hierarchy']);
-    expect(ids('layouts')).toEqual(ids('filters'));
-    expect(ids('styles')).toEqual(ids('filters'));
+    expect(ids('layouts')).toEqual(expect.arrayContaining(ids('filters')));
+    expect(ids('layouts')).toEqual(expect.arrayContaining(ids('styles')));
   });
 });
 
 describe('shipped filters', () => {
-  it('are found', () => expect(files.length).toBe(2));
+  it('are found', () => expect(files).toContain('dead-code.yaml'));
 
-  it('show the hierarchy links only for the hierarchy', () => {
+  it('show the hierarchy links only for the readings that draw the folders', () => {
     const hierarchyLinks = files.filter((file) => (parse(readFileSync(join(dir, file), 'utf8')) as FilterDocument).hierarchyLinks).map((file) => file.replace('.yaml', ''));
-    expect(hierarchyLinks).toEqual(['hierarchy']);
+    expect(hierarchyLinks).toEqual(['dead-code', 'field-affinity', 'hierarchy']);
   });
 
   for (const file of files) {

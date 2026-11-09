@@ -72,8 +72,8 @@ export const HELP = {
   ),
   problemLinks: topic('Links in error', 'A link that carries a finding is drawn thicker and in the colour of its weight; the heavier it is, the thicker.'),
   problemsTable: topic(
-    'Table of the problems',
-    'Every finding of the audit, heaviest first. Filter by level, rule or words; a click goes to the node. The code tells the reading (DOP data oriented, ARC hierarchy, USE usage, DEAD dead code) and the rule.',
+    'Problems',
+    'Every finding of the audit, heaviest first, grouped by rule or by file as in the problems view of an IDE. Filter by level, nodes or links, and words; a click goes to the node. The code tells the reading (DOP data oriented, ARC hierarchy, USE usage, DEAD dead code) and the rule.',
   ),
 } as const satisfies Record<string, HelpTopic>;
 
