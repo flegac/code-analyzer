@@ -8,7 +8,7 @@ export interface Crossing {
 
 const key = (...parts: string[]): string => parts.join('\u0000');
 
-function addLink(links: Map<string, CodeEdge>, source: string, target: string, edge: CodeEdge): void {
+export function addLink(links: Map<string, CodeEdge>, source: string, target: string, edge: CodeEdge): void {
   const id = key(source, target, edge.kind);
   const known = links.get(id);
   if (!known) return void links.set(id, { source, target, kind: edge.kind, count: edge.count ?? 1, ...(edge.confidence ? { confidence: edge.confidence } : {}) });
@@ -25,4 +25,19 @@ export function legs(crossings: readonly Crossing[], gateway: (zone: string) => 
     addLink(members, gateway(zone), edge.target, edge);
   }
   return { users, members };
+}
+
+/**
+ * Names the links by what they do for a gateway: those going to one are `uses` of the API, those leaving one are its
+ * `backs` (what implements it), whatever their kinds were, added up per pair. The other links are kept unless asked not to.
+ */
+export function byRole(edges: readonly CodeEdge[], gateways: ReadonlySet<string>, keepOthers: boolean): CodeEdge[] {
+  const links = new Map<string, CodeEdge>();
+  const others: CodeEdge[] = [];
+  for (const edge of edges) {
+    if (gateways.has(edge.target)) addLink(links, edge.source, edge.target, { ...edge, kind: 'uses' });
+    else if (gateways.has(edge.source)) addLink(links, edge.source, edge.target, { ...edge, kind: 'backs' });
+    else if (keepOthers || edge.kind === 'contains') others.push(edge);
+  }
+  return [...others, ...links.values()];
 }

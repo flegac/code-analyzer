@@ -67,6 +67,8 @@ export const EDGE_LABELS: Record<string, string> = {
   extends: 'Extends',
   implements: 'Implements',
   type_of: 'Has the type',
+  uses: 'Uses the API',
+  backs: 'Implementation of the API',
 };
 
 const MAX_CLUSTERS = 8;

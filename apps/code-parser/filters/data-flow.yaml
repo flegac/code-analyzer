@@ -1,0 +1,8 @@
+name: Data flow
+description: >-
+  Data (fields, variables, constants, enums) and operations (functions, methods), with the reads and the writes between
+  them and nothing else, so that the way the data goes is the only thing to follow.
+nodeKinds: [field, variable, constant, enum, function, method]
+edgeKinds: [reads, writes]
+hierarchyLinks: false
+labels: { nodes: true, clusters: true }

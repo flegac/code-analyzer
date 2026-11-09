@@ -3,7 +3,7 @@ import { type BlockDefinition, type BlockOutput, booleanParam, listParam, number
 import { mergeNodes } from '../graph-ops';
 import { cardAttrs } from './cards';
 import { clusterOf, clusterTitles } from './cluster-titles';
-import { type Crossing, legs } from './gateway-legs';
+import { type Crossing, byRole, legs } from './gateway-legs';
 import { type ZoneMode, zonesOf } from './gateway-zones';
 
 const MEMBER_KINDS = ['field', 'variable', 'constant', 'function', 'method'];
@@ -21,6 +21,8 @@ export interface GatewayOptions {
   onlyWhenSimpler: boolean;
   /** The members used from outside become rows of the gateway card, which then is the API itself, instead of staying beside it. */
   absorb: boolean;
+  /** Drops the links that neither go to a gateway nor leave one, so that the view shows two kinds of links only. */
+  onlyGatewayLinks: boolean;
 }
 
 export interface GatewayResult {
@@ -81,12 +83,13 @@ export function materializeGateways(graph: CodeGraph, options: GatewayOptions): 
   }
   if (cards.size + created.length === 0) return { graph, gateways: 0, before: 0, after: 0 };
 
+  const keepOthers = !options.onlyGatewayLinks;
   if (options.absorb) {
     const merged = mergeNodes(graph, (node) => absorbed.get(node.id) ?? node.id, (id) => (cards.get(id) as () => CodeNode)());
-    return { graph: merged, gateways: cards.size, before, after };
+    return { graph: { ...merged, edges: byRole(merged.edges, new Set(cards.keys()), keepOthers) }, gateways: cards.size, before, after };
   }
   const edges = [...graph.edges.filter((edge) => !rerouted.has(edge)), ...added.values()];
-  return { graph: { ...graph, nodes: [...graph.nodes, ...created], edges }, gateways: created.length, before, after };
+  return { graph: { ...graph, nodes: [...graph.nodes, ...created], edges: byRole(edges, new Set(created.map((node) => node.id)), keepOthers) }, gateways: created.length, before, after };
 }
 
 function gatewayNode(
@@ -135,10 +138,10 @@ const apiGateway: BlockDefinition = {
   group: 'transform',
   description:
     'Puts a gateway in front of every zone, a cluster or several clusters that use each other. The members used from outside are the ' +
-    'API: the gateway card lists them, the most used first, and every use from outside ends on the card, with its kind, direction and count, ' +
-    'so no flow is lost but the links of a zone become one per user. Without "API as rows", the members stay beside the card and ' +
+    'API: the gateway card lists them, the most used first, and every use from outside ends on the card. The links are of two kinds only: ' +
+    '"uses" (to a gateway) and "backs" (from a gateway to what implements it), whatever they were before, added up per pair. Without "API as rows", the members stay beside the card and ' +
     'a use becomes a path user, gateway, member. Run it after the communities and before the data classes.',
-  defaults: { zones: 'cluster', resolution: 1, groups: [], kinds: MEMBER_KINDS, uses: DEFAULT_USES, onlyWhenSimpler: true, absorb: true },
+  defaults: { zones: 'cluster', resolution: 1, groups: [], kinds: MEMBER_KINDS, uses: DEFAULT_USES, onlyWhenSimpler: true, absorb: true, onlyGatewayLinks: true },
   fields: [
     {
       key: 'zones',
@@ -155,6 +158,7 @@ const apiGateway: BlockDefinition = {
     { key: 'uses', label: 'Links that make a use', kind: 'multi', options: USE_KINDS.map((value) => ({ value, label: value })) },
     { key: 'onlyWhenSimpler', label: 'Only where it saves links', kind: 'boolean' },
     { key: 'absorb', label: 'API as rows of the card (else the members stay beside it)', kind: 'boolean' },
+    { key: 'onlyGatewayLinks', label: 'Only the links to and from the gateways', kind: 'boolean' },
   ],
   apply: (graph, params): BlockOutput => {
     const result = materializeGateways(graph, {
@@ -165,6 +169,7 @@ const apiGateway: BlockDefinition = {
       groups: listParam(params, 'groups'),
       onlyWhenSimpler: booleanParam(params, 'onlyWhenSimpler', true),
       absorb: booleanParam(params, 'absorb', true),
+      onlyGatewayLinks: booleanParam(params, 'onlyGatewayLinks', true),
     });
     return {
       graph: result.graph,

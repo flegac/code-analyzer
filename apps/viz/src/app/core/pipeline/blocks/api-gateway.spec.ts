@@ -8,7 +8,7 @@ const call = (source: string, target: string, count = 1): CodeEdge => ({ source,
 const graph = (nodes: CodeNode[], edges: CodeEdge[]): CodeGraph =>
   ({ schema: 'code-graph/3', meta: { name: 't', languages: [], root: '.', generator: { name: 't', version: '0' }, generatedAt: '', format: 0 }, nodes, edges }) as CodeGraph;
 
-const options = { memberKinds: new Set(['function']), useKinds: new Set(['calls']), mode: 'cluster' as const, resolution: 1, groups: [], onlyWhenSimpler: true, absorb: false };
+const options = { memberKinds: new Set(['function']), useKinds: new Set(['calls']), mode: 'cluster' as const, resolution: 1, groups: [], onlyWhenSimpler: true, absorb: false, onlyGatewayLinks: false };
 
 // three users in c2 and c3 each call both entries of c1: six links into one zone
 const nodes = [node('a', 'c1'), node('b', 'c1'), node('p', 'c2'), node('q', 'c2'), node('r', 'c3')];
@@ -26,14 +26,15 @@ describe('materializeGateways', () => {
     expect(link(result.graph, 'p', 'a')).toBeUndefined();
   });
 
-  it('keeps the direction, the kind and the count of every use on both legs', () => {
-    expect(link(result.graph, 'p', 'gateway.c1')).toMatchObject({ kind: 'calls', count: 3 });
-    expect(link(result.graph, 'gateway.c1', 'a')).toMatchObject({ kind: 'calls', count: 4 });
-    expect(link(result.graph, 'gateway.c1', 'b')).toMatchObject({ kind: 'calls', count: 6 });
+  it('names the two legs, the use of the API and what implements it, and keeps the counts', () => {
+    expect(link(result.graph, 'p', 'gateway.c1')).toMatchObject({ kind: 'uses', count: 3 });
+    expect(link(result.graph, 'gateway.c1', 'a')).toMatchObject({ kind: 'backs', count: 4 });
+    expect(link(result.graph, 'gateway.c1', 'b')).toMatchObject({ kind: 'backs', count: 6 });
   });
 
-  it('leaves the uses inside a zone as they are', () => {
-    expect(link(result.graph, 'a', 'b')).toMatchObject({ count: 1 });
+  it('leaves the uses inside a zone as they are, unless only the gateway links are wanted', () => {
+    expect(link(result.graph, 'a', 'b')).toMatchObject({ kind: 'calls', count: 1 });
+    expect(materializeGateways(g, { ...options, onlyGatewayLinks: true }).graph.edges.some((edge) => edge.kind === 'calls')).toBe(false);
   });
 
   it('lists the contract on the card, the most used first', () => {
@@ -86,7 +87,28 @@ describe('materializeGateways with the API as rows of the card', () => {
   });
 
   it('ends every use from outside on the card, counts added up, and counts the saving', () => {
-    expect(result.graph.edges.find((edge) => edge.source === 'p' && edge.target === 'gateway.c1')).toMatchObject({ kind: 'calls', count: 3 });
+    expect(result.graph.edges.find((edge) => edge.source === 'p' && edge.target === 'gateway.c1')).toMatchObject({ kind: 'uses', count: 3 });
     expect(result).toMatchObject({ gateways: 1, before: 6, after: 3 });
+  });
+
+  it('shows what the API rests on: its members\' own uses leave the card as implementation, whatever their kind', () => {
+    const rests = graph(
+      [...nodes, node('x', 'c1', 'field'), node('y', 'c1')],
+      [...calls, { source: 'a', target: 'x', kind: 'reads', count: 2 }, call('b', 'x'), call('b', 'y')],
+    );
+    const { graph: out } = materializeGateways(rests, { ...options, absorb: true, onlyGatewayLinks: true });
+    expect(out.edges.filter((edge) => edge.source === 'gateway.c1')).toEqual([
+      expect.objectContaining({ target: 'x', kind: 'backs', count: 3 }),
+      expect.objectContaining({ target: 'y', kind: 'backs', count: 1 }),
+    ]);
+  });
+
+  it('calls a use of another gateway a use, even from a gateway', () => {
+    const both = graph(
+      [...nodes, node('s', 'c2')],
+      [...calls, call('p', 's'), call('q', 's'), call('r', 's'), call('a', 's')],
+    );
+    const { graph: out } = materializeGateways(both, { ...options, absorb: true, onlyWhenSimpler: false });
+    expect(out.edges.find((edge) => edge.source === 'gateway.c1' && edge.target === 'gateway.c2')).toMatchObject({ kind: 'uses' });
   });
 });

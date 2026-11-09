@@ -1,0 +1,11 @@
+name: Data flow
+description: >-
+  Data and operations as in the data oriented view; the links are the only colours, writes and reads each in their own,
+  thick with the number of uses, with moving dots from the user to what it uses.
+visual:
+  mesh: { size: uses }
+  types:
+    colorBy: group
+    merge: { data: true, transformations: true }
+  links:
+    widthByCount: true

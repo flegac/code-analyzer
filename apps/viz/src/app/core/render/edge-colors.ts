@@ -11,4 +11,6 @@ export const EDGE_COLORS: Readonly<Record<string, string>> = {
   extends: '#cc79a7',
   implements: '#d55e00',
   type_of: '#0072b2',
+  uses: '#80ffea',
+  backs: '#8c3cdd',
 };
