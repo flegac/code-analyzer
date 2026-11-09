@@ -1,9 +1,9 @@
 name: Structure
 description: >-
-  The organisation of the project as a tree of folders and files, nested spheres inside spheres, the types as cards in their file, to compare it with the
-  way the code is used: every use (import, call, read, write...) between two objects is one link, green when it stays in
-  the structure (a file and its folder), blue when it joins neighbours the way most uses between them go, red when it goes
-  against.
+  The organisation of the project as a tree hanging from the top: folders, then their files, then the types as cards,
+  each level below its parent. Every use (import, call, read, write...) between two objects is one link, green when it
+  stays in the structure (a file and its folder), blue when it joins neighbours the way most uses between them go, red
+  when it goes against.
 blocks:
   - type: type-cards
   - type: structure-usage
@@ -11,10 +11,5 @@ blocks:
 cluster:
   groupBy: hierarchy
 physics:
-  layout: force
-  showClusters: true
-  constraints:
-    spherical: true
-    sphericalDepth: 3
-    systems: hierarchy
-    showSpheres: true
+  layout: structure
+  showClusters: false

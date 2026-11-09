@@ -13,6 +13,7 @@ import type { GraphNode } from '../core/graph/graph-node';
 import type { GraphLink } from '../core/graph/graph.model';
 import { DEFAULT_PHYSICS_CONFIG, LAYOUT_OPTIONS, type PhysicsConfig } from '../core/visual-config';
 import { type DeepPartial, deepMerge } from '../core/util/deep-merge';
+import { coneTree } from '../core/layout/cone-tree';
 import type { Placement } from '../core/layout/placement';
 import type { ProjectBlock } from '../core/cluster/project-block';
 import { ClusterService } from './cluster.service';
@@ -117,6 +118,10 @@ export class PhysicsService {
       .onDagError(() => undefined);
 
     // on spheres, the places come from the layout alone: nothing is simulated, so nothing moves by itself
+    if (config.layout === 'structure') {
+      this.placeCones(forces);
+      return;
+    }
     const placement = config.constraints.spherical && dagMode === null ? this.placements.placement(config) : null;
     this.blocks.set(placement?.blocks ?? []);
     if (placement) {
@@ -161,6 +166,25 @@ export class PhysicsService {
       node.vz = 0;
       node.fz = undefined;
       node.placed = true;
+    }
+    this.graphs.graph.cooldownTicks(0);
+    this.settled.set(true);
+    this.graphs.moved();
+  }
+
+  /** Hangs the folders, files and types of the graph in a cone tree: nothing is simulated, the places come from the structure alone. */
+  private placeCones(forces: ForceApi): void {
+    this.suspendForces(forces);
+    this.centerNodes(forces, false);
+    this.blocks.set([]);
+    this.sphereSystems.set([]);
+    this.solarClusters.set([]);
+    const unit = this.visual.layoutUnit();
+    const places = coneTree(this.graphs.nodes().map((node) => node.id), { levelGap: unit * 14, leaf: unit * 5 });
+    for (const node of this.graphs.nodes()) {
+      const at = places.get(node.id);
+      if (!at) continue;
+      Object.assign(node, { x: at.x, y: at.y, z: at.z, vx: 0, vy: 0, vz: 0, fz: undefined, placed: true });
     }
     this.graphs.graph.cooldownTicks(0);
     this.settled.set(true);
