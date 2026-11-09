@@ -24,7 +24,7 @@ export const HELP = {
   notions: topic(
     'Notions',
     'A notion is a way of reading the code, with a template for each of the three lists above.',
-    'Hierarchy: the state of the project, its tree and its structure: packages, files, classes, and the imports between them. It is the view a project opens with.',
+    'Structure: the organisation of the project, its tree of folders and files, against the way the code is used. Uses between files are green inside the structure (a file and its folder), blue between neighbours the way most uses between them go, red against it. It is the view a project opens with.',
     'Data oriented: data (fields, variables, constants) and the operations on it are gathered in clusters; data is inside, operations around it. Links are uses: an operation reads or writes data.',
   ),
   spacing: topic('Spacing', 'The room kept between clusters. More space reads better but spreads the graph wider.'),

@@ -19,8 +19,11 @@ export const NODE_KINDS = [
   /** Not in the parsed graph: the operations of a cluster gathered as one class. */
   'service',
 ] as const;
-/** `uses` and `backs` are not in the parsed graph: the `api-gateway` block makes them, from every kind of use of an API and of what implements it. */
-export const EDGE_KINDS = ['contains', 'imports', 'calls', 'reads', 'writes', 'extends', 'implements', 'type_of', 'uses', 'backs'] as const;
+/**
+ * `uses` and `backs` are not in the parsed graph: the `api-gateway` block makes them, from every kind of use of an API and of what implements it.
+ * `within`, `along` and `against` come from the `structure-usage` block: a use that respects the organisation of the project, or not.
+ */
+export const EDGE_KINDS = ['contains', 'imports', 'calls', 'reads', 'writes', 'extends', 'implements', 'type_of', 'uses', 'backs', 'within', 'along', 'against'] as const;
 
 export type NodeKind = (typeof NODE_KINDS)[number];
 export type EdgeKind = (typeof EDGE_KINDS)[number];
@@ -105,7 +108,7 @@ const CATEGORY_OF: Record<NodeKind, string> = {
 };
 
 /** When several edge kinds join the same pair, the first one listed is displayed. */
-const KIND_PRIORITY: readonly EdgeKind[] = ['uses', 'backs', 'writes', 'reads', 'calls', 'extends', 'implements', 'type_of', 'imports', 'contains'];
+const KIND_PRIORITY: readonly EdgeKind[] = ['against', 'along', 'within', 'uses', 'backs', 'writes', 'reads', 'calls', 'extends', 'implements', 'type_of', 'imports', 'contains'];
 
 const isNodeKind = (value: unknown): value is NodeKind => NODE_KINDS.includes(value as NodeKind);
 const isEdgeKind = (value: unknown): value is EdgeKind => EDGE_KINDS.includes(value as EdgeKind);

@@ -1,24 +1,19 @@
-name: Hierarchy
+name: Structure
 description: >-
-  The real organisation of the code drawn like the data oriented view, to compare them: each folder is a sphere with
-  the data of its files gathered at the middle as a virtual class (the name of the folder on top, its data listed
-  below) and the operations around it; it holds a sphere for each of its files.
+  The organisation of the project as a tree of folders and files, nested spheres inside spheres, to compare it with the
+  way the code is used: every use (import, call, read, write...) between two files is one link, green when it stays in
+  the structure (a file and its folder), blue when it joins neighbours the way most uses between them go, red when it goes
+  against.
 blocks:
-  - type: usage-metrics
-    params: { hubFanIn: 8, godMembers: 25, unused: true }
-  - type: structure-clusters
-  - type: data-classes
-    params: { kinds: [field, variable, constant, enum] }
+  - type: structure-usage
+    params: { level: file }
 cluster:
-  groupBy: attribute
-  attribute: cluster
+  groupBy: hierarchy
 physics:
   layout: force
   showClusters: true
   constraints:
     spherical: true
-    sphericalDepth: 2
-    systems: cluster
-    subAttribute: subcluster
+    sphericalDepth: 3
+    systems: hierarchy
     showSpheres: true
-    layerOf: { model: 1, field: 1, variable: 1, constant: 1, enum: 1, function: 2, method: 2, service: 2 }

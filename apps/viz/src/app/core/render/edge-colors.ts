@@ -13,4 +13,7 @@ export const EDGE_COLORS: Readonly<Record<string, string>> = {
   type_of: '#0072b2',
   uses: '#80ffea',
   backs: '#8c3cdd',
+  within: '#00ff40',
+  along: '#958cf2',
+  against: '#cf173f',
 };

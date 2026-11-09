@@ -69,6 +69,9 @@ export const EDGE_LABELS: Record<string, string> = {
   type_of: 'Has the type',
   uses: 'Uses the API',
   backs: 'Implementation of the API',
+  within: 'Use inside the structure (same file, or folder and what it holds)',
+  along: 'Use between neighbours, the usual way',
+  against: 'Use against the usual way',
 };
 
 const MAX_CLUSTERS = 8;

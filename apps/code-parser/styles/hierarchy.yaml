@@ -1,8 +1,9 @@
-name: Hierarchy
+name: Structure
 description: >-
-  Each kind of object (folder, file, class, interface, function, method...) has its own colour and shape, and the
-  links of the hierarchy (what contains what), inheritance and imports stand out.
+  Folders and files by kind, the tree in white, and the uses in three colours: green inside the structure, blue between
+  neighbours the usual way, red against it, thicker the more uses they add up.
 visual:
   links:
-    opacity: 0.5
+    opacity: 0.6
+    widthByCount: true
     hierarchy: { color: '#ffffff' }
