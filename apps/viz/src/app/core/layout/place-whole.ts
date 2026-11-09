@@ -11,18 +11,18 @@ import { clusterSystems } from '../projects/cluster-systems';
 import { nestedClusters } from '../projects/nested-clusters';
 import { SolarCluster, solarSystem } from '../projects/solar-system';
 import { SphereSystem, SystemsKind, buildSystems, countSystems, projectOf, systemLookup } from '../projects/sphere-systems';
+import { orientVertically } from './orient';
 import { Placement, PlacementOptions } from './placement';
 
-/** Sorts the cards of a cluster group by group (`model.7.a` next to `service.7.a`), the data before the operations. */
-export const cardOrder = (a: GraphNode, b: GraphNode): number => {
-  const group = (node: GraphNode) => node.id.slice(node.id.indexOf('.') + 1);
-  return group(a) < group(b) ? -1 : group(a) > group(b) ? 1 : a.id < b.id ? -1 : 1;
-};
+const groupOf = (node: GraphNode): string => node.id.slice(node.id.indexOf('.') + 1);
+
+/** Sorts the cards of a cluster group by group (`model.7.a` next to `service.7.a`). */
+export const cardOrder = (a: GraphNode, b: GraphNode): number => (groupOf(a) < groupOf(b) ? -1 : groupOf(a) > groupOf(b) ? 1 : a.id < b.id ? -1 : 1);
 
 /**
- * Puts the cards of each system at its middle, side by side in a grid, clear of one another: a cluster is a data class
- * and a service class, and the small sub-clusters that share a system bring theirs. Columns and rows are as wide and as
- * high as the cards they hold.
+ * Puts the cards of each system at its middle, clear of one another: a group of the cluster is a column with its
+ * operations on top and its data right under them, the groups side by side, in bands when there are many. Columns and
+ * rows are as wide and as high as the cards they hold.
  */
 export function placeClasses(classes: readonly GraphNode[], systemOf: (node: GraphNode) => SphereSystem | undefined, unit: number): void {
   const bySystem = new Map<SphereSystem, GraphNode[]>();
@@ -31,22 +31,35 @@ export function placeClasses(classes: readonly GraphNode[], systemOf: (node: Gra
     if (system) bySystem.set(system, [...(bySystem.get(system) ?? []), node]);
   }
   const margin = 0.25 * unit;
+  const size = (node: GraphNode | undefined, key: 'cardWidth' | 'cardHeight') => (node ? (node.read<number>(key) ?? (node.read<number>('occupies') ?? 1) * CARD_LINE_IN_RADII) * unit : 0);
+  const span = (lengths: readonly number[]) => lengths.reduce((sum, length) => sum + length, 0) + margin * Math.max(0, lengths.length - 1);
   for (const [{ center }, sharing] of bySystem) {
-    const ordered = [...sharing].sort(cardOrder);
-    const size = (node: GraphNode, key: 'cardWidth' | 'cardHeight') => (node.read<number>(key) ?? (node.read<number>('occupies') ?? 1) * CARD_LINE_IN_RADII) * unit;
-    const columns = Math.ceil(Math.sqrt(ordered.length));
-    const rows = Math.ceil(ordered.length / columns);
-    const widths = Array.from({ length: columns }, (_, column) => Math.max(...ordered.filter((_, index) => index % columns === column).map((node) => size(node, 'cardWidth'))));
-    const heights = Array.from({ length: rows }, (_, row) => Math.max(...ordered.filter((_, index) => Math.floor(index / columns) === row).map((node) => size(node, 'cardHeight'))));
-    const span = (lengths: readonly number[]) => lengths.reduce((sum, length) => sum + length, 0) + margin * (lengths.length - 1);
+    const groups = new Map<string, { operations?: GraphNode; data?: GraphNode }>();
+    for (const node of [...sharing].sort(cardOrder)) {
+      const entry = groups.get(groupOf(node)) ?? {};
+      if (node.read<string>('kind') === 'model') entry.data = node;
+      else entry.operations = node;
+      groups.set(groupOf(node), entry);
+    }
+    const columns = Math.ceil(Math.sqrt(groups.size));
+    const bands = [...groups.values()].reduce<{ operations?: GraphNode; data?: GraphNode }[][]>((rows, group, index) => {
+      if (index % columns === 0) rows.push([]);
+      rows[rows.length - 1].push(group);
+      return rows;
+    }, []);
+    const widths = Array.from({ length: columns }, (_, column) => Math.max(0, ...bands.map((band) => Math.max(size(band[column]?.operations, 'cardWidth'), size(band[column]?.data, 'cardWidth')))));
+    const rowHeights = bands.map((band) => [Math.max(0, ...band.map((group) => size(group.operations, 'cardHeight'))), Math.max(0, ...band.map((group) => size(group.data, 'cardHeight')))]);
+    const bandHeights = rowHeights.map((heights) => span(heights.filter((height) => height > 0)));
     const left = center.x - span(widths) / 2;
-    const top = center.y + span(heights) / 2;
-    ordered.forEach((node, index) => {
-      const column = index % columns;
-      const row = Math.floor(index / columns);
-      node.x = left + widths.slice(0, column).reduce((sum, w) => sum + w + margin, 0) + widths[column] / 2;
-      node.y = top - heights.slice(0, row).reduce((sum, h) => sum + h + margin, 0) - heights[row] / 2;
-      node.z = center.z;
+    let top = center.y + span(bandHeights) / 2;
+    bands.forEach((band, bandIndex) => {
+      const [operationsHeight, dataHeight] = rowHeights[bandIndex];
+      band.forEach((group, column) => {
+        const x = left + widths.slice(0, column).reduce((sum, w) => sum + w + margin, 0) + widths[column] / 2;
+        if (group.operations) Object.assign(group.operations, { x, y: top - operationsHeight / 2, z: center.z });
+        if (group.data) Object.assign(group.data, { x, y: top - (operationsHeight > 0 ? operationsHeight + margin : 0) - dataHeight / 2, z: center.z });
+      });
+      top -= bandHeights[bandIndex] + margin;
     });
   }
 }
@@ -150,6 +163,7 @@ export function placeWhole(graph: CodeGraph, options: PlacementOptions): Placeme
   };
   seedPositions(nodes, (node) => systemById.get(node.id) ?? first, (node) => options.layerOf[node.read<string>('kind') ?? ''] ?? 0, seeded, reachOf);
   placeClasses(nodes.filter((node) => gathered.has(node.id)), (node) => systemById.get(node.id), unit);
+  if (options.orient) orientVertically(nodes, (node) => systemById.get(node.id), gathered);
 
   const positions = new Map<string, Point>(nodes.map((node) => [node.id, { x: node.x, y: node.y, z: node.z }]));
   const centres = middles(positions);

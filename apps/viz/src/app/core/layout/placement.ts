@@ -28,6 +28,8 @@ export interface PlacementOptions {
   subgroupAttribute?: string | null;
   /** Each sub-project is laid out on its own in a block, the blocks standing in layers (default: yes). */
   projectBlocks?: boolean;
+  /** Every cluster is given the same orientation: the API on top, the operations under it, the data at the bottom. */
+  orient?: boolean;
   /** Every project of the code base with its languages, also those the view shows nothing of: they keep their block. */
   projects?: readonly (readonly [string, readonly string[]])[];
 }

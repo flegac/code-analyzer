@@ -139,6 +139,8 @@ export interface PhysicsConfig {
     projectBlocks: boolean;
     /** The attribute naming the sub-cluster of a node: the clusters then hold spheres of their own (none: no sub-clusters). */
     subAttribute: string | null;
+    /** Every cluster has the same orientation: the API on top, the operations under it, the data at the bottom. */
+    orient: boolean;
     /** Concentric sphere (1 = innermost) each kind of node is kept on; 0 shares the kind among all the spheres. */
     layerOf: Record<string, number>;
   };
@@ -162,7 +164,7 @@ export const DEFAULT_PHYSICS_CONFIG: PhysicsConfig = {
   layout: 'force',
   levelDistance: 120,
   friction: 0.25,
-  constraints: { planar: false, spherical: true, sphericalDepth: 1, systems: 'auto', showSpheres: true, clusterSpacing: 6, nodeSpacing: 1, flatClusters: false, flatOverrides: {}, projectBlocks: true, subAttribute: null, layerOf: freeLayers() },
+  constraints: { planar: false, spherical: true, sphericalDepth: 1, systems: 'auto', showSpheres: true, clusterSpacing: 6, nodeSpacing: 1, flatClusters: false, flatOverrides: {}, projectBlocks: true, subAttribute: null, orient: false, layerOf: freeLayers() },
   repulsionFactor: 0.5,
   attractionFactor: 0.5,
   link: { relationStrengthFactor: 0.1 },

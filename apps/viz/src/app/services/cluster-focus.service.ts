@@ -33,6 +33,13 @@ export class ClusterFocusService {
     return idTree((graph?.nodes ?? []).map((node) => node.id).filter((id) => !id.includes('::')));
   });
 
+  /** The names worth showing on the tree of the structure view: the roots, and the top of each cluster. */
+  readonly landmarks = computed<ReadonlySet<string>>(() => {
+    if (this.physics.config().layout !== 'structure') return new Set();
+    const tops = [...this.fileTree().values()].filter((entry) => entry.parent === null && entry.children.length > 0).map((entry) => entry.id);
+    return new Set([...tops, ...this.frontier()]);
+  });
+
   /** The clusters of the level being looked at. */
   readonly frontier = computed(() => {
     const tree = this.tree();

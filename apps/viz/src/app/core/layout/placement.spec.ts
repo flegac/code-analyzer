@@ -127,7 +127,7 @@ describe('placeGraph', () => {
       expect(radius(withClass)).toBeGreaterThan(radius(alone));
     });
 
-    it('puts the data class and the service class of a cluster side by side, clear of one another', () => {
+    it('puts the data class right under the service class of a cluster, clear of it', () => {
       const pair = (cluster: string): CodeNode[] => [
         { id: `model.${cluster}`, kind: 'model', attrs: { cluster, occupies: 5, cardWidth: 4, cardHeight: 3 } },
         { id: `service.${cluster}`, kind: 'service', attrs: { cluster, occupies: 5, cardWidth: 6, cardHeight: 3 } },
@@ -137,8 +137,8 @@ describe('placeGraph', () => {
       for (const cluster of ['1', '2']) {
         const model = placement.positions.get(`model.${cluster}`)!;
         const service = placement.positions.get(`service.${cluster}`)!;
-        expect(model.y).toBeCloseTo(service.y);
-        expect(service.x - model.x).toBeGreaterThanOrEqual((4 + 6) / 2 * options.unit);
+        expect(model.x).toBeCloseTo(service.x);
+        expect(service.y - model.y).toBeGreaterThanOrEqual((3 + 3) / 2 * options.unit);
       }
     });
 

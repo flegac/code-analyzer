@@ -14,7 +14,7 @@ const MAX_BYTES: usize = 256 * 1024;
 
 /// The revision of the shipped files, kept in the folder: bumped when they change, so that a folder made by an older
 /// program takes the new ones. Raise it with any change to the layouts, filters or styles shipped.
-pub const SEED_REVISION: u32 = 10;
+pub const SEED_REVISION: u32 = 11;
 
 /// The file of a folder telling the revision of the shipped files it holds.
 const REVISION_FILE: &str = ".seeds";

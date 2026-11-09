@@ -39,6 +39,7 @@ export class PlacementService {
       flat: config.constraints.flatClusters,
       flatOverrides: config.constraints.flatOverrides,
       projectBlocks: config.constraints.projectBlocks,
+      orient: config.constraints.orient,
       projects: this.projectsOf(),
       minSize: config.clusterMinSize,
       layerOf: config.constraints.layerOf,

@@ -11,6 +11,7 @@ export class NodeMeshModel implements NodeMeshes {
   private readonly billboard: Billboard | null;
   private readonly text: TextSprite | null;
   private readonly card: ClassCard | null;
+  private labelFactor = 1;
 
   constructor(node: GraphNode, visual: NodeAppearance, cameraPosition: THREE.Vector3) {
     // what is gathered as a class is drawn as a card, not as a node with a label
@@ -33,6 +34,12 @@ export class NodeMeshModel implements NodeMeshes {
     return this.text?.size() ?? null;
   }
 
+  emphasizeLabel(factor: number): void {
+    if (factor === this.labelFactor) return;
+    this.labelFactor = factor;
+    this.text?.resize(factor);
+  }
+
   recolor(color: string): void {
     this.billboard?.colorize(color);
     this.card?.recolor(color);
@@ -52,6 +59,6 @@ export class NodeMeshModel implements NodeMeshes {
   resize(radius: number): void {
     this.billboard?.resize(radius);
     this.card?.resize();
-    this.text?.resize(1);
+    this.text?.resize(this.labelFactor);
   }
 }

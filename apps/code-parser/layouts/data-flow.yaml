@@ -24,4 +24,5 @@ physics:
     systems: cluster
     subAttribute: subcluster
     showSpheres: true
+    orient: true
     layerOf: { model: 1, field: 1, variable: 1, constant: 1, enum: 1, function: 2, method: 2, service: 2 }

@@ -7,6 +7,7 @@ import type { GraphNode } from '../core/graph/graph-node';
 import { AreaLabelLayer } from '../core/render/area-labels';
 import { DEFAULT_LAYOUT_OPTIONS, type LabelCandidate, layoutLabels } from '../core/render/label-layout';
 import { GraphService } from './graph.service';
+import { ClusterFocusService } from './cluster-focus.service';
 import { PhysicsService } from './physics.service';
 import { VisualService } from './visual.service';
 
@@ -29,6 +30,7 @@ export class LabelService {
   private readonly graphs = inject(GraphService);
   private readonly visual = inject(VisualService);
   private readonly physics = inject(PhysicsService);
+  private readonly focus = inject(ClusterFocusService);
 
   private layer: AreaLabelLayer | null = null;
   private timer: ReturnType<typeof setInterval> | undefined;
@@ -72,6 +74,7 @@ export class LabelService {
       text.areaLabels,
       text.labelSpacing,
       text.isVisible,
+      this.focus.landmarks().size,
     ].join('|');
     if (signature === this.signature) return;
     this.signature = signature;
@@ -93,11 +96,13 @@ export class LabelService {
 
     const worldPerPixel = (distance: number) => (2 * Math.max(distance, 1) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / height;
     const selected = this.graphs.selected();
+    const landmarks = this.focus.landmarks();
     const projected = new THREE.Vector3();
     const candidates: LabelCandidate[] = [];
     const sizes: number[] = [];
 
     for (const node of this.graphs.nodes()) {
+      node.meshes?.emphasizeLabel?.(landmarks.has(node.id) ? LANDMARK_LABEL_FACTOR : 1);
       const size = node.meshes?.labelSize();
       if (!size) continue;
       projected.set(node.x, node.y, node.z);
@@ -115,7 +120,7 @@ export class LabelService {
         height: labelHeight,
         legible: labelHeight >= MIN_READABLE_PX,
         pxPerWorld: 1 / pixel,
-        pinned: node === selected,
+        pinned: node === selected || landmarks.has(node.id),
       }));
     }
 
@@ -130,6 +135,9 @@ export class LabelService {
     layer.update(areas, camera, areaWorldHeight);
   }
 }
+
+/** How much bigger the name of a landmark is drawn than the other labels. */
+const LANDMARK_LABEL_FACTOR = 4;
 
 function median(values: readonly number[]): number {
   if (values.length === 0) return 0;

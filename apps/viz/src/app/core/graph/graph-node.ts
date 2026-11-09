@@ -4,6 +4,8 @@ import type { Raycaster } from 'three';
 export interface NodeMeshes {
   setLabelVisible(visible: boolean): void;
   labelSize(): { width: number; height: number } | null;
+  /** Draws the label bigger (the name of a landmark) or back at its usual size. */
+  emphasizeLabel?(factor: number): void;
   recolor(color: string): void;
   resize(radius: number): void;
   /** Size in the scene of the card the node is drawn as; absent for a plain node. */

@@ -79,4 +79,8 @@ describe('splitByAccess', () => {
     );
     expect(splitByAccess(together, options).types).toBe(0);
   });
+
+  it('keeps the types that split when only those are asked for', () => {
+    expect(splitByAccess(body, options, true).types).toBe(result.types);
+  });
 });

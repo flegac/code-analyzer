@@ -1,7 +1,7 @@
-name: Split types by access
+name: Type cohesion
 description: >-
-  Folders, files, types, data and operations with the calls, reads and writes between them, which the split of the types
-  by access needs.
+  Folders, files, types, data and operations with the calls, reads and writes between them, which the cohesion of the types
+  needs.
 nodeKinds: [package, module, class, interface, enum, field, variable, constant, function, method]
 edgeKinds: [calls, reads, writes]
 hierarchyLinks: true

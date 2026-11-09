@@ -3,8 +3,8 @@ import type { Point } from '../cluster/cluster-bounds';
 /** The key of a use between two systems: `user` uses `used`. */
 export const directedKey = (user: string, used: string): string => `${user}\u0000${used}`;
 
-/** Reading direction on the screen: to the right and down (the y axis of the scene points up). */
-const AXIS = { x: Math.SQRT1_2, y: -Math.SQRT1_2 } as const;
+/** Reading direction on the screen: from the top down (the y axis of the scene points up). */
+const AXIS = { x: 0, y: -1 } as const;
 const TURN_STEPS = 36;
 /** How much a layout wider than tall counts against the reading direction when choosing how to turn it: the screen is wider than tall. */
 const WIDE_BONUS = 0.1;
