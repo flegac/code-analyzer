@@ -14,15 +14,18 @@ const MAX_BYTES: usize = 256 * 1024;
 
 /// The revision of the shipped files, kept in the folder: bumped when they change, so that a folder made by an older
 /// program takes the new ones. Raise it with any change to the layouts, filters or styles shipped.
-pub const SEED_REVISION: u32 = 7;
+pub const SEED_REVISION: u32 = 8;
 
 /// The file of a folder telling the revision of the shipped files it holds.
 const REVISION_FILE: &str = ".seeds";
 
+/// Shipped files that no longer exist: removed from a folder of an older revision, which would otherwise keep them.
+const RETIRED_SEEDS: &[&str] = &["cluster-api"];
+
 /// A file the catalogue starts with: its id and its yaml text.
 pub type Seed = (&'static str, &'static str);
 
-/// The placements (`layouts` folder) a fresh installation starts with: the readings of code (hierarchy, data oriented, dead code, and the ones of the transformations: API gateway, cluster APIs, types split by access), each meant to be useful as it is.
+/// The placements (`layouts` folder) a fresh installation starts with: the readings of code (hierarchy, data oriented, dead code, and the ones of the transformations: API gateway, types split by access), each meant to be useful as it is.
 pub const LAYOUT_SEEDS: &[Seed] = &[
     (
         "data-oriented",
@@ -32,7 +35,6 @@ pub const LAYOUT_SEEDS: &[Seed] = &[
     ("dead-code", include_str!("../../../layouts/dead-code.yaml")),
     ("data-flow", include_str!("../../../layouts/data-flow.yaml")),
     ("api-gateway", include_str!("../../../layouts/api-gateway.yaml")),
-    ("cluster-api", include_str!("../../../layouts/cluster-api.yaml")),
     ("field-affinity", include_str!("../../../layouts/field-affinity.yaml")),
 ];
 
@@ -75,6 +77,9 @@ impl YamlStore {
             .and_then(|text| text.trim().parse::<u32>().ok());
         if !dir.exists() || known != Some(SEED_REVISION) {
             fs::create_dir_all(dir)?;
+            for id in RETIRED_SEEDS {
+                let _ = fs::remove_file(dir.join(format!("{id}.yaml")));
+            }
             for (id, text) in seeds {
                 let path = dir.join(format!("{id}.yaml"));
                 if fs::read_to_string(&path).is_ok_and(|current| current != *text) {

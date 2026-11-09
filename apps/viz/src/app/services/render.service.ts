@@ -238,7 +238,7 @@ export class RenderService {
       .nodeLabel((node) => this.visual.nodeTooltip(asNode(node), this.problems.nodeVerdict(asNode(node).id)))
       .nodeVisibility((node) => !this.isolation.hides(asNode(node)))
       .linkCurvature(0)
-      .linkDirectionalParticles((link) => (!batched && asLink(link).label === 'relation' ? links.particles : 0))
+      .linkDirectionalParticles((link) => (!batched ? links.particles : 0))
       .linkDirectionalParticleWidth(this.visual.expectedRadius() * PARTICLE_SIZE)
       .linkDirectionalParticleColor((link) => this.linkColor(asLink(link)))
       .linkDirectionalParticleSpeed(0.006)
@@ -247,7 +247,7 @@ export class RenderService {
       .linkVisibility((link) => drawnAlone(asLink(link)) && isShown(asLink(link)))
       .linkOpacity(links.opacity);
     this.batchedLinks.mark(
-      this.graphs.links().filter((link) => link.label === 'relation' && isShown(link)),
+      this.graphs.links().filter(isShown),
       (link) => this.linkColor(link),
       this.visual.expectedRadius() * ARROW_SIZE,
       links.opacity,

@@ -7,9 +7,13 @@ import { addLink } from './gateway-legs';
 const USAGE_KINDS: readonly EdgeKind[] = ['imports', 'calls', 'reads', 'writes', 'type_of', 'extends', 'implements'];
 const SEPARATOR = '\u0000';
 
-type Level = 'file' | 'member';
+type Level = 'file' | 'type' | 'member';
 
 const isUnit = (node: CodeNode): boolean => node.kind === 'module' || node.kind === 'package';
+const isCard = (node: CodeNode): boolean => node.attrs?.['stereotype'] !== undefined;
+
+/** What draws a node at a level: the node itself, or the file that holds it. */
+const shownAt = (level: Level, node: CodeNode): boolean => isUnit(node) || level === 'member' || (level === 'type' && isCard(node));
 
 export interface StructureUsage {
   graph: CodeGraph;
@@ -26,9 +30,12 @@ export interface StructureUsage {
 export function classifyStructureUsage(graph: CodeGraph, level: Level, kinds: ReadonlySet<string>): StructureUsage {
   const byId = new Map(graph.nodes.map((node) => [node.id, node] as const));
   const unitOf = new Map<string, string>();
+  const endOf = new Map<string, string>();
   for (const node of graph.nodes) {
     const unit = node.origin === 'external' ? null : ancestorWhere(node, byId, isUnit);
-    if (unit) unitOf.set(node.id, unit.id);
+    if (!unit) continue;
+    unitOf.set(node.id, unit.id);
+    endOf.set(node.id, shownAt(level, node) ? node.id : unit.id);
   }
   const parentOf = new Map<string, string | null>();
   for (const node of graph.nodes) if (isUnit(node)) parentOf.set(node.id, node.parent && byId.has(node.parent) ? node.parent : null);
@@ -38,8 +45,9 @@ export function classifyStructureUsage(graph: CodeGraph, level: Level, kinds: Re
     if (!kinds.has(edge.kind)) continue;
     const from = unitOf.get(edge.source);
     const to = unitOf.get(edge.target);
-    if (from === undefined || to === undefined || (from === to && level === 'file')) continue;
-    const ends = level === 'file' ? { source: from, target: to } : { source: edge.source, target: edge.target };
+    if (from === undefined || to === undefined) continue;
+    const ends = { source: endOf.get(edge.source)!, target: endOf.get(edge.target)! };
+    if (ends.source === ends.target) continue;
     addLink(uses, ends.source, ends.target, { ...edge, ...ends });
   }
 
@@ -57,10 +65,12 @@ export function classifyStructureUsage(graph: CodeGraph, level: Level, kinds: Re
     return { source: edge.source, target: edge.target, kind, ...(edge.count ? { count: edge.count } : {}) };
   });
 
-  const tree = level === 'file' ? keepNodes(graph, isUnit) : graph;
+  const tree = level === 'member' ? graph : keepNodes(graph, (node) => shownAt(level, node));
   const structure = tree.edges.filter((edge) => edge.kind === 'contains');
   return { graph: { ...tree, edges: [...structure, ...classified] }, ...tally };
 }
+
+const levelOf = (value: unknown): Level => (value === 'file' || value === 'member' ? value : 'type');
 
 const structureUsage: BlockDefinition = {
   type: 'structure-usage',
@@ -69,8 +79,8 @@ const structureUsage: BlockDefinition = {
   description:
     'Compares the organisation of the project with its uses. Every use (import, call, read, write...) becomes one of three links: ' +
     '`within` when it stays in one file (the code level) or goes between a folder and what it holds, `along` when it joins two folders or files side by ' +
-    'side the way most of the uses between them go, `against` when it goes the rare way. At the level of files, the code inside them is left out.',
-  defaults: { level: 'file', kinds: USAGE_KINDS as unknown as string[] },
+    'side the way most of the uses between them go, `against` when it goes the rare way. The code inside the files is folded into its type (a card) or its file, as asked.',
+  defaults: { level: 'type', kinds: USAGE_KINDS as unknown as string[] },
   fields: [
     {
       key: 'level',
@@ -78,6 +88,7 @@ const structureUsage: BlockDefinition = {
       kind: 'select',
       options: [
         { value: 'file', label: 'Files and folders' },
+        { value: 'type', label: 'Files, folders and their types' },
         { value: 'member', label: 'The code inside the files' },
       ],
     },
@@ -85,7 +96,7 @@ const structureUsage: BlockDefinition = {
   ],
   apply: (graph, params): BlockOutput => {
     const kinds = new Set(Array.isArray(params['kinds']) ? params['kinds'] : USAGE_KINDS);
-    const { graph: result, within, along, against } = classifyStructureUsage(graph, params['level'] === 'member' ? 'member' : 'file', kinds);
+    const { graph: result, within, along, against } = classifyStructureUsage(graph, levelOf(params['level']), kinds);
     return { graph: result, info: `${within} within, ${along} along, ${against} against the structure` };
   },
 };

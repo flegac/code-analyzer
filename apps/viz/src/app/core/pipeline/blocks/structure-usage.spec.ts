@@ -56,6 +56,14 @@ describe('classifyStructureUsage', () => {
     expect(kindOf(result, 'b.z', 'b')).toBe('within');
   });
 
+  it('keeps the cards between the files at the level of the types, and folds the rest into the file', () => {
+    const cards = graph([use('a.x::f', 'b.z::h', 'calls', 2), use('a.x::f', 'a.x::g')]);
+    cards.nodes = cards.nodes.map((n) => (n.id === 'b.z::h' ? { ...n, attrs: { stereotype: 'class' } } : n));
+    const { graph: result } = classifyStructureUsage(cards, 'type', all);
+    expect(result.nodes.map((n) => n.id)).toEqual(['a', 'b', 'a.x', 'a.y', 'b.z', 'b.z::h']);
+    expect(kindOf(result, 'a.x', 'b.z::h')).toBe('along');
+  });
+
   it('keeps only the kinds of use asked for', () => {
     const { graph: result } = classifyStructureUsage(g, 'file', new Set(['reads']));
     expect(result.edges.every((edge) => edge.kind === 'contains')).toBe(true);

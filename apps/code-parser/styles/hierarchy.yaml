@@ -5,5 +5,7 @@ description: >-
 visual:
   links:
     opacity: 0.6
+    interCluster: true
+    betweenClusters: false
     widthByCount: true
     hierarchy: { color: '#ffffff' }

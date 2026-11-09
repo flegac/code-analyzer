@@ -1,12 +1,13 @@
 name: Structure
 description: >-
-  The organisation of the project as a tree of folders and files, nested spheres inside spheres, to compare it with the
-  way the code is used: every use (import, call, read, write...) between two files is one link, green when it stays in
+  The organisation of the project as a tree of folders and files, nested spheres inside spheres, the types as cards in their file, to compare it with the
+  way the code is used: every use (import, call, read, write...) between two objects is one link, green when it stays in
   the structure (a file and its folder), blue when it joins neighbours the way most uses between them go, red when it goes
   against.
 blocks:
+  - type: type-cards
   - type: structure-usage
-    params: { level: file }
+    params: { level: type }
 cluster:
   groupBy: hierarchy
 physics:
