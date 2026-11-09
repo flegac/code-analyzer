@@ -1,8 +1,9 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 
-import { frontierOf, pathTo, upScope } from '../core/cluster/cluster-tree';
+import { denseClustersOf, frontierOf, pathTo, upScope } from '../core/cluster/cluster-tree';
 import { idTree } from '../core/graph/detail-cut';
 import { ClusterService } from './cluster.service';
+import { PhysicsService } from './physics.service';
 import { PipelineService } from './pipeline.service';
 
 /**
@@ -14,6 +15,7 @@ import { PipelineService } from './pipeline.service';
 export class ClusterFocusService {
   private readonly pipeline = inject(PipelineService);
   private readonly clusters = inject(ClusterService);
+  private readonly physics = inject(PhysicsService);
 
   /** What is open: folders, files or classes; none for the whole graph. */
   readonly scope = this.pipeline.focus;
@@ -25,10 +27,19 @@ export class ClusterFocusService {
     return graph ? idTree(graph.nodes.map((node) => node.id)) : null;
   });
 
+  /** The folders and files alone: what holds them is a cluster, the types inside a file are not worth one. */
+  private readonly fileTree = computed(() => {
+    const graph = this.pipeline.scoped();
+    return idTree((graph?.nodes ?? []).map((node) => node.id).filter((id) => !id.includes('::')));
+  });
+
   /** The clusters of the level being looked at. */
   readonly frontier = computed(() => {
     const tree = this.tree();
-    return new Set(tree ? frontierOf(tree, this.scope()) : []);
+    if (!tree) return new Set<string>();
+    const { layout, clusterMinSize } = this.physics.config();
+    const whole = this.scope().length === 0;
+    return new Set(layout === 'structure' && whole ? denseClustersOf(this.fileTree(), clusterMinSize) : frontierOf(tree, this.scope()));
   });
 
   /** Where the view is in the hierarchy: the chain of folders down to what is open, outermost first. */

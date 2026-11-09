@@ -43,6 +43,24 @@ export function frontierOf(tree: IdTree, scope: readonly string[]): string[] {
   return frontier;
 }
 
+/**
+ * The dense groups of the tree: the branching parts of at least `minSize` nodes none of whose own parts is as big. A
+ * chain of folders, or a part that only wraps one bigger part, stays a thread leading to them, never a cluster.
+ */
+export function denseClustersOf(tree: IdTree, minSize: number): string[] {
+  const found: string[] = [];
+  const visit = (id: string, hops: number): void => {
+    const entry = tree.get(id);
+    if (!entry || entry.size < minSize || hops > MAX_DESCENT) return;
+    const parts = entry.children.map((child) => skipImplied(tree, child));
+    const bigParts = parts.filter((part) => (tree.get(part)?.size ?? 0) >= minSize);
+    if (parts.length >= 2 && bigParts.length === 0) found.push(id);
+    else bigParts.forEach((part) => visit(part, hops + 1));
+  };
+  roots(tree).forEach((id) => visit(skipImplied(tree, id), 0));
+  return found;
+}
+
 /** The scope one level up from `scope`: the parts that hold it, or nothing (the whole graph) when that shows the same clusters. */
 export function upScope(tree: IdTree, scope: readonly string[]): string[] {
   const parents = [...new Set(scope.flatMap((id) => tree.get(id)?.parent ?? []))];

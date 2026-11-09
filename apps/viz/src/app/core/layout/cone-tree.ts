@@ -17,20 +17,27 @@ export interface ConeTreeOptions {
 interface Footprint {
   /** Radius of the disc the branch and all it holds cover. */
   reach: number;
+  /** How far the children hang under the branch. */
+  drop: number;
+  /** Height of the whole branch: a sphere around it must hold this too. */
+  height: number;
   /** Where the discs of its children stand, from the middle of its own: the children are packed, not set on a ring. */
   offsets: Map<Branch, { x: number; z: number }>;
 }
 
 /** Packs the discs of the children without overlap, the whole centred under the branch; the margin keeps the cones apart. */
 function measure(branch: Branch, options: ConeTreeOptions, sizes: Map<Branch, Footprint>): Footprint {
-  const size: Footprint = { reach: options.leaf, offsets: new Map() };
+  const size: Footprint = { reach: options.leaf, drop: 0, height: 0, offsets: new Map() };
   sizes.set(branch, size);
   if (branch.children.length === 0 || isColumn(branch)) return size;
-  const discs = branch.children.map((child) => ({ r: measure(child, options, sizes).reach * 1.08, x: 0, y: 0 }));
+  const parts = branch.children.map((child) => measure(child, options, sizes));
+  const discs = parts.map((part) => ({ r: Math.max(part.reach, part.height / 2) * 1.08, x: 0, y: 0 }));
   packSiblings(discs);
   const around = packEnclose(discs);
   branch.children.forEach((child, index) => size.offsets.set(child, { x: discs[index].x - around.x, z: discs[index].y - around.y }));
   size.reach = Math.max(options.leaf, around.r);
+  size.drop = Math.max(options.levelGap, size.reach * options.slope);
+  size.height = size.drop + Math.max(...parts.map((part) => part.height));
   return size;
 }
 
@@ -40,8 +47,7 @@ function settle(branch: Branch, at: Point, options: ConeTreeOptions, sizes: Read
     branch.children.forEach((child, index) => positions.set(child.id, { ...at, y: at.y - options.levelGap / 2 - index * options.row }));
     return;
   }
-  const { reach, offsets } = sizes.get(branch)!;
-  const drop = Math.max(options.levelGap, reach * options.slope);
+  const { drop, offsets } = sizes.get(branch)!;
   for (const child of branch.children) {
     const offset = offsets.get(child)!;
     settle(child, { x: at.x + offset.x, y: at.y - drop, z: at.z + offset.z }, options, sizes, positions);

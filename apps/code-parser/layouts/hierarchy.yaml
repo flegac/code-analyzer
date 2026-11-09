@@ -12,4 +12,4 @@ cluster:
   groupBy: hierarchy
 physics:
   layout: structure
-  showClusters: false
+  showClusters: true

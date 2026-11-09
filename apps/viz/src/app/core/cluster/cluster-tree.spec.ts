@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { GraphNode } from '../graph/graph-node';
 import { idTree } from '../graph/detail-cut';
-import { HierarchyClusterStrategy, frontierOf, pathTo, upScope } from './cluster-tree';
+import { HierarchyClusterStrategy, denseClustersOf, frontierOf, pathTo, upScope } from './cluster-tree';
 
 /** `organism` holds `core` (two files, four functions each) and `web` (one file, three functions), under a lone `organism`. */
 const ids = [
@@ -100,5 +100,17 @@ describe('HierarchyClusterStrategy', () => {
 
   it('answers the same twice', () => {
     expect(group('organism.core.a::f1')).toBe(group('organism.core.a::f1'));
+  });
+});
+
+describe('denseClustersOf', () => {
+  it('keeps chains of folders as threads and picks the branching groups that are big enough', () => {
+    const files = [0, 1, 2, 3, 4, 5].map((i) => `a.b.c.f${i}`);
+    const chain = idTree(['a', 'a.b', 'a.b.c', ...files, 'a.x', 'a.x.y', 'a.x.y.z']);
+    expect(denseClustersOf(chain, 5)).toEqual(['a.b.c']);
+  });
+
+  it('gives no cluster when nothing is big enough', () => {
+    expect(denseClustersOf(idTree(['a', 'a.b', 'a.c']), 5)).toEqual([]);
   });
 });
