@@ -1,15 +1,14 @@
 name: API gateway
 description: >-
-  The data oriented view with a gateway in front of every cluster (or group of clusters that use each other): what
-  comes in from outside goes to the gateway, which uses the member in turn, so that the links of a cluster become one
-  per user and one per member. A gateway card lists the contract, the members used from outside.
+  The data oriented view with a gateway in front of every cluster (or group of clusters that use each other), so that
+  what comes in from outside ends on it and the links of a cluster become one per user. Each gateway is a card whose rows are the API itself, the members used from outside, the most used first.
 blocks:
   - type: usage-metrics
     params: { hubFanIn: 8, godMembers: 25, unused: true }
   - type: communities
     params: { resolution: 1, subResolution: 1 }
   - type: api-gateway
-    params: { zones: cluster, onlyWhenSimpler: true }
+    params: { zones: cluster, onlyWhenSimpler: true, absorb: true }
   - type: data-classes
     params: { kinds: [field, variable, constant, enum] }
   - type: query-cards

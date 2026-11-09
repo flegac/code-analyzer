@@ -8,7 +8,7 @@ const call = (source: string, target: string, count = 1): CodeEdge => ({ source,
 const graph = (nodes: CodeNode[], edges: CodeEdge[]): CodeGraph =>
   ({ schema: 'code-graph/3', meta: { name: 't', languages: [], root: '.', generator: { name: 't', version: '0' }, generatedAt: '', format: 0 }, nodes, edges }) as CodeGraph;
 
-const options = { memberKinds: new Set(['function']), useKinds: new Set(['calls']), mode: 'cluster' as const, resolution: 1, groups: [], onlyWhenSimpler: true };
+const options = { memberKinds: new Set(['function']), useKinds: new Set(['calls']), mode: 'cluster' as const, resolution: 1, groups: [], onlyWhenSimpler: true, absorb: false };
 
 // three users in c2 and c3 each call both entries of c1: six links into one zone
 const nodes = [node('a', 'c1'), node('b', 'c1'), node('p', 'c2'), node('q', 'c2'), node('r', 'c3')];
@@ -72,5 +72,21 @@ describe('materializeGateways', () => {
   it('does nothing without clusters', () => {
     const plain = graph([node('a', null), node('b', null)], [call('a', 'b')]);
     expect(materializeGateways(plain, options).graph).toBe(plain);
+  });
+});
+
+describe('materializeGateways with the API as rows of the card', () => {
+  const result = materializeGateways(g, { ...options, absorb: true });
+  const ids = result.graph.nodes.map((candidate) => candidate.id);
+
+  it('turns the members used from outside into the rows of the card', () => {
+    expect(ids).not.toContain('a');
+    expect(ids).not.toContain('b');
+    expect(result.graph.nodes.find((candidate) => candidate.id === 'gateway.c1')?.attrs).toMatchObject({ stereotype: 'gateway', operationIds: 'b\na', entries: 2, consumers: 3 });
+  });
+
+  it('ends every use from outside on the card, counts added up, and counts the saving', () => {
+    expect(result.graph.edges.find((edge) => edge.source === 'p' && edge.target === 'gateway.c1')).toMatchObject({ kind: 'calls', count: 3 });
+    expect(result).toMatchObject({ gateways: 1, before: 6, after: 3 });
   });
 });

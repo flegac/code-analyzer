@@ -1,7 +1,9 @@
 import type { CodeEdge, CodeGraph, CodeNode } from '../../graph/code-graph';
 import { type BlockDefinition, type BlockOutput, booleanParam, listParam, numberParam, textParam } from '../block';
+import { mergeNodes } from '../graph-ops';
 import { cardAttrs } from './cards';
 import { clusterOf, clusterTitles } from './cluster-titles';
+import { type Crossing, legs } from './gateway-legs';
 import { type ZoneMode, zonesOf } from './gateway-zones';
 
 const MEMBER_KINDS = ['field', 'variable', 'constant', 'function', 'method'];
@@ -17,6 +19,8 @@ export interface GatewayOptions {
   groups: readonly string[];
   /** Keeps a gateway only where it leaves fewer links than there were. */
   onlyWhenSimpler: boolean;
+  /** The members used from outside become rows of the gateway card, which then is the API itself, instead of staying beside it. */
+  absorb: boolean;
 }
 
 export interface GatewayResult {
@@ -24,33 +28,6 @@ export interface GatewayResult {
   gateways: number;
   before: number;
   after: number;
-}
-
-/** A use that crosses from one zone into the members of another. */
-interface Crossing {
-  edge: CodeEdge;
-  zone: string;
-}
-
-const key = (...parts: string[]): string => parts.join('\u0000');
-
-function addLink(links: Map<string, CodeEdge>, source: string, target: string, edge: CodeEdge): void {
-  const id = key(source, target, edge.kind);
-  const known = links.get(id);
-  if (!known) return void links.set(id, { source, target, kind: edge.kind, count: edge.count ?? 1, ...(edge.confidence ? { confidence: edge.confidence } : {}) });
-  known.count = (known.count ?? 1) + (edge.count ?? 1);
-  if (edge.confidence !== 'heuristic') delete known.confidence;
-}
-
-/** The two legs a use takes through its gateway: the user to the gateway, the gateway to the member. */
-function legs(crossings: readonly Crossing[], gateway: (zone: string) => string): { users: Map<string, CodeEdge>; members: Map<string, CodeEdge> } {
-  const users = new Map<string, CodeEdge>();
-  const members = new Map<string, CodeEdge>();
-  for (const { edge, zone } of crossings) {
-    addLink(users, edge.source, gateway(zone), edge);
-    addLink(members, gateway(zone), edge.target, edge);
-  }
-  return { users, members };
 }
 
 /**
@@ -81,20 +58,33 @@ export function materializeGateways(graph: CodeGraph, options: GatewayOptions): 
   const rerouted = new Set<CodeEdge>();
   const added = new Map<string, CodeEdge>();
   const created: CodeNode[] = [];
+  const absorbed = new Map<string, string>();
+  const cards = new Map<string, () => CodeNode>();
   let before = 0;
   let after = 0;
 
   for (const [zone, crossings] of byZone) {
     const { users, members } = legs(crossings, gateway);
-    if (options.onlyWhenSimpler && users.size + members.size >= crossings.length) continue;
+    const links = options.absorb ? users.size : users.size + members.size;
+    if (options.onlyWhenSimpler && links >= crossings.length) continue;
     before += crossings.length;
-    after += users.size + members.size;
+    after += links;
+    const card = () => gatewayNode(zone, gateway(zone), crossings, nodes, zones, titleOf, users.size, new Set(crossings.map(({ edge }) => edge.target)).size);
+    if (options.absorb) {
+      for (const { edge } of crossings) absorbed.set(edge.target, gateway(zone));
+      cards.set(gateway(zone), card);
+      continue;
+    }
     for (const { edge } of crossings) rerouted.add(edge);
     for (const [id, link] of [...users, ...members]) added.set(id, link);
-    created.push(gatewayNode(zone, gateway(zone), crossings, nodes, zones, titleOf, users.size, members.size));
+    created.push(card());
   }
-  if (created.length === 0) return { graph, gateways: 0, before: 0, after: 0 };
+  if (cards.size + created.length === 0) return { graph, gateways: 0, before: 0, after: 0 };
 
+  if (options.absorb) {
+    const merged = mergeNodes(graph, (node) => absorbed.get(node.id) ?? node.id, (id) => (cards.get(id) as () => CodeNode)());
+    return { graph: merged, gateways: cards.size, before, after };
+  }
   const edges = [...graph.edges.filter((edge) => !rerouted.has(edge)), ...added.values()];
   return { graph: { ...graph, nodes: [...graph.nodes, ...created], edges }, gateways: created.length, before, after };
 }
@@ -144,11 +134,11 @@ const apiGateway: BlockDefinition = {
   label: 'API gateways',
   group: 'transform',
   description:
-    'Puts a gateway in front of every zone, a cluster or several clusters that use each other: what comes in from outside goes to the ' +
-    'gateway, which uses the member in turn. A use stays a path from its user to its member, with the same kind, direction and count, ' +
-    'so no flow is lost, but the links of a zone become one per user and one per member. The gateway card lists the contract, the ' +
-    'members used from outside, the most used first. Run it after the communities and before the data classes.',
-  defaults: { zones: 'cluster', resolution: 1, groups: [], kinds: MEMBER_KINDS, uses: DEFAULT_USES, onlyWhenSimpler: true },
+    'Puts a gateway in front of every zone, a cluster or several clusters that use each other. The members used from outside are the ' +
+    'API: the gateway card lists them, the most used first, and every use from outside ends on the card, with its kind, direction and count, ' +
+    'so no flow is lost but the links of a zone become one per user. Without "API as rows", the members stay beside the card and ' +
+    'a use becomes a path user, gateway, member. Run it after the communities and before the data classes.',
+  defaults: { zones: 'cluster', resolution: 1, groups: [], kinds: MEMBER_KINDS, uses: DEFAULT_USES, onlyWhenSimpler: true, absorb: true },
   fields: [
     {
       key: 'zones',
@@ -164,6 +154,7 @@ const apiGateway: BlockDefinition = {
     { key: 'kinds', label: 'Members behind a gateway', kind: 'multi', options: MEMBER_KINDS.map((value) => ({ value, label: value })) },
     { key: 'uses', label: 'Links that make a use', kind: 'multi', options: USE_KINDS.map((value) => ({ value, label: value })) },
     { key: 'onlyWhenSimpler', label: 'Only where it saves links', kind: 'boolean' },
+    { key: 'absorb', label: 'API as rows of the card (else the members stay beside it)', kind: 'boolean' },
   ],
   apply: (graph, params): BlockOutput => {
     const result = materializeGateways(graph, {
@@ -173,6 +164,7 @@ const apiGateway: BlockDefinition = {
       resolution: numberParam(params, 'resolution', 1),
       groups: listParam(params, 'groups'),
       onlyWhenSimpler: booleanParam(params, 'onlyWhenSimpler', true),
+      absorb: booleanParam(params, 'absorb', true),
     });
     return {
       graph: result.graph,
