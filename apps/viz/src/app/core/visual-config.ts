@@ -104,7 +104,7 @@ export const LAYOUT_OPTIONS: readonly { value: LayoutAlgorithm; label: string; d
   { value: 'tree-left', label: 'Tree, right to left', dagMode: 'rl' },
   { value: 'radial', label: 'Radial tree', dagMode: 'radialout' },
   { value: 'layers', label: 'Layers in depth', dagMode: 'zout' },
-  { value: 'structure', label: 'Tree of the folders and files, in the order of the uses', dagMode: null },
+  { value: 'structure', label: 'Tree of the folders and files (3D, or a plane in 2D)', dagMode: null },
 ];
 
 export interface PhysicsConfig {

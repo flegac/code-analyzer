@@ -13,6 +13,7 @@ import type { GraphNode } from '../core/graph/graph-node';
 import type { GraphLink } from '../core/graph/graph.model';
 import { DEFAULT_PHYSICS_CONFIG, LAYOUT_OPTIONS, type PhysicsConfig } from '../core/visual-config';
 import { type DeepPartial, deepMerge } from '../core/util/deep-merge';
+import { coneTree } from '../core/layout/cone-tree';
 import { layerTree } from '../core/layout/layer-tree';
 import type { Placement } from '../core/layout/placement';
 import type { ProjectBlock } from '../core/cluster/project-block';
@@ -172,7 +173,7 @@ export class PhysicsService {
     this.graphs.moved();
   }
 
-  /** Hangs the folders, files and types of the graph from the top, the brothers in the order of their uses: nothing is simulated, the places come from the structure alone. */
+  /** Hangs the folders, files and types of the graph from the top, in space or (2D) in a plane, the brothers in the order of their uses: nothing is simulated, the places come from the structure alone. */
   private placeTree(forces: ForceApi): void {
     this.suspendForces(forces);
     this.centerNodes(forces, false);
@@ -181,7 +182,10 @@ export class PhysicsService {
     this.solarClusters.set([]);
     const unit = this.visual.layoutUnit();
     const uses = this.graphs.links().filter((link) => link.label === 'relation').map((link) => ({ source: endpointId(link.source), target: endpointId(link.target), weight: link.count ?? 1 }));
-    const places = layerTree(this.graphs.nodes().map((node) => node.id), uses, { levelGap: unit * 70, leaf: unit * 12, row: unit * 10 });
+    const ids = this.graphs.nodes().map((node) => node.id);
+    const places = this.config().constraints.flatClusters
+      ? layerTree(ids, uses, { levelGap: unit * 70, leaf: unit * 12, row: unit * 10 })
+      : coneTree(ids, uses, { levelGap: unit * 40, leaf: unit * 6, row: unit * 8, slope: 0.3 });
     for (const node of this.graphs.nodes()) {
       const at = places.get(node.id);
       if (!at) continue;
@@ -190,6 +194,7 @@ export class PhysicsService {
     this.graphs.graph.cooldownTicks(0);
     this.settled.set(true);
     this.graphs.moved();
+    this.graphs.graph.zoomToFit(0, 20);
   }
 
   private suspendForces(forces: ForceApi): void {
