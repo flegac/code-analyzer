@@ -4,5 +4,5 @@ description: >-
   import. Labels of the nodes and of the clusters shown.
 nodeKinds: [class, interface, enum, field, variable, constant, function, method]
 edgeKinds: [calls, reads, writes, type_of, extends, implements]
-hierarchyLinks: true
+hierarchyLinks: false
 labels: { nodes: true, clusters: true }

@@ -15,6 +15,7 @@ const graph = {
     { source: 'n', target: 'm', kind: 'imports' },
     { source: 'n::g', target: 'm::A.f', kind: 'writes' },
     { source: 'm', target: 'm::A', kind: 'contains' },
+    { source: 'm::A', target: 'm::A.f', kind: 'contains' },
   ],
 } as unknown as CodeGraph;
 
@@ -23,7 +24,11 @@ describe('objects block', () => {
 
   it('removes modules, imports and the links of the containers', () => {
     expect(result.graph.nodes.map((node) => node.id)).toEqual(['m::A', 'm::A.f', 'n::g']);
-    expect(result.graph.edges.map((edge) => edge.kind)).toEqual(['writes']);
+    expect(result.graph.edges.map((edge) => edge.kind)).toEqual(['writes', 'contains']);
+  });
+
+  it('keeps only the ownership of a member by its type', () => {
+    expect(result.graph.edges.filter((edge) => edge.kind === 'contains')).toEqual([{ source: 'm::A', target: 'm::A.f', kind: 'contains' }]);
   });
 
   it('leaves no parent pointing to a removed container', () => {

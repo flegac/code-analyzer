@@ -1,3 +1,4 @@
+import { isIsolated } from './cluster-titles';
 import { nameClusters } from '../../cluster/cluster-names';
 import type { AttrValue, CodeGraph, CodeNode, NodeKind } from '../../graph/code-graph';
 import { CLUSTER_CARD_KINDS, NAME_SEPARATOR, cardSizeInRadii, dataName, displacementOf, operationName, sectionRows } from '../../graph/data-class';
@@ -13,7 +14,7 @@ type Role = 'data' | 'operation';
 
 const clusterOf = (node: CodeNode): string | null => {
   const cluster = node.attrs?.['cluster'];
-  return typeof cluster === 'string' && cluster !== 'isolated' ? cluster : null;
+  return typeof cluster === 'string' && !isIsolated(cluster) ? cluster : null;
 };
 const subclusterOf = (node: CodeNode): string => {
   const sub = node.attrs?.['subcluster'];

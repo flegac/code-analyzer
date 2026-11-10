@@ -1,6 +1,6 @@
-import type { NodeKind } from '../../graph/code-graph';
+import { type CodeNode, type NodeKind, TYPE_KINDS } from '../../graph/code-graph';
 import type { BlockDefinition, BlockOutput } from '../block';
-import { keepEdges, keepNodes } from '../graph-ops';
+import { keepNodes } from '../graph-ops';
 
 const CONTAINERS: ReadonlySet<NodeKind> = new Set(['package', 'module']);
 
@@ -12,14 +12,19 @@ const objects: BlockDefinition = {
   type: 'objects',
   label: 'Objects only',
   group: 'filter',
-  description: 'Drops folders, files and imports: the graph holds the real objects of the code (types, data, operations) as if they sat in a single module.',
+  description: 'Drops folders, files and imports: the graph holds the real objects of the code (types, data, operations) as if they sat in a single module. Only the ownership of a member by its type remains.',
   defaults: {},
   fields: [],
   apply: (graph): BlockOutput => {
-    const kept = keepEdges(
-      keepNodes(graph, (node) => !CONTAINERS.has(node.kind)),
-      (edge) => edge.kind !== 'imports',
-    );
+    const objectsOnly = keepNodes(graph, (node) => !CONTAINERS.has(node.kind));
+    const types = new Set(objectsOnly.nodes.filter((node) => TYPE_KINDS.has(node.kind)).map((node) => node.id));
+    const members = new Set(objectsOnly.nodes.filter((node) => node.parent && types.has(node.parent) && !TYPE_KINDS.has(node.kind)).map((node) => node.id));
+    const ownedByType = (node: CodeNode): boolean => members.has(node.id);
+    const kept = {
+      ...objectsOnly,
+      nodes: objectsOnly.nodes.map((node) => (node.parent && !ownedByType(node) ? { ...node, parent: null } : node)),
+      edges: objectsOnly.edges.filter((edge) => edge.kind !== 'imports' && (edge.kind !== 'contains' || (types.has(edge.source) && members.has(edge.target)))),
+    };
     return { graph: kept, info: `${graph.nodes.length - kept.nodes.length} containers removed` };
   },
 };

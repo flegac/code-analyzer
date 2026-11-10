@@ -1,5 +1,6 @@
 import { type CodeEdge, type CodeGraph, type CodeNode, TYPE_KINDS } from '../../graph/code-graph';
 import { type BlockDefinition, type BlockOutput, numberParam, textParam } from '../block';
+import { isIsolated } from './cluster-titles';
 import { ancestorWhere, mergeNodes } from '../graph-ops';
 import { WeightedGraph, communityCount } from '../louvain';
 
@@ -20,13 +21,19 @@ function inheritFromContents(graph: CodeGraph, own: ReadonlyMap<string, string>)
     for (const child of children.get(id) ?? []) {
       if (seen.has(child)) continue;
       const cluster = resolve(child, new Set([...seen, id]));
-      if (cluster !== ISOLATED) votes.set(cluster, (votes.get(cluster) ?? 0) + 1);
+      if (!isIsolated(cluster)) votes.set(cluster, (votes.get(cluster) ?? 0) + 1);
     }
     const [winner] = [...votes].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))[0] ?? [ISOLATED];
     known.set(id, winner);
     return winner;
   };
   return (id) => resolve(id, new Set());
+}
+
+/** An isolated node stays with the project it belongs to, so the ones of every project do not pile up in a single place. */
+function keptWithProject(cluster: string, node: CodeNode): string {
+  const project = node.attrs?.['project'];
+  return cluster === ISOLATED && typeof project === 'string' ? `${ISOLATED}.${project}` : cluster;
 }
 
 /** Names `c1`, `c2`... by decreasing size, written to the `cluster` attribute of every node. */
@@ -64,7 +71,7 @@ function communities(graph: CodeGraph, resolution: number, subResolution: number
   const inherited = inheritFromContents(graph, own);
   const nodes = graph.nodes.map((node): CodeNode => {
     const sub = subOf.get(node.id);
-    return { ...node, attrs: { ...node.attrs, cluster: own.get(node.id) ?? inherited(node.id), ...(sub === undefined ? {} : { subcluster: sub }) } };
+    return { ...node, attrs: { ...node.attrs, cluster: keptWithProject(own.get(node.id) ?? inherited(node.id), node), ...(sub === undefined ? {} : { subcluster: sub }) } };
   });
   const quality = links.modularity(partition, resolution);
   return { graph: { ...graph, nodes }, info: `${sizes.length} clusters, modularity ${quality.toFixed(2)}` };

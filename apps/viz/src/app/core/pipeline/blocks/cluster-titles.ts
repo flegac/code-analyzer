@@ -1,10 +1,13 @@
 import { nameClusters } from '../../cluster/cluster-names';
 import type { CodeGraph, CodeNode } from '../../graph/code-graph';
 
+/** Whether a cluster value stands for "no cluster": `isolated`, or `isolated.<project>` when the nodes are kept with their project. */
+export const isIsolated = (cluster: string): boolean => cluster === 'isolated' || cluster.startsWith('isolated.');
+
 /** The cluster a node belongs to, `null` for the nodes outside any (and for the isolated ones). */
 export const clusterOf = (node: CodeNode): string | null => {
   const cluster = node.attrs?.['cluster'];
-  return typeof cluster === 'string' && cluster !== 'isolated' ? cluster : null;
+  return typeof cluster === 'string' && !isIsolated(cluster) ? cluster : null;
 };
 
 /** The title of each cluster: the name the structure gave it, else the one found in what it holds. */

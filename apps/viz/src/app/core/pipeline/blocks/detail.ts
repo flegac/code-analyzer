@@ -1,3 +1,4 @@
+import { isIsolated } from './cluster-titles';
 import type { CodeNode } from '../../graph/code-graph';
 import { type BlockDefinition, type BlockOutput, listParam, numberParam } from '../block';
 import { DEFAULT_DETAIL } from '../detail';
@@ -10,7 +11,7 @@ function dominantClusters(nodes: readonly CodeNode[], coverOf: ReadonlyMap<strin
   for (const node of nodes) {
     const cluster = node.attrs?.['cluster'];
     const cover = coverOf.get(node.id) ?? node.id;
-    if (typeof cluster !== 'string' || cluster === 'isolated') continue;
+    if (typeof cluster !== 'string' || isIsolated(cluster)) continue;
     const counts = votes.get(cover) ?? new Map<string, number>();
     counts.set(cluster, (counts.get(cluster) ?? 0) + 1);
     votes.set(cover, counts);

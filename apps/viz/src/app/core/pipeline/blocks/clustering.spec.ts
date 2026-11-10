@@ -84,3 +84,15 @@ describe('communities of several sub-projects', () => {
     expect(clusterOf(result, 'a')).not.toBe(clusterOf(result, 'c'));
   });
 });
+
+describe('isolated nodes of several sub-projects', () => {
+  const tagged = (id: string, project: string): CodeNode => ({ ...node(id), attrs: { project } });
+  const graph: CodeGraph = { schema: SCHEMA, meta: { name: 't' }, nodes: [tagged('x', 'p1'), tagged('y', 'p2')], edges: [] };
+  const output = definitionOf('communities')!.apply(graph, { resolution: 1 });
+  const result = 'graph' in output ? output.graph : output;
+
+  it('stay with their own project', () => {
+    expect(clusterOf(result, 'x')).toBe('isolated.p1');
+    expect(clusterOf(result, 'y')).toBe('isolated.p2');
+  });
+});
