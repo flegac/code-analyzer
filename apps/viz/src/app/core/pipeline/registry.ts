@@ -7,6 +7,7 @@ import { FIELD_AFFINITY_BLOCKS } from './blocks/field-affinity';
 import { DETAIL_BLOCKS } from './blocks/detail';
 import { DEFAULT_DETAIL, DENSE_LINKS, DENSE_LINKS_PER_NODE } from './detail';
 import { LINE_CARD_BLOCKS } from './blocks/line-cards';
+import { SETTLE_BLOCKS } from './blocks/settle';
 import { OBJECT_BLOCKS } from './blocks/objects';
 import { DATA_CLASS_BLOCKS } from './blocks/data-classes';
 import { PACKAGE_BLOCKS } from './blocks/packages';
@@ -18,7 +19,7 @@ import { DATA_FLOW_BLOCKS } from './blocks/dataflow';
 import { USAGE_BLOCKS } from './blocks/usage';
 import { type Block, type BlockDefinition, type BlockGroup, type BlockStage, type Params, stageOfGroup } from './block';
 
-export const BLOCK_DEFINITIONS: readonly BlockDefinition[] = [...FILTER_BLOCKS, ...OBJECT_BLOCKS, ...PACKAGE_BLOCKS, ...DETAIL_BLOCKS, ...USAGE_BLOCKS, ...DATA_FLOW_BLOCKS, ...DATA_CLASS_BLOCKS, ...TYPE_CARD_BLOCKS, ...LINE_CARD_BLOCKS, ...QUERY_CARD_BLOCKS, ...CLUSTER_BLOCKS, ...STRUCTURE_BLOCKS, ...TRANSFORM_BLOCKS, ...FIELD_AFFINITY_BLOCKS, ...API_GATEWAY_BLOCKS, ...STRUCTURE_USAGE_BLOCKS];
+export const BLOCK_DEFINITIONS: readonly BlockDefinition[] = [...FILTER_BLOCKS, ...OBJECT_BLOCKS, ...PACKAGE_BLOCKS, ...DETAIL_BLOCKS, ...USAGE_BLOCKS, ...DATA_FLOW_BLOCKS, ...DATA_CLASS_BLOCKS, ...TYPE_CARD_BLOCKS, ...LINE_CARD_BLOCKS, ...QUERY_CARD_BLOCKS, ...CLUSTER_BLOCKS, ...SETTLE_BLOCKS, ...STRUCTURE_BLOCKS, ...TRANSFORM_BLOCKS, ...FIELD_AFFINITY_BLOCKS, ...API_GATEWAY_BLOCKS, ...STRUCTURE_USAGE_BLOCKS];
 
 const definitions = new Map(BLOCK_DEFINITIONS.map((definition) => [definition.type, definition] as const));
 

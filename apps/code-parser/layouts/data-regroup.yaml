@@ -10,6 +10,7 @@ blocks:
     params: { resolution: 1, subResolution: 1 }
   - type: data-classes
     params: { kinds: [field, variable, constant, enum] }
+  - type: settle-loose-nodes
   - type: query-cards
 cluster:
   groupBy: attribute
