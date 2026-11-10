@@ -33,4 +33,12 @@ describe('coneTree', () => {
   });
 
   it('is the same every time', () => expect(coneTree(ids, [], options)).toEqual(places));
+
+  it('sets the branches that are used together close to one another', () => {
+    const ids = ['a', 'b', 'c', 'd', 'e', 'f'].flatMap((id) => [id, `${id}.x`, `${id}.y`]);
+    const uses = [{ source: 'a.x', target: 'f.x', weight: 10 }];
+    const places = coneTree(ids, uses, { levelGap: 10, leaf: 1, row: 1, slope: 0.3 });
+    const apart = (p: string, q: string) => Math.hypot(places.get(p)!.x - places.get(q)!.x, places.get(p)!.z - places.get(q)!.z);
+    expect(apart('a', 'f')).toBeLessThan(apart('a', 'c') + 1e-6);
+  });
 });

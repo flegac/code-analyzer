@@ -25,6 +25,37 @@ interface Footprint {
   offsets: Map<Branch, { x: number; z: number }>;
 }
 
+const RELAX_ROUNDS = 200;
+/** How much of the gap between two tied discs is closed in a round, at the strongest tie. */
+const PULL = 0.4;
+
+interface Disc {
+  r: number;
+  x: number;
+  y: number;
+}
+
+/** Draws the discs that are used together towards one another, without letting them overlap: the links between them get short, and fewer cross. */
+function relaxTies(discs: Disc[], branches: readonly Branch[]): void {
+  const strongest = Math.max(1e-9, ...branches.flatMap((branch) => [...branch.ties.values()]));
+  for (let round = 0; round < RELAX_ROUNDS; round++) {
+    for (let i = 0; i < discs.length; i++) {
+      for (let j = i + 1; j < discs.length; j++) {
+        const [a, b] = [discs[i], discs[j]];
+        const apart = Math.hypot(b.x - a.x, b.y - a.y) || 1e-6;
+        const touching = a.r + b.r;
+        const tie = branches[i].ties.get(branches[j].id) ?? 0;
+        const wanted = apart < touching ? apart - touching : tie > 0 ? (apart - touching) * PULL * Math.sqrt(tie / strongest) : 0;
+        const [dx, dy] = [((b.x - a.x) / apart) * wanted * 0.5, ((b.y - a.y) / apart) * wanted * 0.5];
+        a.x += dx;
+        a.y += dy;
+        b.x -= dx;
+        b.y -= dy;
+      }
+    }
+  }
+}
+
 /** Packs the discs of the children without overlap, the whole centred under the branch; the margin keeps the cones apart. */
 function measure(branch: Branch, options: ConeTreeOptions, sizes: Map<Branch, Footprint>): Footprint {
   const size: Footprint = { reach: options.leaf, drop: 0, height: 0, offsets: new Map() };
@@ -33,6 +64,7 @@ function measure(branch: Branch, options: ConeTreeOptions, sizes: Map<Branch, Fo
   const parts = branch.children.map((child) => measure(child, options, sizes));
   const discs = parts.map((part) => ({ r: Math.max(part.reach, part.height / 2) * 1.08, x: 0, y: 0 }));
   packSiblings(discs);
+  relaxTies(discs, branch.children);
   const around = packEnclose(discs);
   branch.children.forEach((child, index) => size.offsets.set(child, { x: discs[index].x - around.x, z: discs[index].y - around.y }));
   size.reach = Math.max(options.leaf, around.r);
