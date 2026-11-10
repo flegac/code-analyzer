@@ -77,10 +77,27 @@ export class PipelineService {
 
   /** The kinds of node and of link the blocks let through. */
   readonly shownNodeKinds = computed(() => keptKinds(this.blocks(), 'node-kinds', [...this.nodeKinds().keys()]));
-  readonly shownEdgeKinds = computed(() => keptKinds(this.blocks(), 'edge-kinds', this.edgeKinds()));
+  /** The kinds of link the blocks let through, and those of them unticked since: hidden, not yet taken out of the layout. */
+  readonly hiddenEdgeKinds = signal<ReadonlySet<string>>(new Set());
+  readonly shownEdgeKinds = computed(() => keptKinds(this.blocks(), 'edge-kinds', this.edgeKinds()).filter((kind) => !this.hiddenEdgeKinds().has(kind)));
+
+  /** The blocks as a new layout will take them: the kinds of link unticked are out of the filter. */
+  readonly effectiveBlocks = computed(() => (this.hiddenEdgeKinds().size === 0 ? this.blocks() : withKinds(this.blocks(), 'edge-kinds', this.shownEdgeKinds())));
+
+  /** Takes the unticked kinds of link out of the filter: the layout is worked out again without them. */
+  commitHiddenKinds(): void {
+    if (this.hiddenEdgeKinds().size === 0) return;
+    this.blocks.set(this.effectiveBlocks());
+    this.hiddenEdgeKinds.set(new Set());
+  }
 
   /** Shows or hides the nodes (or the links) of a kind. */
   toggleKind(type: 'node-kinds' | 'edge-kinds', kind: string): void {
+    if (type === 'edge-kinds' && keptKinds(this.blocks(), type, this.edgeKinds()).includes(kind)) {
+      // a kind the layout was worked out with: only its links are shown or hidden, nothing moves
+      this.hiddenEdgeKinds.update((hidden) => new Set(hidden.has(kind) ? [...hidden].filter((other) => other !== kind) : [...hidden, kind]));
+      return;
+    }
     const all = type === 'node-kinds' ? [...this.nodeKinds().keys()] : this.edgeKinds();
     const shown = new Set(keptKinds(this.blocks(), type, all));
     if (shown.has(kind)) shown.delete(kind);
@@ -129,6 +146,7 @@ export class PipelineService {
 
   /** The pipeline a project starts with. */
   reset(project: Project): void {
+    this.hiddenEdgeKinds.set(new Set());
     this.blocks.set(seedBlocks(project.graph, project.filters));
   }
 

@@ -31,7 +31,7 @@ export class ViewStoreService {
     effect(() => {
       const id = this.tabs.activeId();
       const view: StoredView = {
-        blocks: this.pipeline.blocks(),
+        blocks: this.pipeline.effectiveBlocks(),
         libraries: this.pipeline.libraries(),
         cluster: this.clusters.state(),
         visual: this.visual.config(),

@@ -16,8 +16,9 @@ export class FilterCatalogService extends YamlCatalog<FilterDocument> {
   private readonly physics = inject(PhysicsService);
 
   protected show(filter: FilterDocument): void {
-    const applied = applyFilter(filter, this.pipeline.blocks(), this.kinds());
+    const applied = applyFilter(filter, this.pipeline.effectiveBlocks(), this.kinds());
     this.pipeline.blocks.set(applied.blocks);
+    this.pipeline.hiddenEdgeKinds.set(new Set());
     this.visual.patch({ text: { isVisible: applied.labels.nodes }, links: { hierarchy: { isVisible: applied.hierarchyLinks } } });
     this.physics.patch({ showClusterNames: applied.labels.clusters });
   }
@@ -27,7 +28,7 @@ export class FilterCatalogService extends YamlCatalog<FilterDocument> {
     return captureFilter(
       name,
       description,
-      { blocks: this.pipeline.blocks(), hierarchyLinks: links.hierarchy.isVisible, labels: { nodes: text.isVisible, clusters: this.physics.config().showClusterNames } },
+      { blocks: this.pipeline.effectiveBlocks(), hierarchyLinks: links.hierarchy.isVisible, labels: { nodes: text.isVisible, clusters: this.physics.config().showClusterNames } },
       this.kinds(),
     );
   }

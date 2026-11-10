@@ -98,6 +98,8 @@ export class SceneService {
   private readonly pivotMarker = inject(PivotMarkerService);
 
   /** Positions to restore on the next rebuild, after switching back to a tab. */
+  private lastRelation: GraphModel | null = null;
+  private lastHierarchy: GraphModel | null = null;
   private pendingPositions: ReadonlyMap<string, { x: number; y: number; z: number }> | null = null;
   /** Zoom to fit once the layout is stable: after a project is opened or a reset. */
   private fitWhenSettled = false;
@@ -128,8 +130,15 @@ export class SceneService {
     effect(() => {
       const relation = this.filter.relation();
       const hierarchy = this.filter.hierarchy();
+      const hidden = this.pipeline.hiddenEdgeKinds();
       if (!this.graphs.ready() || !relation || !hierarchy) return;
-      untracked(() => this.rebuild(relation, hierarchy));
+      untracked(() => {
+        // the same nodes with other links hidden: nothing moves
+        const onlyLinks = relation === this.lastRelation && hierarchy === this.lastHierarchy;
+        this.lastRelation = relation;
+        this.lastHierarchy = hierarchy;
+        this.rebuild(relation, hierarchy, hidden, onlyLinks);
+      });
     });
   }
 
@@ -265,6 +274,7 @@ export class SceneService {
 
   /** Re-applies filtering and layout on the current project. */
   refresh(): void {
+    this.pipeline.commitHiddenKinds();
     const relation = this.filter.relation();
     const hierarchy = this.filter.hierarchy();
     if (relation && hierarchy) this.rebuild(relation, hierarchy);
@@ -321,6 +331,7 @@ export class SceneService {
     if (!tab) return;
     tab.saved = {
       blocks: this.pipeline.blocks(),
+      hiddenEdgeKinds: [...this.pipeline.hiddenEdgeKinds()],
       libraries: this.pipeline.libraries(),
       cluster: this.clusters.state(),
       visual: this.visual.config(),
@@ -336,7 +347,10 @@ export class SceneService {
     this.fitWhenSettled = true;
     this.error.set(null);
     this.pipeline.libraries.set(saved?.libraries ?? DEFAULT_LIBRARIES);
-    if (saved) this.pipeline.blocks.set(saved.blocks);
+    if (saved) {
+      this.pipeline.blocks.set(saved.blocks);
+      this.pipeline.hiddenEdgeKinds.set(new Set(saved.hiddenEdgeKinds ?? []));
+    }
     else this.pipeline.reset(project);
     this.projects.project.set(project);
     if (saved) this.store.armed.set(true);
@@ -395,7 +409,7 @@ export class SceneService {
     return this.pendingPositions?.get(id) ?? (this.keepPrevious ? this.graphs.findNode(id) : undefined);
   }
 
-  private rebuild(relation: GraphModel, hierarchy: GraphModel): void {
+  private rebuild(relation: GraphModel, hierarchy: GraphModel, hidden: ReadonlySet<string> = this.pipeline.hiddenEdgeKinds(), onlyLinks = false): void {
     const project = this.pipeline.output();
     if (!project) return;
 
@@ -412,7 +426,7 @@ export class SceneService {
       return node;
     });
     // d3 replaces link endpoints by node objects: give it fresh links on every rebuild
-    const links = [...hierarchy.links, ...relation.links.map(towardsReaders)].map((link) => ({
+    const links = [...hierarchy.links, ...relation.links.filter((link) => !hidden.has(link.kind ?? '')).map(towardsReaders)].map((link) => ({
       ...link,
       source: endpointId(link.source),
       target: endpointId(link.target),
@@ -422,6 +436,7 @@ export class SceneService {
     this.keepPrevious = true;
 
     this.render.refresh(relation);
+    if (onlyLinks) return;
     this.render.simulate();
     if (this.physics.settled()) this.scheduleFit();
   }

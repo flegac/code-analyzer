@@ -10,6 +10,8 @@ import type { LoadedProject } from './project.service';
 export interface SavedTabState {
   blocks: readonly Block[];
   libraries: LibraryOptions;
+  /** The kinds of link unticked and not yet taken out of the layout. */
+  hiddenEdgeKinds?: readonly string[];
   cluster: ClusterState;
   visual: VisualConfig;
   physics: PhysicsConfig;

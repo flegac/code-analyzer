@@ -211,9 +211,11 @@ export class ConfigPanel {
   /** Picking kinds by hand leaves the template: the filter is no longer the one that was loaded. */
   protected toggleKind(type: 'node-kinds' | 'edge-kinds', kind: string): void {
     const turningOn = type === 'edge-kinds' && !this.pipeline.shownEdgeKinds().includes(kind);
+    const before = this.pipeline.blocks();
     this.pipeline.toggleKind(type, kind);
     if (turningOn) this.showEnds(kind);
-    this.filters.applied.set(null);
+    // hiding the links of a kind leaves the filter, and so the layout, as it is
+    if (this.pipeline.blocks() !== before) this.filters.applied.set(null);
   }
 
   /** A kind of link needs the nodes at its ends: those hidden are shown with it, so that ticking it draws something. */
