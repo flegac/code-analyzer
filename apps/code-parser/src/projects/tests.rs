@@ -79,7 +79,7 @@ fn a_file_belongs_to_the_deepest_manifest_folder_above_it() {
 }
 
 #[test]
-fn nodes_get_their_project_and_shared_folders_none() {
+fn nodes_get_their_project_and_shared_folders_disappear() {
     let (root, files) = repository();
     let projects = Projects::detect(root.path(), "repo", &files);
     let mut graph = graph(vec![
@@ -118,8 +118,10 @@ fn nodes_get_their_project_and_shared_folders_none() {
         Some("apps/parser")
     );
     assert_eq!(project_of(&graph, "apps.viz").as_deref(), Some("apps/viz"));
-    assert_eq!(project_of(&graph, "apps"), None);
     assert_eq!(project_of(&graph, "numpy"), None);
+    assert!(graph.nodes.iter().all(|node| node.id != "apps"));
+    let parser = graph.nodes.iter().find(|node| node.id == "apps.parser");
+    assert_eq!(parser.map(|node| node.parent.clone()), Some(None));
 }
 
 #[test]

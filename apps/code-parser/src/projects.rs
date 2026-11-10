@@ -1,7 +1,7 @@
 //! Sub-projects of a code base: the folders holding a manifest (`Cargo.toml`, `package.json`...). A repository
 //! with a Rust crate and a web app is two projects; each node of the graph then names the one it belongs to.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
 use crate::facts::FileFacts;
@@ -108,7 +108,35 @@ impl Projects {
                     .insert(ATTRIBUTE.to_owned(), AttrValue::Text(project.clone()));
             }
         }
+        drop_shared_folders(graph);
     }
+}
+
+/// Removes the folders holding several projects: the file tree above independent projects relates them to nothing, so
+/// no `contains` link may join one project to another through it. Their projects become roots.
+fn drop_shared_folders(graph: &mut CodeGraph) {
+    let shared: HashSet<String> = graph
+        .nodes
+        .iter()
+        .filter(|node| node.kind == NodeKind::Package && !node.attrs.contains_key(ATTRIBUTE))
+        .map(|node| node.id.clone())
+        .collect();
+    if shared.is_empty() {
+        return;
+    }
+    graph.nodes.retain(|node| !shared.contains(&node.id));
+    for node in &mut graph.nodes {
+        if node
+            .parent
+            .as_ref()
+            .is_some_and(|parent| shared.contains(parent))
+        {
+            node.parent = None;
+        }
+    }
+    graph
+        .edges
+        .retain(|edge| !shared.contains(&edge.source) && !shared.contains(&edge.target));
 }
 
 /// The folders above a file, nearest first, ending with the root (`""`): `a/b/c.rs` gives `a/b`, `a`, ``.
