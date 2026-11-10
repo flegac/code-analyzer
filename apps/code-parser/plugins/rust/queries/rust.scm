@@ -7,6 +7,10 @@
 ; the name of a module is no use of a name
 (mod_item name: (identifier) @skip)
 
+; the name of a macro is no use of a name, nor is a field written after a dot in its arguments
+(macro_invocation macro: (_) @skip)
+(token_tree "." . (identifier) @skip)
+
 ; --- types -------------------------------------------------------------------------------------------------
 
 [(struct_item name: (type_identifier) @name)
@@ -67,6 +71,10 @@
 ; --- uses of names -----------------------------------------------------------------------------------------
 
 (call_expression function: (_) @ref.call)
+
+; `name(..)` written inside the arguments of a macro (`println!` of `area(&c)`) is a call as well
+((token_tree (identifier) @ref.call . (token_tree) @_arguments)
+  (#match? @_arguments "^\\("))
 
 ; Type { .. } instantiates Type
 (struct_expression name: (_) @name) @ref.call

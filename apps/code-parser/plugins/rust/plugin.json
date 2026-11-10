@@ -161,9 +161,7 @@
     "ignore": [
       "attribute_item",
       "inner_attribute_item",
-      "macro_invocation",
       "macro_definition",
-      "token_tree",
       "line_comment",
       "block_comment"
     ],

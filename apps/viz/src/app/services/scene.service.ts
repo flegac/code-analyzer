@@ -90,6 +90,18 @@ export class SceneService {
       this.focus.fitRequest();
       untracked(() => (this.fitWhenSettled = true));
     });
+    // another view of the code: laid out from scratch and fitted, as if it had just been opened
+    effect(() => {
+      this.layouts.applied();
+      this.filters.applied();
+      untracked(() => {
+        if (!this.graphs.ready()) return;
+        this.pendingPositions = null;
+        this.keepPrevious = false;
+        this.fitWhenSettled = true;
+        this.scheduleFit();
+      });
+    });
     effect(() => {
       const relation = this.filter.relation();
       const hierarchy = this.filter.hierarchy();

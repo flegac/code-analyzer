@@ -11,6 +11,7 @@ import { clusterSystems } from '../projects/cluster-systems';
 import { nestedClusters } from '../projects/nested-clusters';
 import { SolarCluster, solarSystem } from '../projects/solar-system';
 import { SphereSystem, SystemsKind, buildSystems, countSystems, projectOf, systemLookup } from '../projects/sphere-systems';
+import { layerOfNode } from './layer';
 import { orientVertically } from './orient';
 import { Placement, PlacementOptions } from './placement';
 
@@ -161,7 +162,7 @@ export function placeWhole(graph: CodeGraph, options: PlacementOptions): Placeme
     const height = node.read<number>('cardHeight');
     return width !== null && height !== null ? (Math.hypot(width, height) / 2) * unit : 0;
   };
-  seedPositions(nodes, (node) => systemById.get(node.id) ?? first, (node) => options.layerOf[node.read<string>('kind') ?? ''] ?? 0, seeded, reachOf);
+  seedPositions(nodes, (node) => systemById.get(node.id) ?? first, (node) => layerOfNode(options.layerOf, node), seeded, reachOf);
   placeClasses(nodes.filter((node) => gathered.has(node.id)), (node) => systemById.get(node.id), unit);
   if (options.orient) orientVertically(nodes, (node) => systemById.get(node.id), gathered);
 

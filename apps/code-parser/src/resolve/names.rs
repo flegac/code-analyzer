@@ -149,6 +149,8 @@ impl<'a> Index<'a> {
             .and_then(|binding| self.binding_cur(binding, 0))
         {
             (cur, 1)
+        } else if let Some(head) = self.rust_path_head(file, chain) {
+            head
         } else {
             self.global_head(file, chain)?
         };
@@ -200,6 +202,24 @@ impl<'a> Index<'a> {
         }
         let type_id = self.enclosing_type(&file.module, &access.owner)?;
         self.type_member(&type_id, name, 0)
+    }
+
+    /// A Rust path written in full (`crate::shapes::area`, `super::util::double`, `shapes::Square`): the module it
+    /// leads to, and how many of its segments that took.
+    pub(super) fn rust_path_head(
+        &self,
+        file: &FileFacts,
+        chain: &[String],
+    ) -> Option<(Cur, usize)> {
+        if file.lang.resolution() != Family::Rust || chain.len() < 2 {
+            return None;
+        }
+        let (module, leftover) = self.resolve_rust(file, &chain.join("::"));
+        let ModuleRef::Internal(id) = module else {
+            return None;
+        };
+        let taken = chain.len() - leftover.len();
+        (taken > 0).then(|| (Cur::module(&id), taken))
     }
 
     /// A name defined at the top level of another file, with no import to say so: a function of a header,

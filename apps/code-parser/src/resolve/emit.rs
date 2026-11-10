@@ -215,6 +215,17 @@ impl<'a> Index<'a> {
         }
     }
 
+    /// Whether the file does anything with a name it imported, or only passes it on (`pub use` of a `mod.rs`).
+    fn uses_name(&self, file: &FileFacts, local: &str) -> bool {
+        let starts = |path: &[String]| path.first().is_some_and(|first| first == local);
+        file.accesses.iter().any(|access| starts(&access.chain))
+            || file
+                .type_refs
+                .iter()
+                .any(|type_ref| starts(&type_ref.target))
+            || file.inherits.iter().any(|inherit| starts(&inherit.target))
+    }
+
     pub(super) fn add_import_edges(
         &self,
         builder: &mut GraphBuilder,
@@ -225,16 +236,38 @@ impl<'a> Index<'a> {
             let (module, _) = self.resolve_module(file, &import.module);
             match module {
                 ModuleRef::Internal(id) => {
-                    builder.add_edge(&file.module, &id, EdgeKind::Imports, Confidence::Exact);
-                    for imported in &import.names {
-                        let local = imported.alias.as_ref().unwrap_or(&imported.name);
-                        let target = self.bindings[position]
-                            .get(local)
-                            .and_then(|b| self.binding_cur(b, 0));
-                        if let Some(cur) = target {
+                    let named: Vec<_> = import
+                        .names
+                        .iter()
+                        .filter(|imported| imported.name != "*")
+                        .collect();
+                    let targets: Vec<(&str, String)> = named
+                        .iter()
+                        .filter_map(|imported| {
+                            let local = imported.alias.as_deref().unwrap_or(&imported.name);
+                            let cur = self.bindings[position]
+                                .get(local)
+                                .and_then(|binding| self.binding_cur(binding, 0))?;
+                            Some((local, cur.id))
+                        })
+                        .collect();
+                    // what is imported by name through a module that only hands it on is used where it is defined
+                    let handed_on = |target: &str| {
+                        target
+                            .split_once("::")
+                            .is_some_and(|(owner, _)| owner != id)
+                    };
+                    if named.is_empty()
+                        || targets.len() < named.len()
+                        || !targets.iter().all(|(_, target)| handed_on(target))
+                    {
+                        builder.add_edge(&file.module, &id, EdgeKind::Imports, Confidence::Exact);
+                    }
+                    for (local, target) in targets {
+                        if !is_facade(file) || self.uses_name(file, local) {
                             builder.add_edge(
                                 &file.module,
-                                &cur.id,
+                                &target,
                                 EdgeKind::Imports,
                                 Confidence::Exact,
                             );
@@ -265,6 +298,11 @@ impl<'a> Index<'a> {
             }
         }
     }
+}
+
+/// A file that only gathers what other files define (`mod.rs`, `__init__.py`, `index.ts`): what it imports and never uses it hands on.
+fn is_facade(file: &FileFacts) -> bool {
+    file.is_package || file.file.rsplit('/').next() == Some("mod.rs")
 }
 
 /// The edge a use of a definition stands for, given what is done and what it is done to.

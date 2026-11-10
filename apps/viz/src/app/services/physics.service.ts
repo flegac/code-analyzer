@@ -6,6 +6,7 @@ import { renderTier } from '../core/render/render-tier';
 import { seedPositions } from '../core/forces/seed-positions';
 import { Fixers, sphericalConstraint } from '../core/forces/spherical-constraint-force';
 import { type SolarCluster, type SolarSystem, solarSystem } from '../core/projects/solar-system';
+import { layerOfNode } from '../core/layout/layer';
 import { clusterSystems } from '../core/projects/cluster-systems';
 import { type SphereSystem, type SystemOptions, type SystemsKind, buildSystems, countSystems, projectOf, systemLookup } from '../core/projects/sphere-systems';
 import { endpointId } from '../core/graph/graph.model';
@@ -274,7 +275,7 @@ export class PhysicsService {
       this.centerNodes(forces, systems.length === 1);
       this.lookup = systemLookup(systems, keyOf);
       const systemOf = this.lookup;
-      const layerOf = (node: GraphNode) => config.constraints.layerOf[node.read<string>('kind') ?? ''] ?? 0;
+      const layerOf = (node: GraphNode) => layerOfNode(config.constraints.layerOf, node);
       const fresh = nodes.filter((node) => !node.placed);
       if (fresh.length > 0) {
         seedPositions(fresh, (node) => systemOf(node) ?? systems[0], layerOf);

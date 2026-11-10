@@ -16,7 +16,7 @@ physics:
   showClusters: true
   constraints:
     spherical: true
-    sphericalDepth: 2
+    sphericalDepth: 3
     systems: cluster
     subAttribute: subcluster
     showSpheres: true

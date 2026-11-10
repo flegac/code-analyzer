@@ -14,7 +14,7 @@ const MAX_BYTES: usize = 256 * 1024;
 
 /// The revision of the shipped files, kept in the folder: bumped when they change, so that a folder made by an older
 /// program takes the new ones. Raise it with any change to the layouts, filters or styles shipped.
-pub const SEED_REVISION: u32 = 12;
+pub const SEED_REVISION: u32 = 13;
 
 /// The file of a folder telling the revision of the shipped files it holds.
 const REVISION_FILE: &str = ".seeds";
@@ -34,8 +34,14 @@ pub const LAYOUT_SEEDS: &[Seed] = &[
     ("hierarchy", include_str!("../../../layouts/hierarchy.yaml")),
     ("dead-code", include_str!("../../../layouts/dead-code.yaml")),
     ("data-flow", include_str!("../../../layouts/data-flow.yaml")),
-    ("api-gateway", include_str!("../../../layouts/api-gateway.yaml")),
-    ("field-affinity", include_str!("../../../layouts/field-affinity.yaml")),
+    (
+        "api-gateway",
+        include_str!("../../../layouts/api-gateway.yaml"),
+    ),
+    (
+        "field-affinity",
+        include_str!("../../../layouts/field-affinity.yaml"),
+    ),
 ];
 
 /// The filters a fresh installation starts with: the same readings.
@@ -47,7 +53,10 @@ pub const FILTER_SEEDS: &[Seed] = &[
     ("hierarchy", include_str!("../../../filters/hierarchy.yaml")),
     ("dead-code", include_str!("../../../filters/dead-code.yaml")),
     ("data-flow", include_str!("../../../filters/data-flow.yaml")),
-    ("field-affinity", include_str!("../../../filters/field-affinity.yaml")),
+    (
+        "field-affinity",
+        include_str!("../../../filters/field-affinity.yaml"),
+    ),
 ];
 
 /// The styles a fresh installation starts with: the same readings.

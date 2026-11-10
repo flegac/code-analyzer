@@ -392,3 +392,66 @@ fn attaches_impl_blocks_of_types_declared_in_other_files() {
         .is_some()
     );
 }
+
+/// `shapes` (a `mod.rs`) re-exports `area` from `shapes.circle`; `main` imports it through `shapes`.
+fn rust_facade() -> Vec<FileFacts> {
+    let mut circle = FileFacts::new(
+        "src/shapes/circle.rs".into(),
+        "shapes.circle".into(),
+        Lang::Rust,
+        5,
+    );
+    circle.defs = vec![def("area", NodeKind::Function, None, 1)];
+    let mut facade = FileFacts::new("src/shapes/mod.rs".into(), "shapes".into(), Lang::Rust, 5);
+    facade.imports = vec![Import {
+        module: "self::circle".into(),
+        names: vec![ImportedName {
+            name: "area".into(),
+            alias: None,
+        }],
+        alias: None,
+    }];
+    let mut main = FileFacts::new("src/main.rs".into(), "crate".into(), Lang::Rust, 5);
+    main.imports = vec![Import {
+        module: "shapes".into(),
+        names: vec![ImportedName {
+            name: "area".into(),
+            alias: None,
+        }],
+        alias: None,
+    }];
+    main.defs = vec![
+        def("run", NodeKind::Function, None, 1),
+        def("other", NodeKind::Function, None, 2),
+    ];
+    main.accesses = vec![
+        access("run", &["area"], AccessKind::Call),
+        access("other", &["crate", "shapes", "area"], AccessKind::Call),
+    ];
+    vec![circle, facade, main]
+}
+
+#[test]
+fn a_call_through_a_rust_mod_file_reaches_the_definition() {
+    let graph = build_graph(&rust_facade(), None, meta());
+
+    assert!(edge(&graph, "crate::run", "shapes.circle::area", EdgeKind::Calls).is_some());
+    assert!(
+        edge(
+            &graph,
+            "crate::other",
+            "shapes.circle::area",
+            EdgeKind::Calls
+        )
+        .is_some()
+    );
+}
+
+#[test]
+fn an_import_through_a_rust_mod_file_is_one_of_the_definition() {
+    let graph = build_graph(&rust_facade(), None, meta());
+
+    assert!(edge(&graph, "crate", "shapes.circle::area", EdgeKind::Imports).is_some());
+    assert!(edge(&graph, "crate", "shapes", EdgeKind::Imports).is_none());
+    assert!(edge(&graph, "shapes", "shapes.circle::area", EdgeKind::Imports).is_none());
+}
