@@ -105,7 +105,7 @@ export class ExportService {
       const from = project(source);
       const to = project(target);
       if (!from.inView || !to.inView) continue;
-      const inError = this.problems.coloursLinks() && link.label === 'relation';
+      const inError = this.problems.judgesDirections() && link.label === 'relation';
       shapes.push({
         from,
         to,

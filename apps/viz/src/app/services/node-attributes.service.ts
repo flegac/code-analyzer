@@ -93,6 +93,7 @@ export class NodeAttributesService {
       // a card the viewer made of the members of a cluster is as wrong as its members are far from the classes they come from
       const displacement = node.read<number>('displacement');
       node.write('problemColored', enabled && displacement !== null);
+      node.write('highlighted', enabled);
       if (!enabled) continue;
       const weight = displacement ?? this.problems.nodeWeight(node.id);
       node.write('color', weight === null ? NOT_MEASURED_COLOR : problemColor(weight));

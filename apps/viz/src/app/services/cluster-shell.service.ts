@@ -460,16 +460,16 @@ export class ClusterShellService {
     if (showClusters && this.visual.config().links.betweenClusters) linkMeshes.update(
         plainWhenHolding(this.arrows.between(this.view()), holdEachOther).filter((pair) => !isolation.active || ((drawnByKey.get(pair.from)?.members.some((id) => isolation.touches([id])) ?? false) || (drawnByKey.get(pair.to)?.members.some((id) => isolation.touches([id])) ?? false))),
         drawnByKey,
-        this.checked(), this.visual.config().links.particles, this.problems.coloursLinks());
+        this.checked(), this.visual.config().links.particles, this.problems.judgesDirections());
     else linkMeshes.clear();
     if (showClusters && this.visual.config().links.betweenClusters) {
       const { links, balls } = this.arrows.nested();
-      nestedMeshes.update(plainWhenHolding(this.arrows.visible(links, balls, camera, screen.clientHeight, this.byKey), this.arrows.nestedHold()).filter((link) => isolation.keepsCluster(link.from) && isolation.keepsCluster(link.to)), balls, new Set(), this.visual.config().links.particles, this.problems.coloursLinks());
+      nestedMeshes.update(plainWhenHolding(this.arrows.visible(links, balls, camera, screen.clientHeight, this.byKey), this.arrows.nestedHold()).filter((link) => isolation.keepsCluster(link.from) && isolation.keepsCluster(link.to)), balls, new Set(), this.visual.config().links.particles, this.problems.judgesDirections());
     } else nestedMeshes.clear();
 
     const blocks = this.physics.blocks();
     if (showClusters && this.visual.config().links.betweenClusters && blocks.length > 0) {
-      projectMeshes.update(this.arrows.betweenProjects(this.view()).filter(() => !isolation.active), this.arrows.blockBalls(blocks), new Set(), this.visual.config().links.particles, this.problems.coloursLinks());
+      projectMeshes.update(this.arrows.betweenProjects(this.view()).filter(() => !isolation.active), this.arrows.blockBalls(blocks), new Set(), this.visual.config().links.particles, this.problems.judgesDirections());
     } else projectMeshes.clear();
     linkMeshes.advance(now);
     nestedMeshes.advance(now);

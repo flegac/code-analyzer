@@ -196,6 +196,7 @@ export class RenderService {
   private problemWeight(link: GraphLink): number {
     const source = endpointId(link.source);
     const target = endpointId(link.target);
+    if (this.highlight.metric()) return this.problems.linkWeight(source, target);
     return this.directions.weight(source, target) ?? this.problems.linkWeight(source, target);
   }
 
@@ -220,7 +221,7 @@ export class RenderService {
   private linkWidth(link: GraphLink): number {
     const base = this.visual.linkWidth(link);
     if (!this.problems.coloursLinks() || link.label !== 'relation') return base;
-    const factor = this.directions.widthFactor(endpointId(link.source), endpointId(link.target));
+    const factor = this.highlight.metric() ? null : this.directions.widthFactor(endpointId(link.source), endpointId(link.target));
     if (factor !== null) return factor > 1 ? Math.max(base, 1) * factor : base;
     const weight = this.problemWeight(link);
     return weight < LINK_IN_ERROR ? base : Math.max(base, 1) * (1 + 3 * weight);

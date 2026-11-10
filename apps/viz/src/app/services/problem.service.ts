@@ -22,8 +22,10 @@ export class ProblemService {
 
   /** Whether the graph is coloured by a highlight, a problem of the audit or a metric. */
   readonly enabled = computed(() => this.highlight.current() !== null);
-  /** Whether the links take the colour of the problems too: only for the problems of the audit. */
-  readonly coloursLinks = computed(() => this.highlight.audit() !== null);
+  /** Whether the links take a colour of the highlight too. */
+  readonly coloursLinks = computed(() => this.enabled());
+  /** Whether the arrows between clusters tell the way of the uses: only for the problems of the audit. */
+  readonly judgesDirections = computed(() => this.highlight.audit() !== null);
   /** The reading to judge by when it is not the one of the filter; null follows the filter. */
   readonly chosen = signal<NotionId | null>(null);
   /** How many views need the report right now, besides the colours. */
@@ -56,7 +58,7 @@ export class ProblemService {
   /** What the audit says of the project now, whether or not the colours are on. */
   readonly report = computed(() => this.index()?.report ?? null);
 
-  private readonly active = computed(() => this.coloursLinks() || this.needing() > 0);
+  private readonly active = computed(() => this.judgesDirections() || this.needing() > 0);
   private requested = '';
 
   constructor() {
@@ -86,7 +88,9 @@ export class ProblemService {
     return this.highlighted()?.nodeWeight(id) ?? 0;
   }
 
+  /** A link weighs what the worst of its ends does, under a metric. */
   linkWeight(source: string, target: string): number {
+    if (this.highlight.metric()) return Math.max(this.highlight.metricWeight(source) ?? 0, this.highlight.metricWeight(target) ?? 0);
     return this.highlighted()?.linkWeight(source, target) ?? 0;
   }
 

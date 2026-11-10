@@ -43,6 +43,7 @@ export class NodeMeshModel implements NodeMeshes {
   recolor(color: string): void {
     this.billboard?.colorize(color);
     this.card?.recolor(color);
+    this.text?.recolor(color);
   }
 
   cardExtent(): { width: number; height: number } | null {
