@@ -76,6 +76,8 @@ struct Index<'a> {
     top_level: HashMap<String, HashMap<String, String>>,
     members: HashMap<String, HashMap<String, String>>,
     kinds: HashMap<String, NodeKind>,
+    /// The language each definition is written in: names never resolve from one language to another.
+    langs: HashMap<String, Lang>,
     parents: HashMap<String, String>,
     members_by_name: HashMap<String, Vec<String>>,
     bindings: Vec<HashMap<String, Binding>>,
@@ -112,6 +114,7 @@ impl<'a> Index<'a> {
             top_level: HashMap::new(),
             members: HashMap::new(),
             kinds: HashMap::new(),
+            langs: HashMap::new(),
             parents: HashMap::new(),
             members_by_name: HashMap::new(),
             bindings: vec![HashMap::new(); files.len()],
@@ -157,7 +160,7 @@ impl<'a> Index<'a> {
     }
 
     fn index_definitions(&mut self) {
-        let mut orphans: Vec<(String, String, String)> = Vec::new();
+        let mut orphans: Vec<(String, String, String, Lang)> = Vec::new();
         let mut types_by_name: HashMap<String, Vec<String>> = HashMap::new();
 
         for file in self.files {
@@ -165,6 +168,7 @@ impl<'a> Index<'a> {
             for def in &file.defs {
                 let id = node_id(&file.module, &def.path);
                 self.kinds.insert(id.clone(), def.kind);
+                self.langs.insert(id.clone(), file.lang);
                 self.def_at.insert(
                     (file.file.as_str(), def.name_pos.line, def.name_pos.col),
                     id.clone(),
@@ -196,17 +200,23 @@ impl<'a> Index<'a> {
                     }
                     Some(parent) => {
                         let type_name = parent.rsplit('/').next().unwrap_or(parent).to_owned();
-                        orphans.push((id, type_name, def.name.clone()));
+                        orphans.push((id, type_name, def.name.clone(), file.lang));
                     }
                 }
             }
         }
 
         // members of a type declared elsewhere (`impl Foo` in another file): attach when unambiguous
-        for (id, type_name, name) in orphans {
-            match types_by_name.get(&type_name).map(Vec::as_slice) {
-                Some([only]) => {
-                    let owner = only.clone();
+        for (id, type_name, name, lang) in orphans {
+            let same_language: Vec<&String> = types_by_name
+                .get(&type_name)
+                .into_iter()
+                .flatten()
+                .filter(|candidate| self.langs.get(*candidate) == Some(&lang))
+                .collect();
+            match same_language.as_slice() {
+                [only] => {
+                    let owner = (*only).clone();
                     self.attach(&owner, &name, &id);
                 }
                 _ => {

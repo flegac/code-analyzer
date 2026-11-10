@@ -195,6 +195,43 @@ fn matches_unknown_receivers_by_unique_member_name() {
 }
 
 #[test]
+fn never_matches_a_name_of_another_language() {
+    let mut files = project();
+    let mut script = FileFacts::new(
+        "web/app.ts".to_owned(),
+        "web.app".to_owned(),
+        Lang::TypeScript,
+        10,
+    );
+    script.defs = vec![def("main", NodeKind::Function, None, 1)];
+    script
+        .locals
+        .insert("main".into(), ["counter".to_owned()].into());
+    script.accesses = vec![
+        access("main", &["counter", "value"], AccessKind::Read),
+        access("main", &["counter", "bump"], AccessKind::Call),
+    ];
+    files.push(script);
+    let graph = build_graph(&files, None, meta());
+
+    assert!(
+        graph
+            .edges
+            .iter()
+            .all(|e| e.source != "web.app::main" || e.kind == EdgeKind::Contains)
+    );
+    assert!(
+        edge(
+            &graph,
+            "pkg.app::main",
+            "pkg.model::Counter/bump",
+            EdgeKind::Calls
+        )
+        .is_some()
+    );
+}
+
+#[test]
 fn leaves_external_imports_as_external_nodes() {
     let mut file = python("pkg/app.py", "pkg.app");
     file.imports = vec![Import {

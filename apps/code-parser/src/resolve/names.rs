@@ -134,7 +134,7 @@ impl<'a> Index<'a> {
             let type_id = self.enclosing_type(&file.module, &access.owner)?;
             (self.cur_of(&type_id)?, 1)
         } else if Self::is_local(file, &access.owner, first) {
-            return self.heuristic(chain, access.kind);
+            return self.heuristic(file.lang, chain, access.kind);
         } else if let Some(cur) = self.implicit_member(file, access, first) {
             (cur, 1)
         } else if let Some(cur) = self
@@ -233,9 +233,17 @@ impl<'a> Index<'a> {
             let Some(ids) = self.globals.get(segment) else {
                 continue;
             };
+            let ids: Vec<&String> = ids
+                .iter()
+                .filter(|id| self.langs.get(*id) == Some(&file.lang))
+                .collect();
             let candidates: Vec<&String> = match ids.as_slice() {
-                [_] => ids.iter().collect(),
-                _ => ids.iter().filter(|id| id.starts_with(&own)).collect(),
+                [_] => ids.clone(),
+                _ => ids
+                    .iter()
+                    .copied()
+                    .filter(|id| id.starts_with(&own))
+                    .collect(),
             };
             return match candidates.as_slice() {
                 [only] => self.cur_of(only).map(|cur| (cur, position + 1)),
@@ -246,7 +254,12 @@ impl<'a> Index<'a> {
     }
 
     /// `obj.name` where the type of `obj` is unknown: a member name defined exactly once.
-    pub(super) fn heuristic(&self, chain: &[String], kind: AccessKind) -> Option<Resolution> {
+    pub(super) fn heuristic(
+        &self,
+        lang: Lang,
+        chain: &[String],
+        kind: AccessKind,
+    ) -> Option<Resolution> {
         let name = chain.get(1)?;
         let rest = chain.len() - 2;
         let wanted = |id: &&String| {
@@ -263,6 +276,7 @@ impl<'a> Index<'a> {
             .members_by_name
             .get(name)?
             .iter()
+            .filter(|id| self.langs.get(*id) == Some(&lang))
             .filter(wanted)
             .collect();
         let [only] = candidates.as_slice() else {
