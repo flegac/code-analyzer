@@ -1,6 +1,7 @@
 /** Where the project blocks stand: in layers, side by side. */
 
 import { Point } from '../cluster/cluster-bounds';
+import { addShelf } from './project-shelf';
 
 /** The room a block takes, before it is placed. */
 export interface BlockSize {
@@ -187,8 +188,19 @@ export const SILO_GAP = 3;
 /**
  * Arranges the blocks; with `silos` (the group of each block, a language for instance) every group is arranged on its own,
  * from the links inside it, and the groups stand side by side: links between groups do not bring their blocks together.
+ * The `idle` blocks (projects with nothing to show) are listed by language under the others, out of the way of their links.
  */
-export function arrangeBlocks(sizes: readonly BlockSize[], uses: ReadonlyMap<string, number>, gap: number, silos?: ReadonlyMap<string, string>): BlockArrangement {
+export function arrangeBlocks(
+  sizes: readonly BlockSize[],
+  uses: ReadonlyMap<string, number>,
+  gap: number,
+  silos?: ReadonlyMap<string, string>,
+  shelf?: { idle: ReadonlySet<string>; languages: ReadonlyMap<string, string> },
+): BlockArrangement {
+  if (shelf && shelf.idle.size > 0) {
+    const busy = sizes.filter((block) => !shelf.idle.has(block.id));
+    return addShelf(arrangeBlocks(busy, uses, gap, silos), busy, sizes.filter((block) => shelf.idle.has(block.id)), shelf.languages, gap);
+  }
   const groups = new Map<string, BlockSize[]>();
   for (const block of sizes) groups.set(silos?.get(block.id) ?? '', [...(groups.get(silos?.get(block.id) ?? '') ?? []), block]);
   if (groups.size < 2) return arrangeLayers(sizes, uses, gap);

@@ -138,3 +138,27 @@ describe('arrangeBlocks in silos', () => {
     expect(layers.get('d')).toBe(0);
   });
 });
+
+describe('arrangeBlocks with idle projects', () => {
+  const sizes = ['a', 'b', 'x', 'y', 'z'].map((id) => ({ id, width: 10, height: 10 }));
+  const uses = new Map([['a\u0000b', 3]]);
+  const languages = new Map([['x', 'Rust'], ['y', 'TypeScript'], ['z', 'Rust']]);
+  const idle = new Set(['x', 'y', 'z']);
+  const { centers } = arrangeBlocks(sizes, uses, 2, undefined, { idle, languages });
+  const alone = arrangeBlocks(sizes.slice(0, 2), uses, 2).centers;
+
+  it('leaves the arrangement of the other projects as it would be without them', () => {
+    expect(centers.get('a')).toEqual(alone.get('a'));
+    expect(centers.get('b')).toEqual(alone.get('b'));
+  });
+
+  it('lists them under the others', () => {
+    const lowest = Math.min(centers.get('a')!.y, centers.get('b')!.y) - 5;
+    for (const id of idle) expect(centers.get(id)!.y + 5).toBeLessThanOrEqual(lowest);
+  });
+
+  it('puts a language on a row of its own', () => {
+    expect(centers.get('x')!.y).toBe(centers.get('z')!.y);
+    expect(centers.get('y')!.y).not.toBe(centers.get('x')!.y);
+  });
+});
