@@ -1,6 +1,6 @@
 import type { Point } from '../cluster/cluster-bounds';
 import { type FlatOverrides } from '../cluster/flat-clusters';
-import type { ProjectBlock } from '../cluster/project-block';
+import type { LanguageBox, ProjectBlock } from '../cluster/project-block';
 import { type SolarCluster } from '../projects/solar-system';
 import { type SphereSystem, type SystemsBy, type SystemsKind } from '../projects/sphere-systems';
 
@@ -44,6 +44,8 @@ export interface Placement {
   solarClusters: readonly SolarCluster[];
   /** The sub-projects, each laid out on its own, when the graph has more than one; none otherwise. */
   blocks: readonly ProjectBlock[];
+  /** The box of each language around its blocks, when the languages stand in silos. */
+  languageBoxes: readonly LanguageBox[];
   positions: ReadonlyMap<string, Point>;
   /** The system a node lives in. */
   systemOf(id: string): SphereSystem | undefined;

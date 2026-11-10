@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
+import type { SphereColors } from '../../core/visual-config';
 import { PhysicsService } from '../../services/physics.service';
 import { PipelineService } from '../../services/pipeline.service';
 import { CheckField } from '../fields/check-field';
@@ -40,6 +41,14 @@ import { PANEL_STYLES } from '../legend/panel-styles';
       <cv-check label="Sub-projects as blocks" help="projectBlocks" [checked]="constraints().projectBlocks" (checkedChange)="physics.patch({ constraints: { projectBlocks: $event } })" />
       <cv-check label="One block per language" help="splitLanguages" [checked]="pipeline.splitLanguages()" (checkedChange)="pipeline.splitLanguages.set($event)" />
       <cv-check label="Clusters in a plane (2D)" help="flatClusters" [checked]="constraints().flatClusters" (checkedChange)="physics.patch({ constraints: { flatClusters: $event } })" />
+      <label class="picker">
+        <span>Sphere colours</span>
+        <select title="How the cluster spheres are coloured" (change)="physics.patch({ constraints: { sphereColors: $any($event.target).value } })">
+          @for (option of sphereOptions; track option.value) {
+            <option [value]="option.value" [selected]="option.value === constraints().sphereColors">{{ option.label }}</option>
+          }
+        </select>
+      </label>
       <cv-check label="Cluster boundaries" help="boundaries" [checked]="constraints().showSpheres" (checkedChange)="physics.patch({ constraints: { showSpheres: $event } })" />
       </div>
     
@@ -58,6 +67,13 @@ import { PANEL_STYLES } from '../legend/panel-styles';
       cv-check {
         display: block;
       }
+      .picker {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        margin: 0.25rem 0;
+      }
     `,
   ],
 })
@@ -66,4 +82,9 @@ export class ViewSettings {
   protected readonly pipeline = inject(PipelineService);
 
   protected readonly constraints = computed(() => this.physics.config().constraints);
+  protected readonly sphereOptions: readonly { value: SphereColors; label: string }[] = [
+    { value: 'white', label: 'White' },
+    { value: 'levels', label: 'By nesting level' },
+    { value: 'clusters', label: 'One per cluster' },
+  ];
 }

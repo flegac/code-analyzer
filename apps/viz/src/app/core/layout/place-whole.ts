@@ -173,6 +173,7 @@ export function placeWhole(graph: CodeGraph, options: PlacementOptions): Placeme
     systems,
     solarClusters,
     blocks: [],
+    languageBoxes: [],
     positions,
     systemOf: (id) => systemById.get(id),
     positionOf: (id, closed = false) => (closed ? (centres.get(id) ?? positions.get(id)) : (positions.get(id) ?? centres.get(id))),

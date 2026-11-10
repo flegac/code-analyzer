@@ -3,6 +3,8 @@ import { NODE_KINDS } from './graph/code-graph';
 import type { SystemsBy } from './projects/sphere-systems';
 import { DEFAULT_TYPES, type TypesConfig } from './render/node-style';
 
+export type SphereColors = 'clusters' | 'white' | 'levels';
+
 export interface LinkStyle {
   isVisible: boolean;
   color: string;
@@ -127,6 +129,8 @@ export interface PhysicsConfig {
     systems: SystemsBy;
     /** Draw the spheres, to see which one each node is kept on. */
     showSpheres: boolean;
+    /** How the spheres are coloured: one colour per cluster, all white, or by how deep the cluster is nested. */
+    sphereColors: SphereColors;
     /** Room left between the clusters, as a multiple of the tightest one: more makes the drawing airier. */
     clusterSpacing: number;
     /** Room around the nodes inside a cluster, as a multiple of the tightest one. */
@@ -166,7 +170,7 @@ export const DEFAULT_PHYSICS_CONFIG: PhysicsConfig = {
   layout: 'force',
   levelDistance: 120,
   friction: 0.25,
-  constraints: { planar: false, spherical: true, sphericalDepth: 1, systems: 'auto', showSpheres: true, clusterSpacing: 6, nodeSpacing: 1, flatClusters: false, flatOverrides: {}, projectBlocks: true, languageSilos: false, subAttribute: null, orient: false, layerOf: freeLayers() },
+  constraints: { planar: false, spherical: true, sphericalDepth: 1, systems: 'auto', showSpheres: true, sphereColors: 'white', clusterSpacing: 6, nodeSpacing: 1, flatClusters: false, flatOverrides: {}, projectBlocks: true, languageSilos: false, subAttribute: null, orient: false, layerOf: freeLayers() },
   repulsionFactor: 0.5,
   attractionFactor: 0.5,
   link: { relationStrengthFactor: 0.1 },

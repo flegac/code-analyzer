@@ -10,6 +10,16 @@ export interface CaptionLayout {
   width: number;
 }
 
+/** All the sub-projects of one language drawn as a big box around their blocks. */
+export interface LanguageBox {
+  language: string;
+  center: Point;
+  width: number;
+  height: number;
+  /** The name of the language, in a band of its own on top. */
+  caption: CaptionLayout;
+}
+
 /** One sub-project drawn as a block of the architecture: its own rendering inside a labelled frame. */
 export interface ProjectBlock {
   id: string;

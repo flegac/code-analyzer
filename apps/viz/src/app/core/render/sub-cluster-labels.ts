@@ -16,6 +16,8 @@ export interface SubLabel {
   radius: number;
   /** 2 for the clusters right inside the ones looked at, 3 for all those further down: one name size per tier. */
   tier: LabelTier;
+  /** How deep the cluster is nested: 1 for the clusters themselves, 2 for the ones inside them... */
+  level: number;
   color: string;
 }
 

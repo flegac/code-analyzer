@@ -1,10 +1,19 @@
 import * as THREE from 'three';
 
-import type { ProjectBlock } from '../cluster/project-block';
+import type { LanguageBox, ProjectBlock } from '../cluster/project-block';
 
-const FRAME_COLOR = '#4f8cff';
-const BAND_COLOR = '#1b2a4a';
-const FILL_OPACITY = 0.05;
+type Framed = Pick<ProjectBlock, 'center' | 'width' | 'height' | 'caption'>;
+
+interface Palette {
+  frame: string;
+  band: string;
+  fill: number;
+  order: number;
+}
+
+const BLOCK_PALETTE: Palette = { frame: '#4f8cff', band: '#1b2a4a', fill: 0.05, order: 0 };
+const LANGUAGE_PALETTE: Palette = { frame: '#c792ea', band: '#2f2147', fill: 0.03, order: -2 };
+
 const LABEL_RENDER_ORDER = 1000;
 /** Pixels of the texture of a caption per line of text, and the most it is wide. */
 const LINE_PX = 64;
@@ -12,7 +21,7 @@ const MAX_TEXTURE_PX = 4096;
 const FONT = 'system-ui, sans-serif';
 
 /** The caption of a block drawn on a canvas, to the size of its band. */
-function captionTexture(block: ProjectBlock): THREE.CanvasTexture {
+function captionTexture(block: Framed, palette: Palette): THREE.CanvasTexture {
   const { lines, lineHeight, band } = block.caption;
   const scale = Math.min(LINE_PX / lineHeight, MAX_TEXTURE_PX / block.width);
   const canvas = document.createElement('canvas');
@@ -20,9 +29,9 @@ function captionTexture(block: ProjectBlock): THREE.CanvasTexture {
   canvas.height = Math.ceil(band * scale);
   const context = canvas.getContext('2d');
   if (!context) throw new Error('2D canvas context unavailable');
-  context.fillStyle = BAND_COLOR;
+  context.fillStyle = palette.band;
   context.fillRect(0, 0, canvas.width, canvas.height);
-  context.fillStyle = FRAME_COLOR;
+  context.fillStyle = palette.frame;
   context.fillRect(0, canvas.height - 2, canvas.width, 2);
 
   const font = lineHeight * scale * 0.8;
@@ -50,9 +59,14 @@ export class ProjectFrames {
   private readonly captions = new Map<THREE.Object3D, ProjectBlock>();
   private readonly raycaster = new THREE.Raycaster();
 
-  show(blocks: readonly ProjectBlock[]): void {
+  show(blocks: readonly ProjectBlock[], languages: readonly LanguageBox[] = []): void {
     this.clear();
-    for (const block of blocks) this.group.add(this.frameOf(block));
+    for (const box of languages) this.group.add(this.frameOf(box, LANGUAGE_PALETTE));
+    for (const block of blocks) {
+      const frame = this.frameOf(block, BLOCK_PALETTE);
+      this.captions.set(frame.children[2], block);
+      this.group.add(frame);
+    }
   }
 
   /** The block whose caption is under the pointer (in normalised screen coordinates), if any. */
@@ -75,7 +89,7 @@ export class ProjectFrames {
     this.group.clear();
   }
 
-  private frameOf(block: ProjectBlock): THREE.Group {
+  private frameOf(block: Framed, palette: Palette): THREE.Group {
     const frame = new THREE.Group();
     frame.position.set(block.center.x, block.center.y, block.center.z);
     const halfWidth = block.width / 2;
@@ -83,24 +97,23 @@ export class ProjectFrames {
 
     const fill = new THREE.Mesh(
       new THREE.PlaneGeometry(block.width, block.height),
-      new THREE.MeshBasicMaterial({ color: FRAME_COLOR, transparent: true, opacity: FILL_OPACITY, depthWrite: false, side: THREE.DoubleSide }),
+      new THREE.MeshBasicMaterial({ color: palette.frame, transparent: true, opacity: palette.fill, depthWrite: false, side: THREE.DoubleSide }),
     );
-    fill.renderOrder = -1;
+    fill.renderOrder = palette.order - 1;
 
     const corners = [[-halfWidth, -halfHeight], [halfWidth, -halfHeight], [halfWidth, halfHeight], [-halfWidth, halfHeight]];
     const border = new THREE.LineLoop(
       new THREE.BufferGeometry().setFromPoints(corners.map(([x, y]) => new THREE.Vector3(x, y, 0))),
-      new THREE.LineBasicMaterial({ color: FRAME_COLOR, transparent: true, opacity: 0.7, depthWrite: false }),
+      new THREE.LineBasicMaterial({ color: palette.frame, transparent: true, opacity: 0.7, depthWrite: false }),
     );
-    border.renderOrder = -1;
+    border.renderOrder = palette.order - 1;
 
     const caption = new THREE.Mesh(
       new THREE.PlaneGeometry(block.width, block.caption.band),
-      new THREE.MeshBasicMaterial({ map: captionTexture(block), transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide }),
+      new THREE.MeshBasicMaterial({ map: captionTexture(block, palette), transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide }),
     );
     caption.position.set(0, halfHeight - block.caption.band / 2, 0);
-    caption.renderOrder = LABEL_RENDER_ORDER;
-    this.captions.set(caption, block);
+    caption.renderOrder = LABEL_RENDER_ORDER + palette.order;
 
     frame.add(fill, border, caption);
     return frame;

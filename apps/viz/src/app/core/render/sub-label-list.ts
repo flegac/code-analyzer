@@ -28,6 +28,7 @@ export function subLabels(solar: readonly Region[], frontier: ReadonlySet<string
         center: cluster.center,
         radius: cluster.radius,
         tier: 3,
+        level: cluster.depth,
         color: colorOf(byId.get(cluster.parent ?? '')?.id ?? '') ?? NEUTRAL,
       }));
   }
@@ -42,7 +43,7 @@ export function subLabels(solar: readonly Region[], frontier: ReadonlySet<string
       hops++;
     }
     if (above === null) continue;
-    list.push({ id: cluster.id, text: cluster.name ?? shortName(cluster.id), center: cluster.center, radius: cluster.radius, tier: hops === 1 ? 2 : 3, color: colorOf(above) ?? NEUTRAL });
+    list.push({ id: cluster.id, text: cluster.name ?? shortName(cluster.id), center: cluster.center, radius: cluster.radius, tier: hops === 1 ? 2 : 3, level: hops + 1, color: colorOf(above) ?? NEUTRAL });
   }
   return list;
 }

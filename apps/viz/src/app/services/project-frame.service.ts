@@ -17,6 +17,7 @@ export class ProjectFrameService {
   constructor() {
     effect(() => {
       this.physics.blocks();
+      this.physics.languageBoxes();
       this.isolation.view();
       untracked(() => this.draw());
     });
@@ -52,6 +53,6 @@ export class ProjectFrameService {
 
   private draw(): void {
     const alone = this.isolation.project;
-    this.frames?.show(alone === null ? this.physics.blocks() : this.physics.blocks().filter((block) => block.id === alone));
+    this.frames?.show(alone === null ? this.physics.blocks() : this.physics.blocks().filter((block) => block.id === alone), alone === null ? this.physics.languageBoxes() : []);
   }
 }

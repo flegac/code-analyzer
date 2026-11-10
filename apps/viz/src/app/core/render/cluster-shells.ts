@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 import { type ClusterBounds, clusterTitle } from '../cluster/cluster-bounds';
+import type { SphereColors } from '../visual-config';
 import { type FitItem, clampedHeight, fitLabels } from './label-fit';
 import { legible } from './contrast';
 import { pillTexture } from './pill-label';
@@ -11,13 +12,24 @@ const SELECTED_OPACITY = 0.28;
 /** The bubbles of the sub-clusters are white and fainter, so that the colours of the clusters around them stay the only ones. */
 const SUB_COLOR = '#ffffff';
 const SUB_OPACITY = 0.07;
+/** The spheres coloured by how deep they are nested: the clusters themselves first, then each level inside. */
+const LEVEL_COLORS = ['#4f8cff', '#2ec4b6', '#ffd166', '#ff8c5a'];
+const WHITE = '#ffffff';
 const NAME_FONT_PX = 64;
+
+/** The colour of a sphere: its cluster's, white, or the one of its level (1 for the clusters, 2 and more for the ones inside). */
+export function sphereColor(mode: SphereColors, level: number, clusterColor: string | undefined): string {
+  if (mode === 'white') return WHITE;
+  if (mode === 'levels') return LEVEL_COLORS[Math.min(Math.max(level, 1), LEVEL_COLORS.length) - 1];
+  return level > 1 ? SUB_COLOR : (clusterColor ?? '#cccccc');
+}
 /** More names than this would only hide one another; the biggest clusters keep theirs. */
 const MAX_NAMES = 60;
 const NAME_RENDER_ORDER = 1100;
 
 export interface ShellMode {
   spheres: boolean;
+  sphereColors: SphereColors;
   names: boolean;
   /** The camera and the size of the view in pixels, to keep the names from overlapping on the screen. */
   view: { camera: THREE.PerspectiveCamera; width: number; height: number };
@@ -76,11 +88,11 @@ export class ClusterShells {
       mesh.position.set(cluster.center.x, cluster.center.y, cluster.center.z);
       mesh.scale.setScalar(cluster.radius);
       const material = mesh.material as THREE.MeshBasicMaterial;
-      material.color.set(colors.get(cluster.group) ?? '#cccccc');
+      material.color.set(sphereColor(mode.sphereColors, 1, colors.get(cluster.group)));
       material.opacity = cluster.key === selected ? SELECTED_OPACITY : IDLE_OPACITY;
 
       const showName = mode.names && named.has(cluster.key);
-      const sprite = showName ? this.nameOf(cluster, colors.get(cluster.group) ?? '#cccccc', checked.has(cluster.key)) : this.names.get(cluster.key);
+      const sprite = showName ? this.nameOf(cluster, sphereColor(mode.sphereColors === 'levels' ? 'levels' : 'clusters', 1, colors.get(cluster.group)), checked.has(cluster.key)) : this.names.get(cluster.key);
       if (sprite) {
         sprite.visible = showName;
         // over everything from afar, an ordinary part of the scene once one cluster is looked at
@@ -101,7 +113,7 @@ export class ClusterShells {
   }
 
   /** The faint white bubbles around the clusters inside the clusters; none removes them. */
-  showSubBubbles(subs: readonly { id: string; center: { x: number; y: number; z: number }; radius: number }[]): void {
+  showSubBubbles(subs: readonly { id: string; center: { x: number; y: number; z: number }; radius: number; level: number }[], colors: SphereColors): void {
     const alive = new Set(subs.map((sub) => sub.id));
     for (const [id, mesh] of this.subMeshes) {
       if (alive.has(id)) continue;
@@ -118,6 +130,7 @@ export class ClusterShells {
         this.subMeshes.set(sub.id, mesh);
         this.group.add(mesh);
       }
+      (mesh.material as THREE.MeshBasicMaterial).color.set(sphereColor(colors, sub.level, undefined));
       mesh.position.set(sub.center.x, sub.center.y, sub.center.z);
       mesh.scale.setScalar(sub.radius);
     }
@@ -193,8 +206,8 @@ export class ClusterShells {
   }
 
   clear(): void {
-    this.update([], new Map(), null, new Set(), { spheres: false, names: false, view: { camera: new THREE.PerspectiveCamera(), width: 1, height: 1 } });
-    this.showSubBubbles([]);
+    this.update([], new Map(), null, new Set(), { spheres: false, sphereColors: 'white', names: false, view: { camera: new THREE.PerspectiveCamera(), width: 1, height: 1 } });
+    this.showSubBubbles([], 'white');
   }
 
   dispose(): void {

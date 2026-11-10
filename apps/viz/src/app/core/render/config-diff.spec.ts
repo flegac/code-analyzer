@@ -78,3 +78,10 @@ describe('physicsSteps', () => {
     expect(physicsSteps(DEFAULT_PHYSICS_CONFIG, hidden).size).toBe(0);
   });
 });
+
+describe('sphere colours', () => {
+  it('do not restart the simulation', () => {
+    const next: PhysicsConfig = { ...DEFAULT_PHYSICS_CONFIG, constraints: { ...DEFAULT_PHYSICS_CONFIG.constraints, sphereColors: 'levels' } };
+    expect(physicsSteps(DEFAULT_PHYSICS_CONFIG, next).size).toBe(0);
+  });
+});

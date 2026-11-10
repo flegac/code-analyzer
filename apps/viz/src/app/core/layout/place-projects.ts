@@ -6,6 +6,7 @@ import { ProjectBlock } from '../cluster/project-block';
 import { CodeGraph } from '../graph/code-graph';
 import { arrangeBlocks, blockLabel, BlockSize, captionPieces, languagesOf, layoutCaption, projectsOfNodes, projectUses } from '../projects/project-blocks';
 import { outerRadius, SphereSystem } from '../projects/sphere-systems';
+import { languageBoxes } from './language-boxes';
 import { ClearanceLink, clearLinks } from './link-clearance';
 import { placeWhole } from './place-whole';
 import { Placement, PlacementOptions } from './placement';
@@ -75,7 +76,8 @@ export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placeme
     const languages = shownLanguages.length > 0 ? shownLanguages : [...(known.get(project) ?? [])];
     // a project the view shows nothing of is folded: its title, over an empty box
     const content = nodes.length === 0 ? { width: 0, height: 0 } : { width: Math.max(max.x - min.x + 2 * margin, floor), height: Math.max(max.y - min.y + 2 * margin, floor) };
-    const caption = layoutCaption(captionPieces(label, languages, nodes.length), content, options.unit, biggest);
+    // in silos the box of the language says it: the title of a project does not
+    const caption = layoutCaption(captionPieces(label, options.languageSilos ? [] : languages, nodes.length), content, options.unit, biggest);
     return { ...part, label, languages, caption, content };
   });
 
@@ -167,6 +169,7 @@ export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placeme
     systems,
     solarClusters,
     blocks,
+    languageBoxes: silos ? languageBoxes(new Map(blocks.map((block) => [block.id, block])), languageOf, gap, options.unit) : [],
     positions,
     systemOf: (id) => {
       const found = owner(id)?.placement.systemOf(id);

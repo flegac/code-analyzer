@@ -194,7 +194,7 @@ export class ClusterShellService {
     const root = this.physics.solarClusters().find((cluster) => cluster.parent === null);
     if (blocks.length > 0) {
       // the sub-projects are blocks side by side: the view takes them all
-      const { center, width, height } = boxAround(blocks);
+      const { center, width, height } = boxAround([...blocks, ...this.physics.languageBoxes()]);
       this.camera.fitBox(center, width, height);
     } else if (root) this.camera.fitSphere(root.center, root.radius);
     else this.camera.zoomToFit(durationMs);
@@ -448,13 +448,14 @@ export class ClusterShellService {
     const reference = this.nameReference();
     shells.update(drawn, this.colors, this.selected(), this.checked(), {
       spheres: boundaries,
+      sphereColors: this.physics.config().constraints.sphereColors,
       names: showClusterNames,
       view: { camera, width: Math.max(1, screen.clientWidth), height: Math.max(1, screen.clientHeight) },
       focused,
       reference,
     });
     const subs = this.subLabelsOf().filter((sub) => isolation.keepsCluster(sub.id));
-    shells.showSubBubbles(boundaries ? subs : []);
+    shells.showSubBubbles(boundaries ? subs : [], this.physics.config().constraints.sphereColors);
     if (showClusterNames) this.subLabels?.update(subs, { camera, width: Math.max(1, screen.clientWidth), height: Math.max(1, screen.clientHeight), focused, reference }, this.checked());
     else this.subLabels?.clear();
     if (showClusters && this.visual.config().links.betweenClusters) linkMeshes.update(

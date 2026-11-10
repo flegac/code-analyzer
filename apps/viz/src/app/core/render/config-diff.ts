@@ -62,7 +62,7 @@ const behaviour = (config: PhysicsConfig) => ({
   showClusters: undefined,
   showClusterNames: undefined,
   clusterMinSize: undefined,
-  constraints: { ...config.constraints, showSpheres: undefined },
+  constraints: { ...config.constraints, showSpheres: undefined, sphereColors: undefined },
 });
 
 export function physicsSteps(previous: PhysicsConfig, next: PhysicsConfig): Set<RenderStep> {

@@ -17,7 +17,7 @@ import { type DeepPartial, deepMerge } from '../core/util/deep-merge';
 import { coneTree } from '../core/layout/cone-tree';
 import { layerTree } from '../core/layout/layer-tree';
 import type { Placement } from '../core/layout/placement';
-import type { ProjectBlock } from '../core/cluster/project-block';
+import type { LanguageBox, ProjectBlock } from '../core/cluster/project-block';
 import { ClusterService } from './cluster.service';
 import { GraphService } from './graph.service';
 import { PlacementService } from './placement.service';
@@ -96,6 +96,8 @@ export class PhysicsService {
   readonly solarClusters = signal<readonly SolarCluster[]>([]);
   /** The sub-projects laid out as blocks, none unless there are several. */
   readonly blocks = signal<readonly ProjectBlock[]>([]);
+  /** The boxes of the languages around their blocks, when they stand in silos. */
+  readonly languageBoxes = signal<readonly LanguageBox[]>([]);
 
   markStopped(): void {
     this.settled.set(true);
@@ -126,6 +128,7 @@ export class PhysicsService {
     }
     const placement = config.constraints.spherical && dagMode === null ? this.placements.placement(config) : null;
     this.blocks.set(placement?.blocks ?? []);
+    this.languageBoxes.set(placement?.languageBoxes ?? []);
     if (placement) {
       this.place(forces, placement);
       return;
@@ -179,6 +182,7 @@ export class PhysicsService {
     this.suspendForces(forces);
     this.centerNodes(forces, false);
     this.blocks.set([]);
+    this.languageBoxes.set([]);
     this.sphereSystems.set([]);
     this.solarClusters.set([]);
     const unit = this.visual.layoutUnit();

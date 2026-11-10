@@ -182,6 +182,19 @@ function arrangeLayers(sizes: readonly BlockSize[], uses: ReadonlyMap<string, nu
   return { layers, centers, slack };
 }
 
+/** The blocks in layers, the idle ones (when there are some) listed by language under the others. */
+function arrangeWithShelf(
+  sizes: readonly BlockSize[],
+  uses: ReadonlyMap<string, number>,
+  gap: number,
+  shelf?: { idle: ReadonlySet<string>; languages: ReadonlyMap<string, string> },
+): BlockArrangement {
+  const idle = sizes.filter((block) => shelf?.idle.has(block.id));
+  if (!shelf || idle.length === 0) return arrangeLayers(sizes, uses, gap);
+  const busy = sizes.filter((block) => !shelf.idle.has(block.id));
+  return addShelf(arrangeLayers(busy, uses, gap), busy, idle, shelf.languages, gap);
+}
+
 /** The room kept between two silos, as a multiple of the gap between blocks. */
 export const SILO_GAP = 3;
 
@@ -197,13 +210,9 @@ export function arrangeBlocks(
   silos?: ReadonlyMap<string, string>,
   shelf?: { idle: ReadonlySet<string>; languages: ReadonlyMap<string, string> },
 ): BlockArrangement {
-  if (shelf && shelf.idle.size > 0) {
-    const busy = sizes.filter((block) => !shelf.idle.has(block.id));
-    return addShelf(arrangeBlocks(busy, uses, gap, silos), busy, sizes.filter((block) => shelf.idle.has(block.id)), shelf.languages, gap);
-  }
   const groups = new Map<string, BlockSize[]>();
   for (const block of sizes) groups.set(silos?.get(block.id) ?? '', [...(groups.get(silos?.get(block.id) ?? '') ?? []), block]);
-  if (groups.size < 2) return arrangeLayers(sizes, uses, gap);
+  if (groups.size < 2) return arrangeWithShelf(sizes, uses, gap, shelf);
 
   const layers = new Map<string, number>();
   const centers = new Map<string, Point>();
@@ -212,7 +221,7 @@ export function arrangeBlocks(
   const placed = ordered.map(([, blocks]) => {
     const ids = new Set(blocks.map((block) => block.id));
     const inside = new Map([...uses].filter(([key]) => key.split('\u0000').every((id) => ids.has(id))));
-    const arrangement = arrangeLayers(blocks, inside, gap);
+    const arrangement = arrangeWithShelf(blocks, inside, gap, shelf);
     const edges = blocks.map((block) => ({ left: arrangement.centers.get(block.id)!.x - block.width / 2, right: arrangement.centers.get(block.id)!.x + block.width / 2 }));
     return { arrangement, left: Math.min(...edges.map((e) => e.left)), right: Math.max(...edges.map((e) => e.right)) };
   });
