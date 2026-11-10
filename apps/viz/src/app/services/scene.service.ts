@@ -22,6 +22,8 @@ import { LayoutCatalogService } from './layout-catalog.service';
 import { StyleProfileService } from './style-profile.service';
 import { ClusterShellService } from './cluster-shell.service';
 import { ContextMenuService } from './context-menu.service';
+import { NavigationService } from './navigation.service';
+import { PivotMarkerService } from './pivot-marker.service';
 import { SelectionService } from './selection.service';
 import { ClusterFocusService } from './cluster-focus.service';
 import { BatchedLinkService } from './batched-link.service';
@@ -73,6 +75,8 @@ export class SceneService {
   private readonly recents = inject(RecentProjectsService);
   private readonly selections = inject(SelectionService);
   private readonly menus = inject(ContextMenuService);
+  private readonly navigation = inject(NavigationService);
+  private readonly pivotMarker = inject(PivotMarkerService);
 
   /** Positions to restore on the next rebuild, after switching back to a tab. */
   private pendingPositions: ReadonlyMap<string, { x: number; y: number; z: number }> | null = null;
@@ -162,8 +166,12 @@ export class SceneService {
     const stopProjectFrames = this.projectFrames.start();
     const stopClusterShells = this.clusterShells.start();
     const stopBatchedLinks = this.batchedLinks.start();
+    const stopNavigation = this.navigation.attach(container);
+    const stopPivotMarker = this.pivotMarker.start();
 
     return () => {
+      stopPivotMarker();
+      stopNavigation();
       stopBatchedLinks();
       this.cancelFit();
       stopClusterShells();

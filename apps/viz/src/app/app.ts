@@ -28,6 +28,8 @@ import { ServerDialog } from './ui/server/server-dialog';
 import { StatsDialog } from './ui/stats/stats-dialog';
 import { StatusBar } from './ui/status/status-bar';
 import { TabBar } from './ui/tabs/tab-bar';
+import { Toolbox } from './ui/toolbox/toolbox';
+import { ZoomRectangle } from './ui/toolbox/zoom-rectangle';
 
 @Component({
   selector: 'cv-root',
@@ -47,6 +49,8 @@ import { TabBar } from './ui/tabs/tab-bar';
     StatsDialog,
     StatusBar,
     TabBar,
+    Toolbox,
+    ZoomRectangle,
   ],
   templateUrl: './app.html',
 })

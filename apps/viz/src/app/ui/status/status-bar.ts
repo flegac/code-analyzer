@@ -8,7 +8,7 @@ import { ServerService } from '../../services/server.service';
 import { StatsService } from '../../services/stats.service';
 import { TabsService } from '../../services/tabs.service';
 
-/** The thin bar along the bottom: what the view holds, how smoothly it is drawn, and whether it follows the code on disk. */
+/** The thin bar along the bottom: what the view holds, how smoothly it is drawn, and the server it comes from. */
 @Component({
   selector: 'cv-status-bar',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -46,22 +46,6 @@ import { TabsService } from '../../services/tabs.service';
     button.figure:hover {
       background: rgba(255, 255, 255, 0.1);
     }
-    .live::before {
-      content: '';
-      display: inline-block;
-      width: 0.55rem;
-      height: 0.55rem;
-      margin-right: 0.4rem;
-      border: 1px solid var(--muted);
-      border-radius: 50%;
-    }
-    .live.on {
-      color: #5fd38d;
-    }
-    .live.on::before {
-      border-color: #5fd38d;
-      background: #5fd38d;
-    }
     .server::before {
       content: '';
       display: inline-block;
@@ -82,9 +66,6 @@ import { TabsService } from '../../services/tabs.service';
       border-color: #ff8a8a;
       background: #ff8a8a;
     }
-    .live.wait::before {
-      border-style: dashed;
-    }
   `,
   template: `
     @if (tabs.tabs().length > 0) {
@@ -104,11 +85,6 @@ import { TabsService } from '../../services/tabs.service';
     <button type="button" class="figure server" [class.on]="server.status() === 'connected'" [class.wait]="server.status() === 'connecting'" [class.off]="server.status() === 'unreachable'" [title]="serverHint()" (click)="layout.serverOpen.set(true)">
       {{ serverLabel() }}
     </button>
-    @if (tabs.tabs().length > 0) {
-      <span class="live" [class.on]="live.status() === 'live'" [class.wait]="live.status() === 'connecting'" [title]="liveHint()">
-        {{ live.status() === 'live' ? 'Live' : live.status() === 'connecting' ? 'Connecting…' : 'Static' }}
-      </span>
-    }
   `,
 })
 export class StatusBar {
@@ -132,16 +108,19 @@ export class StatusBar {
         return 'Server';
     }
   });
-  protected readonly serverHint = computed(() => `${this.server.url() || 'The default server'}: ${this.server.status()}. Click to change the server.`);
+  protected readonly serverHint = computed(() => {
+    const server = `${this.server.url() || 'The default server'}: ${this.server.status()}. Click to change the server.`;
+    return this.tabs.tabs().length > 0 ? `${server} ${this.liveNote()}` : server;
+  });
 
-  protected readonly liveHint = computed(() => {
+  private liveNote(): string {
     switch (this.live.status()) {
       case 'live':
-        return `Live: the server watches the code on disk and this graph follows it (revision ${this.live.revision()}).`;
+        return `This graph follows the code on disk (revision ${this.live.revision()}).`;
       case 'connecting':
-        return 'Connecting to the server to follow the code on disk…';
+        return 'Connecting to follow the code on disk…';
       default:
-        return 'Static: this graph does not follow the code on disk (a local folder, or the server cannot be reached).';
+        return 'This graph does not follow the code on disk (a local folder, or the server cannot be reached).';
     }
-  });
+  }
 }
