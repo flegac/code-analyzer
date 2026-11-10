@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, HashSet};
 
 use tree_sitter::Node;
 
+use super::signature::signature_of;
 use crate::facts::{Access, AccessKind, Def, FileFacts, Import, Pos};
 use crate::graph::{AttrValue, NodeKind};
 
@@ -150,6 +151,19 @@ impl<'a> Cx<'a> {
         let line = extent.start_position().row as u32 + 1;
         let end_line = extent.end_position().row as u32 + 1;
         attrs.insert("lines".to_owned(), AttrValue::Number(end_line - line + 1));
+        if matches!(
+            kind,
+            NodeKind::Function
+                | NodeKind::Method
+                | NodeKind::Field
+                | NodeKind::Variable
+                | NodeKind::Constant
+        ) && let Some(signature) = signature_of(self.src, extent)
+        {
+            attrs
+                .entry("signature".to_owned())
+                .or_insert(AttrValue::Text(signature));
+        }
         if matches!(kind, NodeKind::Class | NodeKind::Interface | NodeKind::Enum) {
             attrs
                 .entry("declared".to_owned())

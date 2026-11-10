@@ -17,6 +17,12 @@ fn lines(facts: &FileFacts) -> BTreeSet<String> {
         facts.module, facts.is_package
     ));
     for def in &facts.defs {
+        // the signature came after the recorded facts
+        let attrs: std::collections::BTreeMap<_, _> = def
+            .attrs
+            .iter()
+            .filter(|(key, _)| key.as_str() != "signature")
+            .collect();
         out.insert(format!(
             "def {} {:?} name={} parent={:?} lines={}-{} at={}:{} attrs={:?}",
             def.path,
@@ -27,7 +33,7 @@ fn lines(facts: &FileFacts) -> BTreeSet<String> {
             def.end_line,
             def.name_pos.line,
             def.name_pos.col,
-            def.attrs
+            attrs
         ));
     }
     for import in &facts.imports {

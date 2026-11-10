@@ -5,6 +5,7 @@ mod common;
 pub(crate) mod id;
 mod pg_dump;
 mod plugin;
+mod signature;
 mod sql_recovery;
 
 use std::path::Path;

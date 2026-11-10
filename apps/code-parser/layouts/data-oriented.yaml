@@ -10,6 +10,7 @@ blocks:
   - type: communities
     params: { resolution: 1, subResolution: 1 }
   - type: type-cards
+  - type: line-cards
   - type: query-cards
 cluster:
   groupBy: attribute

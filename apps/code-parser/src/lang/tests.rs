@@ -54,6 +54,39 @@ mod languages {
             .expect("parsed")
     }
 
+    fn signature_of(facts: &FileFacts, name: &str) -> Option<String> {
+        facts
+            .defs
+            .iter()
+            .find(|def| def.name == name)
+            .and_then(|def| match def.attrs.get("signature") {
+                Some(AttrValue::Text(text)) => Some(text.clone()),
+                _ => None,
+            })
+    }
+
+    #[test]
+    fn writes_the_signature_of_functions_and_data() {
+        let rust = facts(
+            Lang::Rust,
+            "a.rs",
+            "pub const LIMIT: usize = 4;\n\npub fn run(x: u8,\n    y: u8) -> bool {\n    true\n}\n",
+        );
+        assert_eq!(
+            signature_of(&rust, "LIMIT").as_deref(),
+            Some("pub const LIMIT: usize")
+        );
+        assert_eq!(
+            signature_of(&rust, "run").as_deref(),
+            Some("pub fn run(x: u8, y: u8) -> bool")
+        );
+        let python = facts(Lang::Python, "a.py", "def run(x, y):\n    return x\n");
+        assert_eq!(
+            signature_of(&python, "run").as_deref(),
+            Some("def run(x, y)")
+        );
+    }
+
     fn facts_of_bytes(lang: Lang, rel: &str, source: &[u8]) -> FileFacts {
         lang.extract(rel, source, Path::new("/definitely/not/there"))
             .expect("parsed")
