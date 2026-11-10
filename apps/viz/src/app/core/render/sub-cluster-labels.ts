@@ -134,7 +134,7 @@ export class SubClusterLabels {
   }
 
   private spriteOf(label: SubLabel, checked: boolean): THREE.Sprite {
-    const text = `${checked ? '☑' : '☐'} ${label.text}`;
+    const text = label.text;
     const look = `${text}|${label.color}`;
     const existing = this.sprites.get(label.id);
     if (existing && existing.userData['look'] === look) return existing;
@@ -147,7 +147,7 @@ export class SubClusterLabels {
     const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false, sizeAttenuation: false });
     const sprite = new THREE.Sprite(material);
     sprite.renderOrder = RENDER_ORDER;
-    sprite.userData = { look, aspect, tickZone: Math.min(0.5, (FONT_PX * 1.9) / ((texture.image as HTMLCanvasElement).width || 1)) };
+    sprite.userData = { look, aspect, tickZone: 0 };
     this.group.add(sprite);
     this.sprites.set(label.id, sprite);
     return sprite;

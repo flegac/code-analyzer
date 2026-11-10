@@ -2,7 +2,7 @@
 export const CARD_LINES = 12;
 
 /** Height of a line of a card, in node radii. */
-export const CARD_LINE_IN_RADII = 0.4;
+export const CARD_LINE_IN_RADII = 0.6;
 
 /** Separates the names held by a card in its `dataNames`, `dataIds`, `operationNames` and `operationIds` attributes. */
 export const NAME_SEPARATOR = '\n';

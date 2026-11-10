@@ -231,7 +231,7 @@ export class ClusterShells {
 
   /** The sprite writing the title of a cluster, redrawn only when what it shows changes. */
   private nameOf(cluster: ClusterBounds, color: string, checked: boolean): THREE.Sprite {
-    const title = `${checked ? '☑' : '☐'} ${clusterTitle(cluster)}`;
+    const title = clusterTitle(cluster);
     const look = `${title}|${color}|${checked}`;
     const existing = this.names.get(cluster.key);
     if (existing && existing.userData['look'] === look) return existing;
@@ -253,9 +253,7 @@ function titleSprite(title: string, color: string, checked: boolean, look: strin
   const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false, sizeAttenuation: false });
   const sprite = new THREE.Sprite(material);
   sprite.renderOrder = NAME_RENDER_ORDER;
-  // the left of the box holds the tick: a click there checks the cluster
-  const tickZone = Math.min(0.5, (NAME_FONT_PX * 1.9) / ((texture.image as HTMLCanvasElement).width || 1));
-  sprite.userData = { look, aspect, tickZone };
+  sprite.userData = { look, aspect, tickZone: 0 };
   return sprite;
 }
 
