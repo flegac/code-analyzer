@@ -28,16 +28,10 @@ export class ProjectService {
   /** Project currently displayed. */
   readonly project = signal<Project | null>(null);
 
-  /** Name requested by the `?project=` query parameter, else the most recent project of the catalogue. */
-  defaultName(): string {
+  /** The project to open at the start: the one the `?project=` query parameter asks for, else the last one opened that the catalogue still has; null when there is none. */
+  startupName(recent: readonly string[]): string | null {
     const requested = new URLSearchParams(this.document.location.search).get('project');
-    const name = requested ?? this.catalog.entries()[0]?.id;
-    if (name) return name;
-    throw new Error(
-      this.catalog.unreachable()
-        ? 'The code-parser server is unreachable: start it with "just api".'
-        : 'No project yet: use "Parse" to add a code base.',
-    );
+    return requested ?? recent.find((name) => this.catalog.find(name) !== undefined) ?? null;
   }
 
   loadNamed(name: string): Promise<LoadedProject> {

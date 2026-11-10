@@ -11,7 +11,6 @@ import { DockService } from './services/dock.service';
 import { GraphService } from './services/graph.service';
 import { LayoutService } from './services/layout.service';
 import { SceneService } from './services/scene.service';
-import { TabsService } from './services/tabs.service';
 import { LayoutModeService } from './services/layout-mode.service';
 import { DockZone } from './ui/dock/dock-zone';
 import { MobileSheet } from './ui/dock/mobile-sheet';
@@ -61,7 +60,6 @@ export class App {
   protected readonly dock = inject(DockService);
   protected readonly mode = inject(LayoutModeService);
   private readonly graphs = inject(GraphService);
-  private readonly tabs = inject(TabsService);
   private readonly server = inject(ServerService);
   private readonly catalog = inject(CatalogService);
   private readonly live = inject(LiveService);
@@ -81,13 +79,6 @@ export class App {
         void this.catalog.refresh();
         for (const catalogue of [this.layouts, this.filters, this.styles]) void catalogue.refresh();
         this.live.reconnect();
-      });
-    });
-    // the popup listing the projects is the way in when nothing is open
-    effect(() => {
-      const empty = this.tabs.tabs().length === 0;
-      untracked(() => {
-        if (empty) this.layout.parseOpen.set(true);
       });
     });
   }

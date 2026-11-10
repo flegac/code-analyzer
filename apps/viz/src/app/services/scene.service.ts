@@ -19,7 +19,7 @@ import { FilterService } from './filter.service';
 import { GraphService } from './graph.service';
 import { KeyboardService } from './keyboard.service';
 import { DockService } from './dock.service';
-import { ACTIVITIES } from './layout.service';
+import { ACTIVITIES, LayoutService } from './layout.service';
 import { LabelService } from './label.service';
 import { FilterCatalogService } from './filter-catalog.service';
 import { LayoutCatalogService } from './layout-catalog.service';
@@ -82,6 +82,7 @@ export class SceneService {
   private readonly camera = inject(CameraService);
   private readonly keyboard = inject(KeyboardService);
   private readonly dock = inject(DockService);
+  private readonly layout = inject(LayoutService);
   private readonly tabs = inject(TabsService);
   private readonly store = inject(ViewStoreService);
   private readonly pipeline = inject(PipelineService);
@@ -204,8 +205,13 @@ export class SceneService {
   async openDefault(): Promise<void> {
     try {
       await this.catalog.refresh();
-      if (this.catalog.unreachable()) return;
-      await this.openProject(this.projects.defaultName());
+      if (this.catalog.unreachable()) {
+        this.layout.parseOpen.set(true);
+        return;
+      }
+      const name = this.projects.startupName(this.recents.projects().map((project) => project.name));
+      if (name === null) this.layout.parseOpen.set(true);
+      else await this.openProject(name);
     } catch (error) {
       this.fail(error);
     }
@@ -246,7 +252,10 @@ export class SceneService {
   closeTab(id: string): void {
     const next = this.tabs.close(id);
     if (next) void this.show(next);
-    else if (this.tabs.activeId() === null) this.clear();
+    else if (this.tabs.activeId() === null) {
+      this.clear();
+      this.layout.parseOpen.set(true);
+    }
   }
 
   cycleTab(step: number): void {
