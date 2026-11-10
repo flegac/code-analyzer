@@ -54,8 +54,8 @@ export function listing(members: readonly CodeNode[], role: Role, order: 'used' 
 /** Rows and widest line of a card holding these members, as the attributes the layout reads. */
 export function sizing(title: string, stereotype: string | null, data: readonly CodeNode[], operations: readonly CodeNode[]): Record<string, AttrValue> {
   const names = [...data.map((member) => dataName(member.id)), ...operations.map((member) => operationName(member.id))];
-  const widest = Math.max(title.length, (stereotype?.length ?? 0) + 2, ...names.slice(0, 40).map((name) => name.length), data.length > 12 || operations.length > 12 ? 9 : 0);
-  const { width, height } = cardSizeInRadii(widest, [sectionRows(data.length), sectionRows(operations.length)], stereotype !== null);
+  const widest = Math.max((stereotype?.length ?? 0) + 2, ...names.slice(0, 40).map((name) => name.length), data.length > 12 || operations.length > 12 ? 9 : 0);
+  const { width, height } = cardSizeInRadii(widest, [sectionRows(data.length), sectionRows(operations.length)], stereotype !== null, title.length);
   return { cardWidth: +width.toFixed(2), cardHeight: +height.toFixed(2) };
 }
 

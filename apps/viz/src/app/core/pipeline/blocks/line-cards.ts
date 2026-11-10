@@ -21,7 +21,7 @@ export function lineCards(graph: CodeGraph, kinds: ReadonlySet<string>): { graph
     if (!kinds.has(node.kind) || node.attrs?.['stereotype'] !== undefined) return node;
     cards++;
     const title = lineOf(node);
-    const { width, height } = cardSizeInRadii(title.length, [], false);
+    const { width, height } = cardSizeInRadii(0, [], false, title.length);
     return {
       ...node,
       attrs: { ...node.attrs, title, card: 'line', displacement: 0, cardWidth: +width.toFixed(2), cardHeight: +height.toFixed(2), occupies: occupiedBy(width, height) },

@@ -7,6 +7,7 @@ import type { NodeAppearance } from './node-appearance';
 import { LABEL_RENDER_ORDER } from './text-sprite';
 
 const FONT_PX = 15;
+const TITLE_FONT_PX = 18;
 const PIXEL_RATIO = 2;
 const DEFAULT_COLOR = '#2ecc71';
 const MONO = 'ui-monospace, Menlo, Consolas, monospace';
@@ -100,13 +101,13 @@ export class ClassCard implements NodeMeshes {
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d');
     if (!context) throw new Error('2D canvas context unavailable');
-    const bold = `600 ${FONT_PX}px ${MONO}`;
+    const bold = `600 ${TITLE_FONT_PX}px ${MONO}`;
     const plain = `${FONT_PX}px ${MONO}`;
     const small = `italic ${FONT_PX - 3}px ${MONO}`;
     const measure = (font: string, text: string) => ((context.font = font), context.measureText(text).width);
-    const widest = Math.max(measure(bold, title), stereotype ? measure(small, stereotype) : 0, ...sections.flat().map((row) => measure(plain, row.text)));
-    const { width, height } = cardPixels(widest / CARD_PX.char, sections.map((rows) => rows.length), stereotype !== null);
-    const header = CARD_PX.line + 4 + (stereotype ? CARD_PX.stereotype : 0);
+    const widest = Math.max(stereotype ? measure(small, stereotype) : 0, ...sections.flat().map((row) => measure(plain, row.text)));
+    const { width, height } = cardPixels(widest / CARD_PX.char, sections.map((rows) => rows.length), stereotype !== null, measure(bold, title) / CARD_PX.titleChar);
+    const header = CARD_PX.titleLine + 4 + (stereotype ? CARD_PX.stereotype : 0);
 
     canvas.width = width * PIXEL_RATIO;
     canvas.height = height * PIXEL_RATIO;
@@ -140,7 +141,7 @@ export class ClassCard implements NodeMeshes {
       y += CARD_PX.stereotype;
     }
     context.font = bold;
-    context.fillText(title, CARD_PX.pad, y + CARD_PX.line / 2);
+    context.fillText(title, CARD_PX.pad, y + CARD_PX.titleLine / 2);
 
     y = header;
     context.font = plain;

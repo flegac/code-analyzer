@@ -17,21 +17,21 @@ export const dataName = (id: string): string => id.split(/::|\//).pop()?.split('
 export const operationName = (id: string): string => `${dataName(id)}()`;
 
 /** The pixels of a card, shared by the drawing and by the estimate of its size that the layout works with. */
-export const CARD_PX = { line: 22, stereotype: 16, pad: 12, char: 9, section: 8 } as const;
+export const CARD_PX = { line: 22, stereotype: 16, pad: 12, char: 9, section: 8, titleLine: 27, titleChar: 11 } as const;
 
 /** Rows a section lists for `total` names: at most `CARD_LINES`, then one row counting the others. */
 export const sectionRows = (total: number): number => (total === 0 ? 0 : Math.min(total, CARD_LINES) + (total > CARD_LINES ? 1 : 0));
 
 /** Size of a card in pixels: the header (name, and the stereotype above it), then one block per section of rows. */
-export function cardPixels(widestChars: number, sections: readonly number[], stereotype: boolean): { width: number; height: number } {
-  const header = CARD_PX.line + 4 + (stereotype ? CARD_PX.stereotype : 0);
+export function cardPixels(widestChars: number, sections: readonly number[], stereotype: boolean, titleChars = 0): { width: number; height: number } {
+  const header = CARD_PX.titleLine + 4 + (stereotype ? CARD_PX.stereotype : 0);
   const body = sections.filter((rows) => rows > 0).reduce((sum, rows) => sum + rows * CARD_PX.line + CARD_PX.section, 0);
-  return { width: Math.ceil(widestChars * CARD_PX.char + 2 * CARD_PX.pad), height: header + body + 4 };
+  return { width: Math.ceil(Math.max(widestChars * CARD_PX.char, titleChars * CARD_PX.titleChar) + 2 * CARD_PX.pad), height: header + body + 4 };
 }
 
 /** What the layout needs of a card, in node radii: its size. */
-export function cardSizeInRadii(widestChars: number, sections: readonly number[], stereotype: boolean): { width: number; height: number } {
-  const { width, height } = cardPixels(widestChars, sections, stereotype);
+export function cardSizeInRadii(widestChars: number, sections: readonly number[], stereotype: boolean, titleChars = 0): { width: number; height: number } {
+  const { width, height } = cardPixels(widestChars, sections, stereotype, titleChars);
   const radii = CARD_LINE_IN_RADII / CARD_PX.line;
   return { width: width * radii, height: height * radii };
 }

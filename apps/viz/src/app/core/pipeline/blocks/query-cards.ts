@@ -19,8 +19,8 @@ export function cardQueries(graph: CodeGraph): { graph: CodeGraph; cards: number
     const lines = code.split(NAME_SEPARATOR);
     const title = node.name ?? node.id.split(/::|\//).pop() ?? node.id;
     const stereotype = String(node.attrs?.['sql']);
-    const widest = Math.max(title.length, stereotype.length + 2, ...lines.map((line) => line.length));
-    const { width, height } = cardSizeInRadii(widest, [sectionRows(lines.length)], true);
+    const widest = Math.max(stereotype.length + 2, ...lines.map((line) => line.length));
+    const { width, height } = cardSizeInRadii(widest, [sectionRows(lines.length)], true, title.length);
     return {
       ...node,
       attrs: {
