@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
 import { CatalogService } from '../../services/catalog.service';
 import { LayoutService } from '../../services/layout.service';
@@ -25,6 +25,9 @@ import { TabsService } from '../../services/tabs.service';
       />
       <button type="button" title="Reload the projects" (click)="catalog.refresh()">🔄</button>
     </div>
+    @if (failure()) {
+      <p class="error-text">{{ failure() }}</p>
+    }
     @for (entry of catalog.visible(); track entry.id) {
       <div class="catalog-row">
       <button
@@ -66,9 +69,16 @@ export class CatalogPanel {
   protected readonly tabs = inject(TabsService);
   protected readonly layout = inject(LayoutService);
 
+  protected readonly failure = signal('');
+
   protected async remove(id: string, name: string): Promise<void> {
     if (!confirm(`Remove "${name}" from the projects? Its parsed graph and settings are deleted; the code is untouched.`)) return;
-    this.scene.closeTab(id);
-    await this.catalog.remove(id);
+    this.failure.set('');
+    try {
+      await this.catalog.remove(id);
+      this.scene.closeTab(id);
+    } catch (error) {
+      this.failure.set(`Could not remove "${name}": ${(error as { error?: string; message?: string }).error || (error as Error).message}`);
+    }
   }
 }

@@ -1,8 +1,8 @@
 //! The projects kept as files: one folder per project in the data directory, holding its graph, its config and the
 //! description of where its code is.
 
-use std::fs;
 use std::path::{Path, PathBuf};
+use std::{fs, io};
 
 use serde_json::{Map, Value};
 
@@ -133,8 +133,12 @@ impl ProjectFiles for FileProjects {
     }
 
     fn delete(&self, name: &str) -> Result<(), ProjectError> {
-        let (folder, _) = self.existing(name)?;
-        fs::remove_dir_all(folder.path).map_err(|_| ProjectError::NotFound(name.to_owned()))
+        match fs::remove_dir_all(self.folder(name)?.path) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                Err(ProjectError::Storage(error.to_string()))
+            }
+            _ => Ok(()),
+        }
     }
 }
 
