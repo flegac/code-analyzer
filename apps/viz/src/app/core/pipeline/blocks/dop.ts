@@ -109,7 +109,7 @@ export function regroup(graph: CodeGraph, options: DopOptions): DopResult {
 
 const dopBlock: BlockDefinition = {
   type: 'dop-regroup',
-  label: 'Regroup data (data-oriented)',
+  label: 'Regroup data (data regroup)',
   group: 'transform',
   description:
     'Proposes new types gathering the data used by the same functions, and gives each function to the type ' +

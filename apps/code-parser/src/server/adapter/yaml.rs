@@ -14,7 +14,7 @@ const MAX_BYTES: usize = 256 * 1024;
 
 /// The revision of the shipped files, kept in the folder: bumped when they change, so that a folder made by an older
 /// program takes the new ones. Raise it with any change to the layouts, filters or styles shipped.
-pub const SEED_REVISION: u32 = 13;
+pub const SEED_REVISION: u32 = 14;
 
 /// The file of a folder telling the revision of the shipped files it holds.
 const REVISION_FILE: &str = ".seeds";
@@ -30,6 +30,10 @@ pub const LAYOUT_SEEDS: &[Seed] = &[
     (
         "data-oriented",
         include_str!("../../../layouts/data-oriented.yaml"),
+    ),
+    (
+        "data-regroup",
+        include_str!("../../../layouts/data-regroup.yaml"),
     ),
     ("hierarchy", include_str!("../../../layouts/hierarchy.yaml")),
     ("dead-code", include_str!("../../../layouts/dead-code.yaml")),
@@ -50,6 +54,10 @@ pub const FILTER_SEEDS: &[Seed] = &[
         "data-oriented",
         include_str!("../../../filters/data-oriented.yaml"),
     ),
+    (
+        "data-regroup",
+        include_str!("../../../filters/data-regroup.yaml"),
+    ),
     ("hierarchy", include_str!("../../../filters/hierarchy.yaml")),
     ("dead-code", include_str!("../../../filters/dead-code.yaml")),
     ("data-flow", include_str!("../../../filters/data-flow.yaml")),
@@ -64,6 +72,10 @@ pub const PROFILE_SEEDS: &[Seed] = &[
     (
         "data-oriented",
         include_str!("../../../styles/data-oriented.yaml"),
+    ),
+    (
+        "data-regroup",
+        include_str!("../../../styles/data-regroup.yaml"),
     ),
     ("hierarchy", include_str!("../../../styles/hierarchy.yaml")),
     ("dead-code", include_str!("../../../styles/dead-code.yaml")),

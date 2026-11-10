@@ -37,6 +37,7 @@ export class ProblemService {
     const chosen = this.chosen();
     if (chosen !== null) return chosen;
     const applied = this.filters.applied();
+    if (applied === 'data-regroup') return 'data-oriented';
     return isNotionId(applied) ? applied : 'hierarchy';
   });
   readonly notionLabel = computed(() => NOTION_LABELS[this.notionId()]);

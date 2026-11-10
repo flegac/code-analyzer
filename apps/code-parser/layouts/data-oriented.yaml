@@ -1,16 +1,15 @@
 name: Data oriented
 description: >-
-  Data (fields, variables, constants) and operations (functions, methods) kept apart, the strongly coupled ones
-  gathered in clusters named after what they hold. Each cluster is a sphere with its data gathered at the middle as a
-  virtual class (the name of the cluster on top, its data listed below) and the operations around it; it holds spheres
-  of its own for the groups inside it.
+  The real objects of the code with no file, folder or import: types (drawn as cards with their fields and methods),
+  variables, constants and free functions, as if everything sat in one big module. Objects used together are gathered in
+  clusters; the links are the calls, reads, writes and type uses between them.
 blocks:
+  - type: objects
   - type: usage-metrics
     params: { hubFanIn: 8, godMembers: 25, unused: true }
   - type: communities
     params: { resolution: 1, subResolution: 1 }
-  - type: data-classes
-    params: { kinds: [field, variable, constant, enum] }
+  - type: type-cards
   - type: query-cards
 cluster:
   groupBy: attribute
@@ -25,4 +24,4 @@ physics:
     subAttribute: subcluster
     showSpheres: true
     orient: true
-    layerOf: { model: 1, field: 1, variable: 1, constant: 1, enum: 1, function: 2, method: 2, service: 2 }
+    layerOf: { class: 1, interface: 1, enum: 1, variable: 1, constant: 1, function: 2, method: 2 }

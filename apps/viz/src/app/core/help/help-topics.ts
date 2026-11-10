@@ -25,7 +25,7 @@ export const HELP = {
     'Notions',
     'A notion is a way of reading the code, with a template for each of the three lists above.',
     'Structure: the organisation of the project, its tree of folders and files, against the way the code is used. Uses between files are green inside the structure (a file and its folder), blue between neighbours the way most uses between them go, red against it. It is the view a project opens with.',
-    'Data oriented: data (fields, variables, constants) and the operations on it are gathered in clusters; data is inside, operations around it. Links are uses: an operation reads or writes data.',
+    'Data oriented: the real objects of the code (types, data, operations) with no file or import, as if all sat in one module; those used together are clustered. Data regroup: a proposed split that gathers the data used by the same operations in new virtual classes.',
   ),
   spacing: topic('Spacing', 'The room kept between clusters. More space reads better but spreads the graph wider.'),
   nodeSpacing: topic('Node spacing', 'The room kept around the nodes inside a cluster. More space shows the relations better but makes the clusters bigger.'),
