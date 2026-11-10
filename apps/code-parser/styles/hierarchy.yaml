@@ -4,6 +4,11 @@ description: >-
   three colours: green inside the structure, blue between neighbours the usual way, red against it, thicker the more
   uses they add up.
 visual:
+  types:
+    styles:
+      package: { color: '#7f8c9a', shape: square, size: 4 }
+      module: { color: '#4f8cff', shape: square, size: 3 }
+      class: { color: '#f5a623', shape: hexagon, size: 1.5 }
   links:
     opacity: 0.8
     particles: 2
