@@ -2,7 +2,7 @@ name: Data oriented
 description: >-
   The real objects of the code with no file, folder or import: types (drawn as cards with their fields and methods),
   variables, constants and free functions, as if everything sat in one big module. Objects used together are gathered in
-  clusters; the links are the calls, reads, writes and type uses between them.
+  clusters; the links are the calls, reads and writes between them.
 blocks:
   - type: objects
   - type: usage-metrics
