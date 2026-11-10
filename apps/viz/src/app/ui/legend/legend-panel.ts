@@ -5,6 +5,7 @@ import { type LegendSection, buildLegend } from '../../core/render/legend';
 import { ClusterShellService } from '../../services/cluster-shell.service';
 import { GraphService } from '../../services/graph.service';
 import { PhysicsService } from '../../services/physics.service';
+import { HighlightService } from '../../services/highlight.service';
 import { ProblemService } from '../../services/problem.service';
 import { VisualService } from '../../services/visual.service';
 import { InfoIcon } from '../info/info-icon';
@@ -82,8 +83,14 @@ export class LegendPanel {
   private readonly visual = inject(VisualService);
   private readonly physics = inject(PhysicsService);
   private readonly shells = inject(ClusterShellService);
+  private readonly highlight = inject(HighlightService);
   private readonly problems = inject(ProblemService);
 
+
+  private readonly highlighted = computed(() => {
+    const current = this.highlight.current();
+    return current ? { name: current.name, low: current.low, high: current.high, description: current.description, links: this.problems.coloursLinks() } : null;
+  });
 
   protected readonly legend = computed(() => {
     const links = this.graphs.links();
@@ -99,7 +106,7 @@ export class LegendPanel {
       edgeKinds: new Set(links.flatMap((link) => (link.label === 'relation' && link.kind ? [link.kind] : []))),
       clusters: this.shells.clusters().map(({ label, color }) => ({ label, color })),
       subProjects: this.physics.systemsKind() === 'project',
-      problems: this.problems.enabled() ? { reading: this.problems.notionLabel() } : null,
+      problems: this.highlighted(),
     });
   });
 

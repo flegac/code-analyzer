@@ -64,6 +64,8 @@ export interface ShownFinding extends Finding {
 export interface NodeVerdict {
   weight: number;
   findings: readonly ShownFinding[];
+  /** What a metric says of the node, when no rule is behind the weight. */
+  note?: string;
 }
 
 /** The report indexed for the view: the weight of a node or link, the findings about a node, the rule of a code. */

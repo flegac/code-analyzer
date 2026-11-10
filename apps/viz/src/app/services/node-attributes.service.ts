@@ -21,6 +21,8 @@ import { VisualService } from './visual.service';
 
 const FALLBACK_COLOR = '#cccccc';
 const DIMMED_COLOR = '#2a2d34';
+/** The nodes a highlight says nothing about. */
+const NOT_MEASURED_COLOR = '#4a4f5a';
 const DIM_RATIO = 0.8;
 
 /** Computes the per-node values (metrics, group, radius, color, neighbours) used for rendering. */
@@ -92,7 +94,8 @@ export class NodeAttributesService {
       const displacement = node.read<number>('displacement');
       node.write('problemColored', enabled && displacement !== null);
       if (!enabled) continue;
-      node.write('color', problemColor(displacement ?? this.problems.nodeWeight(node.id)));
+      const weight = displacement ?? this.problems.nodeWeight(node.id);
+      node.write('color', weight === null ? NOT_MEASURED_COLOR : problemColor(weight));
     }
   }
 

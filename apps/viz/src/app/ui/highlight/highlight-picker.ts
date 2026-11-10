@@ -1,0 +1,65 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+
+import { HIGHLIGHTS, type HighlightGroup } from '../../core/highlights/highlight';
+import { HighlightService, NO_HIGHLIGHT } from '../../services/highlight.service';
+import { InfoIcon } from '../info/info-icon';
+import { PANEL_STYLES } from '../legend/panel-styles';
+import { ProblemsDialog } from '../placement/problems-dialog';
+
+const GROUPS: readonly HighlightGroup[] = ['Problems', 'Metrics'];
+
+/** The aspect of the code to point at with the colours, from green (correct) to red (a problem): a kind of problem, or a measure. */
+@Component({
+  selector: 'cv-highlight-picker',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [InfoIcon, ProblemsDialog],
+  styles: [
+    PANEL_STYLES,
+    `
+      :host {
+        display: block;
+      }
+      .hint {
+        margin: 0.3rem 0 0;
+        color: var(--muted);
+      }
+      .rules {
+        margin-top: 0.3rem;
+      }
+    `,
+  ],
+  template: `
+    @if (explaining()) {
+      <cv-problems-dialog (closed)="explaining.set(false)" />
+    }
+    <label class="picker">
+      <span class="head">
+        Highlight
+        <cv-info heading="Highlight" text="Colours the code to point at one aspect: a kind of problem the audit finds, or a measure. Green is correct, red is a problem. The view only decides where things stand." />
+      </span>
+      <select title="Colour the code by a problem or a measure" (change)="highlight.choose($any($event.target).value)">
+        <option [value]="none" [selected]="highlight.current() === null">None: the colours of the style</option>
+        @for (group of groups(); track group.name) {
+          <optgroup [label]="group.name">
+            @for (entry of group.entries; track entry.id) {
+              <option [value]="entry.id" [selected]="entry.id === highlight.currentId()">{{ entry.name }}</option>
+            }
+          </optgroup>
+        }
+      </select>
+    </label>
+    @if (highlight.current(); as current) {
+      <p class="hint">{{ current.description }}</p>
+      @if (highlight.audit() !== null) {
+        <button type="button" class="rules" title="How the problems are measured, rule by rule" (click)="explaining.set(true)">Rules…</button>
+      }
+    }
+  `,
+})
+export class HighlightPicker {
+  protected readonly highlight = inject(HighlightService);
+  protected readonly none = NO_HIGHLIGHT;
+  protected readonly explaining = signal(false);
+
+  protected readonly groups = computed(() => GROUPS.map((name) => ({ name, entries: HIGHLIGHTS.filter((entry) => entry.group === name) })));
+}

@@ -44,8 +44,8 @@ export interface LegendInput {
   clusters: readonly { label: string; color: string }[];
   /** True when the clusters are sub-projects, whose links to one another have a colour of their own. */
   subProjects: boolean;
-  /** The reading whose problems the colours show, none when they do not. */
-  problems?: { reading: string } | null;
+  /** The highlight the colours show, none when they do not: what it is, what its ends mean, and whether links follow. */
+  problems?: { name: string; low: string; high: string; description: string; links: boolean } | null;
 }
 
 const METRIC_LABELS: Record<string, string> = {
@@ -87,7 +87,8 @@ export function buildLegend(input: LegendInput): Legend {
 
 function nodesSection({ visual, clusters, problems }: LegendInput): LegendSection {
   if (problems) {
-    return { title: 'Colour: design problems', swatches: [], gradient: { ...PROBLEM_GRADIENT, low: '0 correct', high: '1 problem' }, notes: [`Judged as: ${problems.reading}`, 'Links between clusters: green when they go the way most uses between the two clusters go, red against it, and wider the rarer the uses that go against it; the others take the colour of their own weight', 'Rules… in the View panel explains each rule'] };
+    const links = problems.links ? ['Links between clusters: green when they go the way most uses between the two clusters go, red against it, and wider the rarer the uses that go against it; the others take the colour of their own weight'] : [];
+    return { title: `Highlight: ${problems.name}`, swatches: [], gradient: { ...PROBLEM_GRADIENT, low: problems.low, high: problems.high }, notes: [problems.description, 'Grey: the highlight says nothing of that node', ...links] };
   }
   const { types, mesh } = visual;
   const notes = mesh.size !== null ? [`Size: ${metricLabel(mesh.size)}`] : [];

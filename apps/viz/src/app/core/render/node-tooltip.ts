@@ -72,7 +72,7 @@ const problemLine = (verdict: NodeVerdict | undefined): string => {
   const more = verdict.findings.length > 1 ? ` · +${verdict.findings.length - 1} more` : '';
   return (
     `<div style="margin-top:4px;display:flex;align-items:center;gap:6px"><span style="flex:none;width:10px;height:10px;border-radius:50%;background:${problemColor(verdict.weight)}"></span>` +
-    `<strong>${verdict.weight.toFixed(2)}</strong><span style="opacity:.8">${worst ? escape(worst.title) : 'a link of it is at fault'}${more}</span></div>`
+    `<strong>${verdict.weight.toFixed(2)}</strong><span style="opacity:.8">${verdict.note !== undefined ? escape(verdict.note) : worst ? escape(worst.title) : 'a link of it is at fault'}${more}</span></div>`
   );
 };
 

@@ -16,18 +16,19 @@ import { SliderField } from '../fields/slider-field';
 import { InfoIcon } from '../info/info-icon';
 import { PANEL_STYLES } from '../legend/panel-styles';
 import { LegendPanel } from '../legend/legend-panel';
+import { HighlightPicker } from '../highlight/highlight-picker';
 import { ViewSettings } from '../view/view-settings';
 
 /** The colour of a swatch when the view does not colour by type. */
 const NEUTRAL = '#8a94a6';
 
 /**
- * What to study and what to show: the view (a placement, filter and style set together, with the filter and style adjustable apart as display modes), the settings that shape the whole view, and the kinds of node and of link. The legend, apart, says what the result stands for.
+ * What to study and what to show: the view (a placement, filter and style set together), the highlight that colours it, the settings that shape the whole view, and the kinds of node and of link. The legend, apart, says what the result stands for.
  */
 @Component({
   selector: 'cv-config',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [InfoIcon, LegendPanel, SliderField, ViewSettings],
+  imports: [HighlightPicker, InfoIcon, LegendPanel, SliderField, ViewSettings],
   template: `
     <header>
       <strong>Configuration</strong>
@@ -44,27 +45,7 @@ const NEUTRAL = '#8a94a6';
           }
           </select>
         </label>
-        <details class="display">
-          <summary>Display modes</summary>
-          <label class="picker">
-            <span class="head">Filter <cv-info [heading]="help('Filter', filters, 'filter')" [text]="helpText(filters, 'filter')" /></span>
-            <select title="What to show of the code" (change)="chooseFilter($any($event.target).value)">
-            <option value="" [selected]="filters.applied() === null" disabled>—</option>
-            @for (entry of filters.entries(); track entry.id) {
-              <option [value]="entry.id" [selected]="entry.id === filters.applied()">{{ entry.name }}</option>
-            }
-            </select>
-          </label>
-          <label class="picker">
-            <span class="head">Style <cv-info [heading]="help('Style', styles, 'style')" [text]="helpText(styles, 'style')" /></span>
-            <select title="Colours, shapes and sizes" (change)="choose($any($event.target).value)">
-            <option value="" [selected]="styles.applied() === null" disabled>—</option>
-            @for (entry of styles.entries(); track entry.id) {
-              <option [value]="entry.id" [selected]="entry.id === styles.applied()">{{ entry.name }}</option>
-            }
-            </select>
-          </label>
-        </details>
+        <cv-highlight-picker />
       </div>
       <section>
         <cv-view-settings />
@@ -139,14 +120,6 @@ const NEUTRAL = '#8a94a6';
       }
       cv-slider {
         display: block;
-      }
-      .display .picker {
-        margin-top: 0.3rem;
-      }
-      .display summary {
-        cursor: pointer;
-        color: var(--muted);
-        margin: 4px 0;
       }
     `,
   ],
@@ -235,10 +208,6 @@ export class ConfigPanel {
     if (!this.filters.loaded()) void this.filters.refresh();
   }
 
-  protected chooseFilter(id: string): void {
-    if (id !== '') void this.filters.load(id);
-  }
-
   /** Picking kinds by hand leaves the template: the filter is no longer the one that was loaded. */
   protected toggleKind(type: 'node-kinds' | 'edge-kinds', kind: string): void {
     const turningOn = type === 'edge-kinds' && !this.pipeline.shownEdgeKinds().includes(kind);
@@ -272,16 +241,12 @@ export class ConfigPanel {
     this.filters.applied.set(null);
   }
 
-  /** Picking a view loads the placement, filter and style of that name; a filter or a style picked afterwards is a display mode that replaces only itself. */
+  /** Picking a view loads the placement, filter and style of that name; the highlight, apart, colours it by a problem or a measure. */
   protected async chooseLayout(id: string): Promise<void> {
     if (id === '') return;
     await this.layouts.load(id);
     for (const catalog of [this.filters, this.styles]) {
       if (catalog.entries().some((entry) => entry.id === id)) await catalog.load(id);
     }
-  }
-
-  protected choose(id: string): void {
-    if (id !== '') void this.styles.load(id);
   }
 }

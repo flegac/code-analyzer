@@ -41,6 +41,7 @@ const crossings = (from: (layer: string) => boolean, to: (layer: string) => bool
  */
 const CORE_MAY_IMPORT: Record<string, readonly string[]> = {
   core: ['core/graph', 'core/metrics', 'core/projects', 'core/render'],
+  'core/camera': [],
   'core/catalog': [],
   'core/actions': [],
   'core/cluster': ['core/graph'],
@@ -52,6 +53,7 @@ const CORE_MAY_IMPORT: Record<string, readonly string[]> = {
   'core/forces': ['core', 'core/cluster', 'core/graph', 'core/projects'],
   'core/graph': ['core', 'core/util'],
   'core/help': [],
+  'core/highlights': ['core/graph', 'core/problems'],
   'core/layout': ['core/cluster', 'core/forces', 'core/graph', 'core/projects'],
   'core/layouts': ['core', 'core/cluster', 'core/filters', 'core/pipeline', 'core/util'],
   'core/metrics': ['core/graph'],

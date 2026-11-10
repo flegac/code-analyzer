@@ -18,6 +18,7 @@ import { PhysicsService } from './physics.service';
 import { VisualService } from './visual.service';
 import { IsolationService } from './isolation.service';
 import { LinkDirectionService } from './link-direction.service';
+import { HighlightService } from './highlight.service';
 import { ProblemService } from './problem.service';
 import { problemColor } from '../core/problems/problem-color';
 
@@ -60,6 +61,7 @@ export class RenderService {
   private readonly labels = inject(LabelService);
   private readonly clusterShells = inject(ClusterShellService);
   private readonly problems = inject(ProblemService);
+  private readonly highlight = inject(HighlightService);
   private readonly directions = inject(LinkDirectionService);
   private readonly isolation = inject(IsolationService);
 
@@ -83,7 +85,8 @@ export class RenderService {
       untracked(() => this.request(new Set<RenderStep>(['links'])));
     });
     effect(() => {
-      this.problems.enabled();
+      this.highlight.currentId();
+      this.highlight.measured();
       this.problems.report();
       this.directions.revision();
       untracked(() => this.request(new Set<RenderStep>(['colors', 'links'])));
@@ -198,13 +201,13 @@ export class RenderService {
 
   /** The colour of a link: that of its weight while the design problems are shown, else its own. */
   private linkColor(link: GraphLink): string {
-    if (!this.problems.enabled() || link.label !== 'relation') return this.visual.linkColor(link);
+    if (!this.problems.coloursLinks() || link.label !== 'relation') return this.visual.linkColor(link);
     return problemColor(this.problemWeight(link));
   }
 
   /** The links in error that stay drawn one by one, thick, even when the rest is batched into hairlines: the heaviest first. */
   private linksInError(candidates: readonly GraphLink[]): Set<string> {
-    if (!this.problems.enabled()) return new Set();
+    if (!this.problems.coloursLinks()) return new Set();
     const weighted = candidates
       .filter((link) => link.label === 'relation')
       .map((link) => ({ key: linkKey(endpointId(link.source), endpointId(link.target)), weight: this.problemWeight(link) }))
@@ -216,7 +219,7 @@ export class RenderService {
   /** A link in error is thicker the heavier it is. */
   private linkWidth(link: GraphLink): number {
     const base = this.visual.linkWidth(link);
-    if (!this.problems.enabled() || link.label !== 'relation') return base;
+    if (!this.problems.coloursLinks() || link.label !== 'relation') return base;
     const factor = this.directions.widthFactor(endpointId(link.source), endpointId(link.target));
     if (factor !== null) return factor > 1 ? Math.max(base, 1) * factor : base;
     const weight = this.problemWeight(link);
