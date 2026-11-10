@@ -66,24 +66,55 @@ mod languages {
     }
 
     #[test]
-    fn writes_the_signature_of_functions_and_data() {
-        let rust = facts(
+    fn writes_the_same_signature_in_every_language() {
+        let check = |lang: Lang, rel: &str, source: &str, name: &str, expected: &str| {
+            let found = signature_of(&facts(lang, rel, source), name);
+            assert_eq!(found.as_deref(), Some(expected), "{rel} {name}");
+        };
+        let rust = "pub const LIMIT: usize = 4;\n\npub fn run(x: u8,\n    y: u8) -> bool {\n    true\n}\n\nstruct S;\nimpl S {\n    pub fn get(&self, key: &str, mut n: u32) -> Option<u8> { None }\n    pub(super) fn scoped(&self) -> u8 { 0 }\n}\n";
+        check(Lang::Rust, "a.rs", rust, "LIMIT", "LIMIT: usize");
+        check(Lang::Rust, "a.rs", rust, "run", "run(x: u8, y: u8) : bool");
+        check(
             Lang::Rust,
             "a.rs",
-            "pub const LIMIT: usize = 4;\n\npub fn run(x: u8,\n    y: u8) -> bool {\n    true\n}\n",
+            rust,
+            "get",
+            "get(key: &str, n: u32) : Option<u8>",
         );
-        assert_eq!(
-            signature_of(&rust, "LIMIT").as_deref(),
-            Some("pub const LIMIT: usize")
+        check(Lang::Rust, "a.rs", rust, "scoped", "scoped() : u8");
+        let python = "class A:\n    def run(self, x: int, y=3) -> bool:\n        return x\n";
+        check(Lang::Python, "a.py", python, "run", "run(x: int, y) : bool");
+        let typescript = "export function run(x: number, y?: string): boolean { return true }\nclass A { private readonly count: number = 0; }\n";
+        check(
+            Lang::TypeScript,
+            "a.ts",
+            typescript,
+            "run",
+            "run(x: number, y?: string) : boolean",
         );
-        assert_eq!(
-            signature_of(&rust, "run").as_deref(),
-            Some("pub fn run(x: u8, y: u8) -> bool")
+        check(
+            Lang::TypeScript,
+            "a.ts",
+            typescript,
+            "count",
+            "count: number",
         );
-        let python = facts(Lang::Python, "a.py", "def run(x, y):\n    return x\n");
-        assert_eq!(
-            signature_of(&python, "run").as_deref(),
-            Some("def run(x, y)")
+        let java = "class A {\n  private final int size;\n  public static int run(final int x, String name) { return x; }\n}\n";
+        check(
+            Lang::Java,
+            "A.java",
+            java,
+            "run",
+            "run(x: int, name: String) : int",
+        );
+        check(Lang::Java, "A.java", java, "size", "size: int");
+        let cpp = "static const char* name(int a, const std::string& s) { return 0; }\n";
+        check(
+            Lang::Cpp,
+            "a.cpp",
+            cpp,
+            "name",
+            "name(a: int, s: std::string&) : char*",
         );
     }
 

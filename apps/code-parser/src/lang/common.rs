@@ -158,7 +158,7 @@ impl<'a> Cx<'a> {
                 | NodeKind::Field
                 | NodeKind::Variable
                 | NodeKind::Constant
-        ) && let Some(signature) = signature_of(self.src, extent)
+        ) && let Some(signature) = signature_of(self.facts.lang, kind, self.src, extent)
         {
             attrs
                 .entry("signature".to_owned())
