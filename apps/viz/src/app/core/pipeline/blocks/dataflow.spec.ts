@@ -35,7 +35,7 @@ describe('annotateFlow', () => {
   });
 
   it('turns the reads round, so that every link goes the way the data does', () => {
-    expect(graph.edges).toContainEqual(edge('raw', 'parse', 'reads'));
+    expect(graph.edges).toContainEqual(edge('raw', 'parse', 'read_by'));
     expect(graph.edges).toContainEqual(edge('parse', 'parsed', 'writes'));
     expect(graph.edges).toContainEqual(edge('render', 'lib', 'calls'));
   });

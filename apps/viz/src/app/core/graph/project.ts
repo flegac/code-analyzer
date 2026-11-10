@@ -19,6 +19,8 @@ export interface ProjectConfig {
   graph?: string;
   preset?: string;
   filter?: FilterConfig;
+  /** How the project was last shown. */
+  view?: unknown;
 }
 
 export interface Preset {
@@ -49,6 +51,11 @@ export class Project {
     this.categories = labelsOf('text');
     this.labels = [...this.categories, ...this.numerics];
     this.filters = config.filter ?? {};
+  }
+
+  /** How the project was last shown, when it was. */
+  get view(): unknown {
+    return this.config.view;
   }
 
   /** The same project showing another graph, typically the output of a pipeline. */

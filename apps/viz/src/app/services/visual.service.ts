@@ -3,7 +3,7 @@ import chroma from 'chroma-js';
 
 import type { GraphNode } from '../core/graph/graph-node';
 import { type GraphLink, endpointId } from '../core/graph/graph.model';
-import { EDGE_COLORS } from '../core/render/edge-colors';
+import { edgeColor } from '../core/render/edge-colors';
 import { isReached } from '../core/render/node-appearance';
 import { styleOf } from '../core/render/node-style';
 import { nodeTooltipHtml } from '../core/render/node-tooltip';
@@ -99,7 +99,8 @@ export class VisualService {
     const { links } = this.config();
     if (link.label === 'hierarchy') return links.hierarchy.color;
     if (this.isCrossProject(link)) return links.crossProject.color;
-    if (link.kind && EDGE_COLORS[link.kind]) return EDGE_COLORS[link.kind];
+    const typed = link.kind ? edgeColor(link.kind) : undefined;
+    if (typed) return typed;
 
     const source = this.graphs.findNode(endpointId(link.source));
     const target = this.graphs.findNode(endpointId(link.target));

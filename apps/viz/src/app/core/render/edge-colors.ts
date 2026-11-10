@@ -3,6 +3,9 @@
  * the colours apart, and kept far apart in perceived colour (see the spec, which measures it) so that two kinds side by
  * side in a dense graph do not blur into one.
  */
+/** The colour of a kind of link: a read turned round (`read_by`) keeps the colour of the reads. */
+export const edgeColor = (kind: string): string | undefined => EDGE_COLORS[kind === 'read_by' ? 'reads' : kind];
+
 export const EDGE_COLORS: Readonly<Record<string, string>> = {
   writes: '#e69f00',
   reads: '#56b4e9',

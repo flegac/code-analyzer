@@ -157,6 +157,10 @@ export class ApiService {
     await firstValueFrom(this.http.delete(projectUrl(name), { responseType: 'text' }));
   }
 
+  saveConfig(name: string, config: ProjectConfig): Promise<ProjectConfig> {
+    return firstValueFrom(this.http.put<ProjectConfig>(`${projectUrl(name)}/config`, config));
+  }
+
   config(name: string): Promise<ProjectConfig> {
     return firstValueFrom(this.http.get<ProjectConfig>(`${projectUrl(name)}/config`));
   }

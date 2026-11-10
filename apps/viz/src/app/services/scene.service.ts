@@ -5,6 +5,10 @@ import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 
 import { GraphNode } from '../core/graph/graph-node';
 import { type GraphModel, endpointId } from '../core/graph/graph.model';
+import { DEFAULT_CLUSTER_STATE } from '../core/cluster/cluster-state';
+import type { StoredView } from '../core/layouts/stored-view';
+import { towardsReaders } from '../core/graph/read-direction';
+import { deepMerge } from '../core/util/deep-merge';
 import { DEFAULT_LIBRARIES } from '../core/pipeline/libraries';
 import { DEFAULT_PHYSICS_CONFIG, DEFAULT_VISUAL_CONFIG } from '../core/visual-config';
 import { startBillboardOrientation } from '../core/render/billboard';
@@ -36,6 +40,7 @@ import { PipelineService } from './pipeline.service';
 import { RenderService } from './render.service';
 import { type LoadedProject, ProjectService } from './project.service';
 import { type SavedTabState, TabsService } from './tabs.service';
+import { ViewStoreService } from './view-store.service';
 import { VisualService } from './visual.service';
 
 /** The template of each axis (placement, filter, style) a project starts with. */
@@ -44,6 +49,18 @@ const DEFAULT_TEMPLATE = 'hierarchy';
 const FIT_QUIET_MS = 400;
 
 const asNode = (node: object) => node as GraphNode;
+
+/** The view a project was last shown with, over the defaults: settings added since it was written take their default. */
+const storedView = (stored: unknown): SavedTabState | undefined => {
+  const view = stored as StoredView | undefined;
+  return view && {
+    blocks: view.blocks ?? [],
+    libraries: { ...DEFAULT_LIBRARIES, ...view.libraries },
+    cluster: { ...DEFAULT_CLUSTER_STATE, ...view.cluster },
+    visual: deepMerge(DEFAULT_VISUAL_CONFIG, view.visual),
+    physics: deepMerge(DEFAULT_PHYSICS_CONFIG, view.physics),
+  };
+};
 
 /** Orchestrates project loading, graph (re)building and the application of visual/physics settings. */
 @Injectable({ providedIn: 'root' })
@@ -66,6 +83,7 @@ export class SceneService {
   private readonly keyboard = inject(KeyboardService);
   private readonly dock = inject(DockService);
   private readonly tabs = inject(TabsService);
+  private readonly store = inject(ViewStoreService);
   private readonly pipeline = inject(PipelineService);
   private readonly catalog = inject(CatalogService);
   private readonly layouts = inject(LayoutCatalogService);
@@ -201,6 +219,7 @@ export class SceneService {
 
   /** Shows a project read again from disk: a new analysis replaces what an open tab had loaded. */
   async openFresh(id: string): Promise<void> {
+    await this.store.flush();
     const tab = this.tabs.ensure(id, this.catalog.find(id)?.name ?? id);
     tab.loaded = undefined;
     tab.saved = undefined;
@@ -274,8 +293,11 @@ export class SceneService {
     }
 
     tab.loaded = loaded;
+    this.store.armed.set(false);
+    const stored = storedView(loaded.project.view);
+    this.store.remember(id, loaded.project.view);
     this.tabs.activate(id);
-    this.apply(loaded, tab.saved);
+    this.apply(loaded, tab.saved ?? stored);
     this.syncUrl(id);
     if (id.startsWith('local:')) this.live.unfollow();
     else {
@@ -308,10 +330,14 @@ export class SceneService {
     if (saved) this.pipeline.blocks.set(saved.blocks);
     else this.pipeline.reset(project);
     this.projects.project.set(project);
-    if (!saved) void this.applyDefaultViews().then(() => {
-      this.fitWhenSettled = true;
-      this.scheduleFit();
-    });
+    if (saved) this.store.armed.set(true);
+    else {
+      void this.applyDefaultViews().then(() => {
+        this.fitWhenSettled = true;
+        this.scheduleFit();
+        this.store.armed.set(true);
+      });
+    }
   }
 
   /** A project opened for the first time reads as data and the operations on it: that placement, filter and style. */
@@ -377,7 +403,7 @@ export class SceneService {
       return node;
     });
     // d3 replaces link endpoints by node objects: give it fresh links on every rebuild
-    const links = [...hierarchy.links, ...relation.links].map((link) => ({
+    const links = [...hierarchy.links, ...relation.links.map(towardsReaders)].map((link) => ({
       ...link,
       source: endpointId(link.source),
       target: endpointId(link.target),

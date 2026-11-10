@@ -2,7 +2,7 @@ import type { NodeKind } from '../graph/code-graph';
 import type { VisualConfig } from '../visual-config';
 import { FLOW, HEAT } from './attribute-colors';
 import { PROBLEM_GRADIENT } from '../problems/problem-color';
-import { EDGE_COLORS } from './edge-colors';
+import { edgeColor } from './edge-colors';
 import { type NodeShape, STYLE_LABELS, styleKey } from './node-style';
 
 export interface LegendSwatch {
@@ -62,6 +62,7 @@ const METRIC_LABELS: Record<string, string> = {
 export const EDGE_LABELS: Record<string, string> = {
   writes: 'Writes',
   reads: 'Reads',
+  read_by: 'Is read by (the data goes to its reader)',
   calls: 'Calls',
   imports: 'Imports',
   extends: 'Extends',
@@ -119,7 +120,7 @@ function linksSection({ visual, edgeKinds, subProjects }: LegendInput): LegendSe
   const swatches: LegendSwatch[] = [];
   const notes = links.widthByCount ? ['Thickness: number of uses'] : [];
 
-  const typed = [...edgeKinds].filter((kind) => kind !== 'contains' && EDGE_COLORS[kind] !== undefined);
+  const typed = [...edgeKinds].filter((kind) => kind !== 'contains' && edgeColor(kind) !== undefined);
   if (subProjects && links.crossProject.isVisible) swatches.push({ label: 'Between sub-projects', color: links.crossProject.color, shape: 'line' });
 
   const gradient = typed.length === 0 && links.relation.isVisible ? { from: links.colorLow, through: links.colorLow, to: links.colorHigh, low: 'low', high: metricLabel(links.metrics) } : null;

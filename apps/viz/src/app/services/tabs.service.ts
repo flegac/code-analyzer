@@ -13,7 +13,7 @@ export interface SavedTabState {
   cluster: ClusterState;
   visual: VisualConfig;
   physics: PhysicsConfig;
-  positions: ReadonlyMap<string, { x: number; y: number; z: number }>;
+  positions?: ReadonlyMap<string, { x: number; y: number; z: number }>;
 }
 
 export interface Tab {

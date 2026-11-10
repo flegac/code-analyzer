@@ -23,7 +23,7 @@ export const NODE_KINDS = [
  * `uses` and `backs` are not in the parsed graph: the `api-gateway` block makes them, from every kind of use of an API and of what implements it.
  * `within`, `along` and `against` come from the `structure-usage` block: a use that respects the organisation of the project, or not.
  */
-export const EDGE_KINDS = ['contains', 'imports', 'calls', 'reads', 'writes', 'extends', 'implements', 'type_of', 'uses', 'backs', 'within', 'along', 'against'] as const;
+export const EDGE_KINDS = ['contains', 'imports', 'calls', 'reads', 'read_by', 'writes', 'extends', 'implements', 'type_of', 'uses', 'backs', 'within', 'along', 'against'] as const;
 
 /** The kinds of link a block of a view makes: what that view is about, so that no filter of the kinds of the code drops them. */
 export const ROLE_EDGE_KINDS: ReadonlySet<string> = new Set(['uses', 'backs', 'within', 'along', 'against']);

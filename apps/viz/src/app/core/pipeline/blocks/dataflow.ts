@@ -140,7 +140,7 @@ export function annotateFlow(graph: CodeGraph, reverseReads: boolean): { graph: 
     const role = (size.get(own) ?? 1) > 1 ? 'loop' : isSource && !isSink ? 'source' : isSink && !isSource ? 'sink' : 'step';
     return { ...node, attrs: { ...node.attrs, stage: last === 0 ? 0 : Number(((stage.get(own) ?? 0) / last).toFixed(3)), flowRole: role } };
   });
-  const edges = reverseReads ? graph.edges.map((edge): CodeEdge => (edge.kind === 'reads' ? { ...edge, source: edge.target, target: edge.source } : edge)) : graph.edges;
+  const edges = reverseReads ? graph.edges.map((edge): CodeEdge => (edge.kind === 'reads' ? { ...edge, source: edge.target, target: edge.source, kind: 'read_by' } : edge)) : graph.edges;
   return { graph: { ...graph, nodes, edges }, summary };
 }
 
@@ -151,7 +151,7 @@ const dataFlow: BlockDefinition = {
   description:
     'Cuts the flow of data into stages: sources first, then each node after what flows into it (a write sends data to the data, a read ' +
     'brings it to the operation, a call passes it on). `stage` (0 to 1) and `flowRole` become node attributes: colour the nodes by them. ' +
-    'The reads can be turned round so that every link goes the way the data does.',
+    'The reads can be turned round (and named `read_by`) so that every link goes the way the data does.',
   defaults: { reverseReads: true },
   fields: [{ key: 'reverseReads', label: 'Links go the way the data does (reads turned round)', kind: 'boolean' }],
   apply: (graph, params): BlockOutput => {
