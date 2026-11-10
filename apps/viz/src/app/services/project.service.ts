@@ -36,7 +36,7 @@ export class ProjectService {
     throw new Error(
       this.catalog.unreachable()
         ? 'The code-parser server is unreachable: start it with "just api".'
-        : 'The catalogue is empty: use "Parse" to add a code base.',
+        : 'No project yet: use "Parse" to add a code base.',
     );
   }
 

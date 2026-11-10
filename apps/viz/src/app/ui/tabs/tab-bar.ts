@@ -22,7 +22,7 @@ import { TabsService } from '../../services/tabs.service';
           <button type="button" class="tab-close" title="Close" (click)="close($event, tab.id)">×</button>
         </div>
       } @empty {
-        <span class="tab-empty muted">No graph open: pick one in the catalogue</span>
+        <span class="tab-empty muted">No graph open: pick one in Projects</span>
       }
     </nav>
   `,

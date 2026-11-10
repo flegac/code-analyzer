@@ -153,6 +153,10 @@ export class ApiService {
     return firstValueFrom(this.http.get<CatalogEntry[]>('api/projects'));
   }
 
+  async removeProject(name: string): Promise<void> {
+    await firstValueFrom(this.http.delete(projectUrl(name), { responseType: 'text' }));
+  }
+
   config(name: string): Promise<ProjectConfig> {
     return firstValueFrom(this.http.get<ProjectConfig>(`${projectUrl(name)}/config`));
   }

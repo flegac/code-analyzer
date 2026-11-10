@@ -43,6 +43,12 @@ export class CatalogService {
     if (waiting && this.polls <= MAX_POLLS) this.timer = setTimeout(() => void this.refresh(), REFRESH_POLL_MS);
   }
 
+  /** Removes a project from the server's catalogue (its parsed graph and settings; the code itself is untouched). */
+  async remove(id: string): Promise<void> {
+    await this.api.removeProject(id);
+    await this.refresh();
+  }
+
   find(id: string): CatalogEntry | undefined {
     return this.entries().find((entry) => entry.id === id);
   }

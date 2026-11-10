@@ -100,7 +100,7 @@ import { LayoutModeService } from '../../services/layout-mode.service';
   `,
   template: `
     @if (files.project() === null) {
-      <p class="muted">Open a graph from the catalogue to browse its files.</p>
+      <p class="muted">Open a project to browse its files.</p>
     } @else {
       <input class="search" type="search" placeholder="Find a file…" [class.touch]="mode.mobile()" (input)="query.set($any($event.target).value)" />
     <div class="scroll" [class.touch]="mode.mobile()">

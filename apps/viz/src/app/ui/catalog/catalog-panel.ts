@@ -6,15 +6,15 @@ import { LayoutService } from '../../services/layout.service';
 import { SceneService } from '../../services/scene.service';
 import { TabsService } from '../../services/tabs.service';
 
-/** Lists the graphs of the catalogue; a click opens one in a tab, "Import" adds one. */
+/** Lists the projects; a click opens one in a tab, "Import" adds one, the cross removes one. */
 @Component({
   selector: 'cv-catalog-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [DatePipe],
   template: `
     <div class="catalog-search">
-      <h3>Catalogue</h3>
-      <button type="button" class="primary" title="Import a code base into the catalogue" (click)="layout.parseOpen.set(true)">＋ Import</button>
+      <h3>Projects</h3>
+      <button type="button" class="primary" title="Import a code base as a project" (click)="layout.parseOpen.set(true)">＋ Import</button>
     </div>
     <div class="catalog-search">
       <input
@@ -23,9 +23,10 @@ import { TabsService } from '../../services/tabs.service';
         [value]="catalog.query()"
         (input)="catalog.query.set($any($event.target).value)"
       />
-      <button type="button" title="Reload the catalogue" (click)="catalog.refresh()">🔄</button>
+      <button type="button" title="Reload the projects" (click)="catalog.refresh()">🔄</button>
     </div>
     @for (entry of catalog.visible(); track entry.id) {
+      <div class="catalog-row">
       <button
         type="button"
         class="card catalog-entry"
@@ -44,6 +45,8 @@ import { TabsService } from '../../services/tabs.service';
           <span class="muted">{{ entry.generatedAt | date: 'short' }}@if (entry.revision) { · {{ entry.revision }} }</span>
         }
       </button>
+      <button type="button" class="catalog-remove" title="Remove this project from the list" (click)="remove(entry.id, entry.name)">×</button>
+      </div>
     } @empty {
       <p class="muted">
         @if (!catalog.loaded()) {
@@ -51,7 +54,7 @@ import { TabsService } from '../../services/tabs.service';
         } @else if (catalog.unreachable()) {
           The code-parser server is unreachable: start it with <code>just api</code>, or set its address in Settings › Server connection.
         } @else {
-          No graph found. Use <strong>Import</strong> to add one.
+          No project found. Use <strong>Import</strong> to add one.
         }
       </p>
     }
@@ -62,4 +65,10 @@ export class CatalogPanel {
   protected readonly scene = inject(SceneService);
   protected readonly tabs = inject(TabsService);
   protected readonly layout = inject(LayoutService);
+
+  protected async remove(id: string, name: string): Promise<void> {
+    if (!confirm(`Remove "${name}" from the projects? Its parsed graph and settings are deleted; the code is untouched.`)) return;
+    this.scene.closeTab(id);
+    await this.catalog.remove(id);
+  }
 }

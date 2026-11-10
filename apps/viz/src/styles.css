@@ -143,6 +143,30 @@ button.primary {
   text-align: left;
 }
 
+.catalog-row {
+  position: relative;
+}
+
+.catalog-row .card {
+  padding-right: 26px;
+}
+
+.catalog-remove {
+  position: absolute;
+  top: 12px;
+  right: 6px;
+  padding: 0 6px;
+  line-height: 1.2;
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.catalog-remove:hover {
+  color: #ff6b6b;
+}
+
 .catalog-entry.open {
   border-color: var(--muted);
 }

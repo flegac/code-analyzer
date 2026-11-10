@@ -22,7 +22,7 @@ import { ViewSettings } from '../view/view-settings';
 const NEUTRAL = '#8a94a6';
 
 /**
- * What to study and what to show: the three readings (placement, filter, style), the settings that shape the whole view, and the kinds of node and of link. The legend, apart, says what the result stands for.
+ * What to study and what to show: the view (a placement, filter and style set together, with the filter and style adjustable apart as display modes), the settings that shape the whole view, and the kinds of node and of link. The legend, apart, says what the result stands for.
  */
 @Component({
   selector: 'cv-config',
@@ -36,32 +36,35 @@ const NEUTRAL = '#8a94a6';
           <div class="scroll">
       <div class="pickers">
         <label class="picker">
-          <span class="head">Placement <cv-info [heading]="help('Placement', layouts, 'placement')" [text]="helpText(layouts, 'placement')" /></span>
-          <select title="Where the nodes and clusters stand" (change)="chooseLayout($any($event.target).value)">
+          <span class="head">View <cv-info [heading]="help('View', layouts, 'placement')" [text]="helpText(layouts, 'placement')" /></span>
+          <select title="A way to read the code: where things stand, what is shown and how it looks" (change)="chooseLayout($any($event.target).value)">
           <option value="" [selected]="layouts.applied() === null" disabled>—</option>
           @for (entry of layouts.entries(); track entry.id) {
             <option [value]="entry.id" [selected]="entry.id === layouts.applied()">{{ entry.name }}</option>
           }
           </select>
         </label>
-        <label class="picker">
-          <span class="head">Filter <cv-info [heading]="help('Filter', filters, 'filter')" [text]="helpText(filters, 'filter')" /></span>
-          <select title="What to show of the code" (change)="chooseFilter($any($event.target).value)">
-          <option value="" [selected]="filters.applied() === null" disabled>—</option>
-          @for (entry of filters.entries(); track entry.id) {
-            <option [value]="entry.id" [selected]="entry.id === filters.applied()">{{ entry.name }}</option>
-          }
-          </select>
-        </label>
-        <label class="picker">
-          <span class="head">Style <cv-info [heading]="help('Style', styles, 'style')" [text]="helpText(styles, 'style')" /></span>
-          <select title="Colours, shapes and sizes" (change)="choose($any($event.target).value)">
-          <option value="" [selected]="styles.applied() === null" disabled>—</option>
-          @for (entry of styles.entries(); track entry.id) {
-            <option [value]="entry.id" [selected]="entry.id === styles.applied()">{{ entry.name }}</option>
-          }
-          </select>
-        </label>
+        <details class="display">
+          <summary>Display modes</summary>
+          <label class="picker">
+            <span class="head">Filter <cv-info [heading]="help('Filter', filters, 'filter')" [text]="helpText(filters, 'filter')" /></span>
+            <select title="What to show of the code" (change)="chooseFilter($any($event.target).value)">
+            <option value="" [selected]="filters.applied() === null" disabled>—</option>
+            @for (entry of filters.entries(); track entry.id) {
+              <option [value]="entry.id" [selected]="entry.id === filters.applied()">{{ entry.name }}</option>
+            }
+            </select>
+          </label>
+          <label class="picker">
+            <span class="head">Style <cv-info [heading]="help('Style', styles, 'style')" [text]="helpText(styles, 'style')" /></span>
+            <select title="Colours, shapes and sizes" (change)="choose($any($event.target).value)">
+            <option value="" [selected]="styles.applied() === null" disabled>—</option>
+            @for (entry of styles.entries(); track entry.id) {
+              <option [value]="entry.id" [selected]="entry.id === styles.applied()">{{ entry.name }}</option>
+            }
+            </select>
+          </label>
+        </details>
       </div>
       <section>
         <cv-view-settings />
@@ -136,6 +139,14 @@ const NEUTRAL = '#8a94a6';
       }
       cv-slider {
         display: block;
+      }
+      .display .picker {
+        margin-top: 0.3rem;
+      }
+      .display summary {
+        cursor: pointer;
+        color: var(--muted);
+        margin: 4px 0;
       }
     `,
   ],
@@ -261,7 +272,7 @@ export class ConfigPanel {
     this.filters.applied.set(null);
   }
 
-  /** Picking a placement picks the reading of that name in the filter and style lists too; picking a filter or a style leaves the others as they are. */
+  /** Picking a view loads the placement, filter and style of that name; a filter or a style picked afterwards is a display mode that replaces only itself. */
   protected async chooseLayout(id: string): Promise<void> {
     if (id === '') return;
     await this.layouts.load(id);

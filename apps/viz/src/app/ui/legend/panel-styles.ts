@@ -5,7 +5,7 @@ header strong {
 }
 .pickers {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.3rem;
   margin-top: 0.35rem;
 }
