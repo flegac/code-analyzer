@@ -83,12 +83,11 @@ export class App {
         this.live.reconnect();
       });
     });
-    // the catalogue is the way in when nothing is open, and gets out of the way once a graph is
+    // the popup listing the projects is the way in when nothing is open
     effect(() => {
       const empty = this.tabs.tabs().length === 0;
       untracked(() => {
-        if (empty) this.dock.show('catalog');
-        else this.dock.hide('catalog');
+        if (empty) this.layout.parseOpen.set(true);
       });
     });
   }

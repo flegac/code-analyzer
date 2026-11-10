@@ -131,7 +131,7 @@ export class MenuBar {
     return {
       label: 'File',
       items: [
-        { label: 'Open a project…', hint: '(', run: () => this.dock.show('catalog') },
+        { label: 'Open a project…', hint: '(', run: () => this.layout.parseOpen.set(true) },
         { label: 'Open a folder of this computer…', run: () => this.folder().nativeElement.click() },
         ...this.recentItems(),
         SEPARATOR,

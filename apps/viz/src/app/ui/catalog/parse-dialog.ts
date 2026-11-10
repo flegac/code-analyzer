@@ -5,6 +5,7 @@ import { AnalysisService } from '../../services/analysis.service';
 import { CatalogService } from '../../services/catalog.service';
 import { LayoutService } from '../../services/layout.service';
 import { CheckField } from '../fields/check-field';
+import { CatalogPanel } from './catalog-panel';
 
 const LANGUAGES = ['python', 'typescript', 'rust', 'java', 'cpp', 'glsl', 'slang', 'sql'] as const;
 
@@ -39,7 +40,7 @@ const repositoryName = (uri: string): string => projectName((uri.split(/[?#]/)[0
 @Component({
   selector: 'cv-parse-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CheckField],
+  imports: [CheckField, CatalogPanel],
   styles: `
     dialog {
       width: min(640px, 94vw);
@@ -109,6 +110,15 @@ const repositoryName = (uri: string): string => projectName((uri.split(/[?#]/)[0
     .folder:hover {
       background: rgba(255, 255, 255, 0.08);
     }
+    .projects {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      max-height: 280px;
+      padding-top: 0.6rem;
+      overflow-y: auto;
+      border-top: 1px solid var(--border);
+    }
     .selection {
       margin: 0;
     }
@@ -126,10 +136,10 @@ const repositoryName = (uri: string): string => projectName((uri.split(/[?#]/)[0
     }
   `,
   template: `
-    <dialog #dialog aria-label="Import a code base" (close)="open.set(false)" (click)="closeOnBackdrop($event)">
+    <dialog #dialog aria-label="Open a project" (close)="open.set(false)" (click)="closeOnBackdrop($event)">
       <div class="body">
         <header>
-          <h3>Import a code base</h3>
+          <h3>Open a project</h3>
           <button type="button" title="Close" (click)="open.set(false)">×</button>
         </header>
 
@@ -207,6 +217,10 @@ const repositoryName = (uri: string): string => projectName((uri.split(/[?#]/)[0
             {{ analysis.busy() ? 'Running…' : 'Run' }}
           </button>
         </footer>
+
+        <section class="projects">
+          <cv-catalog-panel />
+        </section>
       </div>
     </dialog>
   `,

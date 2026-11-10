@@ -1,11 +1,13 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
 import type { IconName } from '../../core/util/icon-paths';
 import { type NavigationTool, NavigationService } from '../../services/navigation.service';
 import { ClusterShellService } from '../../services/cluster-shell.service';
-import { DockService } from '../../services/dock.service';
+import { AnalysisService } from '../../services/analysis.service';
+import { LayoutService } from '../../services/layout.service';
+import { RecentProjectsService } from '../../services/recent-projects.service';
+import { TabsService } from '../../services/tabs.service';
 import { ReportService } from '../../services/report.service';
-import { SceneService } from '../../services/scene.service';
 import { Icon } from '../shell/icon';
 
 interface Tool {
@@ -21,7 +23,7 @@ const TOOLS: readonly Tool[] = [
   { id: 'pivot', icon: 'pivot', title: 'Pivot: click a node or a point to turn around it' },
 ];
 
-/** The tools to move in the graph and its pivot, then the actions on the project: open, refresh, problems report. */
+/** The actions on the project (open, problems report, analyse again), then the tools to move in the graph and its pivot. */
 @Component({
   selector: 'cv-toolbox',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -67,6 +69,16 @@ const TOOLS: readonly Tool[] = [
     }
   `,
   template: `
+    <button type="button" title="Open a project" (click)="layout.parseOpen.set(true)">
+      <cv-icon name="folder" />
+    </button>
+    <button type="button" title="Problems report" [disabled]="!report.hasProject()" (click)="report.show()">
+      <cv-icon name="report" />
+    </button>
+    <button type="button" title="Analyse again from its source, from scratch" [disabled]="!canAnalyse()" (click)="analyse()">
+      <cv-icon name="refresh" />
+    </button>
+    <span class="separator"></span>
     @for (tool of tools; track tool.id) {
       <button type="button" [class.active]="navigation.tool() === tool.id" [title]="tool.title" (click)="navigation.choose(tool.id)">
         <cv-icon [name]="tool.icon" />
@@ -79,23 +91,24 @@ const TOOLS: readonly Tool[] = [
     <button type="button" title="Reset the view and fit the whole graph (Space)" (click)="shells.showAll()">
       <cv-icon name="fit" />
     </button>
-    <span class="separator"></span>
-    <button type="button" title="Open a project" (click)="dock.show('catalog')">
-      <cv-icon name="folder" />
-    </button>
-    <button type="button" title="Refresh the graph" (click)="scene.refresh()">
-      <cv-icon name="refresh" />
-    </button>
-    <button type="button" title="Problems report" [disabled]="!report.hasProject()" (click)="report.show()">
-      <cv-icon name="report" />
-    </button>
   `,
 })
 export class Toolbox {
   protected readonly navigation = inject(NavigationService);
   protected readonly shells = inject(ClusterShellService);
-  protected readonly dock = inject(DockService);
-  protected readonly scene = inject(SceneService);
+  protected readonly layout = inject(LayoutService);
+  private readonly analysis = inject(AnalysisService);
+  private readonly recents = inject(RecentProjectsService);
+  private readonly tabs = inject(TabsService);
   protected readonly report = inject(ReportService);
   protected readonly tools = TOOLS;
+  protected readonly canAnalyse = computed(() => {
+    const id = this.tabs.activeId();
+    return id !== null && !!this.recents.sourceOf(id) && !this.analysis.busy();
+  });
+
+  protected analyse(): void {
+    const id = this.tabs.activeId();
+    if (id !== null) void this.analysis.reload(id);
+  }
 }

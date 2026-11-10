@@ -6,16 +6,13 @@ import { LayoutService } from '../../services/layout.service';
 import { SceneService } from '../../services/scene.service';
 import { TabsService } from '../../services/tabs.service';
 
-/** Lists the projects; a click opens one in a tab, "Import" adds one, the cross removes one. */
+/** Lists the projects; a click opens one in a tab and closes the popup holding the list, the cross removes one. */
 @Component({
   selector: 'cv-catalog-panel',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [DatePipe],
   template: `
-    <div class="catalog-search">
-      <h3>Projects</h3>
-      <button type="button" class="primary" title="Import a code base as a project" (click)="layout.parseOpen.set(true)">＋ Import</button>
-    </div>
+    <h3>Projects</h3>
     <div class="catalog-search">
       <input
         type="search"
@@ -35,7 +32,7 @@ import { TabsService } from '../../services/tabs.service';
         class="card catalog-entry"
         [class.open]="tabs.find(entry.id) !== undefined"
         [class.active]="tabs.activeId() === entry.id"
-        (click)="scene.openProject(entry.id, entry.name)"
+        (click)="open(entry.id, entry.name)"
       >
         <strong>{{ entry.name }}</strong>
         <span class="tags">
@@ -57,7 +54,7 @@ import { TabsService } from '../../services/tabs.service';
         } @else if (catalog.unreachable()) {
           The code-parser server is unreachable: start it with <code>just api</code>, or set its address in Settings › Server connection.
         } @else {
-          No project found. Use <strong>Import</strong> to add one.
+          No project found. Import one above.
         }
       </p>
     }
@@ -70,6 +67,11 @@ export class CatalogPanel {
   protected readonly layout = inject(LayoutService);
 
   protected readonly failure = signal('');
+
+  protected open(id: string, name: string): void {
+    void this.scene.openProject(id, name);
+    this.layout.parseOpen.set(false);
+  }
 
   protected async remove(id: string, name: string): Promise<void> {
     if (!confirm(`Remove "${name}" from the projects? Its parsed graph and settings are deleted; the code is untouched.`)) return;
