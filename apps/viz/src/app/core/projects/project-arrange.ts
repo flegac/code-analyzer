@@ -104,7 +104,7 @@ export function layerProjects(ids: readonly string[], uses: ReadonlyMap<string, 
  * Lays the blocks out as the layers of an architecture drawing: one row per layer, the layer that uses the others on
  * top, each row centred, the blocks of a row ordered so that the links between rows cross as little as possible.
  */
-export function arrangeBlocks(sizes: readonly BlockSize[], uses: ReadonlyMap<string, number>, gap: number): BlockArrangement {
+function arrangeLayers(sizes: readonly BlockSize[], uses: ReadonlyMap<string, number>, gap: number): BlockArrangement {
   const ids = sizes.map((block) => block.id);
   const layers = layerProjects(ids, uses);
   const rowCount = Math.max(0, ...layers.values()) + 1;
@@ -178,5 +178,40 @@ export function arrangeBlocks(sizes: readonly BlockSize[], uses: ReadonlyMap<str
     }
     top -= heights[index] + gap;
   });
+  return { layers, centers, slack };
+}
+
+/** The room kept between two silos, as a multiple of the gap between blocks. */
+export const SILO_GAP = 3;
+
+/**
+ * Arranges the blocks; with `silos` (the group of each block, a language for instance) every group is arranged on its own,
+ * from the links inside it, and the groups stand side by side: links between groups do not bring their blocks together.
+ */
+export function arrangeBlocks(sizes: readonly BlockSize[], uses: ReadonlyMap<string, number>, gap: number, silos?: ReadonlyMap<string, string>): BlockArrangement {
+  const groups = new Map<string, BlockSize[]>();
+  for (const block of sizes) groups.set(silos?.get(block.id) ?? '', [...(groups.get(silos?.get(block.id) ?? '') ?? []), block]);
+  if (groups.size < 2) return arrangeLayers(sizes, uses, gap);
+
+  const layers = new Map<string, number>();
+  const centers = new Map<string, Point>();
+  const slack = new Map<string, number>();
+  const ordered = [...groups].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  const placed = ordered.map(([, blocks]) => {
+    const ids = new Set(blocks.map((block) => block.id));
+    const inside = new Map([...uses].filter(([key]) => key.split('\u0000').every((id) => ids.has(id))));
+    const arrangement = arrangeLayers(blocks, inside, gap);
+    const edges = blocks.map((block) => ({ left: arrangement.centers.get(block.id)!.x - block.width / 2, right: arrangement.centers.get(block.id)!.x + block.width / 2 }));
+    return { arrangement, left: Math.min(...edges.map((e) => e.left)), right: Math.max(...edges.map((e) => e.right)) };
+  });
+  const total = placed.reduce((sum, part) => sum + part.right - part.left, 0) + SILO_GAP * gap * (placed.length - 1);
+  let cursor = -total / 2;
+  for (const { arrangement, left, right } of placed) {
+    const shift = cursor - left;
+    for (const [id, at] of arrangement.centers) centers.set(id, { ...at, x: at.x + shift });
+    for (const [id, value] of arrangement.layers) layers.set(id, value);
+    for (const [id, value] of arrangement.slack) slack.set(id, value);
+    cursor += right - left + SILO_GAP * gap;
+  }
   return { layers, centers, slack };
 }

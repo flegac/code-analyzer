@@ -120,3 +120,21 @@ describe('arrangeBlocks wrapping', () => {
   });
 });
 
+
+describe('arrangeBlocks in silos', () => {
+  const sizes = ['a', 'b', 'c', 'd'].map((id) => ({ id, width: 10, height: 10 }));
+  const uses = new Map([['a\u0000c', 5], ['b\u0000d', 5], ['a\u0000b', 1]]);
+  const silos = new Map([['a', 'Rust'], ['b', 'Rust'], ['c', 'TypeScript'], ['d', 'TypeScript']]);
+  const { centers, layers } = arrangeBlocks(sizes, uses, 2, silos);
+
+  it('keeps each language on its own side', () => {
+    const rustRight = Math.max(centers.get('a')!.x, centers.get('b')!.x) + 5;
+    const tsLeft = Math.min(centers.get('c')!.x, centers.get('d')!.x) - 5;
+    expect(Math.abs(tsLeft - rustRight) >= 6 || Math.min(centers.get('a')!.x, centers.get('b')!.x) - 5 >= Math.max(centers.get('c')!.x, centers.get('d')!.x) + 5 + 6).toBe(true);
+  });
+
+  it('layers only from the links inside a language', () => {
+    expect(layers.get('c')).toBe(0);
+    expect(layers.get('d')).toBe(0);
+  });
+});

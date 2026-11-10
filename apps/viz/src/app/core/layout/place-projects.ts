@@ -85,7 +85,8 @@ export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placeme
   });
   const sizes: BlockSize[] = parts.map((part) => ({ id: part.project, ...sizeOf(part) }));
   const gap = 2 * FRAME_MARGIN * options.unit;
-  const arrangement = arrangeBlocks(sizes, projectUses(graph, projectOf), gap);
+  const silos = options.languageSilos ? new Map(parts.map((part) => [part.project, part.languages[0] ?? ''] as const)) : undefined;
+  const arrangement = arrangeBlocks(sizes, projectUses(graph, projectOf), gap, silos);
   const partOf = new Map(parts.map((part) => [part.project, part] as const));
   // where a node stands from the middle of its block, caption band included
   const inBlock = (id: string): Point | undefined => {

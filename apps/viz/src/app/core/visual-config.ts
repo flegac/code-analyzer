@@ -137,6 +137,8 @@ export interface PhysicsConfig {
     flatOverrides: Record<string, boolean>;
     /** A graph of several sub-projects is laid out one block per sub-project, in layers worked out from their links. */
     projectBlocks: boolean;
+    /** The project blocks are set apart by language, as nothing but the file system links the languages. */
+    languageSilos: boolean;
     /** The attribute naming the sub-cluster of a node: the clusters then hold spheres of their own (none: no sub-clusters). */
     subAttribute: string | null;
     /** Every cluster has the same orientation: the API on top, the operations under it, the data at the bottom. */
@@ -164,7 +166,7 @@ export const DEFAULT_PHYSICS_CONFIG: PhysicsConfig = {
   layout: 'force',
   levelDistance: 120,
   friction: 0.25,
-  constraints: { planar: false, spherical: true, sphericalDepth: 1, systems: 'auto', showSpheres: true, clusterSpacing: 6, nodeSpacing: 1, flatClusters: false, flatOverrides: {}, projectBlocks: true, subAttribute: null, orient: false, layerOf: freeLayers() },
+  constraints: { planar: false, spherical: true, sphericalDepth: 1, systems: 'auto', showSpheres: true, clusterSpacing: 6, nodeSpacing: 1, flatClusters: false, flatOverrides: {}, projectBlocks: true, languageSilos: false, subAttribute: null, orient: false, layerOf: freeLayers() },
   repulsionFactor: 0.5,
   attractionFactor: 0.5,
   link: { relationStrengthFactor: 0.1 },

@@ -36,6 +36,7 @@ import { PANEL_STYLES } from '../legend/panel-styles';
         (valueChange)="physics.patch({ constraints: { nodeSpacing: $event } })"
       />
       <cv-slider label="Max nodes (0: no limit)" help="maxNodes" [min]="0" [max]="10000" [step]="100" [value]="pipeline.detail() ?? 0" [live]="false" (valueChange)="pipeline.setMaxNodes($event)" />
+      <cv-check label="Languages in silos" help="languageSilos" [checked]="constraints().languageSilos" (checkedChange)="physics.patch({ constraints: { languageSilos: $event } })" />
       <cv-check label="Sub-projects as blocks" help="projectBlocks" [checked]="constraints().projectBlocks" (checkedChange)="physics.patch({ constraints: { projectBlocks: $event } })" />
       <cv-check label="One block per language" help="splitLanguages" [checked]="pipeline.splitLanguages()" (checkedChange)="pipeline.splitLanguages.set($event)" />
       <cv-check label="Clusters in a plane (2D)" help="flatClusters" [checked]="constraints().flatClusters" (checkedChange)="physics.patch({ constraints: { flatClusters: $event } })" />

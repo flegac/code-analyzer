@@ -19,6 +19,7 @@ physics:
   layout: force
   showClusters: true
   constraints:
+    languageSilos: true
     spherical: true
     sphericalDepth: 2
     systems: cluster
