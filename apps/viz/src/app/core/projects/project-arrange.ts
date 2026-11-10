@@ -105,7 +105,7 @@ export function layerProjects(ids: readonly string[], uses: ReadonlyMap<string, 
  * Lays the blocks out as the layers of an architecture drawing: one row per layer, the layer that uses the others on
  * top, each row centred, the blocks of a row ordered so that the links between rows cross as little as possible.
  */
-function arrangeLayers(sizes: readonly BlockSize[], uses: ReadonlyMap<string, number>, gap: number): BlockArrangement {
+export function arrangeLayers(sizes: readonly BlockSize[], uses: ReadonlyMap<string, number>, gap: number, aspect = TARGET_ASPECT): BlockArrangement {
   const ids = sizes.map((block) => block.id);
   const layers = layerProjects(ids, uses);
   const rowCount = Math.max(0, ...layers.values()) + 1;
@@ -147,7 +147,7 @@ function arrangeLayers(sizes: readonly BlockSize[], uses: ReadonlyMap<string, nu
   const size = new Map(sizes.map((block) => [block.id, block] as const));
   // a layer with many blocks is wrapped into several lines, so that the drawing stays about as wide as it is high
   const area = sizes.reduce((sum, block) => sum + (block.width + gap) * (block.height + gap), 0);
-  const limit = Math.max(...sizes.map((block) => block.width), Math.sqrt(area * TARGET_ASPECT));
+  const limit = Math.max(...sizes.map((block) => block.width), Math.sqrt(area * aspect));
   const lines = rows.flatMap((row) => {
     const wrapped: string[][] = [];
     let width = 0;
@@ -182,57 +182,19 @@ function arrangeLayers(sizes: readonly BlockSize[], uses: ReadonlyMap<string, nu
   return { layers, centers, slack };
 }
 
-/** The blocks in layers, the idle ones (when there are some) listed by language under the others. */
-function arrangeWithShelf(
-  sizes: readonly BlockSize[],
-  uses: ReadonlyMap<string, number>,
-  gap: number,
-  shelf?: { idle: ReadonlySet<string>; languages: ReadonlyMap<string, string> },
-): BlockArrangement {
-  const idle = sizes.filter((block) => shelf?.idle.has(block.id));
-  if (!shelf || idle.length === 0) return arrangeLayers(sizes, uses, gap);
-  const busy = sizes.filter((block) => !shelf.idle.has(block.id));
-  return addShelf(arrangeLayers(busy, uses, gap), busy, idle, shelf.languages, gap);
-}
-
-/** The room kept between two silos, as a multiple of the gap between blocks. */
-export const SILO_GAP = 3;
-
 /**
- * Arranges the blocks; with `silos` (the group of each block, a language for instance) every group is arranged on its own,
- * from the links inside it, and the groups stand side by side: links between groups do not bring their blocks together.
- * The `idle` blocks (projects with nothing to show) are listed by language under the others, out of the way of their links.
+ * Arranges the blocks in layers; the `idle` blocks (projects with nothing to show) are listed by language under the
+ * others, out of the way of their links. The drawing is about `aspect` times wider than it is high.
  */
 export function arrangeBlocks(
   sizes: readonly BlockSize[],
   uses: ReadonlyMap<string, number>,
   gap: number,
-  silos?: ReadonlyMap<string, string>,
   shelf?: { idle: ReadonlySet<string>; languages: ReadonlyMap<string, string> },
+  aspect = TARGET_ASPECT,
 ): BlockArrangement {
-  const groups = new Map<string, BlockSize[]>();
-  for (const block of sizes) groups.set(silos?.get(block.id) ?? '', [...(groups.get(silos?.get(block.id) ?? '') ?? []), block]);
-  if (groups.size < 2) return arrangeWithShelf(sizes, uses, gap, shelf);
-
-  const layers = new Map<string, number>();
-  const centers = new Map<string, Point>();
-  const slack = new Map<string, number>();
-  const ordered = [...groups].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
-  const placed = ordered.map(([, blocks]) => {
-    const ids = new Set(blocks.map((block) => block.id));
-    const inside = new Map([...uses].filter(([key]) => key.split('\u0000').every((id) => ids.has(id))));
-    const arrangement = arrangeWithShelf(blocks, inside, gap, shelf);
-    const edges = blocks.map((block) => ({ left: arrangement.centers.get(block.id)!.x - block.width / 2, right: arrangement.centers.get(block.id)!.x + block.width / 2 }));
-    return { arrangement, left: Math.min(...edges.map((e) => e.left)), right: Math.max(...edges.map((e) => e.right)) };
-  });
-  const total = placed.reduce((sum, part) => sum + part.right - part.left, 0) + SILO_GAP * gap * (placed.length - 1);
-  let cursor = -total / 2;
-  for (const { arrangement, left, right } of placed) {
-    const shift = cursor - left;
-    for (const [id, at] of arrangement.centers) centers.set(id, { ...at, x: at.x + shift });
-    for (const [id, value] of arrangement.layers) layers.set(id, value);
-    for (const [id, value] of arrangement.slack) slack.set(id, value);
-    cursor += right - left + SILO_GAP * gap;
-  }
-  return { layers, centers, slack };
+  const idle = sizes.filter((block) => shelf?.idle.has(block.id));
+  if (!shelf || idle.length === 0) return arrangeLayers(sizes, uses, gap, aspect);
+  const busy = sizes.filter((block) => !shelf.idle.has(block.id));
+  return addShelf(arrangeLayers(busy, uses, gap, aspect), busy, idle, shelf.languages, gap, aspect);
 }

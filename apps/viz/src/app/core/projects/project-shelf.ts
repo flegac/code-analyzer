@@ -41,9 +41,9 @@ function shelfRows(blocks: readonly BlockSize[], languages: ReadonlyMap<string, 
  * Places the idle blocks under the arrangement of the others. A block of a language never shares a row with another
  * language, and the rows are as wide as the drawing above them.
  */
-export function addShelf(main: BlockArrangement, mainSizes: readonly BlockSize[], idle: readonly BlockSize[], languages: ReadonlyMap<string, string>, gap: number): BlockArrangement {
+export function addShelf(main: BlockArrangement, mainSizes: readonly BlockSize[], idle: readonly BlockSize[], languages: ReadonlyMap<string, string>, gap: number, aspect = 1.6): BlockArrangement {
   const extent = mainSizes.length > 0 ? extentOf(mainSizes, main.centers) : { left: 0, right: 0, bottom: 0 };
-  const limit = Math.max(extent.right - extent.left, ...idle.map((block) => block.width), Math.sqrt(idle.reduce((sum, block) => sum + (block.width + gap) * (block.height + gap), 0) * 1.6));
+  const limit = Math.max(extent.right - extent.left, ...idle.map((block) => block.width), Math.sqrt(idle.reduce((sum, block) => sum + (block.width + gap) * (block.height + gap), 0) * aspect));
   const middle = (extent.left + extent.right) / 2;
   const centers = new Map(main.centers);
   const layers = new Map(main.layers);

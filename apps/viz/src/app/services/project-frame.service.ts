@@ -1,5 +1,6 @@
 import { Injectable, effect, inject, untracked } from '@angular/core';
 import { ActionService } from './actions.service';
+import { CameraService } from './camera.service';
 import { ProjectFrames } from '../core/render/project-frames';
 import { IsolationService } from './isolation.service';
 import { GraphService } from './graph.service';
@@ -12,6 +13,7 @@ export class ProjectFrameService {
   private readonly physics = inject(PhysicsService);
   private readonly actions = inject(ActionService);
   private readonly isolation = inject(IsolationService);
+  private readonly camera = inject(CameraService);
   private frames: ProjectFrames | null = null;
 
   constructor() {
@@ -40,8 +42,18 @@ export class ProjectFrameService {
   /** Brings the block whose caption is under the pointer into view. True when there is one. */
   pickCaption(pointer: { x: number; y: number }): boolean {
     const id = this.captionAt(pointer);
-    if (id === null) return false;
+    if (id === null) return this.fitLanguageAt(pointer);
     this.actions.run('project.focus', { kind: 'project', id });
+    return true;
+  }
+
+  /** Brings the language box whose caption is under the pointer into view. True when there is one. */
+  private fitLanguageAt(pointer: { x: number; y: number }): boolean {
+    if (!this.frames || !this.graphs.ready()) return false;
+    const box = this.frames.languageCaptionAt(pointer, this.graphs.graph.camera());
+    if (!box) return false;
+    this.camera.faceScreen();
+    this.camera.fitBox(box.center, box.width, box.height);
     return true;
   }
 

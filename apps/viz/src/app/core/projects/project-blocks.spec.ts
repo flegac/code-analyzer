@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { type CodeGraph, type CodeNode, SCHEMA } from '../graph/code-graph';
+import { packSilos } from './silo-arrange';
 import { arrangeBlocks, blockLabel, captionPieces, layerProjects, layoutCaption, projectUses, projectsOfNodes } from './project-blocks';
 
 const node = (id: string, project?: string, file?: string): CodeNode => ({
@@ -128,21 +129,35 @@ describe('arrangeBlocks wrapping', () => {
 });
 
 
-describe('arrangeBlocks in silos', () => {
+describe('packSilos', () => {
   const sizes = ['a', 'b', 'c', 'd'].map((id) => ({ id, width: 10, height: 10 }));
   const uses = new Map([['a\u0000c', 5], ['b\u0000d', 5], ['a\u0000b', 1]]);
-  const silos = new Map([['a', 'Rust'], ['b', 'Rust'], ['c', 'TypeScript'], ['d', 'TypeScript']]);
-  const { centers, layers } = arrangeBlocks(sizes, uses, 2, silos);
+  const language = new Map([['a', 'Rust'], ['b', 'Rust'], ['c', 'TypeScript'], ['d', 'TypeScript']]);
+  const silo = (id: string) => {
+    const group = sizes.filter((size) => language.get(size.id) === id);
+    const inside = new Map([...uses].filter(([key]) => key.split('\u0000').every((block) => group.some((size) => size.id === block))));
+    return { id, sizes: group, arrangement: arrangeBlocks(group, inside, 2, undefined, 1) };
+  };
+  const { arrangement, boxes } = packSilos([silo('Rust'), silo('TypeScript')], (_, content) => ({ width: content.width, height: content.height + 4 }), uses, 2);
 
-  it('keeps each language on its own side', () => {
-    const rustRight = Math.max(centers.get('a')!.x, centers.get('b')!.x) + 5;
-    const tsLeft = Math.min(centers.get('c')!.x, centers.get('d')!.x) - 5;
-    expect(Math.abs(tsLeft - rustRight) >= 6 || Math.min(centers.get('a')!.x, centers.get('b')!.x) - 5 >= Math.max(centers.get('c')!.x, centers.get('d')!.x) + 5 + 6).toBe(true);
+  it('keeps the blocks of a language inside its box', () => {
+    for (const [id, name] of language) {
+      const at = arrangement.centers.get(id)!;
+      const box = boxes.get(name)!;
+      expect(Math.abs(at.x - box.center.x) + 5).toBeLessThanOrEqual(box.width / 2);
+      expect(Math.abs(at.y - box.center.y) + 5).toBeLessThanOrEqual(box.height / 2);
+    }
+  });
+
+  it('keeps the boxes apart', () => {
+    const [one, other] = [boxes.get('Rust')!, boxes.get('TypeScript')!];
+    const apart = Math.abs(one.center.x - other.center.x) >= (one.width + other.width) / 2 || Math.abs(one.center.y - other.center.y) >= (one.height + other.height) / 2;
+    expect(apart).toBe(true);
   });
 
   it('layers only from the links inside a language', () => {
-    expect(layers.get('c')).toBe(0);
-    expect(layers.get('d')).toBe(0);
+    expect(arrangement.layers.get('c')).toBe(0);
+    expect(arrangement.layers.get('d')).toBe(0);
   });
 });
 
@@ -151,7 +166,7 @@ describe('arrangeBlocks with idle projects', () => {
   const uses = new Map([['a\u0000b', 3]]);
   const languages = new Map([['x', 'Rust'], ['y', 'TypeScript'], ['z', 'Rust']]);
   const idle = new Set(['x', 'y', 'z']);
-  const { centers } = arrangeBlocks(sizes, uses, 2, undefined, { idle, languages });
+  const { centers } = arrangeBlocks(sizes, uses, 2, { idle, languages });
   const alone = arrangeBlocks(sizes.slice(0, 2), uses, 2).centers;
 
   it('leaves the arrangement of the other projects as it would be without them', () => {

@@ -57,11 +57,16 @@ function captionTexture(block: Framed, palette: Palette): THREE.CanvasTexture {
 export class ProjectFrames {
   readonly group = new THREE.Group();
   private readonly captions = new Map<THREE.Object3D, ProjectBlock>();
+  private readonly languageCaptions = new Map<THREE.Object3D, LanguageBox>();
   private readonly raycaster = new THREE.Raycaster();
 
   show(blocks: readonly ProjectBlock[], languages: readonly LanguageBox[] = []): void {
     this.clear();
-    for (const box of languages) this.group.add(this.frameOf(box, LANGUAGE_PALETTE));
+    for (const box of languages) {
+      const frame = this.frameOf(box, LANGUAGE_PALETTE);
+      this.languageCaptions.set(frame.children[2], box);
+      this.group.add(frame);
+    }
     for (const block of blocks) {
       const frame = this.frameOf(block, BLOCK_PALETTE);
       this.captions.set(frame.children[2], block);
@@ -76,8 +81,16 @@ export class ProjectFrames {
     return hit ? (this.captions.get(hit.object) ?? null) : null;
   }
 
+  /** The language box whose caption is under the pointer (in normalised screen coordinates), if any. */
+  languageCaptionAt(pointer: { x: number; y: number }, camera: THREE.Camera): LanguageBox | null {
+    this.raycaster.setFromCamera(new THREE.Vector2(pointer.x, pointer.y), camera);
+    const [hit] = this.raycaster.intersectObjects([...this.languageCaptions.keys()], false);
+    return hit ? (this.languageCaptions.get(hit.object) ?? null) : null;
+  }
+
   clear(): void {
     this.captions.clear();
+    this.languageCaptions.clear();
     this.group.traverse((child) => {
       if (child instanceof THREE.Mesh || child instanceof THREE.Line) {
         const material = child.material as THREE.MeshBasicMaterial;
