@@ -2,6 +2,10 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
 import type { IconName } from '../../core/util/icon-paths';
 import { type NavigationTool, NavigationService } from '../../services/navigation.service';
+import { ClusterShellService } from '../../services/cluster-shell.service';
+import { DockService } from '../../services/dock.service';
+import { ReportService } from '../../services/report.service';
+import { SceneService } from '../../services/scene.service';
 import { Icon } from '../shell/icon';
 
 interface Tool {
@@ -12,13 +16,12 @@ interface Tool {
 
 const TOOLS: readonly Tool[] = [
   { id: 'select', icon: 'select', title: 'Select (Esc): the usual mouse controls, click to pick' },
-  { id: 'orbit', icon: 'orbit', title: 'Orbit: drag to turn around the pivot' },
   { id: 'pan', icon: 'pan', title: 'Move: drag to slide the view' },
   { id: 'zoomBox', icon: 'zoomBox', title: 'Zoom on a rectangle: drag a rectangle to fill the view with it' },
   { id: 'pivot', icon: 'pivot', title: 'Pivot: click a node or a point to turn around it' },
 ];
 
-/** The mouse tools to move in the graph, and the pivot they turn around. */
+/** The tools to move in the graph and its pivot, then the actions on the project: open, refresh, problems report. */
 @Component({
   selector: 'cv-toolbox',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -45,7 +48,11 @@ const TOOLS: readonly Tool[] = [
       border-radius: 4px;
       cursor: pointer;
     }
-    button:hover {
+    button:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+    button:hover:not(:disabled) {
       color: var(--text);
     }
     button.active {
@@ -69,12 +76,26 @@ const TOOLS: readonly Tool[] = [
     <button type="button" [class.active]="navigation.pivotShown()" title="Show the pivot" (click)="navigation.pivotShown.set(!navigation.pivotShown())">
       <cv-icon name="eye" />
     </button>
-    <button type="button" title="Fit the whole graph in the view" (click)="navigation.fit()">
+    <button type="button" title="Reset the view and fit the whole graph (Space)" (click)="shells.showAll()">
       <cv-icon name="fit" />
+    </button>
+    <span class="separator"></span>
+    <button type="button" title="Open a project" (click)="dock.show('catalog')">
+      <cv-icon name="folder" />
+    </button>
+    <button type="button" title="Refresh the graph" (click)="scene.refresh()">
+      <cv-icon name="refresh" />
+    </button>
+    <button type="button" title="Problems report" [disabled]="!report.hasProject()" (click)="report.show()">
+      <cv-icon name="report" />
     </button>
   `,
 })
 export class Toolbox {
   protected readonly navigation = inject(NavigationService);
+  protected readonly shells = inject(ClusterShellService);
+  protected readonly dock = inject(DockService);
+  protected readonly scene = inject(SceneService);
+  protected readonly report = inject(ReportService);
   protected readonly tools = TOOLS;
 }

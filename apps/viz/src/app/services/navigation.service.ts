@@ -56,10 +56,6 @@ export class NavigationService {
     };
   }
 
-  fit(): void {
-    this.camera.zoomToFit();
-  }
-
   private drag(container: HTMLElement, start: PointerEvent): void {
     const area = container.getBoundingClientRect();
     const local = (event: PointerEvent) => ({ x: event.clientX - area.left, y: event.clientY - area.top });
