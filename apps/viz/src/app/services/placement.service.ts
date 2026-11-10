@@ -23,7 +23,7 @@ export class PlacementService {
   private projectsMemo: { source: CodeGraph; projects: PlacementOptions['projects'] } | null = null;
   private memo: { graph: CodeGraph; signature: string; placement: Placement } | null = null;
 
-  placement(config: PhysicsConfig): Placement | null {
+  placement(config: PhysicsConfig, tree?: PlacementOptions['tree']): Placement | null {
     const source = this.pipeline.result()?.graph;
     if (!source) return null;
     const graph = this.shown(source);
@@ -41,6 +41,7 @@ export class PlacementService {
       projectBlocks: config.constraints.projectBlocks,
       languageSilos: config.constraints.languageSilos,
       orient: config.constraints.orient,
+      tree,
       projects: this.projectsOf(),
       minSize: config.clusterMinSize,
       layerOf: config.constraints.layerOf,

@@ -123,7 +123,7 @@ export class PhysicsService {
 
     // on spheres, the places come from the layout alone: nothing is simulated, so nothing moves by itself
     if (config.layout === 'structure') {
-      this.placeTree(forces);
+      this.placeTree(forces, config);
       return;
     }
     const placement = config.constraints.spherical && dagMode === null ? this.placements.placement(config) : null;
@@ -178,7 +178,15 @@ export class PhysicsService {
   }
 
   /** Hangs the folders, files and types of the graph from the top, in space or (2D) in a plane, the brothers in the order of their uses: nothing is simulated, the places come from the structure alone. */
-  private placeTree(forces: ForceApi): void {
+  private placeTree(forces: ForceApi, config: PhysicsConfig): void {
+    const placement = this.placements.placement(config, config.constraints.flatClusters ? 'layer' : 'cone');
+    if (placement) {
+      this.blocks.set(placement.blocks);
+      this.languageBoxes.set(placement.languageBoxes);
+      this.place(forces, placement);
+      if (placement.blocks.length === 0) this.graphs.graph.zoomToFit(0, 20);
+      return;
+    }
     this.suspendForces(forces);
     this.centerNodes(forces, false);
     this.blocks.set([]);

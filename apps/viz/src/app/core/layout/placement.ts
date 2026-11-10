@@ -30,6 +30,8 @@ export interface PlacementOptions {
   projectBlocks?: boolean;
   /** The blocks are kept apart by language (the links between languages do not bring them together), side by side. */
   languageSilos?: boolean;
+  /** The nodes hang from the top as a tree (`cone` in space, `layer` in a plane) instead of standing on spheres. */
+  tree?: 'cone' | 'layer';
   /** Every cluster is given the same orientation: the API on top, the operations under it, the data at the bottom. */
   orient?: boolean;
   /** Every project of the code base with its languages, also those the view shows nothing of: they keep their block. */

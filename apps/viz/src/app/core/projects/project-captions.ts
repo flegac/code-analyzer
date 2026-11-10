@@ -17,11 +17,9 @@ export const MIN_LINE_RADII = 3;
 
 export const LINE_SHARE = 0.07;
 
-/** The pieces of a caption a line may begin with: the parts of the path (cut after `/`, `-`, `_`, `.`), then the languages and the size. */
-export function captionPieces(label: string, languages: readonly string[], nodeCount: number): string[] {
-  const path = label.split(/(?<=[/\-_.])/).filter((piece) => piece !== '');
-  const facts = [languages.slice(0, 3).join(' + '), `${nodeCount} nodes`].filter((fact) => fact !== '');
-  return [...path, ...facts.map((fact) => ` · ${fact}`)];
+/** The caption of a project: its name and its size, on one line. */
+export function captionPieces(label: string, nodeCount: number): string[] {
+  return [`${label} - (${nodeCount})`];
 }
 
 /** Cuts the pieces into `count` consecutive lines, the longest as short as it can be (linear partition). */

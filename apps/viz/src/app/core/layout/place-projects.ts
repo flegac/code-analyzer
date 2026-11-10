@@ -8,6 +8,7 @@ import { arrangeBlocks, blockLabel, BlockSize, captionPieces, languagesOf, layou
 import { outerRadius, SphereSystem } from '../projects/sphere-systems';
 import { languageBoxes } from './language-boxes';
 import { ClearanceLink, clearLinks } from './link-clearance';
+import { placeTreeGraph } from './place-tree';
 import { placeWhole } from './place-whole';
 import { Placement, PlacementOptions } from './placement';
 
@@ -52,13 +53,14 @@ export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placeme
   const projectOf = options.projectBlocks === false ? new Map<string, string>() : projectsOfNodes(graph, (options.projects ?? []).map(([name]) => name));
   const known = new Map(options.projects ?? []);
   const projects = projectOf.size === 0 ? [] : [...new Set([...projectOf.values(), ...known.keys()])].sort();
-  if (projects.length < 2) return placeWhole(graph, options);
+  const inner = options.tree ? placeTreeGraph : placeWhole;
+  if (projects.length < 2) return inner(graph, options);
 
   const measured = projects.map((project) => {
     const nodes = graph.nodes.filter((node) => projectOf.get(node.id) === project);
     const ids = new Set(nodes.map((node) => node.id));
     const part: CodeGraph = { ...graph, nodes, edges: graph.edges.filter((edge) => ids.has(edge.source) && ids.has(edge.target)) };
-    const placement = placeWhole(part, { ...options, flat: isFlat(options.flatOverrides, projectFlatKey(project), options.flat ?? false) });
+    const placement = inner(part, { ...options, flat: isFlat(options.flatOverrides, projectFlatKey(project), options.flat ?? false) });
     // a project the view shows nothing of keeps a block, empty
     const { min, max } = nodes.length === 0 ? { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } } : extentOf(placement);
     // the spheres seen in perspective reach past the plane of the frame: the room grows with the block
@@ -77,7 +79,7 @@ export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placeme
     // a project the view shows nothing of is folded: its title, over an empty box
     const content = nodes.length === 0 ? { width: 0, height: 0 } : { width: Math.max(max.x - min.x + 2 * margin, floor), height: Math.max(max.y - min.y + 2 * margin, floor) };
     // in silos the box of the language says it: the title of a project does not
-    const caption = layoutCaption(captionPieces(label, options.languageSilos ? [] : languages, nodes.length), content, options.unit, biggest);
+    const caption = layoutCaption(captionPieces(label, nodes.length), content, options.unit, biggest);
     return { ...part, label, languages, caption, content };
   });
 

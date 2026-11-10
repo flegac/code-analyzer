@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { type CodeGraph, type CodeNode, SCHEMA } from '../graph/code-graph';
-import { arrangeBlocks, captionPieces, layerProjects, layoutCaption, projectUses, projectsOfNodes } from './project-blocks';
+import { arrangeBlocks, blockLabel, captionPieces, layerProjects, layoutCaption, projectUses, projectsOfNodes } from './project-blocks';
 
 const node = (id: string, project?: string, file?: string): CodeNode => ({
   id,
@@ -79,17 +79,24 @@ describe('projects of the nodes', () => {
 });
 
 describe('captionPieces', () => {
-  it('cuts the name after its separators and adds the languages and the size', () => {
-    expect(captionPieces('apps/code-parser', ['Rust'], 12)).toEqual(['apps/', 'code-', 'parser', ' · Rust', ' · 12 nodes']);
+  it('puts the name and the size on one line', () => {
+    expect(captionPieces('code-parser', 12)).toEqual(['code-parser - (12)']);
+  });
+});
+
+describe('blockLabel', () => {
+  it('keeps the name of the project, without its folders nor its language', () => {
+    expect(blockLabel('apps/code-parser')).toBe('code-parser');
+    expect(blockLabel('apps/server · Python')).toBe('server');
   });
 });
 
 describe('layoutCaption', () => {
-  const pieces = captionPieces('apps/a-very-long-project-name', ['Rust', 'TypeScript'], 40);
+  const pieces = ['apps/', 'a-', 'very-', 'long-', 'project-', 'name', ' · Rust', ' · 40 nodes'];
 
   it('keeps one line for a short name over a wide rendering', () => {
-    const layout = layoutCaption(captionPieces('api', ['Rust'], 5), { width: 400, height: 100 }, 1);
-    expect(layout.lines).toEqual(['api · Rust · 5 nodes']);
+    const layout = layoutCaption(captionPieces('api', 5), { width: 400, height: 100 }, 1);
+    expect(layout.lines).toEqual(['api - (5)']);
     expect(layout.width).toBe(400);
   });
 

@@ -1,8 +1,5 @@
 import type { CodeGraph } from '../graph/code-graph';
-const LANGUAGES: Readonly<Record<string, string>> = {
-  rs: 'Rust', ts: 'TypeScript', tsx: 'TypeScript', js: 'JavaScript', jsx: 'JavaScript', py: 'Python', java: 'Java', kt: 'Kotlin',
-  go: 'Go', c: 'C', h: 'C', cc: 'C++', cpp: 'C++', hpp: 'C++', cs: 'C#', sql: 'SQL', rb: 'Ruby', php: 'PHP', swift: 'Swift',
-};
+import { languageOfFile } from './language-split';
 
 /**
  * The sub-project of every node. A node the parser left without one (a folder holding several projects, a library) joins
@@ -68,16 +65,16 @@ export function languagesOf(graph: CodeGraph, projectOf: ReadonlyMap<string, str
   for (const node of graph.nodes) {
     const file = node.loc?.file;
     if (!file || projectOf.get(node.id) !== project) continue;
-    const language = LANGUAGES[file.slice(file.lastIndexOf('.') + 1).toLowerCase()];
+    const language = languageOfFile(file);
     if (language) counts.set(language, (counts.get(language) ?? 0) + 1);
   }
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([language]) => language);
 }
 
-/** The frame label of a project: its path, or the end of it when it is long. */
+/** The frame label of a project: its own name, without the folders above it nor the language of its split (the language box says it). */
 export function blockLabel(project: string): string {
-  const parts = project.split('/');
-  return project.length <= 28 ? project : parts.slice(-2).join('/');
+  const [path] = project.split(' · ');
+  return path.split('/').filter((part) => part !== '').pop() ?? project;
 }
 
 export { captionPieces, layoutCaption } from './project-captions';
