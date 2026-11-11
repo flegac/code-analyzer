@@ -22,8 +22,21 @@ const FALLBACK_SHARE = 0.9;
 
 const STOP_WORDS = new Set(['src', 'lib', 'main', 'index', 'init', 'mod', 'self', 'this', 'impl', 'test', 'tests', 'the', 'and', 'new', 'get', 'set']);
 
+/** Ids met again from one naming to the next: their words are cut once. */
+const MAX_KNOWN_IDS = 100_000;
+const knownWords = new Map<string, ReadonlySet<string>>();
+
 /** The words of an id: `a.b::MeshController/update_all` gives `a`, `b`, `mesh`, `controller`, `update`, `all`. */
-export function wordsOf(id: string): Set<string> {
+export function wordsOf(id: string): ReadonlySet<string> {
+  const known = knownWords.get(id);
+  if (known) return known;
+  if (knownWords.size >= MAX_KNOWN_IDS) knownWords.clear();
+  const words = cutWords(id);
+  knownWords.set(id, words);
+  return words;
+}
+
+function cutWords(id: string): Set<string> {
   const words = new Set<string>();
   for (const part of id.split(/[^A-Za-z0-9]+/)) {
     for (const piece of part.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2').split(' ')) {
@@ -48,7 +61,7 @@ interface Candidate {
  * first ones leave out, up to `maxWords`. Two groups never get the same name.
  */
 export function nameClusters(groups: ReadonlyMap<string, readonly string[]>, { maxWords = DEFAULT_MAX_WORDS, coverage = DEFAULT_COVERAGE }: NamingOptions = {}): Map<string, string> {
-  const words = new Map<string, Set<string>[]>();
+  const words = new Map<string, ReadonlySet<string>[]>();
   const everywhere = new Map<string, number>();
   let total = 0;
   for (const [key, ids] of groups) {
@@ -68,7 +81,7 @@ export function nameClusters(groups: ReadonlyMap<string, readonly string[]>, { m
   return unique(groups, ranked, chosen);
 }
 
-function candidatesOf(perNode: readonly Set<string>[], everywhere: ReadonlyMap<string, number>, total: number, alone: boolean): Candidate[] {
+function candidatesOf(perNode: readonly ReadonlySet<string>[], everywhere: ReadonlyMap<string, number>, total: number, alone: boolean): Candidate[] {
   const counts = new Map<string, number>();
   for (const node of perNode) for (const word of node) counts.set(word, (counts.get(word) ?? 0) + 1);
 
@@ -85,7 +98,7 @@ function candidatesOf(perNode: readonly Set<string>[], everywhere: ReadonlyMap<s
   return found.sort((a, b) => b.score - a.score || a.word.localeCompare(b.word));
 }
 
-function pick(candidates: readonly Candidate[], perNode: readonly Set<string>[], maxWords: number, coverage: number): string[] {
+function pick(candidates: readonly Candidate[], perNode: readonly ReadonlySet<string>[], maxWords: number, coverage: number): string[] {
   if (candidates.length === 0) return [];
   const chosen = [candidates[0]];
   const covered = new Set(perNode.flatMap((node, index) => (node.has(candidates[0].word) ? [index] : [])));

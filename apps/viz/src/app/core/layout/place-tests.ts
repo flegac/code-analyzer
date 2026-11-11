@@ -5,6 +5,7 @@ import type { CodeEdge, CodeNode } from '../graph/code-graph';
 import { outerRadius, type SphereSystem } from '../projects/sphere-systems';
 import { isUse, middles } from './place-whole';
 import type { Placement } from './placement';
+import { PointGrid } from './point-grid';
 
 /** The least distance between a test and anything else, in node radii. */
 const APART = 2.2;
@@ -39,6 +40,8 @@ interface Room {
   radius: number;
   nodes: readonly Point[];
   inner: readonly { center: Point; radius: number }[];
+  /** Its nodes and the tests already set in it, to find what is too close. */
+  crowd: PointGrid;
 }
 
 const directions = Array.from({ length: DIRECTIONS }, (_, index): Point => {
@@ -65,8 +68,7 @@ function freeSpot(room: Room, target: Point, taken: readonly Point[], unit: numb
   const margin = EDGE * unit;
   const start = pulledIn(room, target, margin);
   const need = APART * unit;
-  const isFree = (at: Point): boolean =>
-    room.nodes.every((node) => distance(at, node) >= need) && taken.every((other) => distance(at, other) >= need) && room.inner.every((cluster) => distance(at, cluster.center) >= cluster.radius + need / 2);
+  const isFree = (at: Point): boolean => !room.crowd.anyCloser(at, need) && room.inner.every((cluster) => distance(at, cluster.center) >= cluster.radius + need / 2);
   const tried: Point[] = [];
   for (let ring = 0; ring <= RINGS; ring++) {
     const radius = ring * need * 0.5;
@@ -108,7 +110,9 @@ export function addTests(base: Placement, tests: readonly CodeNode[], edges: rea
     const cluster = base.solarClusters.find((candidate) => candidate.id === system.id);
     const nodes = [...base.positions].filter(([id]) => base.systemOf(id) === system).map(([, at]) => at);
     const inner = base.solarClusters.filter((candidate) => cluster !== undefined && candidate.parent === cluster.id);
-    const room = { center: system.center, radius: cluster?.radius ?? outerRadius(system) + 1.8 * unit, nodes, inner };
+    const crowd = new PointGrid(APART * unit);
+    nodes.forEach((at) => crowd.add(at));
+    const room = { center: system.center, radius: cluster?.radius ?? outerRadius(system) + 1.8 * unit, nodes, inner, crowd };
     rooms.set(system, room);
     return room;
   };
@@ -130,8 +134,10 @@ export function addTests(base: Placement, tests: readonly CodeNode[], edges: rea
     const weight = own.reduce((total, anchor) => total + anchor.weight, 0);
     const target = own.reduce((total, anchor) => ({ x: total.x + (anchor.at.x * anchor.weight) / weight, y: total.y + (anchor.at.y * anchor.weight) / weight, z: total.z + (anchor.at.z * anchor.weight) / weight }), { x: 0, y: 0, z: 0 });
     const list = taken.get(system) ?? [];
-    const at = freeSpot(roomOf(system), target, list, unit);
+    const room = roomOf(system);
+    const at = freeSpot(room, target, list, unit);
     list.push(at);
+    room.crowd.add(at);
     taken.set(system, list);
     placed.set(id, { at, system });
     positions.set(id, at);

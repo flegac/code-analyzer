@@ -44,22 +44,19 @@ export function nestedClusters(
   nodes.forEach((node, index) => {
     const cluster = clusterOf(node);
     const sub = cluster === null ? null : subOf(node);
-    const id =
-      cluster === null
-        ? `~${index}`
-        : sub === null
-          ? `${tokenOf(cluster)}::${index}`
-          : `${tokenOf(cluster)}.${tokenOf(sub)}::${index}`;
+    const clusterKey = cluster === null ? null : tokenOf(cluster);
+    const subKey = sub === null ? null : tokenOf(sub);
+    const id = clusterKey === null ? `~${index}` : subKey === null ? `${clusterKey}::${index}` : `${clusterKey}.${subKey}::${index}`;
     stand.set(node.id, id);
     real.set(id, node.id);
-    if (cluster !== null) keys.set(tokenOf(cluster), cluster);
-    if (cluster !== null && sub !== null) {
-      const subs = subMembers.get(tokenOf(cluster)) ?? new Map<string, string[]>();
-      subs.set(tokenOf(sub), [...(subs.get(tokenOf(sub)) ?? []), ...namingIds(node)]);
-      const name = node.read<string>('subclusterName');
-      if (name !== null) given.set(`${tokenOf(cluster)}.${tokenOf(sub)}`, name);
-      subMembers.set(tokenOf(cluster), subs);
-    }
+    if (cluster === null || clusterKey === null) return;
+    keys.set(clusterKey, cluster);
+    if (subKey === null) return;
+    const subs = subMembers.get(clusterKey) ?? subMembers.set(clusterKey, new Map()).get(clusterKey)!;
+    const members = subs.get(subKey) ?? subs.set(subKey, []).get(subKey)!;
+    for (const naming of namingIds(node)) members.push(naming);
+    const name = node.read<string>('subclusterName');
+    if (name !== null) given.set(`${clusterKey}.${subKey}`, name);
   });
 
   const links = usage.flatMap(({ source, target, weight }) => {

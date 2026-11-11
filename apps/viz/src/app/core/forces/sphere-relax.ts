@@ -72,27 +72,24 @@ export function relaxOnSphere(directions: Float64Array, groups: readonly number[
 /** Pushes apart the points of one group that are closer than three ideal gaps, found through a grid. */
 function repel(directions: Float64Array, list: readonly number[], ideal: number, move: Float64Array): void {
   const reach = 3 * ideal;
-  const cell = Math.max(reach, 1e-3);
-  const grid = new Map<string, number[]>();
-  const keyOf = (x: number, y: number, z: number) => `${Math.floor(x / cell)},${Math.floor(y / cell)},${Math.floor(z / cell)}`;
-  for (const index of list) {
-    const key = keyOf(directions[index * 3], directions[index * 3 + 1], directions[index * 3 + 2]);
-    const bucket = grid.get(key);
-    if (bucket) bucket.push(index);
-    else grid.set(key, [index]);
-  }
+  // a crowded sphere would make a huge grid of tiny cells: past about 8 cells a point they get bigger
+  const cell = Math.max(reach, 1e-3, 2 / Math.cbrt(list.length));
+  const { cellOf, starts, members, low } = gridOf(directions, list, cell);
 
   for (const index of list) {
     const x = directions[index * 3];
     const y = directions[index * 3 + 1];
     const z = directions[index * 3 + 2];
-    const cx = Math.floor(x / cell);
-    const cy = Math.floor(y / cell);
-    const cz = Math.floor(z / cell);
+    const cx = Math.floor(x / cell) - low;
+    const cy = Math.floor(y / cell) - low;
+    const cz = Math.floor(z / cell) - low;
     for (let i = -1; i <= 1; i++)
       for (let j = -1; j <= 1; j++)
         for (let k = -1; k <= 1; k++) {
-          for (const other of grid.get(`${cx + i},${cy + j},${cz + k}`) ?? []) {
+          const at = cellOf(cx + i, cy + j, cz + k);
+          if (at < 0) continue;
+          for (let slot = starts[at]; slot < starts[at + 1]; slot++) {
+            const other = members[slot];
             if (other <= index) continue;
             let dx = x - directions[other * 3];
             let dy = y - directions[other * 3 + 1];
@@ -119,4 +116,25 @@ function repel(directions: Float64Array, list: readonly number[], ideal: number,
           }
         }
   }
+}
+
+/** The points of `list` by cell of `cell` side, each cell keeping them in the order of the list (a counting sort). */
+function gridOf(directions: Float64Array, list: readonly number[], cell: number) {
+  // the points are on the unit sphere, give or take the moves of a step
+  const low = Math.floor(-2 / cell);
+  const side = Math.floor(2 / cell) - low + 1;
+  const cellOf = (cx: number, cy: number, cz: number): number =>
+    cx < 0 || cy < 0 || cz < 0 || cx >= side || cy >= side || cz >= side ? -1 : (cx * side + cy) * side + cz;
+  const cells = new Int32Array(list.length);
+  const starts = new Int32Array(side * side * side + 1);
+  list.forEach((index, position) => {
+    const at = cellOf(Math.floor(directions[index * 3] / cell) - low, Math.floor(directions[index * 3 + 1] / cell) - low, Math.floor(directions[index * 3 + 2] / cell) - low);
+    cells[position] = at;
+    starts[at + 1]++;
+  });
+  for (let at = 0; at < side * side * side; at++) starts[at + 1] += starts[at];
+  const filled = starts.slice(0, -1);
+  const members = new Int32Array(list.length);
+  list.forEach((index, position) => (members[filled[cells[position]]++] = index));
+  return { cellOf, starts, members, low };
 }

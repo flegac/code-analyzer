@@ -1,7 +1,8 @@
 import type { GraphNode } from '../graph/graph-node';
 import { fibonacciSphere } from '../projects/system-layout';
 import type { SphereSystem } from '../projects/sphere-systems';
-import { type RelaxLink, relaxOnSphere } from './sphere-relax';
+import { relaxedOnSphere } from './relax-cache';
+import type { RelaxLink } from './sphere-relax';
 import { separateOnSphere } from './sphere-separation';
 import { assignRadii } from './spherical-constraint-force';
 
@@ -73,7 +74,7 @@ export function seedPositions(
         if (a !== undefined && b !== undefined && a !== b) relax.push({ a, b, weight: link.weight });
       }
     }
-    relaxOnSphere(directions, groups, relax);
+    directions.set(relaxedOnSphere(directions, groups, relax, ordered.map(({ node }) => node.id)));
     if (reachOf) {
       separateOnSphere(
         directions,
