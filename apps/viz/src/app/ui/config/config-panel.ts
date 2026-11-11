@@ -100,10 +100,9 @@ const NEUTRAL = '#8a94a6';
           <span>Contains (folder, file, class)</span>
           <cv-info topic="contains" />
         </label>
-        <label class="entry check" title="The links between two sub-projects, in their own colour">
+        <label class="entry check" title="The links between two sub-projects (shown by default), in the colour of their kind">
           <input type="checkbox" [checked]="crossProjectShown()" (change)="toggleCrossProject()" />
-          <span class="glyph line" [style.--color]="crossProjectColor()"></span>
-          <span>Between sub-projects</span>
+          <span>Links between sub-projects</span>
         </label>
       </section>
       <section>
@@ -206,7 +205,6 @@ export class ConfigPanel {
   protected readonly betweenClustersShown = computed(() => this.visual.config().links.betweenClusters);
   protected readonly particlesShown = computed(() => this.visual.config().links.particles > 0);
   protected readonly crossProjectShown = computed(() => this.visual.config().links.crossProject.isVisible);
-  protected readonly crossProjectColor = computed(() => this.visual.config().links.crossProject.color);
   protected readonly hierarchyColor = computed(() => this.visual.config().links.hierarchy.color);
 
   constructor() {

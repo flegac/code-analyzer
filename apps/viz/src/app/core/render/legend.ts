@@ -42,8 +42,6 @@ export interface LegendInput {
   edgeKinds: ReadonlySet<string>;
   /** The clusters, when the nodes take the colour of theirs. */
   clusters: readonly { label: string; color: string }[];
-  /** True when the clusters are sub-projects, whose links to one another have a colour of their own. */
-  subProjects: boolean;
   /** The highlight the colours show, none when they do not: what it is, what its ends mean, and whether links follow. */
   problems?: { name: string; low: string; high: string; description: string; links: boolean } | null;
 }
@@ -115,13 +113,12 @@ function nodesSection({ visual, clusters, problems }: LegendInput): LegendSectio
   return { title: 'Colour and shape: type', swatches: [], gradient: null, notes: ['One colour and one shape per kind (see Show)', ...notes] };
 }
 
-function linksSection({ visual, edgeKinds, subProjects }: LegendInput): LegendSection {
+function linksSection({ visual, edgeKinds }: LegendInput): LegendSection {
   const { links } = visual;
   const swatches: LegendSwatch[] = [];
   const notes = links.widthByCount ? ['Thickness: number of uses'] : [];
 
   const typed = [...edgeKinds].filter((kind) => kind !== 'contains' && edgeColor(kind) !== undefined);
-  if (subProjects && links.crossProject.isVisible) swatches.push({ label: 'Between sub-projects', color: links.crossProject.color, shape: 'line' });
 
   const gradient = typed.length === 0 && links.relation.isVisible ? { from: links.colorLow, through: links.colorLow, to: links.colorHigh, low: 'low', high: metricLabel(links.metrics) } : null;
   return { title: 'Links', swatches, gradient, notes };

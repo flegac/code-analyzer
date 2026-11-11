@@ -98,7 +98,6 @@ export class VisualService {
   linkColor(link: GraphLink): string {
     const { links } = this.config();
     if (link.label === 'hierarchy') return links.hierarchy.color;
-    if (this.isCrossProject(link)) return links.crossProject.color;
     const typed = link.kind ? edgeColor(link.kind) : undefined;
     if (typed) return typed;
 

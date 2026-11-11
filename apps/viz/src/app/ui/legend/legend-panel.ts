@@ -105,7 +105,6 @@ export class LegendPanel {
       nodeKinds,
       edgeKinds: new Set(links.flatMap((link) => (link.label === 'relation' && link.kind ? [link.kind] : []))),
       clusters: this.shells.clusters().map(({ label, color }) => ({ label, color })),
-      subProjects: this.physics.systemsKind() === 'project',
       problems: this.highlighted(),
     });
   });

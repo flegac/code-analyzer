@@ -54,8 +54,8 @@ export interface VisualConfig {
     colorHigh: string;
     relation: LinkStyle;
     hierarchy: LinkStyle;
-    /** Links between two sub-projects (a call from the web app to the crate...). */
-    crossProject: LinkStyle;
+    /** Whether the links between two sub-projects (a call from the web app to the crate...) are drawn: they have the colour of their kind like any other. */
+    crossProject: { isVisible: boolean };
   };
 }
 
@@ -89,7 +89,7 @@ export const DEFAULT_VISUAL_CONFIG: VisualConfig = {
     colorHigh: '#ff0000',
     relation: { isVisible: true, color: '#ff0000' },
     hierarchy: { isVisible: true, color: '#ffffff' },
-    crossProject: { isVisible: true, color: '#ff9f43' },
+    crossProject: { isVisible: true },
   },
 };
 

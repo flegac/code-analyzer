@@ -9,7 +9,6 @@ const input = (overrides: Partial<LegendInput> = {}): LegendInput => ({
   nodeKinds: new Set(['class', 'method', 'field']),
   edgeKinds: new Set(['calls', 'reads', 'contains']),
   clusters: [],
-  subProjects: false,
   ...overrides,
 });
 
