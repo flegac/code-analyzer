@@ -2,7 +2,7 @@ import type { CodeGraph, CodeNode } from '../graph/code-graph';
 
 /** The language of the files with each extension, one name for the languages one parser reads. */
 const LANGUAGE_OF_EXTENSION: Readonly<Record<string, string>> = {
-  rs: 'Rust', py: 'Python', java: 'Java', sql: 'SQL', psql: 'SQL', pgsql: 'SQL', ddl: 'SQL',
+  rs: 'Rust', py: 'Python', ipynb: 'Python', java: 'Java', sql: 'SQL', psql: 'SQL', pgsql: 'SQL', ddl: 'SQL',
   ts: 'TypeScript', tsx: 'TypeScript', js: 'TypeScript', jsx: 'TypeScript', mjs: 'TypeScript', cjs: 'TypeScript',
   c: 'C++', h: 'C++', cc: 'C++', cpp: 'C++', cxx: 'C++', hpp: 'C++', hh: 'C++',
   glsl: 'GLSL', frag: 'GLSL', vert: 'GLSL', comp: 'GLSL', slang: 'Slang', hlsl: 'Slang',

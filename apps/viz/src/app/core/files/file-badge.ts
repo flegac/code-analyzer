@@ -6,6 +6,7 @@ export interface FileBadge {
 const BADGES: Record<string, FileBadge> = {
   rs: { label: 'rs', color: '#dea584' },
   py: { label: 'py', color: '#4b8bbe' },
+  ipynb: { label: 'nb', color: '#f37726' },
   ts: { label: 'ts', color: '#3178c6' },
   tsx: { label: 'tsx', color: '#3178c6' },
   js: { label: 'js', color: '#f1e05a' },
