@@ -31,8 +31,14 @@ export class ProjectFrameService {
     this.frames = frames;
     this.graphs.graph.scene().add(frames.group);
     this.draw();
+    const camera = () => this.graphs.graph.camera();
+    let animation = requestAnimationFrame(function turn() {
+      frames.orient(camera());
+      animation = requestAnimationFrame(turn);
+    });
 
     return () => {
+      cancelAnimationFrame(animation);
       this.graphs.graph.scene().remove(frames.group);
       frames.clear();
       this.frames = null;

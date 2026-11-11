@@ -1,8 +1,19 @@
 import * as THREE from 'three';
 
 import type { LanguageBox, ProjectBlock } from '../cluster/project-block';
+import { faceSpan } from './frame-span';
 
 type Framed = Pick<ProjectBlock, 'center' | 'width' | 'height' | 'caption'>;
+
+/** A frame that turns to the camera: the parts are unit shapes sized every frame to the box as the camera sees it. */
+interface Oriented {
+  group: THREE.Group;
+  fill: THREE.Object3D;
+  border: THREE.Object3D;
+  caption: THREE.Object3D;
+  block: Framed;
+  depth: number;
+}
 
 interface Palette {
   frame: string;
@@ -56,6 +67,7 @@ function captionTexture(block: Framed, palette: Palette): THREE.CanvasTexture {
 /** The sub-projects as the blocks of an architecture drawing: a faint rectangle, its border and a band with its caption on top. */
 export class ProjectFrames {
   readonly group = new THREE.Group();
+  private readonly oriented: Oriented[] = [];
   private readonly captions = new Map<THREE.Object3D, ProjectBlock>();
   private readonly languageCaptions = new Map<THREE.Object3D, LanguageBox>();
   private readonly raycaster = new THREE.Raycaster();
@@ -63,14 +75,28 @@ export class ProjectFrames {
   show(blocks: readonly ProjectBlock[], languages: readonly LanguageBox[] = []): void {
     this.clear();
     for (const box of languages) {
-      const frame = this.frameOf(box, LANGUAGE_PALETTE);
-      this.languageCaptions.set(frame.children[2], box);
-      this.group.add(frame);
+      const depth = Math.max(0, ...blocks.filter((block) => block.languages[0] === box.language).map((block) => block.depth));
+      const frame = this.frameOf(box, LANGUAGE_PALETTE, depth);
+      this.languageCaptions.set(frame.caption, box);
     }
     for (const block of blocks) {
-      const frame = this.frameOf(block, BLOCK_PALETTE);
-      this.captions.set(frame.children[2], block);
-      this.group.add(frame);
+      const frame = this.frameOf(block, BLOCK_PALETTE, block.depth);
+      this.captions.set(frame.caption, block);
+    }
+  }
+
+  /** Turns every frame to the camera and sizes it to hold its content as the camera sees it. */
+  orient(camera: THREE.Camera): void {
+    for (const { group, fill, border, caption, block, depth } of this.oriented) {
+      const band = block.caption.band;
+      const { width, height } = faceSpan(camera.quaternion, { width: block.width, height: block.height - band, depth }, block.width);
+      group.quaternion.copy(camera.quaternion);
+      fill.position.set(0, band / 2, 0);
+      border.position.copy(fill.position);
+      fill.scale.set(width, height + band, 1);
+      border.scale.copy(fill.scale);
+      caption.position.set(0, (height + band) / 2, 0);
+      caption.scale.set(width / block.width, 1, 1);
     }
   }
 
@@ -89,6 +115,7 @@ export class ProjectFrames {
   }
 
   clear(): void {
+    this.oriented.length = 0;
     this.captions.clear();
     this.languageCaptions.clear();
     this.group.traverse((child) => {
@@ -102,19 +129,18 @@ export class ProjectFrames {
     this.group.clear();
   }
 
-  private frameOf(block: Framed, palette: Palette): THREE.Group {
-    const frame = new THREE.Group();
-    frame.position.set(block.center.x, block.center.y, block.center.z);
-    const halfWidth = block.width / 2;
-    const halfHeight = block.height / 2;
+  private frameOf(block: Framed, palette: Palette, depth: number): Oriented {
+    const group = new THREE.Group();
+    // the group stands in the middle of the rendering, below the band of the caption
+    group.position.set(block.center.x, block.center.y - block.caption.band / 2, block.center.z);
 
     const fill = new THREE.Mesh(
-      new THREE.PlaneGeometry(block.width, block.height),
+      new THREE.PlaneGeometry(1, 1),
       new THREE.MeshBasicMaterial({ color: palette.frame, transparent: true, opacity: palette.fill, depthWrite: false, side: THREE.DoubleSide }),
     );
     fill.renderOrder = palette.order - 1;
 
-    const corners = [[-halfWidth, -halfHeight], [halfWidth, -halfHeight], [halfWidth, halfHeight], [-halfWidth, halfHeight]];
+    const corners = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]];
     const border = new THREE.LineLoop(
       new THREE.BufferGeometry().setFromPoints(corners.map(([x, y]) => new THREE.Vector3(x, y, 0))),
       new THREE.LineBasicMaterial({ color: palette.frame, transparent: true, opacity: 0.7, depthWrite: false }),
@@ -125,10 +151,12 @@ export class ProjectFrames {
       new THREE.PlaneGeometry(block.width, block.caption.band),
       new THREE.MeshBasicMaterial({ map: captionTexture(block, palette), transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide }),
     );
-    caption.position.set(0, halfHeight - block.caption.band / 2, 0);
     caption.renderOrder = LABEL_RENDER_ORDER + palette.order;
 
-    frame.add(fill, border, caption);
-    return frame;
+    group.add(fill, border, caption);
+    this.group.add(group);
+    const entry = { group, fill, border, caption, block, depth };
+    this.oriented.push(entry);
+    return entry;
   }
 }
