@@ -51,6 +51,8 @@ export class ClassCard implements NodeMeshes {
   private lines = 1;
   private bands: Band[] = [];
   private pixelHeight = 1;
+  /** What the card was last drawn from: drawing it again from the same is not done. */
+  private drawnFrom = '';
 
   constructor(
     private readonly node: GraphNode,
@@ -97,6 +99,9 @@ export class ClassCard implements NodeMeshes {
     const sections = [rowsOf(this.node, 'data', 'members'), rowsOf(this.node, 'operation', 'operations')].filter((rows) => rows.length > 0);
     // while the colours show the problems, a card is as green as it is where the code has it, and red as it is rebuilt
     const toned = this.node.read<boolean>('problemColored') === true;
+    const from = JSON.stringify([color, title, kind, toned, sections]);
+    if (from === this.drawnFrom) return;
+    this.drawnFrom = from;
 
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d');

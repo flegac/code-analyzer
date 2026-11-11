@@ -61,6 +61,9 @@ export class PhysicsService {
   /** True when the last layout put new nodes on their spheres. */
   private seeded = false;
   private lookup: (node: GraphNode) => SphereSystem | undefined = () => undefined;
+  /** Numbers the layouts asked for: a placement worked out for an older one is dropped. */
+  private ticket = 0;
+  private landing: Promise<void> = Promise.resolve();
 
   patch(patch: DeepPartial<PhysicsConfig> | null | undefined): void {
     this.config.update((config) => deepMerge(config, patch));
@@ -105,6 +108,8 @@ export class PhysicsService {
 
   /** Applies the configuration; `forceRun` simulates even when the user paused physics (new data needs a layout). */
   apply(forceRun = false): void {
+    const ticket = ++this.ticket;
+    this.landing = Promise.resolve();
     const graph = this.graphs.graph;
     const forces = graph as unknown as ForceApi;
     const config = this.config();
@@ -123,10 +128,14 @@ export class PhysicsService {
 
     // on spheres, the places come from the layout alone: nothing is simulated, so nothing moves by itself
     if (config.layout === 'structure') {
-      this.placeTree(forces, config);
+      this.placeTree(forces, config, ticket);
       return;
     }
     const placement = config.constraints.spherical && dagMode === null ? this.placements.placement(config) : null;
+    if (placement instanceof Promise) {
+      this.whenPlaced(forces, placement, ticket);
+      return;
+    }
     this.blocks.set(placement?.blocks ?? []);
     this.languageBoxes.set(placement?.languageBoxes ?? []);
     if (placement) {
@@ -149,6 +158,27 @@ export class PhysicsService {
     this.seeded = false;
     graph.cooldownTicks(simulating ? Math.ceil(ticks) : 0);
     if (simulating) graph.d3ReheatSimulation();
+  }
+
+  /** Settles once the last layout asked for is drawn, the placement having been worked out. */
+  landed(): Promise<void> {
+    return this.landing;
+  }
+
+  /** Draws the placement being worked out once it comes, unless another layout was asked for meanwhile. */
+  private whenPlaced(forces: ForceApi, pending: Promise<Placement | null>, ticket: number, then?: (placement: Placement) => void): void {
+    this.suspendForces(forces);
+    this.settled.set(false);
+    this.landing = pending.then(
+      (placement) => {
+        if (ticket !== this.ticket || !placement) return;
+        this.blocks.set(placement.blocks);
+        this.languageBoxes.set(placement.languageBoxes);
+        this.place(forces, placement);
+        then?.(placement);
+      },
+      (error: unknown) => console.error('The layout could not be worked out', error),
+    );
   }
 
   /** Puts every node where the layout says, and leaves the simulation off. */
@@ -178,8 +208,14 @@ export class PhysicsService {
   }
 
   /** Hangs the folders, files and types of the graph from the top, in space or (2D) in a plane, the brothers in the order of their uses: nothing is simulated, the places come from the structure alone. */
-  private placeTree(forces: ForceApi, config: PhysicsConfig): void {
+  private placeTree(forces: ForceApi, config: PhysicsConfig, ticket: number): void {
     const placement = this.placements.placement(config, config.constraints.flatClusters ? 'layer' : 'cone');
+    if (placement instanceof Promise) {
+      this.whenPlaced(forces, placement, ticket, ({ blocks }) => {
+        if (blocks.length === 0) this.graphs.graph.zoomToFit(0, 20);
+      });
+      return;
+    }
     if (placement) {
       this.blocks.set(placement.blocks);
       this.languageBoxes.set(placement.languageBoxes);

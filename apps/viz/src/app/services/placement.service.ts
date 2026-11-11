@@ -2,10 +2,8 @@ import { Injectable, inject } from '@angular/core';
 
 import type { CodeGraph } from '../core/graph/code-graph';
 import { languagesOf } from '../core/projects/project-blocks';
-import { addTests } from '../core/layout/place-tests';
 import { type Placement, type PlacementOptions } from '../core/layout/placement';
-import { placeWithoutTests } from '../core/layout/place-projects';
-import { splitTests } from '../core/graph/test-nodes';
+import { PlacementClient } from '../core/layout/placement-client';
 import type { PhysicsConfig } from '../core/visual-config';
 import { ClusterService } from './cluster.service';
 import { FilterService } from './filter.service';
@@ -15,7 +13,14 @@ import { VisualService } from './visual.service';
 /** Room between two spheres, in node radii. */
 const GAP = 1.5;
 
-/** Where every node of the graph shown stands; worked out again only when the graph or the settings change. */
+/** The worker laying graphs out, none where the page cannot start one. */
+const startWorker = (): Worker | null =>
+  typeof Worker === 'undefined' ? null : new Worker(new URL('../core/layout/placement.worker', import.meta.url), { type: 'module' });
+
+/**
+ * Where every node of the graph shown stands; worked out again only when the graph or the settings change, in a
+ * worker so that the page never freezes meanwhile.
+ */
 @Injectable({ providedIn: 'root' })
 export class PlacementService {
   private readonly pipeline = inject(PipelineService);
@@ -24,10 +29,15 @@ export class PlacementService {
   private readonly filter = inject(FilterService);
   private shownMemo: { source: CodeGraph; relation: object | null; graph: CodeGraph } | null = null;
   private projectsMemo: { source: CodeGraph; projects: PlacementOptions['projects'] } | null = null;
-  private codeMemo: { rest: CodeGraph; signature: string; placement: Placement } | null = null;
+  private readonly client = new PlacementClient(startWorker);
   private memo: { graph: CodeGraph; signature: string; placement: Placement } | null = null;
+  private pending: { graph: CodeGraph; signature: string; placement: Promise<Placement | null> } | null = null;
 
-  placement(config: PhysicsConfig, tree?: PlacementOptions['tree']): Placement | null {
+  /**
+   * The placement of the graph shown: at once when it is known, else a promise of it (null when another one was asked
+   * for since); null when there is no graph.
+   */
+  placement(config: PhysicsConfig, tree?: PlacementOptions['tree']): Placement | Promise<Placement | null> | null {
     const source = this.pipeline.result()?.graph;
     if (!source) return null;
     const graph = this.shown(source);
@@ -55,19 +65,13 @@ export class PlacementService {
     const signature = JSON.stringify(options);
     if (this.memo?.graph === graph && this.memo.signature === signature) return this.memo.placement;
 
-    const { rest, tests } = splitTests(graph);
-    const base = this.codePlacement(rest, options, signature);
-    const placement = tests.length === 0 ? base : addTests(base, tests, graph.edges, options.unit);
-    this.memo = { graph, signature, placement };
-    return placement;
-  }
+    if (this.pending?.graph === graph && this.pending.signature === signature) return this.pending.placement;
 
-  /** The layout of the code without its tests: kept while the code is the same, so that showing the tests again moves nothing. */
-  private codePlacement(rest: CodeGraph, options: PlacementOptions, signature: string): Placement {
-    const known = this.codeMemo;
-    if (known && known.signature === signature && sameItems(known.rest.nodes, rest.nodes) && sameItems(known.rest.edges, rest.edges)) return known.placement;
-    const placement = placeWithoutTests(rest, options);
-    this.codeMemo = { rest, signature, placement };
+    const placement = this.client.place(graph, options, signature).then((placed) => {
+      if (placed && this.pending?.placement === placement) this.memo = { graph, signature, placement: placed };
+      return placed;
+    });
+    this.pending = { graph, signature, placement };
     return placement;
   }
 
@@ -103,5 +107,3 @@ export class PlacementService {
     return graph;
   }
 }
-
-const sameItems = <T>(a: readonly T[], b: readonly T[]): boolean => a.length === b.length && a.every((item, index) => item === b[index]);

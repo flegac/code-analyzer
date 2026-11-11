@@ -455,7 +455,9 @@ export class SceneService {
 
     this.render.refresh(relation);
     this.render.simulate();
-    if (this.physics.settled()) this.scheduleFit();
+    void this.physics.landed().then(() => {
+      if (this.physics.settled()) this.scheduleFit();
+    });
   }
 
   /** The camera fits once nothing has moved for a moment: a later rebuild or a simulation step cancels it. */

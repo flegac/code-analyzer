@@ -70,6 +70,8 @@ const material = () =>
 /** Camera-facing sprite: a sphere-like disc, or one of the flat shapes of {@link NODE_SHAPES}. */
 export class Billboard {
   readonly mesh: THREE.Mesh;
+  /** The colour last given, which giving again changes nothing. */
+  private color: string | null = null;
 
   constructor(node: GraphNode, cameraPosition: THREE.Vector3) {
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material());
@@ -90,6 +92,8 @@ export class Billboard {
   }
 
   colorize(color: string): void {
+    if (color === this.color) return;
+    this.color = color;
     const { r, g, b } = new THREE.Color(color);
     const colors = new Float32Array(VERTICES_PER_QUAD * 3);
     for (let i = 0; i < VERTICES_PER_QUAD; i++) colors.set([r, g, b], i * 3);
