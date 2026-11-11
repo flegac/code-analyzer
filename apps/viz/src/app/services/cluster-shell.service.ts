@@ -430,7 +430,7 @@ export class ClusterShellService {
               spheresOf: this.cutBySpheres() ? (node) => this.physics.systemOf(node) : undefined,
             }),
             this.drawn.of(this.physics.solarClusters(), nodes, (node) => this.physics.systemOf(node), now),
-            new Map(nodes.map((node) => [node.id, { x: node.x, y: node.y, z: node.z }] as const)),
+            (id) => this.drawn.clusterOf(id),
           ),
           this.physics.blocks(),
         ),

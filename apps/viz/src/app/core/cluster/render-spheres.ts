@@ -13,6 +13,8 @@ export interface DrawnCluster<C extends LayoutCluster = LayoutCluster> {
   cluster: C;
   ball: Ball;
   parent: C | null;
+  /** The cluster of the layout it is in, drawn or not. */
+  container: C | null;
   /** False for the sub-cluster of an envelope, drawn as one with it. */
   shown: boolean;
 }
@@ -57,7 +59,7 @@ export function drawnClusters<C extends LayoutCluster>(clusters: readonly C[], n
     while (above !== null && folded.has(above)) above = parentOf.get(above)!;
     return above;
   };
-  return clusters.map((cluster) => ({ cluster, ball: balls.get(cluster)!, parent: drawnParent(cluster), shown: !folded.has(cluster) }));
+  return clusters.map((cluster) => ({ cluster, ball: balls.get(cluster)!, parent: drawnParent(cluster), container: parentOf.get(cluster)!, shown: !folded.has(cluster) }));
 }
 
 /** The cluster each one is in: the last one listed before it under its parent's id, the layout listing a parent before what it holds. */

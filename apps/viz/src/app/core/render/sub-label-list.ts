@@ -1,4 +1,5 @@
 import { type Point, shortName } from '../cluster/cluster-bounds';
+import { inGroup } from '../cluster/layout-bubbles';
 import type { SubLabel } from './sub-cluster-labels';
 
 /** What is read of a cluster of the layout. */
@@ -35,17 +36,23 @@ export function subLabels(solar: readonly Region[], frontier: ReadonlySet<string
       }));
   }
 
+  // the cluster of the layout that is a looked-at one may have been named after a folder below it
+  const lookedAt = new Map<string, string>();
+  for (const cluster of solar) {
+    const group = [...frontier].find((id) => inGroup(cluster.id, id) && (cluster.parent === null || !inGroup(cluster.parent, id)));
+    if (group !== undefined) lookedAt.set(cluster.id, group);
+  }
   const list: SubLabel[] = [];
   for (const cluster of solar) {
-    if (frontier.has(cluster.id) || cluster.shown === false || (cluster.id.startsWith('\u0000') && cluster.name === undefined)) continue;
+    if (lookedAt.has(cluster.id) || cluster.shown === false || (cluster.id.startsWith('\u0000') && cluster.name === undefined)) continue;
     let above = cluster.parent;
     let hops = 1;
-    while (above !== null && !frontier.has(above)) {
+    while (above !== null && !lookedAt.has(above)) {
       above = byId.get(above)?.parent ?? null;
       hops++;
     }
     if (above === null) continue;
-    list.push({ id: cluster.id, text: cluster.name ?? shortName(cluster.id), center: cluster.center, radius: cluster.radius, tier: hops === 1 ? 2 : 3, level: hops + 1, color: colorOf(above) ?? NEUTRAL });
+    list.push({ id: cluster.id, text: cluster.name ?? shortName(cluster.id), center: cluster.center, radius: cluster.radius, tier: hops === 1 ? 2 : 3, level: hops + 1, color: colorOf(lookedAt.get(above)!) ?? NEUTRAL });
   }
   return list;
 }

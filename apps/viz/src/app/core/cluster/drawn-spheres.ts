@@ -18,6 +18,7 @@ export class DrawnSpheres {
   private at = -Infinity;
   private list: readonly DrawnCluster<SolarCluster>[] = [];
   private regionList: readonly DrawnRegion[] = [];
+  private nodeCluster = new Map<string, DrawnCluster<SolarCluster>>();
 
   of(solar: readonly SolarCluster[], nodes: readonly GraphNode[], systemOf: (node: GraphNode) => SphereSystem | undefined, now: number): readonly DrawnCluster<SolarCluster>[] {
     const signature = signatureOf(nodes);
@@ -25,16 +26,25 @@ export class DrawnSpheres {
     if (fresh) return this.list;
     [this.solar, this.signature, this.at] = [solar, signature, now];
     const own = new Map<string, Ball[]>();
+    const keyOfNode = new Map<string, string>();
     for (const node of nodes) {
       const system = systemOf(node);
       if (system?.id == null || !Number.isFinite(node.x + node.y + node.z)) continue;
       const radius = node.read<number>('radius') ?? 0;
       const key = keyOf(system.id, system.center);
+      keyOfNode.set(node.id, key);
       own.set(key, [...(own.get(key) ?? []), { center: { x: node.x, y: node.y, z: node.z }, radius }]);
     }
     this.list = drawnClusters(solar, (cluster) => own.get(keyOf(cluster.id, cluster.center)) ?? [], 0);
+    const byKey = new Map(this.list.map((one) => [keyOf(one.cluster.id, one.cluster.center), one]));
+    this.nodeCluster = new Map([...keyOfNode].flatMap(([id, key]) => (byKey.has(key) ? [[id, byKey.get(key)!] as const] : [])));
     this.regionList = this.list.map(({ cluster, ball, shown }) => ({ ...cluster, center: ball.center, radius: ball.radius, shown }));
     return this.list;
+  }
+
+  /** The cluster of the layout a node is laid out in, with its drawn sphere. */
+  clusterOf(id: string): DrawnCluster<SolarCluster> | undefined {
+    return this.nodeCluster.get(id);
   }
 
   /** The clusters of the layout as they are drawn, for the nested spheres; the same list until they change. */
