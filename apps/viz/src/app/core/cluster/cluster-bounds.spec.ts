@@ -35,11 +35,11 @@ describe('clusterBounds', () => {
     expect(clusterTitle(isolated[0])).toMatch(/isolated \((a|b)\)/);
   });
 
-  it('centres a cluster on its nodes and holds them all, with a margin', () => {
+  it('centres a cluster on its nodes and holds them all, no more', () => {
     const [bounds] = clusterBounds([node('a', 'g', -10), node('b', 'g', 10)], { minSize: 2 });
     expect(Math.hypot(bounds.center.x, bounds.center.y, bounds.center.z)).toBeLessThan(1e-6);
     expect(bounds.size).toBe(2);
-    expect(bounds.radius).toBeGreaterThan(10);
+    expect(bounds.radius).toBeCloseTo(10, 1);
   });
 
   it('counts the radius of the nodes', () => {

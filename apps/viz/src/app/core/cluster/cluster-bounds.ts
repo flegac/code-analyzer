@@ -1,5 +1,5 @@
 import type { GraphNode } from '../graph/graph-node';
-import { enclosingSphere } from './enclosing-sphere';
+import { enclosingBall } from './enclosing-sphere';
 
 export type ClusterKey = string | number;
 
@@ -30,8 +30,6 @@ export interface ClusterBounds {
 /** Fewer nodes than this inside a group make it a mere folder, not a cluster worth drawing. */
 export const DEFAULT_MIN_SIZE = 4;
 
-/** Room left around the nodes of a cluster, in share of its size. */
-export const MARGIN = 1.04;
 
 export interface ClusterOptions {
   /** A group with fewer nodes inside it than this (not counting the node naming the group) is no cluster. */
@@ -66,9 +64,8 @@ export function clusterBounds(nodes: readonly GraphNode[], { minSize = DEFAULT_M
   const bounds: ClusterBounds[] = [];
   for (const [key, { group, layer, project, members }] of groups) {
     if (members.filter((member) => member.id !== String(group)).length < minSize) continue;
-    const { center, radius: spread } = enclosingSphere(members);
-    const radius = spread + Math.max(...members.map((node) => node.read<number>('radius') ?? 0));
-    bounds.push({ key, group, layer, size: members.length, members: members.map((member) => member.id), center, radius: radius * MARGIN, ...(project === undefined ? {} : { project }) });
+    const { center, radius } = enclosingBall(members.map((node) => ({ center: { x: node.x, y: node.y, z: node.z }, radius: node.read<number>('radius') ?? 0 })));
+    bounds.push({ key, group, layer, size: members.length, members: members.map((member) => member.id), center, radius, ...(project === undefined ? {} : { project }) });
   }
   return bounds;
 }

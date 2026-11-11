@@ -7,8 +7,6 @@ import { type DrawnCluster, drawnClusters } from './render-spheres';
 
 /** While the nodes move, the spheres are worked out again at most this often. */
 const REFRESH_MS = 400;
-/** Room past the farthest node, in node radii. */
-const PAD = 0.5;
 
 /** A cluster of the layout with the sphere it is drawn as. */
 export type DrawnRegion = SolarCluster & { shown: boolean };
@@ -27,16 +25,14 @@ export class DrawnSpheres {
     if (fresh) return this.list;
     [this.solar, this.signature, this.at] = [solar, signature, now];
     const own = new Map<string, Ball[]>();
-    let reach = 0;
     for (const node of nodes) {
       const system = systemOf(node);
       if (system?.id == null || !Number.isFinite(node.x + node.y + node.z)) continue;
       const radius = node.read<number>('radius') ?? 0;
-      reach = Math.max(reach, radius);
       const key = keyOf(system.id, system.center);
       own.set(key, [...(own.get(key) ?? []), { center: { x: node.x, y: node.y, z: node.z }, radius }]);
     }
-    this.list = drawnClusters(solar, (cluster) => own.get(keyOf(cluster.id, cluster.center)) ?? [], PAD * reach);
+    this.list = drawnClusters(solar, (cluster) => own.get(keyOf(cluster.id, cluster.center)) ?? [], 0);
     this.regionList = this.list.map(({ cluster, ball, shown }) => ({ ...cluster, center: ball.center, radius: ball.radius, shown }));
     return this.list;
   }
