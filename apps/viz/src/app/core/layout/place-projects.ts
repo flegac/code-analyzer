@@ -6,7 +6,7 @@ import { ProjectBlock } from '../cluster/project-block';
 import { CodeGraph } from '../graph/code-graph';
 import { blockLabel, BlockSize, captionPieces, languagesOf, layoutCaption, projectsOfNodes } from '../projects/project-blocks';
 import { outerRadius, SphereSystem } from '../projects/sphere-systems';
-import { arrangeParts } from './arrange-parts';
+import { arrangeParts, LANGUAGE_GAP_FACTOR } from './arrange-parts';
 import { placeTreeGraph } from './place-tree';
 import { placeWhole } from './place-whole';
 import { Placement, PlacementOptions } from './placement';
@@ -16,6 +16,9 @@ export const FRAME_MARGIN = 4;
 
 /** Share of the size of a block added all around it. */
 export const FRAME_GROWTH = 0.1;
+
+/** The room between blocks is at least this share of their mean side: arrows need room to be read between big blocks. */
+export const BLOCK_GAP_SHARE = 0.15;
 
 /** The least side of a block, as a share of the side of the biggest one: a small project stays readable. */
 export const MIN_BLOCK_SHARE = 0.4;
@@ -82,7 +85,9 @@ export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placeme
     height: content.height + caption.band,
   });
   const sizes: BlockSize[] = parts.map((part) => ({ id: part.project, ...sizeOf(part) }));
-  const gap = 2 * FRAME_MARGIN * options.unit;
+  const frame = 2 * FRAME_MARGIN * options.unit;
+  const meanSide = sizes.reduce((sum, size) => sum + Math.max(size.width, size.height), 0) / sizes.length;
+  const gap = Math.max(frame, BLOCK_GAP_SHARE * meanSide);
   const languageOf = new Map(parts.map((part) => [part.project, part.languages[0] ?? ''] as const));
   const partOf = new Map(parts.map((part) => [part.project, part] as const));
   // where a node stands from the middle of its block, caption band included
@@ -91,7 +96,7 @@ export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placeme
     const at = part?.placement.positions.get(id);
     return part && at ? { x: at.x - (part.min.x + part.max.x) / 2, y: at.y - (part.min.y + part.max.y) / 2 - part.caption.band / 2, z: 0 } : undefined;
   };
-  const { arrangement, languageBoxes } = arrangeParts({ graph, projectOf, sizes, languageOf, silos: options.languageSilos === true, inBlock, gap, unit: options.unit });
+  const { arrangement, languageBoxes } = arrangeParts({ graph, projectOf, sizes, languageOf, silos: options.languageSilos === true, inBlock, gap, boxGap: Math.max(LANGUAGE_GAP_FACTOR * frame, 2 * gap), unit: options.unit });
   const cleared = arrangement.centers;
 
   const offsets = new Map<string, Point>();

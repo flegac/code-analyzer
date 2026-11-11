@@ -3,6 +3,7 @@ import type { Point } from '../cluster/cluster-bounds';
 import { type NodeLink, pairKey } from '../cluster/cluster-links';
 import { idTree } from '../graph/detail-cut';
 import type { SphereSystem } from './sphere-systems';
+import { roomBetween } from './cluster-room';
 import { directedKey } from './flow';
 import { MARGIN, ownLayers } from './layers';
 import { packSpheres } from './system-pack';
@@ -191,6 +192,7 @@ function size(built: Built, options: SolarOptions, uses: Uses): void {
   const flat = isFlat(options.flatOverrides, built.id, options.flat ?? false);
   const margin = options.unit * MARGIN;
   const discs = built.subs.map((sub) => ({ id: sub.id, radius: sub.radius }));
+  const gap = roomBetween(discs.map((disc) => disc.radius), options.gap, options.unit);
   const pull = uses.pull.get(built.id) ?? new Map<string, number>();
   const flow = uses.flow.get(built.id);
   const direct = built.direct.length;
@@ -201,7 +203,7 @@ function size(built: Built, options: SolarOptions, uses: Uses): void {
     return;
   }
   if (direct === 0) {
-    const packed = packSpheres(discs, pull, options.gap, 0, flat, flow);
+    const packed = packSpheres(discs, pull, gap, 0, flat, flow);
     built.subs.forEach((sub) => built.offsets.set(sub.id, packed.centers.get(sub.id) ?? ORIGIN));
     built.radius = packed.radius + margin;
     return;
@@ -209,8 +211,8 @@ function size(built: Built, options: SolarOptions, uses: Uses): void {
 
   const centre = ownLayers(direct, 0, options);
   const sun = centre[centre.length - 1] + margin;
-  const around = packSpheres(discs, pull, options.gap, sun, flat, flow);
-  const outside = packSpheres(discs, pull, options.gap, 0, flat, flow);
+  const around = packSpheres(discs, pull, gap, sun, flat, flow);
+  const outside = packSpheres(discs, pull, gap, 0, flat, flow);
   const outer = ownLayers(direct, outside.radius, options);
   const radiusAround = Math.max(sun, around.radius) + margin;
   const radiusOutside = outer[outer.length - 1] + margin;

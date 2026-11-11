@@ -28,6 +28,8 @@ export interface Parts {
   /** Where a node stands from the middle of its block, to keep the links beside the blocks. */
   inBlock: (id: string) => Point | undefined;
   gap: number;
+  /** The room between the boxes of the languages. */
+  boxGap?: number;
   unit: number;
 }
 
@@ -40,7 +42,7 @@ const reach = (sizes: readonly BlockSize[], centers: ReadonlyMap<string, Point>)
  * Where the blocks stand. Without silos, all in layers. With silos, each language is arranged on its own, from the uses
  * inside it and as square as it can be, and framed in a box; the boxes are then arranged from their sizes.
  */
-export function arrangeParts({ graph, projectOf, sizes, languageOf, silos, inBlock, gap, unit }: Parts): { arrangement: BlockArrangement; languageBoxes: LanguageBox[] } {
+export function arrangeParts({ graph, projectOf, sizes, languageOf, silos, inBlock, gap, boxGap = gap * LANGUAGE_GAP_FACTOR, unit }: Parts): { arrangement: BlockArrangement; languageBoxes: LanguageBox[] } {
   const uses = projectUses(graph, projectOf);
   const related = new Set([...uses.keys()].flatMap((key) => key.split('\u0000')));
   const idle = new Set(sizes.filter((size) => !related.has(size.id)).map((size) => size.id));
@@ -85,7 +87,7 @@ export function arrangeParts({ graph, projectOf, sizes, languageOf, silos, inBlo
     },
     uses,
     gap,
-    gap * LANGUAGE_GAP_FACTOR,
+    boxGap,
   );
   return { arrangement, languageBoxes: languageBoxes(new Map([...boxes].filter(([id]) => frames.has(id))), frames) };
 }
