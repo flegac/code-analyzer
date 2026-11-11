@@ -1,6 +1,7 @@
 /** Where the project blocks stand: in layers, side by side. */
 
 import { Point } from '../cluster/cluster-bounds';
+import { placeLines } from './column-fold';
 import { addShelf } from './project-shelf';
 
 /** The room a block takes, before it is placed. */
@@ -163,23 +164,7 @@ export function arrangeLayers(sizes: readonly BlockSize[], uses: ReadonlyMap<str
     }
     return wrapped;
   });
-  const heights = lines.map((line) => Math.max(0, ...line.map((id) => size.get(id)!.height)));
-  const total = heights.reduce((sum, height) => sum + height, 0) + gap * Math.max(0, lines.length - 1);
-  const centers = new Map<string, Point>();
-  const slack = new Map<string, number>();
-  let top = total / 2;
-  lines.forEach((line, index) => {
-    const span = line.reduce((sum, id) => sum + size.get(id)!.width, 0) + gap * Math.max(0, line.length - 1);
-    let left = -span / 2;
-    for (const id of line) {
-      const { width } = size.get(id)!;
-      centers.set(id, { x: left + width / 2, y: top - heights[index] / 2, z: 0 });
-      slack.set(id, (heights[index] - size.get(id)!.height) / 2);
-      left += width + gap;
-    }
-    top -= heights[index] + gap;
-  });
-  return { layers, centers, slack };
+  return { layers, ...placeLines(lines, size, gap, aspect) };
 }
 
 /**

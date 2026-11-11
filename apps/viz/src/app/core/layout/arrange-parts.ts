@@ -42,9 +42,8 @@ const reach = (sizes: readonly BlockSize[], centers: ReadonlyMap<string, Point>)
  */
 export function arrangeParts({ graph, projectOf, sizes, languageOf, silos, inBlock, gap, unit }: Parts): { arrangement: BlockArrangement; languageBoxes: LanguageBox[] } {
   const uses = projectUses(graph, projectOf);
-  const linked = new Set<string>();
-  for (const edge of graph.edges) for (const id of [edge.source, edge.target]) linked.add(projectOf.get(id) ?? '');
-  const idle = new Set(sizes.filter((size) => !linked.has(size.id)).map((size) => size.id));
+  const related = new Set([...uses.keys()].flatMap((key) => key.split('\u0000')));
+  const idle = new Set(sizes.filter((size) => !related.has(size.id)).map((size) => size.id));
 
   const arrangeGroup = (group: readonly BlockSize[], aspect: number): BlockArrangement => {
     const ids = new Set(group.map((size) => size.id));
