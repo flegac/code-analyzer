@@ -100,6 +100,11 @@ const NEUTRAL = '#8a94a6';
           <span>Contains (folder, file, class)</span>
           <cv-info topic="contains" />
         </label>
+        <label class="entry check" title="The links between two sub-projects, in their own colour">
+          <input type="checkbox" [checked]="crossProjectShown()" (change)="toggleCrossProject()" />
+          <span class="glyph line" [style.--color]="crossProjectColor()"></span>
+          <span>Between sub-projects</span>
+        </label>
       </section>
       <section>
         <cv-legend />
@@ -200,6 +205,8 @@ export class ConfigPanel {
   protected readonly hierarchyShown = computed(() => this.visual.config().links.hierarchy.isVisible);
   protected readonly betweenClustersShown = computed(() => this.visual.config().links.betweenClusters);
   protected readonly particlesShown = computed(() => this.visual.config().links.particles > 0);
+  protected readonly crossProjectShown = computed(() => this.visual.config().links.crossProject.isVisible);
+  protected readonly crossProjectColor = computed(() => this.visual.config().links.crossProject.color);
   protected readonly hierarchyColor = computed(() => this.visual.config().links.hierarchy.color);
 
   constructor() {
@@ -240,6 +247,11 @@ export class ConfigPanel {
 
   protected toggleHierarchy(): void {
     this.visual.patch({ links: { hierarchy: { isVisible: !this.hierarchyShown() } } });
+    this.filters.applied.set(null);
+  }
+
+  protected toggleCrossProject(): void {
+    this.visual.patch({ links: { crossProject: { isVisible: !this.crossProjectShown() } } });
     this.filters.applied.set(null);
   }
 

@@ -10,6 +10,7 @@ import { endpointId, type GraphLink } from '../core/graph/graph.model';
 import type { SolarCluster } from '../core/projects/solar-system';
 import type { Ball } from '../core/render/cluster-link-meshes';
 import { GraphService } from './graph.service';
+import { PipelineService } from './pipeline.service';
 import { PhysicsService } from './physics.service';
 import { VisualService } from './visual.service';
 
@@ -42,10 +43,22 @@ export class ClusterArrowService {
   private readonly graphs = inject(GraphService);
   private readonly physics = inject(PhysicsService);
   private readonly visual = inject(VisualService);
+  private readonly pipeline = inject(PipelineService);
+
+  /** The links the view draws: those of the kinds hidden are not summed into arrows either. Same array while nothing changes. */
+  private linksDrawn(): readonly GraphLink[] {
+    const links = this.graphs.links();
+    const hidden = this.pipeline.hiddenEdgeKinds();
+    if (this.drawn?.links === links && this.drawn.hidden === hidden) return this.drawn.kept;
+    const kept = hidden.size === 0 ? links : links.filter((link) => !hidden.has(link.kind ?? ''));
+    this.drawn = { links, hidden, kept };
+    return kept;
+  }
 
   /** The fewest and the most uses of the arrows between clusters now drawn: what their thickness goes from and to. */
   readonly range = signal<{ min: number; max: number } | null>(null);
 
+  private drawn: { links: readonly GraphLink[]; hidden: ReadonlySet<string>; kept: readonly GraphLink[] } | null = null;
   private nestedFor: { solar: unknown; links: unknown; nodes: unknown; share: number; links2: readonly ScopedLink[]; balls: ReadonlyMap<string, Ball> } | null = null;
   private projectPairs: { links: readonly GraphLink[]; nodes: ReadonlyMap<string, string>; share: number; pairs: readonly ClusterLink[] } | null = null;
   private ballsFor: { blocks: readonly ProjectBlock[]; balls: ReadonlyMap<string, Ball> } | null = null;
@@ -58,7 +71,7 @@ export class ClusterArrowService {
    */
   nested(): { links: readonly ScopedLink[]; balls: ReadonlyMap<string, Ball> } {
     const solar = this.physics.solarClusters();
-    const links = this.graphs.links();
+    const links = this.linksDrawn();
     const nodes = this.graphs.nodes();
     const share = this.visual.config().links.betweenMinShare;
     const known = this.nestedFor;
@@ -113,7 +126,7 @@ export class ClusterArrowService {
 
   /** The links between clusters, summed per pair; worked out again only when the clusters or the links change. */
   between(view: ClusterView): readonly ClusterLink[] {
-    const links = this.graphs.links();
+    const links = this.linksDrawn();
     const { checked, selected } = view;
     const share = this.visual.config().links.betweenMinShare;
     const known = this.pairsFor;
@@ -141,7 +154,7 @@ export class ClusterArrowService {
 
   /** The links between the project blocks, summed per pair. */
   betweenProjects(view: ClusterView): readonly ClusterLink[] {
-    const links = this.graphs.links();
+    const links = this.linksDrawn();
     const share = this.visual.config().links.betweenMinShare;
     const known = this.projectPairs;
     if (known && known.links === links && known.nodes === view.nodeProject && known.share === share) return known.pairs;

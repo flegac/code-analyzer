@@ -131,14 +131,17 @@ export class SceneService {
     effect(() => {
       const relation = this.filter.relation();
       const hierarchy = this.filter.hierarchy();
-      const hidden = this.pipeline.hiddenEdgeKinds();
+      this.pipeline.hiddenEdgeKinds();
       if (!this.graphs.ready() || !relation || !hierarchy) return;
       untracked(() => {
-        // the same nodes with other links hidden: nothing moves
-        const onlyLinks = relation === this.lastRelation && hierarchy === this.lastHierarchy;
+        // the same nodes with other kinds of link hidden: only what is drawn changes, nothing is laid out again
+        if (relation === this.lastRelation && hierarchy === this.lastHierarchy) {
+          this.render.restyleLinks();
+          return;
+        }
         this.lastRelation = relation;
         this.lastHierarchy = hierarchy;
-        this.rebuild(relation, hierarchy, hidden, onlyLinks);
+        this.rebuild(relation, hierarchy);
       });
     });
   }
@@ -422,7 +425,7 @@ export class SceneService {
     return this.pendingPositions?.get(id) ?? (this.keepPrevious ? this.graphs.findNode(id) : undefined);
   }
 
-  private rebuild(relation: GraphModel, hierarchy: GraphModel, hidden: ReadonlySet<string> = this.pipeline.hiddenEdgeKinds(), onlyLinks = false): void {
+  private rebuild(relation: GraphModel, hierarchy: GraphModel): void {
     const project = this.pipeline.output();
     if (!project) return;
 
@@ -439,7 +442,7 @@ export class SceneService {
       return node;
     });
     // d3 replaces link endpoints by node objects: give it fresh links on every rebuild
-    const links = [...hierarchy.links, ...relation.links.filter((link) => !hidden.has(link.kind ?? '')).map(towardsReaders)].map((link) => ({
+    const links = [...hierarchy.links, ...relation.links.map(towardsReaders)].map((link) => ({
       ...link,
       source: endpointId(link.source),
       target: endpointId(link.target),
@@ -449,7 +452,6 @@ export class SceneService {
     this.keepPrevious = true;
 
     this.render.refresh(relation);
-    if (onlyLinks) return;
     this.render.simulate();
     if (this.physics.settled()) this.scheduleFit();
   }

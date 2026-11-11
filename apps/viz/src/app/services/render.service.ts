@@ -19,6 +19,7 @@ import { VisualService } from './visual.service';
 import { IsolationService } from './isolation.service';
 import { LinkDirectionService } from './link-direction.service';
 import { HighlightService } from './highlight.service';
+import { PipelineService } from './pipeline.service';
 import { ProblemService } from './problem.service';
 import { problemColor } from '../core/problems/problem-color';
 
@@ -58,6 +59,7 @@ export class RenderService {
   private readonly clusters = inject(ClusterService);
   private readonly camera = inject(CameraService);
   private readonly batchedLinks = inject(BatchedLinkService);
+  private readonly pipeline = inject(PipelineService);
   private readonly labels = inject(LabelService);
   private readonly clusterShells = inject(ClusterShellService);
   private readonly problems = inject(ProblemService);
@@ -114,6 +116,11 @@ export class RenderService {
     this.attributes.updateMetrics(relation);
     this.attributes.updateNavigation();
     this.apply(new Set<RenderStep>(['colors', 'sizes', 'meshes', 'links']));
+  }
+
+  /** Draws the links again, with the kinds hidden now left out: the layout is not touched. */
+  restyleLinks(): void {
+    if (this.graphs.ready()) this.styleGraph();
   }
 
   /** Runs the simulation, even if the user paused physics. */
@@ -230,9 +237,11 @@ export class RenderService {
   private styleGraph(): void {
     const { links } = this.visual.config();
     const batched = this.tier().batchedLinks;
+    const hidden = this.pipeline.hiddenEdgeKinds();
     const isShown = (link: GraphLink) =>
       links.width > 0 &&
       links[link.label].isVisible &&
+      !hidden.has(link.kind ?? '') &&
       (links.crossProject.isVisible || !this.visual.isCrossProject(link)) &&
       !this.clusterShells.hidesLink(link) &&
       !this.isolation.hidesLink(link);
