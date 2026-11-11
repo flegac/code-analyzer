@@ -38,4 +38,11 @@ describe('splitLanguages', () => {
     const graph = splitLanguages(graphOf([...many('p', 'a.py', 6), ...many('s', 'q.sql', 5), child]));
     expect(projectOf(graph, 'c')).toBe('server · Python');
   });
+
+  it('gives a folder the language of most of the files below it', () => {
+    const folder = node('dir', undefined, 'server');
+    const inside = [...many('p', 'a.py', 6), ...many('s', 'q.sql', 5)].map((candidate) => (candidate.id.startsWith('s') ? { ...candidate, parent: 'dir' } : candidate));
+    const graph = splitLanguages(graphOf([...inside, folder]));
+    expect(projectOf(graph, 'dir')).toBe('server · SQL');
+  });
 });

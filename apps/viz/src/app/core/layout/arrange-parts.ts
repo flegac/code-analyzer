@@ -7,10 +7,13 @@ import { projectUses } from '../projects/project-blocks';
 import { languageBoxes, languageFrame } from './language-boxes';
 import { type ClearanceLink, clearLinks } from './link-clearance';
 
-/** Moving blocks aside from the links may enlarge the drawing by this much, or as far as it stays this many times wider than high (or the reverse). */
+/** Moving blocks aside from the links may enlarge the area of the drawing by this much, as long as it does not get more elongated than before or than `MAX_ASPECT`. */
 export const MAX_CLEARANCE_GROWTH = 1.15;
 
 export const MAX_ASPECT = 2;
+
+/** The boxes of the languages stand this many gaps apart: they are the big shapes of the drawing and must not touch. */
+export const LANGUAGE_GAP_FACTOR = 4;
 
 /** The drawing of a language is about as wide as it is high. */
 const SILO_ASPECT = 1;
@@ -62,7 +65,8 @@ export function arrangeParts({ graph, projectOf, sizes, languageOf, silos, inBlo
     // a compact drawing comes before clear links: when the moves widen it too much they are given up
     const before = reach(group, base.centers);
     const after = reach(group, moved);
-    const proportionate = after.width <= Math.max(before.width * MAX_CLEARANCE_GROWTH, after.height * MAX_ASPECT) && after.height <= Math.max(before.height * MAX_CLEARANCE_GROWTH, after.width * MAX_ASPECT);
+    const elongation = (reached: { width: number; height: number }): number => Math.max(reached.width / reached.height, reached.height / reached.width);
+    const proportionate = after.width * after.height <= before.width * before.height * MAX_CLEARANCE_GROWTH && elongation(after) <= Math.max(elongation(before), MAX_ASPECT);
     return { ...base, centers: proportionate ? moved : base.centers };
   };
 
@@ -82,6 +86,7 @@ export function arrangeParts({ graph, projectOf, sizes, languageOf, silos, inBlo
     },
     uses,
     gap,
+    gap * LANGUAGE_GAP_FACTOR,
   );
   return { arrangement, languageBoxes: languageBoxes(new Map([...boxes].filter(([id]) => frames.has(id))), frames) };
 }

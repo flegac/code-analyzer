@@ -3,8 +3,11 @@ import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 import type { StoredView } from '../core/layouts/stored-view';
 import { ApiService } from './api.service';
 import { ClusterService } from './cluster.service';
+import { FilterCatalogService } from './filter-catalog.service';
+import { LayoutCatalogService } from './layout-catalog.service';
 import { PhysicsService } from './physics.service';
 import { PipelineService } from './pipeline.service';
+import { StyleProfileService } from './style-profile.service';
 import { TabsService } from './tabs.service';
 import { VisualService } from './visual.service';
 
@@ -20,6 +23,9 @@ export class ViewStoreService {
   private readonly clusters = inject(ClusterService);
   private readonly visual = inject(VisualService);
   private readonly physics = inject(PhysicsService);
+  private readonly layouts = inject(LayoutCatalogService);
+  private readonly filters = inject(FilterCatalogService);
+  private readonly styles = inject(StyleProfileService);
   private readonly known = new Map<string, string>();
   private pending: { id: string; view: StoredView } | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -36,6 +42,7 @@ export class ViewStoreService {
         cluster: this.clusters.state(),
         visual: this.visual.config(),
         physics: this.physics.config(),
+        applied: { layout: this.layouts.applied(), filter: this.filters.applied(), style: this.styles.applied() },
       };
       if (!this.armed() || id === null || id.startsWith('local:')) return;
       untracked(() => this.schedule(id, view));

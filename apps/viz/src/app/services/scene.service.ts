@@ -6,7 +6,7 @@ import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 import { GraphNode } from '../core/graph/graph-node';
 import { type GraphModel, endpointId } from '../core/graph/graph.model';
 import { DEFAULT_CLUSTER_STATE } from '../core/cluster/cluster-state';
-import type { StoredView } from '../core/layouts/stored-view';
+import type { AppliedViews, StoredView } from '../core/layouts/stored-view';
 import { towardsReaders } from '../core/graph/read-direction';
 import { deepMerge } from '../core/util/deep-merge';
 import { DEFAULT_LIBRARIES } from '../core/pipeline/libraries';
@@ -59,6 +59,7 @@ const storedView = (stored: unknown): SavedTabState | undefined => {
     cluster: { ...DEFAULT_CLUSTER_STATE, ...view.cluster },
     visual: deepMerge(DEFAULT_VISUAL_CONFIG, view.visual),
     physics: deepMerge(DEFAULT_PHYSICS_CONFIG, view.physics),
+    applied: view.applied,
   };
 };
 
@@ -325,6 +326,16 @@ export class SceneService {
     }
   }
 
+  private appliedViews(): AppliedViews {
+    return { layout: this.layouts.applied(), filter: this.filters.applied(), style: this.styles.applied() };
+  }
+
+  private restoreApplied(applied: AppliedViews | undefined): void {
+    this.layouts.applied.set(applied?.layout ?? null);
+    this.filters.applied.set(applied?.filter ?? null);
+    this.styles.applied.set(applied?.style ?? null);
+  }
+
   /** Remembers what the active tab looks like, to restore it when the user comes back. */
   private leave(): void {
     const tab = this.tabs.active();
@@ -336,6 +347,7 @@ export class SceneService {
       cluster: this.clusters.state(),
       visual: this.visual.config(),
       physics: this.physics.config(),
+      applied: this.appliedViews(),
       positions: new Map(this.graphs.nodes().map((node) => [node.id, { x: node.x, y: node.y, z: node.z }] as const)),
     };
   }
@@ -347,6 +359,7 @@ export class SceneService {
     this.fitWhenSettled = true;
     this.error.set(null);
     this.pipeline.libraries.set(saved?.libraries ?? DEFAULT_LIBRARIES);
+    this.restoreApplied(saved?.applied);
     if (saved) {
       this.pipeline.blocks.set(saved.blocks);
       this.pipeline.hiddenEdgeKinds.set(new Set(saved.hiddenEdgeKinds ?? []));

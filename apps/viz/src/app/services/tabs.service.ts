@@ -2,6 +2,7 @@ import { Injectable, computed, signal } from '@angular/core';
 
 import type { Block } from '../core/pipeline/block';
 import type { LibraryOptions } from '../core/pipeline/libraries';
+import type { AppliedViews } from '../core/layouts/stored-view';
 import type { PhysicsConfig, VisualConfig } from '../core/visual-config';
 import type { ClusterState } from './cluster.service';
 import type { LoadedProject } from './project.service';
@@ -15,6 +16,7 @@ export interface SavedTabState {
   cluster: ClusterState;
   visual: VisualConfig;
   physics: PhysicsConfig;
+  applied?: AppliedViews;
   positions?: ReadonlyMap<string, { x: number; y: number; z: number }>;
 }
 

@@ -18,18 +18,38 @@ export const languageOfFile = (file: string): string | undefined => LANGUAGE_OF_
 /**
  * Gives every language of a project that has several its own sub-project (`server · Python`, `server · SQL`), so that
  * each is laid out in a block of its own. Relations between languages are drawn as the links between those blocks, but
- * nothing is inferred across languages. A node with no file (a folder) is left to be placed with its neighbours.
+ * nothing is inferred across languages. A folder, which has no file, goes with the language of most of the files it holds.
  */
 export function splitLanguages(graph: CodeGraph): CodeGraph {
   const byId = new Map(graph.nodes.map((node) => [node.id, node] as const));
+  const children = new Map<string, CodeNode[]>();
+  for (const node of graph.nodes) if (node.parent) children.set(node.parent, [...(children.get(node.parent) ?? []), node]);
   const known = new Map<string, string | null>();
+  const tallies = new Map<string, ReadonlyMap<string, number>>();
+
+  /** The files below a node, per language: a folder is as much of a language as the files it holds. */
+  const tallyOf = (node: CodeNode): ReadonlyMap<string, number> => {
+    const cached = tallies.get(node.id);
+    if (cached) return cached;
+    tallies.set(node.id, new Map());
+    const own = node.loc?.file ? languageOfFile(node.loc.file) : undefined;
+    const tally = new Map<string, number>(own ? [[own, 1]] : []);
+    for (const child of children.get(node.id) ?? []) {
+      for (const [language, count] of tallyOf(child)) tally.set(language, (tally.get(language) ?? 0) + count);
+    }
+    tallies.set(node.id, tally);
+    return tally;
+  };
+  const dominantOf = (node: CodeNode): string | undefined =>
+    [...tallyOf(node)].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0];
+
   const languageOf = (node: CodeNode): string | null => {
     const cached = known.get(node.id);
     if (cached !== undefined) return cached;
     known.set(node.id, null);
     const own = node.loc?.file ? languageOfFile(node.loc.file) : undefined;
     const parent = node.parent ? byId.get(node.parent) : undefined;
-    const found = own ?? (parent ? languageOf(parent) : null);
+    const found = own ?? dominantOf(node) ?? (parent ? languageOf(parent) : null);
     known.set(node.id, found);
     return found;
   };

@@ -36,6 +36,7 @@ export function packSilos(
   frameOf: Frame,
   uses: ReadonlyMap<string, number>,
   gap: number,
+  boxGap = gap,
 ): { arrangement: BlockArrangement; boxes: ReadonlyMap<string, SiloBox> } {
   const placed = silos.map((silo) => {
     const { left, right, bottom, top } = extentOf(silo);
@@ -52,7 +53,7 @@ export function packSilos(
     if (from === undefined || to === undefined || from === to) continue;
     between.set(`${from}\u0000${to}`, (between.get(`${from}\u0000${to}`) ?? 0) + value);
   }
-  const outer = arrangeLayers(placed.map(({ silo, frame }) => ({ id: silo.id, ...frame })), between, gap);
+  const outer = arrangeLayers(placed.map(({ silo, frame }) => ({ id: silo.id, ...frame })), between, boxGap);
 
   const layers = new Map<string, number>();
   const centers = new Map<string, Point>();
