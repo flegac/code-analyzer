@@ -338,6 +338,32 @@ fn resolves_relative_python_imports() {
 }
 
 #[test]
+fn prefers_the_script_folder_for_absolute_python_imports() {
+    let script = |folder: &str| {
+        let mut helper = python(&format!("{folder}/helper.py"), &format!("{folder}.helper"));
+        helper.defs = vec![def("h", NodeKind::Function, None, 1)];
+        let mut main = python(&format!("{folder}/main.py"), &format!("{folder}.main"));
+        main.imports = vec![Import {
+            module: "helper".into(),
+            names: vec![ImportedName {
+                name: "h".into(),
+                alias: None,
+            }],
+            alias: None,
+        }];
+        main.defs = vec![def("go", NodeKind::Function, None, 1)];
+        main.accesses = vec![access("go", &["h"], AccessKind::Call)];
+        [helper, main]
+    };
+    let files: Vec<FileFacts> = ["one", "two"].into_iter().flat_map(script).collect();
+
+    let graph = build_graph(&files, None, meta());
+
+    assert!(edge(&graph, "one.main::go", "one.helper::h", EdgeKind::Calls).is_some());
+    assert!(edge(&graph, "two.main::go", "two.helper::h", EdgeKind::Calls).is_some());
+}
+
+#[test]
 fn resolves_typescript_relative_imports() {
     let mut util = FileFacts::new("src/util.ts".into(), "src.util".into(), Lang::TypeScript, 5);
     util.defs = vec![def("helper", NodeKind::Function, None, 1)];

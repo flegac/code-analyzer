@@ -6,12 +6,17 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-const PROJECT_MARKERS: [&str; 6] = [
+const PROJECT_MARKERS: [&str; 11] = [
     ".git",
     "Cargo.toml",
     "package.json",
     "pyproject.toml",
     "setup.py",
+    "setup.cfg",
+    "Pipfile",
+    "pom.xml",
+    "build.gradle",
+    "go.mod",
     "tsconfig.json",
 ];
 

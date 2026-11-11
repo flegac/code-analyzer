@@ -8,12 +8,19 @@ use crate::facts::FileFacts;
 use crate::graph::{AttrValue, CodeGraph, NodeKind};
 
 /// The files that make a folder a project of its own.
-const MANIFESTS: [&str; 5] = [
+const MANIFESTS: [&str; 12] = [
     "Cargo.toml",
     "package.json",
     "pyproject.toml",
     "setup.py",
+    "setup.cfg",
+    "Pipfile",
     "go.mod",
+    "pom.xml",
+    "build.gradle",
+    "build.gradle.kts",
+    "composer.json",
+    "Package.swift",
 ];
 
 /// Name of the attribute of a node holding its project.

@@ -10,12 +10,32 @@ impl<'a> Index<'a> {
         }
     }
 
+    /// The module `name` designates when imported by a script: the closest folder holding it wins, from the
+    /// folder of the importing file up to the root.
+    fn nearest_module(&self, file: &FileFacts, name: &str) -> Option<String> {
+        let mut folder: Vec<&str> = file.module.split('.').collect();
+        if !file.is_package {
+            folder.pop();
+        }
+        loop {
+            let candidate = if folder.is_empty() {
+                name.to_owned()
+            } else {
+                format!("{}.{name}", folder.join("."))
+            };
+            if self.module_exists(&candidate) {
+                return Some(candidate);
+            }
+            folder.pop()?;
+        }
+    }
+
     pub(super) fn resolve_python(&self, file: &FileFacts, raw: &str) -> ModuleRef {
         let level = raw.chars().take_while(|&c| c == '.').count();
         let name = &raw[level..];
         if level == 0 {
-            if self.module_exists(name) {
-                return ModuleRef::Internal(name.to_owned());
+            if let Some(id) = self.nearest_module(file, name) {
+                return ModuleRef::Internal(id);
             }
             return match self.unique_suffix(name) {
                 Some(id) => ModuleRef::Internal(id),

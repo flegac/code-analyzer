@@ -3,6 +3,7 @@
 
 mod common;
 pub(crate) mod id;
+mod notebook;
 mod pg_dump;
 mod plugin;
 mod signature;
@@ -115,6 +116,8 @@ impl Lang {
     pub fn extract(self, rel: &str, source: &[u8], root: &Path) -> Option<FileFacts> {
         let source = if self == Lang::Sql {
             pg_dump::readable(source)
+        } else if notebook::is_notebook(rel) {
+            notebook::readable(source)
         } else {
             std::borrow::Cow::Borrowed(source)
         };
