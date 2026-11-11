@@ -5,6 +5,7 @@ import { projectFlatKey } from '../core/cluster/flat-clusters';
 import { CameraService } from './camera.service';
 import { ClusterFocusService } from './cluster-focus.service';
 import { ClusterShellService } from './cluster-shell.service';
+import { CodeService } from './code.service';
 import { DocumentsService } from './documents.service';
 import { GraphService } from './graph.service';
 import { IsolationService } from './isolation.service';
@@ -37,6 +38,7 @@ export class ActionService {
   private readonly physics = inject(PhysicsService);
   private readonly graphs = inject(GraphService);
   private readonly documents = inject(DocumentsService);
+  private readonly code = inject(CodeService);
   private readonly selection = inject(SelectionService);
   private readonly isolation = inject(IsolationService);
 
@@ -56,9 +58,8 @@ export class ActionService {
       },
     }),
     defineAction<'node'>({
-      id: 'node.code', kind: 'node', label: 'Code', glyph: '', hint: 'Show its code', compact: true,
-      available: ({ id }) => this.documents.hasDocument(id),
-      run: ({ id }) => this.documents.reveal(id, 'code'),
+      id: 'node.code', kind: 'node', label: 'View code', glyph: '', hint: 'Open its code', compact: true,
+      run: () => this.code.view(),
     }),
     defineAction<'node'>({
       id: 'node.details', kind: 'node', label: 'Node', glyph: '', hint: 'Show what is known of it', compact: true,

@@ -4,10 +4,9 @@ import { ApiService } from './api.service';
 import { BrowserService } from './browser.service';
 import { DocumentsService } from './documents.service';
 import { GraphService } from './graph.service';
-import { LayoutModeService } from './layout-mode.service';
 import { LiveService } from './live.service';
 
-/** Follows the selected node: it opens as a tab of the bottom zone, in its file when it has one, with its lines put forward. */
+/** Follows the selected node: its tab, when open, shows its lines; the tab is brought forward only on request. */
 @Injectable({ providedIn: 'root' })
 export class CodeService {
   private readonly api = inject(ApiService);
@@ -15,10 +14,8 @@ export class CodeService {
   private readonly files = inject(BrowserService);
   private readonly documents = inject(DocumentsService);
   private readonly live = inject(LiveService);
-  private readonly layoutMode = inject(LayoutModeService);
 
   private requested = '';
-  private selection = '';
 
   constructor() {
     effect(() => {
@@ -30,22 +27,30 @@ export class CodeService {
     });
   }
 
+  /** Opens the code of the selection and brings its tab forward. */
+  view(): void {
+    const project = this.files.project();
+    const id = this.graphs.selectedMember() ?? this.graphs.selected()?.id ?? null;
+    const nodeId = this.graphs.selected()?.id ?? id;
+    if (project && id && nodeId) void this.show(project, id, nodeId, true);
+  }
+
   private async follow(project: string | null, id: string | null, nodeId: string | null, revision: number): Promise<void> {
     if (!project || !id || !nodeId) return;
     const key = `${project}|${id}|${revision}`;
     if (key === this.requested) return;
     this.requested = key;
-    // a new revision of the same selection only refreshes the lines, it does not bring the tab back
-    const selection = `${project}|${id}`;
-    // a phone keeps the graph in view: the code opens on demand, not at every tap
-    const activate = selection !== this.selection && !this.layoutMode.mobile();
-    this.selection = selection;
+    await this.show(project, id, nodeId, false, key);
+  }
+
+  private async show(project: string, id: string, nodeId: string, activate: boolean, key?: string): Promise<void> {
+    const stale = () => key !== undefined && this.requested !== key;
     try {
       const node = await this.api.nodeSource(project, id);
-      if (this.requested !== key) return;
+      if (stale()) return;
       this.documents.open({ path: node.path, nodeId, range: { from: node.startLine, to: node.endLine } }, activate);
     } catch (error) {
-      if (this.requested !== key) return;
+      if (stale()) return;
       if ((error as { status?: number } | null)?.status === 404) this.documents.open({ nodeId }, activate);
     }
   }
