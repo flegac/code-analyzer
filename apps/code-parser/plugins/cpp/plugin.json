@@ -187,5 +187,12 @@
     "queries": [
       "queries/cpp.scm"
     ]
+  },
+  "tests": {
+    "paths": [
+      "(^|/)(tests?|unittests?)/",
+      "(_test|_tests|Test|Tests)\\.(cpp|cc|cxx|hpp|h)$",
+      "(^|/)test_[^/]*\\.(cpp|cc|cxx)$"
+    ]
   }
 }

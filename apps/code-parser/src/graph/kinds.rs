@@ -80,6 +80,9 @@ pub enum Origin {
     External,
 }
 
+/// Attribute of the nodes that are tests, set by the rules of the language plugins.
+pub const TEST_ATTR: &str = "test";
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum AttrValue {

@@ -8,10 +8,12 @@ use serde_json::Value;
 mod conventions;
 mod extraction;
 mod lsp;
+mod testing;
 
 pub use self::conventions::*;
 pub use self::extraction::*;
 pub use self::lsp::*;
+pub use self::testing::*;
 
 /// Name of the manifest inside a plugin folder or archive.
 pub const MANIFEST_FILE: &str = "plugin.json";
@@ -41,6 +43,9 @@ pub struct Manifest {
     #[serde(default)]
     pub resolution: Resolution,
     pub extraction: Extraction,
+    /// How the tests of the language are recognised: they are marked in the graph.
+    #[serde(default)]
+    pub tests: Tests,
 }
 
 /// Which files belong to the language.
@@ -111,6 +116,7 @@ impl Manifest {
             regex::Regex::new(pattern)
                 .map_err(|error| format!("conventions.constantName: {error}"))?;
         }
+        self.tests.validate()?;
         let mut seen: BTreeMap<&str, ()> = BTreeMap::new();
         for variant in &self.grammar.variants {
             for extension in &variant.extensions {

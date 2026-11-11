@@ -176,5 +176,11 @@
       "enum_body",
       "namespace_export"
     ]
+  },
+  "tests": {
+    "paths": [
+      "\\.(spec|test)\\.[cm]?[jt]sx?$",
+      "(^|/)(__tests__|__mocks__|tests?|e2e)/"
+    ]
   }
 }

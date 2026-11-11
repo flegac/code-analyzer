@@ -29,6 +29,7 @@ impl<'a> Index<'a> {
     }
 
     pub(super) fn add_nodes(&self, builder: &mut GraphBuilder) {
+        let test_packages = self.test_packages();
         for id in self.packages() {
             builder.add_node(Node {
                 id: id.to_owned(),
@@ -37,7 +38,11 @@ impl<'a> Index<'a> {
                 parent: self.module_parent(id),
                 origin: Origin::Internal,
                 loc: None,
-                attrs: Default::default(),
+                attrs: if test_packages.contains(id) {
+                    [(TEST_ATTR.to_owned(), AttrValue::Bool(true))].into()
+                } else {
+                    Default::default()
+                },
             });
         }
         for file in self.files {
@@ -58,7 +63,7 @@ impl<'a> Index<'a> {
                     line: 1,
                     end_line: file.lines,
                 }),
-                attrs: [("lines".to_owned(), AttrValue::Number(file.lines))].into(),
+                attrs: module_attrs(file),
             });
         }
 
@@ -116,6 +121,29 @@ impl<'a> Index<'a> {
     pub(super) fn module_parent(&self, module: &str) -> Option<String> {
         let (parent, _) = module.rsplit_once('.')?;
         Some(parent.to_owned())
+    }
+
+    /// Folders that hold test files only.
+    fn test_packages(&self) -> HashSet<&str> {
+        let mut tests: HashSet<&str> = HashSet::new();
+        let mut others: HashSet<&str> = HashSet::new();
+        for file in self.files {
+            let side = if file.is_test {
+                &mut tests
+            } else {
+                &mut others
+            };
+            let mut folder = self.module_parent(&file.module);
+            while let Some(id) = folder {
+                let Some(known) = self.prefixes.get(id.as_str()) else {
+                    break;
+                };
+                side.insert(known.as_str());
+                folder = self.module_parent(known);
+            }
+        }
+        tests.retain(|id| !others.contains(id));
+        tests
     }
 
     /// Folders of the source tree: the prefixes of module ids that are not files themselves.
@@ -403,4 +431,14 @@ fn add_external(
         });
     }
     id
+}
+
+/// The attributes of the node of a file.
+fn module_attrs(file: &FileFacts) -> BTreeMap<String, AttrValue> {
+    let mut attrs: BTreeMap<String, AttrValue> =
+        [("lines".to_owned(), AttrValue::Number(file.lines))].into();
+    if file.is_test {
+        attrs.insert(TEST_ATTR.to_owned(), AttrValue::Bool(true));
+    }
+    attrs
 }

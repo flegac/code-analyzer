@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::facts::{Access, AccessKind, FileFacts, Import, Pos, node_id};
 use crate::graph::{
-    AttrValue, Confidence, EdgeKind, GraphBuilder, Loc, Meta, Node, NodeKind, Origin,
+    AttrValue, Confidence, EdgeKind, GraphBuilder, Loc, Meta, Node, NodeKind, Origin, TEST_ATTR,
 };
 use crate::lang::Lang;
 use crate::lang::manifest::Resolution as Family;

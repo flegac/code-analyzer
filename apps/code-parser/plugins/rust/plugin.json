@@ -188,5 +188,15 @@
       "const_item.type",
       "static_item.type"
     ]
+  },
+  "tests": {
+    "paths": [
+      "(^|/)tests/",
+      "_test\\.rs$"
+    ],
+    "markers": [
+      "^#\\[(\\w+::)*test\\b",
+      "^#\\[cfg\\(test\\)\\]"
+    ]
   }
 }

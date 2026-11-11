@@ -87,6 +87,8 @@ pub struct FileFacts {
     pub lines: u32,
     /// True for `__init__.py`: the module is a package.
     pub is_package: bool,
+    /// The file is a test file, by the rules of its language.
+    pub is_test: bool,
     /// Rust only: module id segments of the crate root this file belongs to.
     pub crate_prefix: Vec<String>,
     pub defs: Vec<Def>,
@@ -106,6 +108,7 @@ impl FileFacts {
             lang,
             lines,
             is_package: false,
+            is_test: false,
             crate_prefix: Vec::new(),
             defs: Vec::new(),
             imports: Vec::new(),

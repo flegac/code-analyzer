@@ -7,6 +7,9 @@ pub mod manifest;
 mod processors;
 mod registry;
 mod runtime;
+mod testing;
+#[cfg(test)]
+mod testing_tests;
 #[cfg(test)]
 mod tests;
 
@@ -42,6 +45,7 @@ pub struct Plugin {
     grammars: Vec<Grammar>,
     queries: String,
     syntax: engine::Syntax,
+    test_rules: testing::TestRules,
     assets: Assets,
 }
 
@@ -101,6 +105,7 @@ impl Plugin {
         }
 
         let syntax = syntax_of(&manifest);
+        let test_rules = testing::TestRules::new(&manifest.tests)?;
         let plugin = Self {
             name: registry::intern(&manifest.id),
             manifest,
@@ -110,6 +115,7 @@ impl Plugin {
             grammars,
             queries,
             syntax,
+            test_rules,
             assets,
         };
         for variant in 0..plugin.grammars.len() {
@@ -181,6 +187,7 @@ impl Plugin {
         for processor in &self.manifest.extraction.processors {
             processors::run(processor, tree.root_node(), &mut cx);
         }
+        self.test_rules.mark(&mut facts, source);
         facts
     }
 

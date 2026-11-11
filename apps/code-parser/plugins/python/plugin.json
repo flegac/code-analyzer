@@ -103,5 +103,31 @@
       "string_content",
       "class_definition>argument_list"
     ]
+  },
+  "tests": {
+    "paths": [
+      "(^|/)tests?/",
+      "(^|/)test_[^/]*\\.(py|ipynb)$",
+      "_test\\.py$",
+      "(^|/)conftest\\.py$"
+    ],
+    "names": [
+      {
+        "kind": "function",
+        "pattern": "^test_"
+      },
+      {
+        "kind": "method",
+        "pattern": "^test_"
+      },
+      {
+        "kind": "class",
+        "pattern": "^Test[A-Z_0-9]"
+      }
+    ],
+    "markers": [
+      "^@(pytest\\.)?fixture\\b",
+      "^@pytest\\.mark\\."
+    ]
   }
 }

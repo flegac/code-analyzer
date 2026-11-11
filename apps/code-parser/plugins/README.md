@@ -55,6 +55,7 @@ by the WebAssembly runtime of tree-sitter, so a plugin never runs native code.
 | `module` | how a path becomes a module id: `strategy` (`path`, `rust-cargo`), `stripSuffixes`, `separator`, `indexFiles`, `keepExtension` |
 | `resolution` | the import conventions the resolver applies: `generic`, `python`, `typescript`, `rust`, `java`, `c-include`, `sql` |
 | `extraction` | below |
+| `tests` | how tests are recognised, marked `test` in the graph: `paths` (regexes on file paths: the file, its module and everything it defines are tests), `names` (`{kind, pattern}` on the names of definitions), `markers` (regexes on the attribute or decorator lines above a definition: `#[test]`, `@Test`). Whatever a test holds is a test |
 
 `extraction` says how the syntax tree becomes facts:
 

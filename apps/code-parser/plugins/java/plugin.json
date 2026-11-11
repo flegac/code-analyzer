@@ -133,5 +133,14 @@
       "object_creation_expression>class_body",
       "enum_constant>class_body"
     ]
+  },
+  "tests": {
+    "paths": [
+      "(^|/)src/test/",
+      "(Test|Tests|IT)\\.java$"
+    ],
+    "markers": [
+      "^@(Test|ParameterizedTest|RepeatedTest|BeforeEach|AfterEach|BeforeAll|AfterAll)\\b"
+    ]
   }
 }
