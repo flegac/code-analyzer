@@ -1,4 +1,4 @@
-//! The `problem-digest/1` document: the findings of every notion with what a viewer needs to rank, filter and write them up
+//! The `problem-digest/1` document: the findings of every lens with what a viewer needs to rank, filter and write them up
 //! (where each node is in the code, how many nodes use it and how many it uses), as data. It writes no text: how the
 //! problems are laid out, filtered and worded is up to the viewer.
 
@@ -30,7 +30,7 @@ pub struct Digest {
     pub schema: &'static str,
     pub project: ProjectRef,
     pub audited: Audited,
-    pub notions: Vec<&'static str>,
+    pub lenses: Vec<&'static str>,
     pub rules: Vec<DigestRule>,
     /// The heaviest findings of every rule, heaviest first.
     pub findings: Vec<DigestFinding>,
@@ -59,7 +59,7 @@ pub struct Audited {
 #[serde(rename_all = "camelCase")]
 pub struct DigestRule {
     pub code: String,
-    pub notion: &'static str,
+    pub lens: &'static str,
     pub title: String,
     pub summary: String,
     pub why: String,
@@ -73,7 +73,7 @@ pub struct DigestRule {
 #[derive(Debug, Clone, Serialize)]
 pub struct DigestFinding {
     pub code: String,
-    pub notion: &'static str,
+    pub lens: &'static str,
     pub weight: f64,
     pub level: Level,
     pub subject: Subject,
@@ -97,12 +97,12 @@ pub struct DigestNode {
     pub uses: usize,
 }
 
-/// The digest of the audits (one per notion) of `graph`.
+/// The digest of the audits (one per lens) of `graph`.
 pub fn digest(graph: &CodeGraph, reports: &[Report], options: DigestOptions) -> Digest {
     let mut rules = Vec::new();
     let mut findings: Vec<DigestFinding> = Vec::new();
     for report in reports {
-        let notion = report.notion.id();
+        let lens = report.lens.id();
         for rule in &report.rules {
             let mine: Vec<&Finding> = report
                 .findings
@@ -114,7 +114,7 @@ pub fn digest(graph: &CodeGraph, reports: &[Report], options: DigestOptions) -> 
             }
             rules.push(DigestRule {
                 code: rule.code.clone(),
-                notion,
+                lens,
                 title: rule.title.clone(),
                 summary: rule.summary.clone(),
                 why: rule.why.clone(),
@@ -130,7 +130,7 @@ pub fn digest(graph: &CodeGraph, reports: &[Report], options: DigestOptions) -> 
             findings.extend(mine.into_iter().take(options.per_rule).map(|finding| {
                 DigestFinding {
                     code: finding.code.clone(),
-                    notion,
+                    lens,
                     weight: finding.weight,
                     level: finding.level,
                     subject: finding.subject.clone(),
@@ -215,7 +215,7 @@ pub fn digest(graph: &CodeGraph, reports: &[Report], options: DigestOptions) -> 
                 links: report.summary.links,
             })
             .unwrap_or(Audited { nodes: 0, links: 0 }),
-        notions: reports.iter().map(|report| report.notion.id()).collect(),
+        lenses: reports.iter().map(|report| report.lens.id()).collect(),
         rules,
         findings,
         nodes,

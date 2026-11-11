@@ -66,7 +66,7 @@ panels open on the left from the menus, each also on a key (`(`, `é`, `"`, `'`,
    **Design problems.** The *View* panel (that is the one above) also holds *Colour by design problems*, with a *Rules…* button that opens the
    explanation. Every setting, list and legend entry also has a small ⓘ: click it to read what it is. Links in error are drawn thicker, the heavier the more. The measuring is done by the parser, not the viewer: `code_parser::audit` is a rules engine that audits a
    `code-graph/3` and writes a `problem-report/1` (`docs/problem-report-format.md`; command `code-audit`, or `GET
-   /api/projects/{name}/problems`). Every rule has a code specific to its notion (`DOP` data oriented, `ARC` hierarchy, `USE`
+   /api/projects/{name}/problems`). Every rule has a code specific to its lens (`DOP` data oriented, `ARC` hierarchy, `USE`
    usage) and its texts; every node and link gets a weight from 0.0 (correct) to 1.0 (a problem), coloured from green through
    yellow and orange to red, and hovering a node lists its findings. The reading judged is that of the filter, or the one
    picked in the explanation. *View › Table of the problems* lists every finding, heaviest first, cut by level, rule or words;
@@ -200,11 +200,11 @@ panels open on the left from the menus, each also on a key (`(`, `é`, `"`, `'`,
    frames per second, and *Live* / *Static*: whether the graph follows the code on disk through the server); *View ›
    Statistics…* (or a click on the figures) opens them in full: by kind, the problems, draw calls.
    The **Operations** menu holds the functions that produce something from the project. *Problems report…* asks the parser
-   server (`GET /api/projects/{name}/report`) for the findings of the three notions as data (a `problem-digest/1`: the rules that
+   server (`GET /api/projects/{name}/report`) for the findings of the three lenses as data (a `problem-digest/1`: the rules that
    found something, the heaviest findings of each, and for each node concerned its place in the code and how many nodes use it
    and how many it uses); the viewer does the rest: it ranks the nodes, the links and the files, lays the report out as markdown
    and draws it as a document in a popup. *Regenerate* asks the server again, *Filter* narrows the report (severity at least,
-   notions, rules, a word to look for, how many rows) and the document follows at once, *Preview* and *Markdown* switch between the
+   lenses, rules, a word to look for, how many rows) and the document follows at once, *Preview* and *Markdown* switch between the
    drawn document and its source, and *Copy* (or *Download*) gives the filtered report as markdown, with its size in tokens: made to
    be pasted into a prompt asking an agent to fix the design.
 7. **Table** (`&`, the table icon): the nodes as raw data, docked under the graph (drag its top edge to resize it),

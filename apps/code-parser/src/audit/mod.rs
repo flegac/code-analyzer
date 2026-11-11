@@ -14,7 +14,7 @@ pub use context::AuditOptions;
 pub use digest::{DIGEST_SCHEMA, Digest, DigestOptions, digest};
 pub use engine::{Findings, FnRule, Rule, audit, catalogue, combined};
 pub use report::{
-    AppliesTo, Finding, GraphRef, Involved, Level, LinkMeasure, Measures, Notion, REPORT_SCHEMA,
+    AppliesTo, Finding, GraphRef, Involved, Lens, Level, LinkMeasure, Measures, REPORT_SCHEMA,
     Report, RuleInfo, Subject, Summary,
 };
 

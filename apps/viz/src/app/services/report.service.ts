@@ -42,8 +42,8 @@ export class ReportService {
   });
   /** Whether the filter differs from the default: what the button shows. */
   readonly filtered = computed(() => {
-    const { minLevel, notions, codes, text } = this.filter();
-    return minLevel !== DEFAULT_REPORT_FILTER.minLevel || notions.length > 0 || codes.length > 0 || text.trim() !== '';
+    const { minLevel, lenses, codes, text } = this.filter();
+    return minLevel !== DEFAULT_REPORT_FILTER.minLevel || lenses.length > 0 || codes.length > 0 || text.trim() !== '';
   });
 
   private counter = 0;

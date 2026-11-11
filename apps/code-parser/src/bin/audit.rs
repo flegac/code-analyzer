@@ -1,11 +1,11 @@
-//! `code-audit`: reads a `code-graph/3` and writes the `problem-report/1` of one notion (see `docs/problem-report-format.md`).
+//! `code-audit`: reads a `code-graph/3` and writes the `problem-report/1` of one lens (see `docs/problem-report-format.md`).
 
 use std::fs;
 use std::path::PathBuf;
 
 use anyhow::{Context, Result, bail};
 use clap::Parser;
-use code_parser::audit::{AuditOptions, Notion, audit};
+use code_parser::audit::{AuditOptions, Lens, audit};
 use code_parser::graph::CodeGraph;
 
 #[derive(Parser)]
@@ -18,7 +18,7 @@ struct Cli {
 
     /// The reading to judge by
     #[arg(short, long, default_value = "data-oriented", value_parser = ["data-oriented", "hierarchy", "dead-code"])]
-    notion: String,
+    lens: String,
 
     /// Audit the nodes of libraries too
     #[arg(long)]
@@ -43,12 +43,12 @@ fn main() -> Result<()> {
     let bytes = fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
     let graph: CodeGraph = serde_json::from_slice(&bytes)
         .with_context(|| format!("{} is not a code-graph/3", path.display()))?;
-    let Some(notion) = Notion::parse(&cli.notion) else {
-        bail!("unknown notion {}", cli.notion);
+    let Some(lens) = Lens::parse(&cli.lens) else {
+        bail!("unknown lens {}", cli.lens);
     };
     let report = audit(
         &graph,
-        notion,
+        lens,
         AuditOptions {
             external: cli.external,
             tests: cli.tests,
@@ -61,7 +61,7 @@ fn main() -> Result<()> {
     }
     eprintln!(
         "{}: {} findings ({} nodes, {} links audited)",
-        notion.id(),
+        lens.id(),
         report.summary.findings,
         report.summary.nodes,
         report.summary.links

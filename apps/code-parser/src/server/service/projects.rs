@@ -5,7 +5,7 @@ use std::sync::Arc;
 use super::library::Library;
 use super::live::Live;
 use super::refresh::Refresher;
-use crate::audit::{AuditOptions, DigestOptions, Notion, audit, digest};
+use crate::audit::{AuditOptions, DigestOptions, Lens, audit, digest};
 use crate::graph::CodeGraph;
 use crate::server::model::{CatalogEntry, ProjectError};
 use crate::server::port::ProjectFiles;
@@ -54,17 +54,17 @@ impl ProjectService {
         self.fresh_graph_document(name)
     }
 
-    /// The problem report of a project: what the rules of a notion find wrong in its graph.
+    /// The problem report of a project: what the rules of a lens find wrong in its graph.
     pub fn problems(
         &self,
         name: &str,
-        notion: Notion,
+        lens: Lens,
         external: bool,
     ) -> Result<Vec<u8>, ProjectError> {
         let graph = self.fresh_graph(name)?;
         let report = audit(
             &graph,
-            notion,
+            lens,
             AuditOptions {
                 external,
                 ..AuditOptions::default()
@@ -73,7 +73,7 @@ impl ProjectService {
         serialise(&report)
     }
 
-    /// The audits of every notion as one digest (a `problem-digest/1`).
+    /// The audits of every lens as one digest (a `problem-digest/1`).
     pub fn report(
         &self,
         name: &str,
@@ -81,12 +81,12 @@ impl ProjectService {
         external: bool,
     ) -> Result<Vec<u8>, ProjectError> {
         let graph = self.fresh_graph(name)?;
-        let reports: Vec<_> = Notion::ALL
+        let reports: Vec<_> = Lens::ALL
             .into_iter()
-            .map(|notion| {
+            .map(|lens| {
                 audit(
                     &graph,
-                    notion,
+                    lens,
                     AuditOptions {
                         external,
                         ..AuditOptions::default()

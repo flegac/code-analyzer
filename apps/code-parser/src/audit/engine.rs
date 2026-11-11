@@ -1,10 +1,10 @@
-//! The rules engine: runs the rules of a notion over a graph and puts what they find in a report.
+//! The rules engine: runs the rules of a lens over a graph and puts what they find in a report.
 
 use std::collections::BTreeMap;
 
 use super::context::{AuditOptions, Context};
 use super::report::{
-    AppliesTo, Finding, GraphRef, Involved, Level, LinkMeasure, Measures, Notion, REPORT_SCHEMA,
+    AppliesTo, Finding, GraphRef, Involved, Lens, Level, LinkMeasure, Measures, REPORT_SCHEMA,
     Report, RuleInfo, Subject, Summary,
 };
 use crate::graph::{CodeGraph, Generator};
@@ -75,7 +75,7 @@ impl Findings<'_> {
     }
 }
 
-/// A way a design goes wrong. Rules are data: a catalogue entry and a check, so that a notion is just a list of them.
+/// A way a design goes wrong. Rules are data: a catalogue entry and a check, so that a lens is just a list of them.
 pub trait Rule {
     fn code(&self) -> &'static str;
     fn info(&self) -> RuleInfo;
@@ -120,9 +120,9 @@ impl Rule for FnRule {
     }
 }
 
-/// Runs the rules of `notion` over `graph`.
-pub fn audit(graph: &CodeGraph, notion: Notion, options: AuditOptions) -> Report {
-    let rules = super::rules::for_notion(notion);
+/// Runs the rules of `lens` over `graph`.
+pub fn audit(graph: &CodeGraph, lens: Lens, options: AuditOptions) -> Report {
+    let rules = super::rules::for_lens(lens);
     let context = Context::new(graph, options);
     let mut findings = Vec::new();
     for rule in &rules {
@@ -145,7 +145,7 @@ pub fn audit(graph: &CodeGraph, notion: Notion, options: AuditOptions) -> Report
     let summary = summarise(&context, &findings, &measures);
     Report {
         schema: REPORT_SCHEMA.to_owned(),
-        notion,
+        lens,
         graph: GraphRef {
             name: graph.meta.name.clone(),
             revision: graph.meta.revision.clone(),
@@ -162,9 +162,9 @@ pub fn audit(graph: &CodeGraph, notion: Notion, options: AuditOptions) -> Report
     }
 }
 
-/// The catalogue of the rules of a notion, without running them.
-pub fn catalogue(notion: Notion) -> Vec<RuleInfo> {
-    super::rules::for_notion(notion)
+/// The catalogue of the rules of a lens, without running them.
+pub fn catalogue(lens: Lens) -> Vec<RuleInfo> {
+    super::rules::for_lens(lens)
         .iter()
         .map(|rule| rule.info())
         .collect()

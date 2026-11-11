@@ -139,12 +139,12 @@ export class ApiService {
   readonly filters = new YamlApi<FilterDocument>(this.http, 'api/filters');
   readonly styleProfiles = new YamlApi<StyleProfile>(this.http, 'api/styles');
 
-  /** The problem report of a project: what the audit of its graph finds wrong, by the rules of a notion. */
-  problems(name: string, notion: string): Promise<ProblemReport> {
-    return firstValueFrom(this.http.get<ProblemReport>(`${projectUrl(name)}/problems`, { params: { notion } }));
+  /** The problem report of a project: what the audit of its graph finds wrong, by the rules of a lens. */
+  problems(name: string, lens: string): Promise<ProblemReport> {
+    return firstValueFrom(this.http.get<ProblemReport>(`${projectUrl(name)}/problems`, { params: { lens } }));
   }
 
-  /** The findings of every notion of a project, as data (a `problem-digest/1`). */
+  /** The findings of every lens of a project, as data (a `problem-digest/1`). */
   report(name: string, { perRule, external }: { perRule: number; external: boolean }): Promise<Digest> {
     return firstValueFrom(this.http.get<Digest>(`${projectUrl(name)}/report`, { params: { perRule, external } }));
   }

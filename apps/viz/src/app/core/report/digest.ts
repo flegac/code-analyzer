@@ -1,10 +1,10 @@
-/** The `problem-digest/1` document of the parser server: the findings of every notion, as data. */
+/** The `problem-digest/1` document of the parser server: the findings of every lens, as data. */
 export const LEVELS = ['low', 'medium', 'high', 'critical'] as const;
 export type Level = (typeof LEVELS)[number];
 
 export interface DigestRule {
   code: string;
-  notion: string;
+  lens: string;
   title: string;
   summary: string;
   why: string;
@@ -20,7 +20,7 @@ export type DigestSubject = { kind: 'node'; id: string } | { kind: 'link'; sourc
 
 export interface DigestFinding {
   code: string;
-  notion: string;
+  lens: string;
   weight: number;
   level: Level;
   subject: DigestSubject;
@@ -41,7 +41,7 @@ export interface Digest {
   schema: string;
   project: { name: string; revision?: string; generatedAt: string; languages: string[] };
   audited: { nodes: number; links: number };
-  notions: string[];
+  lenses: string[];
   rules: DigestRule[];
   findings: DigestFinding[];
   nodes: Record<string, DigestNode>;

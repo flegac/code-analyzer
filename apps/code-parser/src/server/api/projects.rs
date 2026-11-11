@@ -10,7 +10,7 @@ use serde_json::{Map, Value, json};
 
 use super::error::{ApiError, ApiResult};
 use super::{AppState, blocking, json_document};
-use crate::audit::{DigestOptions, Notion, catalogue};
+use crate::audit::{DigestOptions, Lens, catalogue};
 use crate::server::model::CatalogEntry;
 
 pub(super) fn routes() -> Router<AppState> {
@@ -56,24 +56,23 @@ async fn get_graph(
 #[derive(Debug, Deserialize)]
 struct ProblemQuery {
     /// `data-oriented` (default), `hierarchy` or `dead-code`.
-    notion: Option<String>,
+    lens: Option<String>,
     /// Audit the nodes of libraries too.
     #[serde(default)]
     external: bool,
 }
 
-/// The problem report of a project: what the rules of a notion find wrong in its graph.
+/// The problem report of a project: what the rules of a lens find wrong in its graph.
 async fn get_problems(
     State(state): State<AppState>,
     UrlPath(name): UrlPath<String>,
     Query(query): Query<ProblemQuery>,
 ) -> ApiResult<Response> {
-    let text = query.notion.unwrap_or_else(|| "data-oriented".to_owned());
-    let notion = Notion::parse(&text).ok_or_else(|| {
-        ApiError::new(StatusCode::BAD_REQUEST, format!("unknown notion {text:?}"))
-    })?;
+    let text = query.lens.unwrap_or_else(|| "data-oriented".to_owned());
+    let lens = Lens::parse(&text)
+        .ok_or_else(|| ApiError::new(StatusCode::BAD_REQUEST, format!("unknown lens {text:?}")))?;
     let projects = state.projects.clone();
-    let report = blocking(move || projects.problems(&name, notion, query.external)).await?;
+    let report = blocking(move || projects.problems(&name, lens, query.external)).await?;
     Ok(json_document(report))
 }
 
@@ -87,7 +86,7 @@ struct ReportQuery {
     external: bool,
 }
 
-/// The audits of every notion of a project as one digest (a `problem-digest/1`): data for a viewer to rank, filter and write up.
+/// The audits of every lens of a project as one digest (a `problem-digest/1`): data for a viewer to rank, filter and write up.
 async fn get_report(
     State(state): State<AppState>,
     UrlPath(name): UrlPath<String>,
@@ -104,12 +103,12 @@ async fn get_report(
     Ok(json_document(document))
 }
 
-/// The catalogue of the rules of every notion: what each code means, for a viewer with no project open.
+/// The catalogue of the rules of every lens: what each code means, for a viewer with no project open.
 async fn audit_rules() -> Json<Value> {
     Json(Value::Array(
-        Notion::ALL
+        Lens::ALL
             .into_iter()
-            .map(|notion| json!({ "notion": notion.id(), "label": notion.label(), "summary": notion.summary(), "rules": catalogue(notion) }))
+            .map(|lens| json!({ "lens": lens.id(), "label": lens.label(), "summary": lens.summary(), "rules": catalogue(lens) }))
             .collect(),
     ))
 }

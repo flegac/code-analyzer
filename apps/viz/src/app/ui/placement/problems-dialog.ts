@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, output } from '@angular/core';
 
-import { NOTION_IDS, NOTION_LABELS, type NotionId, type ShownFinding } from '../../core/problems/report';
+import { LENS_IDS, LENS_LABELS, type LensId, type ShownFinding } from '../../core/problems/report';
 import { PROBLEM_GRADIENT, problemColor } from '../../core/problems/problem-color';
 import { ProblemFocusService } from '../../services/problem-focus.service';
 import { GraphService } from '../../services/graph.service';
@@ -108,12 +108,12 @@ const WORST = 10;
       <p>
         Judged as the
         <select [value]="problems.chosen() ?? ''" (change)="choose($any($event.target).value)">
-          <option value="">reading of the filter ({{ problems.notionLabel() }})</option>
+          <option value="">reading of the filter ({{ problems.lensLabel() }})</option>
           @for (id of ids; track id) {
             <option [value]="id">{{ labels[id] }}</option>
           }
         </select>
-        reading <cv-info topic="notions" />.
+        reading <cv-info topic="lenses" />.
         <button type="button" (click)="openTable()">Open the table of the problems</button>
       </p>
       @if (problems.status() === 'loading') {
@@ -138,7 +138,7 @@ const WORST = 10;
           </div>
         }
 
-        <h4>The rules of the {{ problems.notionLabel() }} reading</h4>
+        <h4>The rules of the {{ problems.lensLabel() }} reading</h4>
         @for (rule of rules(); track rule.code) {
           <div class="rule">
             <h5><span class="code">{{ rule.code }}</span>{{ rule.title }}<span class="tag">{{ rule.appliesTo === 'both' ? 'nodes and links' : rule.appliesTo }}</span></h5>
@@ -168,8 +168,8 @@ export class ProblemsDialog {
   private readonly focus = inject(ProblemFocusService);
   private readonly dock = inject(DockService);
 
-  protected readonly labels = NOTION_LABELS;
-  protected readonly ids = NOTION_IDS;
+  protected readonly labels = LENS_LABELS;
+  protected readonly ids = LENS_IDS;
   protected readonly gradient = `linear-gradient(to right, ${PROBLEM_GRADIENT.from}, ${problemColor(1 / 3)}, ${PROBLEM_GRADIENT.through}, ${PROBLEM_GRADIENT.to})`;
 
   protected readonly rules = computed(() => this.problems.report()?.rules ?? []);
@@ -194,7 +194,7 @@ export class ProblemsDialog {
   }
 
   protected choose(value: string): void {
-    this.problems.chosen.set(value === '' ? null : (value as NotionId));
+    this.problems.chosen.set(value === '' ? null : (value as LensId));
   }
 
   protected openTable(): void {

@@ -10,7 +10,7 @@ proposal in steps.
 | --- | --- | --- |
 | Language plugin | Data only: a tree-sitter grammar (WebAssembly), queries, conventions; no native code (`plugins/README.md`) | A new language costs no code. Anything added must stay data. |
 | `lsp` in `plugin.json` | `languageId`, `documentSelector`, `server.command`: how a client reaches a language server | The parser **describes** the server but never starts it. Running external programs would be a new trust decision. |
-| Audit (`src/audit`) | Rules over the `code-graph` that write `problem-report/1`; notions `hierarchy` (`ARC`) and `data-oriented` (`DOP`) | The viewer already shows any notion: "a new notion is a new prefix and a list of rules". |
+| Audit (`src/audit`) | Rules over the `code-graph` that write `problem-report/1`; lenses `hierarchy` (`ARC`) and `data-oriented` (`DOP`) | The viewer already shows any lens: "a new lens is a new prefix and a list of rules". |
 | Policy of the audit | A rule is kept only when what it finds is an error that can be corrected: no dead code, no size for its own sake | This is the filter to apply to linters too: most of their rules are style or bugs, not design. |
 
 The common view across languages therefore already exists: the graph is the same for all of them, and `problem-report/1` is the
@@ -105,7 +105,7 @@ The weight comes from the tool's level for rules with no measure, and from a ram
    viewer; the rule moves it to the parser so that it enters the report and the table of problems); then metrics per function
    from the syntax tree (`complexity`, `size`, `nesting`) with two captures per plugin.
 2. **Then option B**: a `lint-report/1` import: `POST /api/projects/{name}/lint` taking SARIF, plus `code-audit --sarif file`. A new
-   notion `quality` (prefix `LNT`) whose findings come from the catalogue of section 4. Nothing in the viewer changes. A script
+   lens `quality` (prefix `LNT`) whose findings come from the catalogue of section 4. Nothing in the viewer changes. A script
    per tool (`ruff --output-format sarif`, `eslint -f @microsoft/eslint-formatter-sarif`, `semgrep --sarif`) is the documentation
    of how to produce the file; running them stays outside the parser.
 3. **Later, option C only if wanted**, as an opt-in `linters` section of `plugin.json` (command, arguments, output format), run by a

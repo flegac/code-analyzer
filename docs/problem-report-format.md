@@ -1,22 +1,22 @@
 # `problem-report/1`
 
 What an **audit** of a `code-graph/3` finds wrong in its design, in a form any viewer can read. The audit lives in the parser
-crate (`code_parser::audit`: a rules engine, the rules of each notion, the report) and knows nothing of how the graph was
+crate (`code_parser::audit`: a rules engine, the rules of each lens, the report) and knows nothing of how the graph was
 parsed nor of how the report is shown. The viewer measures nothing: it asks for a report and shows it.
 
 Where it comes from:
 
-- `code-audit <graph.json | project folder> --notion hierarchy [--external] [--tests] [--out report.json]`
-- `GET /api/projects/{name}/problems?notion=data-oriented|hierarchy[&external=true]` (the server audits the graph of the project)
-- `GET /api/audit/rules`: the catalogue of the rules of every notion, with no project
-- `GET /api/projects/{name}/report[?perRule=100&external=true]`: the findings of every notion as one `problem-digest/1` (data, for a viewer to rank, filter and write up); see below
+- `code-audit <graph.json | project folder> --lens hierarchy [--external] [--tests] [--out report.json]`
+- `GET /api/projects/{name}/problems?lens=data-oriented|hierarchy[&external=true]` (the server audits the graph of the project)
+- `GET /api/audit/rules`: the catalogue of the rules of every lens, with no project
+- `GET /api/projects/{name}/report[?perRule=100&external=true]`: the findings of every lens as one `problem-digest/1` (data, for a viewer to rank, filter and write up); see below
 
-## Notions and codes
+## Lenses and codes
 
-A **notion** is a reading of the code with the rules that tell what is wrong in it. Its rules have **codes** that start with
-the prefix of the notion and are never reused:
+A **lens** is a reading of the code with the rules that tell what is wrong in it. Its rules have **codes** that start with
+the prefix of the lens and are never reused:
 
-| Notion          | Prefix | Judges                                                                          |
+| Lens          | Prefix | Judges                                                                          |
 | --------------- | ------ | ------------------------------------------------------------------------------- |
 | `data-oriented` | `DOP`  | data belongs to the type that holds it: data written from outside its type      |
 | `hierarchy`     | `ARC`  | architecture: import cycles, parts that hold or import too much, deep inheritance, uses against the main direction |
@@ -35,14 +35,14 @@ removed are not reused.
 | `ARC006` | a file with many lines (200 or fewer is fine, 1000 or more is the worst), with its largest members |
 | `DOP001` | fields written by operations of another type and another file (with who writes what)     |
 
-A new notion is a new prefix and a list of rules in `src/audit/rules/`; the viewer needs no change to show it.
+A new lens is a new prefix and a list of rules in `src/audit/rules/`; the viewer needs no change to show it.
 
 ## The document
 
 ```json
 {
   "schema": "problem-report/1",
-  "notion": "hierarchy",
+  "lens": "hierarchy",
   "graph": { "name": "sim-engine", "revision": "8c503e48", "generatedAt": "2026-11-01T17:15:08Z" },
   "generator": { "name": "code-parser", "version": "0.1.0" },
   "rules": [
@@ -93,14 +93,14 @@ folders, spec and test files) and the links the parser guessed from a name alone
 
 ## Rules as data
 
-A rule is a catalogue entry and a check (`FnRule`, or anything that implements `Rule`). The engine runs the rules of a notion,
+A rule is a catalogue entry and a check (`FnRule`, or anything that implements `Rule`). The engine runs the rules of a lens,
 stamps every finding with the code of its rule, sorts, measures and summarises. Add a rule: write its entry and its function,
-give it the next code of the notion, and add a test: the catalogue test checks that every rule is documented and that codes
+give it the next code of the lens, and add a test: the catalogue test checks that every rule is documented and that codes
 are unique and carry the prefix.
 
 ## The digest (`problem-digest/1`)
 
-`code_parser::audit::digest` merges the reports of every notion into one document made for a viewer that wants to rank, filter and
+`code_parser::audit::digest` merges the reports of every lens into one document made for a viewer that wants to rank, filter and
 word the problems itself; it writes no text.
 
 ```json
@@ -108,9 +108,9 @@ word the problems itself; it writes no text.
   "schema": "problem-digest/1",
   "project": { "name": "sim-engine", "revision": "8c503e48", "generatedAt": "2026-11-01T17:15:08Z", "languages": ["python", "rust"] },
   "audited": { "nodes": 8291, "links": 16058 },
-  "notions": ["data-oriented", "hierarchy"],
-  "rules": [{ "code": "ARC004", "notion": "hierarchy", "title": "Imports a lot", "summary": "...", "why": "...", "weight": "...", "fix": "...", "ignore": "...", "count": 57, "worst": 1.0 }],
-  "findings": [{ "code": "ARC004", "notion": "hierarchy", "weight": 1.0, "level": "critical", "subject": { "kind": "node", "id": "a.m" }, "message": "imports 42 files: 8 in `pkg.core`, ..." }],
+  "lenses": ["data-oriented", "hierarchy"],
+  "rules": [{ "code": "ARC004", "lens": "hierarchy", "title": "Imports a lot", "summary": "...", "why": "...", "weight": "...", "fix": "...", "ignore": "...", "count": 57, "worst": 1.0 }],
+  "findings": [{ "code": "ARC004", "lens": "hierarchy", "weight": 1.0, "level": "critical", "subject": { "kind": "node", "id": "a.m" }, "message": "imports 42 files: 8 in `pkg.core`, ..." }],
   "nodes": { "a.m": { "kind": "module", "file": "src/a.py", "line": 1, "endLine": 340, "usedBy": 3, "uses": 42 } }
 }
 ```

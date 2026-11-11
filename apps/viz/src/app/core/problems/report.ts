@@ -5,14 +5,14 @@ import { linkKey } from '../graph/graph.model';
  * The `problem-report/1` document the parser writes (`docs/problem-report-format.md`) and the view of it the viewer needs.
  * The viewer measures nothing: it shows what the audit found.
  */
-export type NotionId = 'data-oriented' | 'hierarchy' | 'dead-code';
+export type LensId = 'data-oriented' | 'hierarchy' | 'dead-code';
 export type Level = 'low' | 'medium' | 'high' | 'critical';
 
-export const NOTION_IDS: readonly NotionId[] = ['data-oriented', 'hierarchy', 'dead-code'];
-export const NOTION_LABELS: Readonly<Record<NotionId, string>> = { 'data-oriented': 'Data oriented', hierarchy: 'Hierarchy', 'dead-code': 'Dead code' };
+export const LENS_IDS: readonly LensId[] = ['data-oriented', 'hierarchy', 'dead-code'];
+export const LENS_LABELS: Readonly<Record<LensId, string>> = { 'data-oriented': 'Data oriented', hierarchy: 'Hierarchy', 'dead-code': 'Dead code' };
 export const LEVELS: readonly Level[] = ['critical', 'high', 'medium', 'low'];
 
-export const isNotionId = (id: string | null): id is NotionId => id !== null && (NOTION_IDS as readonly string[]).includes(id);
+export const isLensId = (id: string | null): id is LensId => id !== null && (LENS_IDS as readonly string[]).includes(id);
 
 /** A rule of the catalogue: what a code means. */
 export interface RuleInfo {
@@ -44,7 +44,7 @@ export interface Finding {
 
 export interface ProblemReport {
   schema: 'problem-report/1';
-  notion: NotionId;
+  lens: LensId;
   graph: { name: string; revision?: string; generatedAt: string };
   generator: { name: string; version: string };
   rules: RuleInfo[];

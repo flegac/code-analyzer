@@ -182,9 +182,9 @@ type Mode = 'preview' | 'markdown';
               <input type="search" placeholder="a name, a file, a word of the message…" [value]="report.filter().text" (input)="report.setFilter({ text: $any($event.target).value })" />
             </div>
             <div>
-              <h5>Notions</h5>
-              @for (notion of report.digest()?.notions ?? []; track notion) {
-                <label><input type="checkbox" [checked]="notionOn(notion)" (change)="toggleNotion(notion)" /> {{ notion }}</label>
+              <h5>Lenses</h5>
+              @for (lens of report.digest()?.lenses ?? []; track lens) {
+                <label><input type="checkbox" [checked]="lensOn(lens)" (change)="toggleLens(lens)" /> {{ lens }}</label>
               }
               <h5 style="margin-top: 0.6rem">Rows</h5>
               <div class="inline">
@@ -249,15 +249,15 @@ export class ReportDialog {
     return `${model.shown} of ${model.total} findings · about ${stats.tokens} tokens`;
   });
 
-  protected notionOn(notion: string): boolean {
-    const { notions } = this.report.filter();
-    return notions.length === 0 || notions.includes(notion);
+  protected lensOn(lens: string): boolean {
+    const { lenses } = this.report.filter();
+    return lenses.length === 0 || lenses.includes(lens);
   }
 
-  /** Unticking one of the notions keeps the others; ticking them all again is the same as no filter. */
-  protected toggleNotion(notion: string): void {
-    const all = this.report.digest()?.notions ?? [];
-    this.report.setFilter({ notions: toggled(all, this.report.filter().notions, notion) });
+  /** Unticking one of the lenses keeps the others; ticking them all again is the same as no filter. */
+  protected toggleLens(lens: string): void {
+    const all = this.report.digest()?.lenses ?? [];
+    this.report.setFilter({ lenses: toggled(all, this.report.filter().lenses, lens) });
   }
 
   protected codeOn(code: string): boolean {

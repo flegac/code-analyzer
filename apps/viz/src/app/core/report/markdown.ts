@@ -10,7 +10,7 @@ const GLOSSARY: readonly (readonly [string, string])[] = [
   ['Subject', 'What a finding is about: a node, or a link between two nodes. The nodes listed under it are the others that take part in the problem, with their part.'],
   ['Weight', 'From 0.00 (correct) to 1.00 (a problem). The weights of one subject add up without passing 1: two of 0.5 make 0.75.'],
   ['Level', 'low below 0.25, medium below 0.50, high below 0.75, critical above.'],
-  ['Notion', 'A way of reading the code with its own rules: hierarchy (ARC, the architecture), data-oriented (DOP, data and who writes it) and dead code (DEAD, what nothing reaches).'],
+  ['Lens', 'A way of reading the code with its own rules: hierarchy (ARC, the architecture), data-oriented (DOP, data and who writes it) and dead code (DEAD, what nothing reaches).'],
   ['Audited code', 'Libraries and tests (test folders, spec files) are left out.'],
 ];
 
@@ -34,7 +34,7 @@ export function toMarkdown(model: ReportModel): string {
   out.push('# Design problems report', '');
   out.push(`- **Project**: ${header.project}${header.revision ? ` (revision ${header.revision})` : ''}`);
   out.push(`- **Parsed**: ${header.parsed}${header.languages.length > 0 ? ` · ${header.languages.join(', ')}` : ''}`);
-  out.push(`- **Audited**: ${header.audited.nodes} nodes, ${header.audited.links} uses · notions: ${header.notions.join(', ')}`);
+  out.push(`- **Audited**: ${header.audited.nodes} nodes, ${header.audited.links} uses · lenses: ${header.lenses.join(', ')}`);
   out.push(`- **Findings shown**: ${model.shown} of ${model.total}`);
   out.push('- **Weight**: 0.00 (correct) to 1.00 (a problem); low < 0.25 ≤ medium < 0.50 ≤ high < 0.75 ≤ critical', '');
 
@@ -43,8 +43,8 @@ export function toMarkdown(model: ReportModel): string {
     '## Rules (heaviest first)',
     '',
     table(
-      ['code', 'notion', 'rule', 'findings', 'worst'],
-      model.rules.map((rule) => [rule.code, rule.notion, cell(rule.title), rule.shown === rule.count ? String(rule.count) : `${rule.shown} of ${rule.count}`, weight(rule.worst)]),
+      ['code', 'lens', 'rule', 'findings', 'worst'],
+      model.rules.map((rule) => [rule.code, rule.lens, cell(rule.title), rule.shown === rule.count ? String(rule.count) : `${rule.shown} of ${rule.count}`, weight(rule.worst)]),
     ),
   );
   out.push(
@@ -66,7 +66,7 @@ export function toMarkdown(model: ReportModel): string {
   );
 
   for (const { rule, findings, more } of model.sections) {
-    out.push(`## ${rule.code} · ${rule.title}`, '', `_${rule.notion}, ${rule.count} findings_`, '');
+    out.push(`## ${rule.code} · ${rule.title}`, '', `_${rule.lens}, ${rule.count} findings_`, '');
     out.push(`- **Detects**: ${rule.summary}`, `- **Why**: ${rule.why}`, `- **Weight**: ${rule.weight}`, `- **Fix**: ${rule.fix}`, `- **Leave it when**: ${rule.ignore}`, '');
     findings.forEach((row, index) => {
       out.push(`${index + 1}. **${weight(row.weight)} ${row.level}** · ${code(row.subject)} (${row.kind}) · ${code(row.where)}`, `   ${cell(row.message)}`);

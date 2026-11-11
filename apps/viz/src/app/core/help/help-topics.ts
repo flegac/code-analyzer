@@ -14,16 +14,16 @@ export const HELP = {
   ),
   placement: topic(
     'Placement',
-    'Where the nodes and the clusters stand in 3D. A placement is a template (a yaml file kept by the server) that sets the clustering and the physics, so the same code can be read through different notions.',
+    'Where the nodes and the clusters stand in 3D. A placement is a template (a yaml file kept by the server) that sets the clustering and the physics, so the same code can be read through different lenses.',
   ),
   filter: topic(
     'Filter',
     'What is shown of the code: which kinds of nodes and links, and how deep. A filter only hides; it never moves anything.',
   ),
   style: topic('Style', 'Colours, shapes, sizes and labels of the nodes, the links and the clusters, like a stylesheet. It changes how the view looks and nothing else.'),
-  notions: topic(
-    'Notions',
-    'A notion is a way of reading the code, with a template for each of the three lists above.',
+  lenses: topic(
+    'Lenses',
+    'A lens is a way of reading the code, with a template for each of the three lists above.',
     'Structure: the organisation of the project, its tree of folders and files, against the way the code is used. Uses between files are green inside the structure (a file and its folder), blue between neighbours the way most uses between them go, red against it. It is the view a project opens with.',
     'Data oriented: the real objects of the code (types, data, operations) with no file or import, as if all sat in one module; those used together are clustered. Data regroup: a proposed split that gathers the data used by the same operations in new virtual classes.',
   ),

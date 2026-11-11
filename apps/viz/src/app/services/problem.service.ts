@@ -1,6 +1,6 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
-import { NOTION_LABELS, type NotionId, type NodeVerdict, ProblemIndex, type ProblemReport, isNotionId } from '../core/problems/report';
+import { LENS_LABELS, type LensId, type NodeVerdict, ProblemIndex, type ProblemReport, isLensId } from '../core/problems/report';
 import { restrictReport } from '../core/problems/restrict';
 import { ApiService } from './api.service';
 import { FilterCatalogService } from './filter-catalog.service';
@@ -27,20 +27,20 @@ export class ProblemService {
   /** Whether the arrows between clusters tell the way of the uses: only for the problems of the audit. */
   readonly judgesDirections = computed(() => this.highlight.audit() !== null);
   /** The reading to judge by when it is not the one of the filter; null follows the filter. */
-  readonly chosen = signal<NotionId | null>(null);
+  readonly chosen = signal<LensId | null>(null);
   /** How many views need the report right now, besides the colours. */
   private readonly needing = signal(0);
 
-  readonly notionId = computed<NotionId>(() => {
+  readonly lensId = computed<LensId>(() => {
     const highlighted = this.highlight.audit();
-    if (highlighted !== null) return highlighted.notion;
+    if (highlighted !== null) return highlighted.lens;
     const chosen = this.chosen();
     if (chosen !== null) return chosen;
     const applied = this.filters.applied();
     if (applied === 'data-regroup') return 'data-oriented';
-    return isNotionId(applied) ? applied : 'hierarchy';
+    return isLensId(applied) ? applied : 'hierarchy';
   });
-  readonly notionLabel = computed(() => NOTION_LABELS[this.notionId()]);
+  readonly lensLabel = computed(() => LENS_LABELS[this.lensId()]);
 
   readonly status = signal<ProblemStatus>('idle');
   readonly message = signal('');
@@ -65,9 +65,9 @@ export class ProblemService {
   constructor() {
     effect(() => {
       const active = this.active();
-      const notion = this.notionId();
+      const lens = this.lensId();
       const project = this.projects.project();
-      untracked(() => (active && project ? void this.load(project.name, notion) : undefined));
+      untracked(() => (active && project ? void this.load(project.name, lens) : undefined));
     });
   }
 
@@ -95,13 +95,13 @@ export class ProblemService {
     return this.highlighted()?.linkWeight(source, target) ?? 0;
   }
 
-  private async load(name: string, notion: NotionId): Promise<void> {
-    const key = `${name}|${notion}|${this.projects.project()?.graph.nodes.length ?? 0}`;
+  private async load(name: string, lens: LensId): Promise<void> {
+    const key = `${name}|${lens}|${this.projects.project()?.graph.nodes.length ?? 0}`;
     if (key === this.requested && this.status() !== 'unavailable') return;
     this.requested = key;
     this.status.set('loading');
     try {
-      const report = await this.api.problems(name, notion);
+      const report = await this.api.problems(name, lens);
       if (this.requested !== key) return;
       this.loaded.set(report);
       this.status.set('ready');

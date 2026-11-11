@@ -1,5 +1,5 @@
 //! The `problem-report/1` document (see `docs/problem-report-format.md`): what an audit found, in a form any viewer can
-//! read. Findings carry a code that is specific to a notion (`DOP001`, `ARC002`...), the catalogue of the
+//! read. Findings carry a code that is specific to a lens (`DOP001`, `ARC002`...), the catalogue of the
 //! rules that ran says what each code means, and the measures give every node and link a weight from 0.0 (correct) to
 //! 1.0 (a problem).
 
@@ -12,14 +12,14 @@ pub const REPORT_SCHEMA: &str = "problem-report/1";
 /// A reading of the code, with the rules that tell what is wrong in it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
-pub enum Notion {
+pub enum Lens {
     DataOriented,
     Hierarchy,
     DeadCode,
 }
 
-impl Notion {
-    pub const ALL: [Notion; 3] = [Notion::DataOriented, Notion::Hierarchy, Notion::DeadCode];
+impl Lens {
+    pub const ALL: [Lens; 3] = [Lens::DataOriented, Lens::Hierarchy, Lens::DeadCode];
 
     pub fn id(self) -> &'static str {
         match self {
@@ -61,7 +61,7 @@ impl Notion {
     }
 
     pub fn parse(text: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|notion| notion.id() == text)
+        Self::ALL.into_iter().find(|lens| lens.id() == text)
     }
 }
 
@@ -190,7 +190,7 @@ pub struct GraphRef {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Report {
     pub schema: String,
-    pub notion: Notion,
+    pub lens: Lens,
     pub graph: GraphRef,
     pub generator: crate::graph::Generator,
     /// The rules that ran.

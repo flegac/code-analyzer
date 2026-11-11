@@ -1,9 +1,9 @@
-import type { NotionId } from '../problems/report';
+import type { LensId } from '../problems/report';
 
 export type MetricId = 'lines' | 'dependencies' | 'dependents' | 'test-reach';
 
 /** Where the weight of a node comes from: the findings of some rules of the audit, or a figure measured on the graph. */
-export type Measure = { kind: 'audit'; notion: NotionId; codes?: readonly string[] } | { kind: 'metric'; metric: MetricId };
+export type Measure = { kind: 'audit'; lens: LensId; codes?: readonly string[] } | { kind: 'metric'; metric: MetricId };
 
 export type HighlightGroup = 'Problems' | 'Metrics';
 
@@ -18,7 +18,7 @@ export interface Highlight {
   measure: Measure;
 }
 
-const audit = (notion: NotionId, codes?: readonly string[]): Measure => ({ kind: 'audit', notion, ...(codes ? { codes } : {}) });
+const audit = (lens: LensId, codes?: readonly string[]): Measure => ({ kind: 'audit', lens, ...(codes ? { codes } : {}) });
 const metric = (id: MetricId): Measure => ({ kind: 'metric', metric: id });
 
 export const HIGHLIGHTS: readonly Highlight[] = [

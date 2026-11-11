@@ -51,7 +51,7 @@ const NEUTRAL = '#8a94a6';
         <cv-view-settings />
       </section>
       <section>
-        <h4>Show <cv-info topic="notions" /></h4>
+        <h4>Show <cv-info topic="lenses" /></h4>
         <div class="group">Nodes</div>
         @for (entry of nodeEntries(); track entry.key) {
           <label class="entry check">

@@ -22,7 +22,7 @@ import { PROBLEM_STYLES } from './problem-styles';
     <div class="bar">
       <strong>Problems</strong>
       <cv-info topic="problemsTable" />
-      <span class="muted">{{ problems.notionLabel() }}</span>
+      <span class="muted">{{ problems.lensLabel() }}</span>
       <select [value]="groupBy()" (change)="setGroupBy($any($event.target).value)" title="How the findings are grouped">
         @for (option of groupBys; track option.id) {
           <option [value]="option.id" [selected]="option.id === groupBy()">{{ option.label }}</option>

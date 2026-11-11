@@ -27,7 +27,7 @@ fn typed(id: &str, kind: NodeKind, parent: &str) -> Node {
 }
 
 fn dead(graph: &CodeGraph) -> Vec<(String, String)> {
-    let mut found: Vec<(String, String)> = audit(graph, Notion::DeadCode, AuditOptions::default())
+    let mut found: Vec<(String, String)> = audit(graph, Lens::DeadCode, AuditOptions::default())
         .findings
         .into_iter()
         .map(|finding| match finding.subject {
@@ -81,7 +81,7 @@ fn weighs_the_code_by_its_lines() {
         base(),
         vec![edge("a.rs::main", "a.rs::used", EdgeKind::Calls, 1)],
     );
-    let report = audit(&graph, Notion::DeadCode, AuditOptions::default());
+    let report = audit(&graph, Lens::DeadCode, AuditOptions::default());
     let weight = |id: &str| {
         report
             .findings

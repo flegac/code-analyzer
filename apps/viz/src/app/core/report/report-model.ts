@@ -1,10 +1,10 @@
 import { type Digest, type DigestFinding, type DigestNode, type DigestRule, LEVELS, type Level } from './digest';
 
-/** What the viewer keeps of the problems: the level, the notions and rules, a word to look for, and how long the lists are. */
+/** What the viewer keeps of the problems: the level, the lenses and rules, a word to look for, and how long the lists are. */
 export interface ReportFilter {
   minLevel: Level;
-  /** Notions kept; none listed means all. */
-  notions: readonly string[];
+  /** Lenses kept; none listed means all. */
+  lenses: readonly string[];
   /** Rules kept (by code); none listed means all. */
   codes: readonly string[];
   /** Kept when it is in the subject, the place, the code or the message of a finding. */
@@ -15,7 +15,7 @@ export interface ReportFilter {
   perRule: number;
 }
 
-export const DEFAULT_REPORT_FILTER: ReportFilter = { minLevel: 'low', notions: [], codes: [], text: '', top: 25, perRule: 8 };
+export const DEFAULT_REPORT_FILTER: ReportFilter = { minLevel: 'low', lenses: [], codes: [], text: '', top: 25, perRule: 8 };
 
 export interface SubjectRow {
   rank: number;
@@ -66,7 +66,7 @@ export interface RuleSection {
 }
 
 export interface ReportModel {
-  header: { project: string; revision?: string; parsed: string; languages: string[]; audited: { nodes: number; links: number }; notions: string[] };
+  header: { project: string; revision?: string; parsed: string; languages: string[]; audited: { nodes: number; links: number }; lenses: string[] };
   /** Findings kept, and findings the digest holds. */
   shown: number;
   total: number;
@@ -98,7 +98,7 @@ export function filterFindings(digest: Digest, filter: ReportFilter): DigestFind
   const text = filter.text.trim().toLowerCase();
   return digest.findings.filter((finding) => {
     if (levelIndex(finding.level) < levelIndex(filter.minLevel)) return false;
-    if (filter.notions.length > 0 && !filter.notions.includes(finding.notion)) return false;
+    if (filter.lenses.length > 0 && !filter.lenses.includes(finding.lens)) return false;
     if (filter.codes.length > 0 && !filter.codes.includes(finding.code)) return false;
     if (text === '') return true;
     const haystack = [labelOf(finding), placeOf(digest.nodes[anchorOf(finding)]), finding.code, finding.message].join('\n').toLowerCase();
@@ -193,7 +193,7 @@ export function buildReport(digest: Digest, filter: ReportFilter): ReportModel {
   });
 
   return {
-    header: { project: digest.project.name, revision: digest.project.revision, parsed: digest.project.generatedAt, languages: digest.project.languages, audited: digest.audited, notions: digest.notions },
+    header: { project: digest.project.name, revision: digest.project.revision, parsed: digest.project.generatedAt, languages: digest.project.languages, audited: digest.audited, lenses: digest.lenses },
     shown: kept.length,
     total: digest.findings.length,
     severity,

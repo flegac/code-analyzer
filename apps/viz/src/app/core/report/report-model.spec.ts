@@ -5,16 +5,16 @@ import { toMarkdown } from './markdown';
 import { DEFAULT_REPORT_FILTER, buildReport, combined, filterFindings } from './report-model';
 
 const node = (id: string): DigestFinding['subject'] => ({ kind: 'node', id });
-const finding = (code: string, notion: string, weight: number, level: DigestFinding['level'], subject: DigestFinding['subject'], message = 'a message'): DigestFinding => ({ code, notion, weight, level, subject, message });
+const finding = (code: string, lens: string, weight: number, level: DigestFinding['level'], subject: DigestFinding['subject'], message = 'a message'): DigestFinding => ({ code, lens, weight, level, subject, message });
 
 const digest: Digest = {
   schema: 'problem-digest/1',
   project: { name: 'demo', revision: 'abc', generatedAt: '2026-11-04', languages: ['python'] },
   audited: { nodes: 10, links: 20 },
-  notions: ['hierarchy', 'data-oriented'],
+  lenses: ['hierarchy', 'data-oriented'],
   rules: [
-    { code: 'ARC001', notion: 'hierarchy', title: 'Import cycle', summary: 'Files that import one another.', why: 'Circular.', weight: '0.5', fix: 'Cut the loop.', ignore: 'Never.', count: 3, worst: 0.9 },
-    { code: 'DOP001', notion: 'data-oriented', title: 'Data written from outside its type', summary: 'Outsiders write it.', why: 'No owner.', weight: '0.3 per writer', fix: 'Add a method.', ignore: 'Builders.', count: 1, worst: 0.6 },
+    { code: 'ARC001', lens: 'hierarchy', title: 'Import cycle', summary: 'Files that import one another.', why: 'Circular.', weight: '0.5', fix: 'Cut the loop.', ignore: 'Never.', count: 3, worst: 0.9 },
+    { code: 'DOP001', lens: 'data-oriented', title: 'Data written from outside its type', summary: 'Outsiders write it.', why: 'No owner.', weight: '0.3 per writer', fix: 'Add a method.', ignore: 'Builders.', count: 1, worst: 0.6 },
   ],
   findings: [
     finding('ARC001', 'hierarchy', 0.9, 'critical', node('a.m')),
@@ -37,9 +37,9 @@ describe('combined', () => {
 });
 
 describe('filterFindings', () => {
-  it('keeps what reaches the level, the notions and the rules asked', () => {
+  it('keeps what reaches the level, the lenses and the rules asked', () => {
     expect(filterFindings(digest, { ...DEFAULT_REPORT_FILTER, minLevel: 'high' })).toHaveLength(2);
-    expect(filterFindings(digest, { ...DEFAULT_REPORT_FILTER, notions: ['data-oriented'] })).toHaveLength(1);
+    expect(filterFindings(digest, { ...DEFAULT_REPORT_FILTER, lenses: ['data-oriented'] })).toHaveLength(1);
     expect(filterFindings(digest, { ...DEFAULT_REPORT_FILTER, codes: ['ARC001'] })).toHaveLength(3);
   });
 

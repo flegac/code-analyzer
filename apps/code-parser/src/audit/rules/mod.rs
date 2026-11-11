@@ -1,4 +1,4 @@
-//! The rules of each notion; the codes start with the prefix of the notion and are never reused.
+//! The rules of each lens; the codes start with the prefix of the lens and are never reused.
 
 mod cycles;
 mod data_oriented;
@@ -9,13 +9,13 @@ mod inheritance;
 mod size;
 
 use super::engine::Rule;
-use super::report::{Involved, Notion};
+use super::report::{Involved, Lens};
 
-pub fn for_notion(notion: Notion) -> Vec<Box<dyn Rule>> {
-    match notion {
-        Notion::DataOriented => data_oriented::rules(),
-        Notion::Hierarchy => hierarchy::rules(),
-        Notion::DeadCode => dead_code::rules(),
+pub fn for_lens(lens: Lens) -> Vec<Box<dyn Rule>> {
+    match lens {
+        Lens::DataOriented => data_oriented::rules(),
+        Lens::Hierarchy => hierarchy::rules(),
+        Lens::DeadCode => dead_code::rules(),
     }
 }
 
