@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 
 import type { CodeGraph } from '../core/graph/code-graph';
 import type { Project } from '../core/graph/project';
+import { isTestNode } from '../core/graph/test-nodes';
 import type { Block, Params, PipelineResult } from '../core/pipeline/block';
 import { keptKinds, withKinds } from '../core/pipeline/filter-presets';
 import { DEFAULT_LIBRARIES, type LibraryOptions, withLibraries } from '../core/pipeline/libraries';
@@ -81,6 +82,10 @@ export class PipelineService {
   readonly hiddenEdgeKinds = signal<ReadonlySet<string>>(new Set());
   readonly shownEdgeKinds = computed(() => keptKinds(this.blocks(), 'edge-kinds', this.edgeKinds()).filter((kind) => !this.hiddenEdgeKinds().has(kind)));
 
+  /** The tests of the code (marked by the parser), and whether the view leaves them out. */
+  readonly testIds = computed<ReadonlySet<string>>(() => new Set((this.scoped()?.nodes ?? []).filter(isTestNode).map((node) => node.id)));
+  readonly hideTests = signal(false);
+
   /** The blocks as a new layout will take them: the kinds of link unticked are out of the filter. */
   readonly effectiveBlocks = computed(() => (this.hiddenEdgeKinds().size === 0 ? this.blocks() : withKinds(this.blocks(), 'edge-kinds', this.shownEdgeKinds())));
 
@@ -147,6 +152,7 @@ export class PipelineService {
   /** The pipeline a project starts with. */
   reset(project: Project): void {
     this.hiddenEdgeKinds.set(new Set());
+    this.hideTests.set(false);
     this.blocks.set(seedBlocks(project.graph, project.filters));
   }
 

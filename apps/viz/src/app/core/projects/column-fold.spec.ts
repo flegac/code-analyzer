@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { placeLines } from './column-fold';
 
-const block = (id: string) => [id, { id, width: 10, height: 10 }] as const;
+const block = (id: string, width = 10) => [id, { id, width, height: 10 }] as const;
 
 describe('placeLines', () => {
   it('keeps a stack that is not much taller than wide', () => {
-    const sizes = new Map(['a', 'b', 'c'].map(block));
+    const sizes = new Map(['a', 'b', 'c'].map((id) => block(id, 30)));
     const { centers } = placeLines([['a'], ['b'], ['c']], sizes, 2, 1.6);
     expect(new Set([...centers.values()].map((at) => at.x)).size).toBe(1);
   });

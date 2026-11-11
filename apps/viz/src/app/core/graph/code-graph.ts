@@ -251,6 +251,7 @@ export function featuresOf(graph: CodeGraph): Record<string, Record<string, unkn
     for (const [key, value] of Object.entries(node.attrs ?? {})) {
       if (typeof value === 'number') put(`${key}.number`, node.id, value);
       else if (typeof value === 'string') put(`${key}.text`, node.id, value);
+      else if (value === true) put(`${key}.text`, node.id, 'true');
     }
   }
   return features;

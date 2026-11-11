@@ -23,12 +23,17 @@ export class FilterService {
   readonly candidates = computed(() => this.build(new Set()));
 
   /** Relation actually displayed. */
-  readonly relation = computed(() => this.build(this.forbidden()));
+  readonly relation = computed(() => this.build(this.withoutTests(this.forbidden())));
 
   readonly hierarchy = computed(() => {
     const relation = this.relation();
     return relation ? GraphModel.hierarchy(relation) : null;
   });
+
+  /** The nodes unticked by hand, and the tests when the view leaves them out. */
+  private withoutTests(forbidden: ReadonlySet<string>): ReadonlySet<string> {
+    return this.pipeline.hideTests() ? new Set([...forbidden, ...this.pipeline.testIds()]) : forbidden;
+  }
 
   setForbidden(nodes: Iterable<string>): void {
     this.forbidden.set(new Set(nodes));

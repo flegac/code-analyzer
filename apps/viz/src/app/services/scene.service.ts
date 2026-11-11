@@ -346,6 +346,7 @@ export class SceneService {
     tab.saved = {
       blocks: this.pipeline.blocks(),
       hiddenEdgeKinds: [...this.pipeline.hiddenEdgeKinds()],
+      hideTests: this.pipeline.hideTests(),
       libraries: this.pipeline.libraries(),
       cluster: this.clusters.state(),
       visual: this.visual.config(),
@@ -366,6 +367,7 @@ export class SceneService {
     if (saved) {
       this.pipeline.blocks.set(saved.blocks);
       this.pipeline.hiddenEdgeKinds.set(new Set(saved.hiddenEdgeKinds ?? []));
+      this.pipeline.hideTests.set(saved.hideTests ?? false);
     }
     else this.pipeline.reset(project);
     this.projects.project.set(project);

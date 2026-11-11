@@ -94,13 +94,26 @@ export class NodeAttributesService {
       const displacement = node.read<number>('displacement');
       node.write('problemColored', enabled && displacement !== null);
       node.write('highlighted', enabled);
-      if (!enabled) continue;
+      if (!enabled || node.read('test') !== null) continue;
       const weight = displacement ?? this.problems.nodeWeight(node.id);
       node.write('color', weight === null ? NOT_MEASURED_COLOR : problemColor(weight));
     }
   }
 
   private paint(): void {
+    this.paintKinds();
+    this.paintTests();
+  }
+
+  /** The tests have a colour of their own, shaded by kind like the clusters: whatever colours the code, they stand apart. */
+  private paintTests(): void {
+    const { types, tests } = this.visual.config();
+    for (const node of this.graphs.nodes()) {
+      if (node.read('test') !== null) node.write('color', shadeOf(tests.color, styleKey(node.read<NodeKind>('kind') ?? 'symbol', types.merge)));
+    }
+  }
+
+  private paintKinds(): void {
     const { types, mesh } = this.visual.config();
     const nodes = this.graphs.nodes();
     for (const node of nodes) {

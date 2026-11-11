@@ -13,6 +13,7 @@ export interface SavedTabState {
   libraries: LibraryOptions;
   /** The kinds of link unticked and not yet taken out of the layout. */
   hiddenEdgeKinds?: readonly string[];
+  hideTests?: boolean;
   cluster: ClusterState;
   visual: VisualConfig;
   physics: PhysicsConfig;

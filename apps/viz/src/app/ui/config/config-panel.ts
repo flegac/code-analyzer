@@ -61,6 +61,14 @@ const NEUTRAL = '#8a94a6';
             <span class="count">{{ entry.count }}</span>
           </label>
         }
+        @if (testCount() > 0) {
+          <label class="entry check" title="The tests of the code (files, classes and functions the language plugins recognise as tests), in a colour of their own next to what they use. Unticked, they leave the drawing and nothing else moves.">
+            <input type="checkbox" [checked]="testsShown()" (change)="toggleTests()" />
+            <span class="glyph sphere" [style.--color]="testColor()"></span>
+            <span>Tests</span>
+            <span class="count">{{ testCount() }}</span>
+          </label>
+        }
         <div class="group">Links</div>
         @for (entry of linkEntries(); track entry.key) {
           <label class="entry check">
@@ -199,6 +207,9 @@ export class ConfigPanel {
     });
   });
 
+  protected readonly testCount = computed(() => this.pipeline.testIds().size);
+  protected readonly testsShown = computed(() => !this.pipeline.hideTests());
+  protected readonly testColor = computed(() => this.visual.config().tests.color);
   protected readonly interClusterShown = computed(() => this.visual.config().links.interCluster);
   protected readonly arrowShare = computed(() => this.visual.config().links.betweenMinShare);
   protected readonly hierarchyShown = computed(() => this.visual.config().links.hierarchy.isVisible);
@@ -229,6 +240,11 @@ export class ConfigPanel {
     for (const end of this.edgeProfile().get(kind)?.ends ?? []) {
       if (!shown.has(end) && this.pipeline.nodeKinds().has(end as NodeKind)) this.pipeline.toggleKind('node-kinds', end);
     }
+  }
+
+  protected toggleTests(): void {
+    this.pipeline.hideTests.update((hidden) => !hidden);
+    this.filters.applied.set(null);
   }
 
   protected toggleInterCluster(): void {

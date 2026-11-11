@@ -57,6 +57,8 @@ export interface VisualConfig {
     /** Whether the links between two sub-projects (a call from the web app to the crate...) are drawn: they have the colour of their kind like any other. */
     crossProject: { isVisible: boolean };
   };
+  /** How the tests are drawn: whatever their kind, in this colour (shaded by kind), so that they are never taken for the code. */
+  tests: { color: string };
 }
 
 export const DEFAULT_VISUAL_CONFIG: VisualConfig = {
@@ -91,6 +93,7 @@ export const DEFAULT_VISUAL_CONFIG: VisualConfig = {
     hierarchy: { isVisible: true, color: '#ffffff' },
     crossProject: { isVisible: true },
   },
+  tests: { color: '#b388ff' },
 };
 
 /** How the graph is laid out: free force simulation, or one of the hierarchical (DAG) layouts. */

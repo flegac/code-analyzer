@@ -57,6 +57,8 @@ Output is deterministic: nodes sorted by `id`, edges by `(source, target, kind)`
 | `loc` | object | source location, 1-based lines, path relative to the parsed root, `/` separators |
 | `attrs` | object | free metrics and flags (numbers, strings, booleans); keys are `lowerCamelCase` |
 
+The nodes of tests (test files and folders, test classes, functions and what they hold) carry `attrs.test: true`. What a test is depends on the language: every plugin lists it in its `tests` rules (see `apps/code-parser/plugins/README.md`).
+
 When the code base holds several sub-projects (folders with a `Cargo.toml`, `package.json`, `pyproject.toml`, `setup.py` or `go.mod`), every internal node carries `attrs.project`: the folder of its project relative to the parsed root, or the name of the graph for what sits outside any manifest. A folder holding files of several projects has none. A code base with a single project has no `project` attribute.
 
 Node kinds and their role in the data-oriented reading:

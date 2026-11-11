@@ -6,7 +6,9 @@ import { ProjectBlock } from '../cluster/project-block';
 import { CodeGraph } from '../graph/code-graph';
 import { blockLabel, BlockSize, captionPieces, languagesOf, layoutCaption, projectsOfNodes } from '../projects/project-blocks';
 import { outerRadius, SphereSystem } from '../projects/sphere-systems';
+import { splitTests } from '../graph/test-nodes';
 import { arrangeParts, LANGUAGE_GAP_FACTOR } from './arrange-parts';
+import { addTests } from './place-tests';
 import { placeTreeGraph } from './place-tree';
 import { placeWhole } from './place-whole';
 import { Placement, PlacementOptions } from './placement';
@@ -46,7 +48,7 @@ export const shifted = (at: Point, by: Point): Point => ({ x: at.x + by.x, y: at
  * one, in a block; the blocks then stand in layers worked out from the links between them. Any other graph is laid out
  * as a whole.
  */
-export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placement {
+export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): Placement {
   const projectOf = options.projectBlocks === false ? new Map<string, string>() : projectsOfNodes(graph, (options.projects ?? []).map(([name]) => name));
   const known = new Map(options.projects ?? []);
   const projects = projectOf.size === 0 ? [] : [...new Set([...projectOf.values(), ...known.keys()])].sort();
@@ -154,4 +156,11 @@ export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placeme
       return at && found ? shifted(at, found.offset) : undefined;
     },
   };
+}
+
+/** The placement of a graph: the code on its own, then the tests set around what they use. */
+export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placement {
+  const { rest, tests } = splitTests(graph);
+  const base = placeWithoutTests(rest, options);
+  return tests.length === 0 ? base : addTests(base, tests, graph.edges, options.unit);
 }

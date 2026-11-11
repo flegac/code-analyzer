@@ -123,6 +123,7 @@ panels open on the left from the menus, each also on a key (`(`, `é`, `"`, `'`,
      sits in the middle) and named over their spheres; choose "Spheres for: the whole graph" to put
      everything on the same spheres. The links between two sub-projects (a call, an import) are the ones that cross
      from one set of spheres to the other, drawn like any other link, in the colour of their kind; the *Links between sub-projects* box of the configuration hides them.
+     **Tests**: the language plugins say what a test is, and the nodes they mark are drawn in a colour of their own, never the one of the code. They take no room in the layout: they are set afterwards on the outside of the cluster of what they use, and the *Tests* box of the configuration takes them out of the drawing without moving anything else.
      **Clusters** are the parts of the hierarchy (folders, then files, then classes) at the level being looked at: only
      those are named, the graph below them stays visible. The **Clusters panel**, over the left of the graph, lists
      them (colour, name, number of nodes). Click a name to go there, with the camera following it so that the
