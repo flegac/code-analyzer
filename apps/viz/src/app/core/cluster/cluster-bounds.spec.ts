@@ -37,7 +37,7 @@ describe('clusterBounds', () => {
 
   it('centres a cluster on its nodes and holds them all, with a margin', () => {
     const [bounds] = clusterBounds([node('a', 'g', -10), node('b', 'g', 10)], { minSize: 2 });
-    expect(bounds.center).toEqual({ x: 0, y: 0, z: 0 });
+    expect(Math.hypot(bounds.center.x, bounds.center.y, bounds.center.z)).toBeLessThan(1e-6);
     expect(bounds.size).toBe(2);
     expect(bounds.radius).toBeGreaterThan(10);
   });

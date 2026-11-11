@@ -1,4 +1,5 @@
 import type { GraphNode } from '../graph/graph-node';
+import { enclosingSphere } from './enclosing-sphere';
 
 export type ClusterKey = string | number;
 
@@ -29,8 +30,8 @@ export interface ClusterBounds {
 /** Fewer nodes than this inside a group make it a mere folder, not a cluster worth drawing. */
 export const DEFAULT_MIN_SIZE = 4;
 
-/** Room left around the nodes of a cluster. */
-const MARGIN = 1.15;
+/** Room left around the nodes of a cluster, in share of its size. */
+export const MARGIN = 1.04;
 
 export interface ClusterOptions {
   /** A group with fewer nodes inside it than this (not counting the node naming the group) is no cluster. */
@@ -65,8 +66,8 @@ export function clusterBounds(nodes: readonly GraphNode[], { minSize = DEFAULT_M
   const bounds: ClusterBounds[] = [];
   for (const [key, { group, layer, project, members }] of groups) {
     if (members.filter((member) => member.id !== String(group)).length < minSize) continue;
-    const center = centroid(members);
-    const radius = Math.max(...members.map((node) => Math.hypot(node.x - center.x, node.y - center.y, node.z - center.z) + (node.read<number>('radius') ?? 0)));
+    const { center, radius: spread } = enclosingSphere(members);
+    const radius = spread + Math.max(...members.map((node) => node.read<number>('radius') ?? 0));
     bounds.push({ key, group, layer, size: members.length, members: members.map((member) => member.id), center, radius: radius * MARGIN, ...(project === undefined ? {} : { project }) });
   }
   return bounds;
@@ -109,16 +110,6 @@ function layerOf(node: GraphNode, { center, radii }: { center: Point; radii: rea
     if (Math.abs(radius - distance) < Math.abs(radii[nearest] - distance)) nearest = index;
   });
   return nearest + 1;
-}
-
-function centroid(nodes: readonly GraphNode[]): Point {
-  const sum = { x: 0, y: 0, z: 0 };
-  for (const node of nodes) {
-    sum.x += node.x;
-    sum.y += node.y;
-    sum.z += node.z;
-  }
-  return { x: sum.x / nodes.length, y: sum.y / nodes.length, z: sum.z / nodes.length };
 }
 
 /** Of the clusters a ray goes through, the smallest: it is the most specific thing under the pointer. */

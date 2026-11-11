@@ -15,6 +15,13 @@ describe('snapToLayout', () => {
     expect(snapped.radius).toBe(10);
   });
 
+  it('is the smallest sphere around the nodes when it fits in the layout one', () => {
+    const measured = { ...bound('x', ['a', 'b']), center: { x: 0, y: 0, z: 0 }, radius: 1 };
+    const [snapped] = snapToLayout([measured], [solar('x', 0, 10)], positions);
+    expect(snapped.radius).toBeCloseTo(1);
+    expect(Math.abs(snapped.center.x)).toBeLessThan(1e-6);
+  });
+
   it('picks, among clusters of the same name, the one holding the nodes', () => {
     const [snapped] = snapToLayout([bound('x', ['c'])], [solar('x', 0, 10), solar('x', 100, 7)], positions);
     expect(snapped.radius).toBe(7);
