@@ -122,7 +122,7 @@ The viewer draws them as two families of links that can be shown, colored and we
 { "name": "data-flow", "nodeKinds": ["field", "variable", "constant", "function", "method"], "edgeKinds": ["reads", "writes", "calls"] }
 ```
 
-The parser proposes `dependencies` (default), `hierarchy` (every kind, no usage edge), `usage` (every kind, every usage
+The parser proposes `dependencies` (default), `structure` (every kind, no usage edge), `usage` (every kind, every usage
 edge), `data-flow`, `calls` and `data-model`. An empty `edgeKinds` means "no usage edge": the nodes are shown alone.
 
 ## Identifiers

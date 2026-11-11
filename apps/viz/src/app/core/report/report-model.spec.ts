@@ -11,16 +11,16 @@ const digest: Digest = {
   schema: 'problem-digest/1',
   project: { name: 'demo', revision: 'abc', generatedAt: '2026-11-04', languages: ['python'] },
   audited: { nodes: 10, links: 20 },
-  lenses: ['hierarchy', 'data-oriented'],
+  lenses: ['structure', 'data-oriented'],
   rules: [
-    { code: 'ARC001', lens: 'hierarchy', title: 'Import cycle', summary: 'Files that import one another.', why: 'Circular.', weight: '0.5', fix: 'Cut the loop.', ignore: 'Never.', count: 3, worst: 0.9 },
+    { code: 'ARC001', lens: 'structure', title: 'Import cycle', summary: 'Files that import one another.', why: 'Circular.', weight: '0.5', fix: 'Cut the loop.', ignore: 'Never.', count: 3, worst: 0.9 },
     { code: 'DOP001', lens: 'data-oriented', title: 'Data written from outside its type', summary: 'Outsiders write it.', why: 'No owner.', weight: '0.3 per writer', fix: 'Add a method.', ignore: 'Builders.', count: 1, worst: 0.6 },
   ],
   findings: [
-    finding('ARC001', 'hierarchy', 0.9, 'critical', node('a.m')),
+    finding('ARC001', 'structure', 0.9, 'critical', node('a.m')),
     { ...finding('DOP001', 'data-oriented', 0.6, 'high', node('a.m'), 'writes from outside'), involves: [{ id: 'b.m', role: 'writes defs' }] },
-    finding('ARC001', 'hierarchy', 0.4, 'medium', { kind: 'link', source: 'b.m', target: 'a.m', edge: 'imports' }),
-    finding('ARC001', 'hierarchy', 0.1, 'low', node('c.m'), 'closes a | cycle'),
+    finding('ARC001', 'structure', 0.4, 'medium', { kind: 'link', source: 'b.m', target: 'a.m', edge: 'imports' }),
+    finding('ARC001', 'structure', 0.1, 'low', node('c.m'), 'closes a | cycle'),
   ],
   nodes: {
     'a.m': { kind: 'module', file: 'src/a.py', line: 1, endLine: 30, usedBy: 7, uses: 2 },

@@ -5,11 +5,11 @@ import { linkKey } from '../graph/graph.model';
  * The `problem-report/1` document the parser writes (`docs/problem-report-format.md`) and the view of it the viewer needs.
  * The viewer measures nothing: it shows what the audit found.
  */
-export type LensId = 'data-oriented' | 'hierarchy' | 'dead-code';
+export type LensId = 'data-oriented' | 'structure' | 'dead-code';
 export type Level = 'low' | 'medium' | 'high' | 'critical';
 
-export const LENS_IDS: readonly LensId[] = ['data-oriented', 'hierarchy', 'dead-code'];
-export const LENS_LABELS: Readonly<Record<LensId, string>> = { 'data-oriented': 'Data oriented', hierarchy: 'Hierarchy', 'dead-code': 'Dead code' };
+export const LENS_IDS: readonly LensId[] = ['data-oriented', 'structure', 'dead-code'];
+export const LENS_LABELS: Readonly<Record<LensId, string>> = { 'data-oriented': 'Data oriented', structure: 'Structure', 'dead-code': 'Dead code' };
 export const LEVELS: readonly Level[] = ['critical', 'high', 'medium', 'low'];
 
 export const isLensId = (id: string | null): id is LensId => id !== null && (LENS_IDS as readonly string[]).includes(id);

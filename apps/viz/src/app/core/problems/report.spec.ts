@@ -4,7 +4,7 @@ import { type ProblemReport, ProblemIndex, levelOf } from './report';
 
 const report: ProblemReport = {
   schema: 'problem-report/1',
-  lens: 'hierarchy',
+  lens: 'structure',
   graph: { name: 't', generatedAt: '' },
   generator: { name: 'code-parser', version: '0' },
   rules: [{ code: 'ARC001', title: 'Import cycle', summary: 'a', why: 'b', weight: 'c', needs: 'd', appliesTo: 'both' }],

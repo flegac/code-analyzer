@@ -7,7 +7,7 @@ const finding = (code: string, weight: number, subject: Finding['subject']): Fin
 
 const report: ProblemReport = {
   schema: 'problem-report/1',
-  lens: 'hierarchy',
+  lens: 'structure',
   graph: { name: 'x', generatedAt: '' },
   generator: { name: 'x', version: '1' },
   rules: [],

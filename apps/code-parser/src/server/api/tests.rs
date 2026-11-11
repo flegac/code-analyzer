@@ -264,7 +264,7 @@ async fn lists_saves_and_deletes_layouts() {
 async fn serves_the_shipped_filters() {
     let space = workspace();
 
-    let (status, filter) = call(&space.app, Method::GET, "/api/filters/hierarchy", None).await;
+    let (status, filter) = call(&space.app, Method::GET, "/api/filters/structure", None).await;
 
     assert_eq!(status, StatusCode::OK);
     assert_eq!(filter["hierarchyLinks"], true);

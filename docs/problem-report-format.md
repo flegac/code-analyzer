@@ -6,8 +6,8 @@ parsed nor of how the report is shown. The viewer measures nothing: it asks for 
 
 Where it comes from:
 
-- `code-audit <graph.json | project folder> --lens hierarchy [--external] [--tests] [--out report.json]`
-- `GET /api/projects/{name}/problems?lens=data-oriented|hierarchy[&external=true]` (the server audits the graph of the project)
+- `code-audit <graph.json | project folder> --lens structure [--external] [--tests] [--out report.json]`
+- `GET /api/projects/{name}/problems?lens=data-oriented|structure[&external=true]` (the server audits the graph of the project)
 - `GET /api/audit/rules`: the catalogue of the rules of every lens, with no project
 - `GET /api/projects/{name}/report[?perRule=100&external=true]`: the findings of every lens as one `problem-digest/1` (data, for a viewer to rank, filter and write up); see below
 
@@ -19,7 +19,7 @@ the prefix of the lens and are never reused:
 | Lens          | Prefix | Judges                                                                          |
 | --------------- | ------ | ------------------------------------------------------------------------------- |
 | `data-oriented` | `DOP`  | data belongs to the type that holds it: data written from outside its type      |
-| `hierarchy`     | `ARC`  | architecture: import cycles, parts that hold or import too much, deep inheritance, uses against the main direction |
+| `structure`     | `ARC`  | architecture: import cycles, parts that hold or import too much, deep inheritance, uses against the main direction |
 
 A rule is kept only when what it finds is an error that can be corrected: no rule counts what is merely big, used or unused
 (dead code, hubs and utilities are not design errors, and cannot be told from entry points and public API). Codes of the rules
@@ -42,7 +42,7 @@ A new lens is a new prefix and a list of rules in `src/audit/rules/`; the viewer
 ```json
 {
   "schema": "problem-report/1",
-  "lens": "hierarchy",
+  "lens": "structure",
   "graph": { "name": "sim-engine", "revision": "8c503e48", "generatedAt": "2026-11-01T17:15:08Z" },
   "generator": { "name": "code-parser", "version": "0.1.0" },
   "rules": [
@@ -108,9 +108,9 @@ word the problems itself; it writes no text.
   "schema": "problem-digest/1",
   "project": { "name": "sim-engine", "revision": "8c503e48", "generatedAt": "2026-11-01T17:15:08Z", "languages": ["python", "rust"] },
   "audited": { "nodes": 8291, "links": 16058 },
-  "lenses": ["data-oriented", "hierarchy"],
-  "rules": [{ "code": "ARC004", "lens": "hierarchy", "title": "Imports a lot", "summary": "...", "why": "...", "weight": "...", "fix": "...", "ignore": "...", "count": 57, "worst": 1.0 }],
-  "findings": [{ "code": "ARC004", "lens": "hierarchy", "weight": 1.0, "level": "critical", "subject": { "kind": "node", "id": "a.m" }, "message": "imports 42 files: 8 in `pkg.core`, ..." }],
+  "lenses": ["data-oriented", "structure"],
+  "rules": [{ "code": "ARC004", "lens": "structure", "title": "Imports a lot", "summary": "...", "why": "...", "weight": "...", "fix": "...", "ignore": "...", "count": 57, "worst": 1.0 }],
+  "findings": [{ "code": "ARC004", "lens": "structure", "weight": 1.0, "level": "critical", "subject": { "kind": "node", "id": "a.m" }, "message": "imports 42 files: 8 in `pkg.core`, ..." }],
   "nodes": { "a.m": { "kind": "module", "file": "src/a.py", "line": 1, "endLine": 340, "usedBy": 3, "uses": 42 } }
 }
 ```

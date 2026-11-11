@@ -14,18 +14,18 @@ const MAX_BYTES: usize = 256 * 1024;
 
 /// The revision of the shipped files, kept in the folder: bumped when they change, so that a folder made by an older
 /// program takes the new ones. Raise it with any change to the layouts, filters or styles shipped.
-pub const SEED_REVISION: u32 = 18;
+pub const SEED_REVISION: u32 = 19;
 
 /// The file of a folder telling the revision of the shipped files it holds.
 const REVISION_FILE: &str = ".seeds";
 
 /// Shipped files that no longer exist: removed from a folder of an older revision, which would otherwise keep them.
-const RETIRED_SEEDS: &[&str] = &["cluster-api"];
+const RETIRED_SEEDS: &[&str] = &["cluster-api", "hierarchy"];
 
 /// A file the catalogue starts with: its id and its yaml text.
 pub type Seed = (&'static str, &'static str);
 
-/// The placements (`layouts` folder) a fresh installation starts with: the readings of code (hierarchy, data oriented, dead code, and the ones of the transformations: API gateway, types split by access), each meant to be useful as it is.
+/// The placements (`layouts` folder) a fresh installation starts with: the readings of code (structure, data oriented, dead code, and the ones of the transformations: API gateway, types split by access), each meant to be useful as it is.
 pub const LAYOUT_SEEDS: &[Seed] = &[
     (
         "data-oriented",
@@ -35,7 +35,7 @@ pub const LAYOUT_SEEDS: &[Seed] = &[
         "data-regroup",
         include_str!("../../../layouts/data-regroup.yaml"),
     ),
-    ("hierarchy", include_str!("../../../layouts/hierarchy.yaml")),
+    ("structure", include_str!("../../../layouts/structure.yaml")),
     ("dead-code", include_str!("../../../layouts/dead-code.yaml")),
     ("data-flow", include_str!("../../../layouts/data-flow.yaml")),
     (
@@ -58,7 +58,7 @@ pub const FILTER_SEEDS: &[Seed] = &[
         "data-regroup",
         include_str!("../../../filters/data-regroup.yaml"),
     ),
-    ("hierarchy", include_str!("../../../filters/hierarchy.yaml")),
+    ("structure", include_str!("../../../filters/structure.yaml")),
     ("dead-code", include_str!("../../../filters/dead-code.yaml")),
     ("data-flow", include_str!("../../../filters/data-flow.yaml")),
     (
@@ -77,7 +77,7 @@ pub const PROFILE_SEEDS: &[Seed] = &[
         "data-regroup",
         include_str!("../../../styles/data-regroup.yaml"),
     ),
-    ("hierarchy", include_str!("../../../styles/hierarchy.yaml")),
+    ("structure", include_str!("../../../styles/structure.yaml")),
     ("dead-code", include_str!("../../../styles/dead-code.yaml")),
     ("data-flow", include_str!("../../../styles/data-flow.yaml")),
 ];

@@ -88,7 +88,7 @@ fn flags_the_files_longer_the_more_the_longer_they_are() {
         vec![long("fine", 200), long("long", 600), long("huge", 3000)],
         vec![],
     );
-    let report = audit(&graph, Lens::Hierarchy, AuditOptions::default());
+    let report = audit(&graph, Lens::Structure, AuditOptions::default());
     let weight = |id: &str| {
         report
             .findings
@@ -143,7 +143,7 @@ fn finds_an_import_cycle_once_and_says_how_to_cut_it() {
         ],
     );
 
-    let report = audit(&graph, Lens::Hierarchy, AuditOptions::default());
+    let report = audit(&graph, Lens::Structure, AuditOptions::default());
 
     let cycles: Vec<&Finding> = report
         .findings
@@ -197,7 +197,7 @@ fn a_folder_and_what_it_holds_are_not_a_cycle() {
         ],
     );
 
-    let report = audit(&graph, Lens::Hierarchy, AuditOptions::default());
+    let report = audit(&graph, Lens::Structure, AuditOptions::default());
 
     assert!(report.findings.is_empty());
 }
@@ -237,7 +237,7 @@ fn finds_the_imports_that_go_against_the_way_most_imports_between_two_folders_go
         ],
     );
 
-    let report = audit(&graph, Lens::Hierarchy, AuditOptions::default());
+    let report = audit(&graph, Lens::Structure, AuditOptions::default());
 
     let found = against_the_grain(&report);
     assert_eq!(found.len(), 2);
@@ -286,7 +286,7 @@ fn an_even_split_or_a_folder_in_a_folder_has_no_wrong_way() {
     );
 
     for graph in [even, nested] {
-        let report = audit(&graph, Lens::Hierarchy, AuditOptions::default());
+        let report = audit(&graph, Lens::Structure, AuditOptions::default());
         assert!(against_the_grain(&report).is_empty());
     }
 }
@@ -308,7 +308,7 @@ fn compares_the_folders_side_by_side_inside_the_folder_that_holds_them() {
         ],
     );
 
-    let report = audit(&graph, Lens::Hierarchy, AuditOptions::default());
+    let report = audit(&graph, Lens::Structure, AuditOptions::default());
 
     let found = against_the_grain(&report);
     assert!(
@@ -320,7 +320,7 @@ fn compares_the_folders_side_by_side_inside_the_folder_that_holds_them() {
 
 #[test]
 fn says_how_a_file_importing_a_lot_spreads() {
-    let report = audit(&hub(14), Lens::Hierarchy, AuditOptions::default());
+    let report = audit(&hub(14), Lens::Structure, AuditOptions::default());
 
     let finding = report
         .findings
@@ -342,11 +342,11 @@ fn leaves_out_the_tests_and_the_links_guessed_from_a_name() {
             node.loc.as_mut().unwrap().file = "src/hub.spec.ts".to_owned();
         }
     }
-    let report = audit(&graph, Lens::Hierarchy, AuditOptions::default());
+    let report = audit(&graph, Lens::Structure, AuditOptions::default());
     assert!(report.findings.is_empty());
     let report = audit(
         &graph,
-        Lens::Hierarchy,
+        Lens::Structure,
         AuditOptions {
             tests: true,
             ..AuditOptions::default()
@@ -358,7 +358,7 @@ fn leaves_out_the_tests_and_the_links_guessed_from_a_name() {
     for edge in &mut guessed.edges {
         edge.confidence = Confidence::Heuristic;
     }
-    let report = audit(&guessed, Lens::Hierarchy, AuditOptions::default());
+    let report = audit(&guessed, Lens::Structure, AuditOptions::default());
     assert!(report.findings.is_empty());
 }
 
@@ -454,7 +454,7 @@ fn finds_data_written_from_outside_its_type_and_names_who_writes() {
 
 #[test]
 fn puts_the_heaviest_findings_first_and_never_passes_one() {
-    let report = audit(&hub(60), Lens::Hierarchy, AuditOptions::default());
+    let report = audit(&hub(60), Lens::Structure, AuditOptions::default());
 
     assert!(
         report
@@ -476,10 +476,10 @@ fn leaves_the_nodes_of_libraries_out_unless_asked() {
         vec![edge("a", "lib", EdgeKind::Imports, 1)],
     );
 
-    let without = audit(&graph, Lens::Hierarchy, AuditOptions::default());
+    let without = audit(&graph, Lens::Structure, AuditOptions::default());
     let with = audit(
         &graph,
-        Lens::Hierarchy,
+        Lens::Structure,
         AuditOptions {
             external: true,
             ..AuditOptions::default()
@@ -491,13 +491,13 @@ fn leaves_the_nodes_of_libraries_out_unless_asked() {
 
 #[test]
 fn the_report_round_trips_as_json() {
-    let report = audit(&hub(14), Lens::Hierarchy, AuditOptions::default());
+    let report = audit(&hub(14), Lens::Structure, AuditOptions::default());
     let text = serde_json::to_string(&report).unwrap();
     let again: Report = serde_json::from_str(&text).unwrap();
 
     assert_eq!(again, report);
     assert_eq!(again.schema, REPORT_SCHEMA);
-    assert!(text.contains("\"lens\":\"hierarchy\""));
+    assert!(text.contains("\"lens\":\"structure\""));
 }
 
 #[test]
@@ -511,7 +511,7 @@ fn digests_the_findings_of_every_lens_as_data() {
     let digest = digest(&graph, &reports, DigestOptions { per_rule: 2 });
 
     assert_eq!(digest.schema, DIGEST_SCHEMA);
-    assert_eq!(digest.lenses, ["data-oriented", "hierarchy", "dead-code"]);
+    assert_eq!(digest.lenses, ["data-oriented", "structure", "dead-code"]);
     assert!(
         digest
             .rules

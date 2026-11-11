@@ -4,9 +4,9 @@ mod cycles;
 mod data_oriented;
 mod dead_code;
 mod direction;
-mod hierarchy;
 mod inheritance;
 mod size;
+mod structure;
 
 use super::engine::Rule;
 use super::report::{Involved, Lens};
@@ -14,7 +14,7 @@ use super::report::{Involved, Lens};
 pub fn for_lens(lens: Lens) -> Vec<Box<dyn Rule>> {
     match lens {
         Lens::DataOriented => data_oriented::rules(),
-        Lens::Hierarchy => hierarchy::rules(),
+        Lens::Structure => structure::rules(),
         Lens::DeadCode => dead_code::rules(),
     }
 }

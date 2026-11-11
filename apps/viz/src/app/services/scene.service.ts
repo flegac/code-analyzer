@@ -44,7 +44,7 @@ import { ViewStoreService } from './view-store.service';
 import { VisualService } from './visual.service';
 
 /** The template of each axis (placement, filter, style) a project starts with. */
-const DEFAULT_TEMPLATE = 'hierarchy';
+const DEFAULT_TEMPLATE = 'structure';
 /** How long the layout must stay still before the camera fits it. */
 const FIT_QUIET_MS = 400;
 

@@ -10,7 +10,7 @@ proposal in steps.
 | --- | --- | --- |
 | Language plugin | Data only: a tree-sitter grammar (WebAssembly), queries, conventions; no native code (`plugins/README.md`) | A new language costs no code. Anything added must stay data. |
 | `lsp` in `plugin.json` | `languageId`, `documentSelector`, `server.command`: how a client reaches a language server | The parser **describes** the server but never starts it. Running external programs would be a new trust decision. |
-| Audit (`src/audit`) | Rules over the `code-graph` that write `problem-report/1`; lenses `hierarchy` (`ARC`) and `data-oriented` (`DOP`) | The viewer already shows any lens: "a new lens is a new prefix and a list of rules". |
+| Audit (`src/audit`) | Rules over the `code-graph` that write `problem-report/1`; lenses `structure` (`ARC`) and `data-oriented` (`DOP`) | The viewer already shows any lens: "a new lens is a new prefix and a list of rules". |
 | Policy of the audit | A rule is kept only when what it finds is an error that can be corrected: no dead code, no size for its own sake | This is the filter to apply to linters too: most of their rules are style or bugs, not design. |
 
 The common view across languages therefore already exists: the graph is the same for all of them, and `problem-report/1` is the

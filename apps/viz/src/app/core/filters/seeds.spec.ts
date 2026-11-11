@@ -26,7 +26,7 @@ describe('shipped filters', () => {
 
   it('show the hierarchy links only for the readings that draw the folders', () => {
     const hierarchyLinks = files.filter((file) => (parse(readFileSync(join(dir, file), 'utf8')) as FilterDocument).hierarchyLinks).map((file) => file.replace('.yaml', ''));
-    expect(hierarchyLinks).toEqual(['dead-code', 'field-affinity', 'hierarchy']);
+    expect(hierarchyLinks).toEqual(['dead-code', 'field-affinity', 'structure']);
   });
 
   for (const file of files) {

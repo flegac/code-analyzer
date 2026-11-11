@@ -123,7 +123,7 @@ pub fn default_views() -> Vec<View> {
             edge_kinds: vec![Imports, Extends, Implements],
         },
         View {
-            name: "hierarchy".into(),
+            name: "structure".into(),
             node_kinds: every_kind.clone(),
             edge_kinds: vec![],
         },

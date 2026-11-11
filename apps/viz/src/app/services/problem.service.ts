@@ -38,7 +38,7 @@ export class ProblemService {
     if (chosen !== null) return chosen;
     const applied = this.filters.applied();
     if (applied === 'data-regroup') return 'data-oriented';
-    return isLensId(applied) ? applied : 'hierarchy';
+    return isLensId(applied) ? applied : 'structure';
   });
   readonly lensLabel = computed(() => LENS_LABELS[this.lensId()]);
 

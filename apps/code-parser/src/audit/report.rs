@@ -14,17 +14,17 @@ pub const REPORT_SCHEMA: &str = "problem-report/1";
 #[serde(rename_all = "kebab-case")]
 pub enum Lens {
     DataOriented,
-    Hierarchy,
+    Structure,
     DeadCode,
 }
 
 impl Lens {
-    pub const ALL: [Lens; 3] = [Lens::DataOriented, Lens::Hierarchy, Lens::DeadCode];
+    pub const ALL: [Lens; 3] = [Lens::DataOriented, Lens::Structure, Lens::DeadCode];
 
     pub fn id(self) -> &'static str {
         match self {
             Self::DataOriented => "data-oriented",
-            Self::Hierarchy => "hierarchy",
+            Self::Structure => "structure",
             Self::DeadCode => "dead-code",
         }
     }
@@ -33,7 +33,7 @@ impl Lens {
     pub fn prefix(self) -> &'static str {
         match self {
             Self::DataOriented => "DOP",
-            Self::Hierarchy => "ARC",
+            Self::Structure => "ARC",
             Self::DeadCode => "DEAD",
         }
     }
@@ -41,7 +41,7 @@ impl Lens {
     pub fn label(self) -> &'static str {
         match self {
             Self::DataOriented => "Data oriented",
-            Self::Hierarchy => "Hierarchy",
+            Self::Structure => "Structure",
             Self::DeadCode => "Dead code",
         }
     }
@@ -51,7 +51,7 @@ impl Lens {
             Self::DataOriented => {
                 "Data belongs to the type that holds it. A problem is data written by operations of other types and files."
             }
-            Self::Hierarchy => {
+            Self::Structure => {
                 "The architecture: files should not import one another in circles, nor hold or import too much, and types should not inherit through long chains."
             }
             Self::DeadCode => {

@@ -29,7 +29,7 @@ export const HIGHLIGHTS: readonly Highlight[] = [
     description: 'Every problem of the structure the audit finds: import cycles, parts that hold too much, deep inheritance, imports against the main direction.',
     low: 'correct',
     high: 'problem',
-    measure: audit('hierarchy'),
+    measure: audit('structure'),
   },
   {
     id: 'import-cycles',
@@ -38,7 +38,7 @@ export const HIGHLIGHTS: readonly Highlight[] = [
     description: 'Files that import one another, directly or through others: none can be understood, tested or changed alone.',
     low: 'no cycle',
     high: 'in a cycle',
-    measure: audit('hierarchy', ['ARC001']),
+    measure: audit('structure', ['ARC001']),
   },
   {
     id: 'oversized',
@@ -47,7 +47,7 @@ export const HIGHLIGHTS: readonly Highlight[] = [
     description: 'Folders, files and types that hold too many members or too many lines.',
     low: 'small',
     high: 'too big',
-    measure: audit('hierarchy', ['ARC002', 'ARC006']),
+    measure: audit('structure', ['ARC002', 'ARC006']),
   },
   {
     id: 'wrong-direction',
@@ -56,7 +56,7 @@ export const HIGHLIGHTS: readonly Highlight[] = [
     description: 'An import from a folder to a folder beside it, when most imports between the two go the other way.',
     low: 'with the grain',
     high: 'against',
-    measure: audit('hierarchy', ['ARC005']),
+    measure: audit('structure', ['ARC005']),
   },
   {
     id: 'import-fan-out',
@@ -65,7 +65,7 @@ export const HIGHLIGHTS: readonly Highlight[] = [
     description: 'Files that import many other files: they know too much of the project.',
     low: 'few imports',
     high: 'many imports',
-    measure: audit('hierarchy', ['ARC004']),
+    measure: audit('structure', ['ARC004']),
   },
   {
     id: 'deep-inheritance',
@@ -74,7 +74,7 @@ export const HIGHLIGHTS: readonly Highlight[] = [
     description: 'Types that extend a type that extends a type, four levels or more.',
     low: 'shallow',
     high: 'deep',
-    measure: audit('hierarchy', ['ARC003']),
+    measure: audit('structure', ['ARC003']),
   },
   {
     id: 'dead-code',

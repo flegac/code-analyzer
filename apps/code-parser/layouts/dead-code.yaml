@@ -1,6 +1,6 @@
 name: Dead code
 description: >-
-  The organisation of the code like the hierarchy view, with the use of each member measured, so that what nothing
+  The organisation of the code like the structure view, with the use of each member measured, so that what nothing
   uses can be coloured as dead code.
 blocks:
   - type: usage-metrics

@@ -66,7 +66,7 @@ panels open on the left from the menus, each also on a key (`(`, `é`, `"`, `'`,
    **Design problems.** The *View* panel (that is the one above) also holds *Colour by design problems*, with a *Rules…* button that opens the
    explanation. Every setting, list and legend entry also has a small ⓘ: click it to read what it is. Links in error are drawn thicker, the heavier the more. The measuring is done by the parser, not the viewer: `code_parser::audit` is a rules engine that audits a
    `code-graph/3` and writes a `problem-report/1` (`docs/problem-report-format.md`; command `code-audit`, or `GET
-   /api/projects/{name}/problems`). Every rule has a code specific to its lens (`DOP` data oriented, `ARC` hierarchy, `USE`
+   /api/projects/{name}/problems`). Every rule has a code specific to its lens (`DOP` data oriented, `ARC` structure, `USE`
    usage) and its texts; every node and link gets a weight from 0.0 (correct) to 1.0 (a problem), coloured from green through
    yellow and orange to red, and hovering a node lists its findings. The reading judged is that of the filter, or the one
    picked in the explanation. *View › Table of the problems* lists every finding, heaviest first, cut by level, rule or words;
@@ -79,7 +79,7 @@ panels open on the left from the menus, each also on a key (`(`, `é`, `"`, `'`,
    it, **Delete** removes the file.
    - *Relations tab*: which relations the graph is made of. The two families of links can be switched (**hierarchy**: folders, files, members; **usage**: imports, calls,
      reads, writes, inheritance, types), a view of the parser can be taken as a starting point (`dependencies`,
-     `hierarchy`, `usage`, `data-flow`, `calls`, `data-model`), and blocks refine them, applied in order: node kinds,
+     `structure`, `usage`, `data-flow`, `calls`, `data-model`), and blocks refine them, applied in order: node kinds,
      edge kinds (and exact links only), detecting communities (Louvain, stored in the `cluster` attribute), merging
      groups (by module, type, kind, file or cluster), regrouping data (the data-oriented regrouping of
      `code-transform`, run in the browser), and **usage, hubs and problems**: counts who uses what (`fanIn`, `fanOut`,
@@ -168,7 +168,7 @@ panels open on the left from the menus, each also on a key (`(`, `é`, `"`, `'`,
 4. **Style** (`'`): the catalogue of styles. A style is a look of the graph (colours, shapes, sizes,
    labels, links) kept as a yaml file by the server in `data/styles` (option `--styles`), like the
    layouts. Click one to set the look to it (or use the *Style* menu). *Save the current look* stores it under a name. The folder starts with
-   the same readings: *Data oriented* (two looks only, data and operations), *Hierarchy* (a colour and a shape per kind of object, the hierarchy, inheritance and import links standing out).
+   the same readings: *Data oriented* (two looks only, data and operations), *Structure* (a colour and a shape per kind of object, the hierarchy, inheritance and import links standing out).
    **✎ Edit** opens a popup with the precise settings (**Settings** tab) and the yaml of the profile (**YAML** tab); **⚙ Customize** opens the settings alone.
    - *Types*: colour, shape (sphere, square, diamond, triangle, hexagon, ring) and size of each kind of object
      (package, module, class, interface, enum, field, variable, constant, function, method). Tick or untick
