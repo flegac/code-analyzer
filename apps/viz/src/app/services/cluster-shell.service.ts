@@ -3,6 +3,7 @@ import { Injectable, Injector, effect, inject, signal, untracked } from '@angula
 import * as THREE from 'three';
 
 import { type ClusterBounds, clusterBounds, clusterLabel, fitInRooms, isAnonymous } from '../core/cluster/cluster-bounds';
+import { snapToLayout } from '../core/cluster/layout-bubbles';
 import { ClusterNamer } from '../core/cluster/cluster-namer';
 import { boxAround, enclosing } from '../core/cluster/framing';
 import { subLabels } from '../core/render/sub-label-list';
@@ -421,10 +422,14 @@ export class ClusterShellService {
       this.measuredAt = now;
       this.bounds = this.withNames(
         fitInRooms(
-          clusterBounds(nodes, {
-            minSize: clusterMinSize,
-            spheresOf: this.cutBySpheres() ? (node) => this.physics.systemOf(node) : undefined,
-          }),
+          snapToLayout(
+            clusterBounds(nodes, {
+              minSize: clusterMinSize,
+              spheresOf: this.cutBySpheres() ? (node) => this.physics.systemOf(node) : undefined,
+            }),
+            this.physics.solarClusters(),
+            new Map(nodes.map((node) => [node.id, { x: node.x, y: node.y, z: node.z }] as const)),
+          ),
           this.physics.blocks(),
         ),
         nodes,
