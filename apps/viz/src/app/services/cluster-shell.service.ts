@@ -4,6 +4,7 @@ import * as THREE from 'three';
 
 import { type ClusterBounds, clusterBounds, clusterLabel, fitInRooms, isAnonymous } from '../core/cluster/cluster-bounds';
 import { snapToLayout } from '../core/cluster/layout-bubbles';
+import { DrawnSpheres } from '../core/cluster/drawn-spheres';
 import { ClusterNamer } from '../core/cluster/cluster-namer';
 import { boxAround, enclosing } from '../core/cluster/framing';
 import { subLabels } from '../core/render/sub-label-list';
@@ -86,6 +87,7 @@ export class ClusterShellService {
   private linkMeshes: ClusterLinkMeshes | null = null;
   private subLabels: SubClusterLabels | null = null;
   private subs: { solar: unknown; frontier: unknown; list: readonly SubLabel[] } = { solar: null, frontier: null, list: [] };
+  private readonly drawn = new DrawnSpheres();
   private bounds: readonly ClusterBounds[] = [];
   private colors: ReadonlyMap<unknown, string> = new Map();
   private lastName: { id: string; at: number; x: number; y: number } | null = null;
@@ -427,7 +429,7 @@ export class ClusterShellService {
               minSize: clusterMinSize,
               spheresOf: this.cutBySpheres() ? (node) => this.physics.systemOf(node) : undefined,
             }),
-            this.physics.solarClusters(),
+            this.drawn.of(this.physics.solarClusters(), nodes, (node) => this.physics.systemOf(node), now),
             new Map(nodes.map((node) => [node.id, { x: node.x, y: node.y, z: node.z }] as const)),
           ),
           this.physics.blocks(),
@@ -491,7 +493,7 @@ export class ClusterShellService {
    * spheres or the level change.
    */
   private subLabelsOf(): readonly SubLabel[] {
-    const solar = this.physics.solarClusters();
+    const solar = this.drawn.regions();
     const frontier = this.focus.frontier();
     if (this.subs.solar === solar && this.subs.frontier === frontier) return this.subs.list;
     const list = subLabels(solar, frontier, this.physics.systemsKind() === 'cluster', (id) => this.colors.get(id));

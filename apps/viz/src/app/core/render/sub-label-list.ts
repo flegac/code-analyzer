@@ -9,6 +9,8 @@ interface Region {
   center: Point;
   radius: number;
   name?: string | undefined;
+  /** False for a cluster drawn as one with the one around it. */
+  shown?: boolean;
 }
 
 const NEUTRAL = '#6b7a99';
@@ -21,7 +23,7 @@ export function subLabels(solar: readonly Region[], frontier: ReadonlySet<string
   const byId = new Map(solar.map((cluster) => [cluster.id, cluster]));
   if (communities) {
     return solar
-      .filter((cluster) => cluster.depth >= 2 && cluster.parent !== null && cluster.name !== undefined)
+      .filter((cluster) => cluster.depth >= 2 && cluster.parent !== null && cluster.name !== undefined && cluster.shown !== false)
       .map((cluster): SubLabel => ({
         id: cluster.id,
         text: cluster.name ?? '',
@@ -35,7 +37,7 @@ export function subLabels(solar: readonly Region[], frontier: ReadonlySet<string
 
   const list: SubLabel[] = [];
   for (const cluster of solar) {
-    if (frontier.has(cluster.id) || (cluster.id.startsWith('\u0000') && cluster.name === undefined)) continue;
+    if (frontier.has(cluster.id) || cluster.shown === false || (cluster.id.startsWith('\u0000') && cluster.name === undefined)) continue;
     let above = cluster.parent;
     let hops = 1;
     while (above !== null && !frontier.has(above)) {
