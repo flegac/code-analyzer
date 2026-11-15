@@ -19,6 +19,7 @@ const base: Placement = {
   languageBoxes: [],
   positions: new Map([['a', at(0, 5)], ['b', at(100, -5)]]),
   systemOf: (id) => (id === 'a' ? left : id === 'b' ? right : undefined),
+  blockOf: () => undefined,
   positionOf: (id) => base.positions.get(id),
 };
 const test = (id: string): CodeNode => ({ id, kind: 'function', attrs: { test: true } });

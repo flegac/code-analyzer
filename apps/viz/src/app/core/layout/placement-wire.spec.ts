@@ -14,9 +14,10 @@ const placement: Placement = {
   languageBoxes: [],
   positions: new Map([['a.b', { x: 2, y: 0, z: 0 }]]),
   systemOf: (id) => (id === 'a.b' ? system : undefined),
+  blockOf: (id) => (id === 'a.b' ? 'p' : id === 'a' ? null : undefined),
   positionOf: (id, closed = false) => (id === 'a' ? { x: 1, y: 1, z: 0 } : id === 'a.b' ? (closed ? { x: 5, y: 0, z: 0 } : { x: 2, y: 0, z: 0 }) : undefined),
 };
-const graph = { nodes: [{ id: 'a' }, { id: 'a.b' }], edges: [] } as unknown as CodeGraph;
+const graph = { nodes: [{ id: 'a.b' }], edges: [] } as unknown as CodeGraph;
 
 describe('placement wire', () => {
   it('gives back the same lookups after a structured clone, the systems shared', () => {
@@ -26,5 +27,7 @@ describe('placement wire', () => {
     expect(back.positionOf('a.b', true)).toEqual({ x: 5, y: 0, z: 0 });
     expect(back.systemOf('a.b')).toBe(back.systems[0]);
     expect(back.systemOf('a')).toBe(undefined);
+    expect(back.blockOf('a.b')).toBe('p');
+    expect(back.blockOf('a')).toBeNull();
   });
 });

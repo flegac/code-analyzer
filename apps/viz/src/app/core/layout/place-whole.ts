@@ -176,6 +176,7 @@ export function placeWhole(graph: CodeGraph, options: PlacementOptions): Placeme
     languageBoxes: [],
     positions,
     systemOf: (id) => systemById.get(id),
+    blockOf: () => undefined,
     positionOf: (id, closed = false) => (closed ? (centres.get(id) ?? positions.get(id)) : (positions.get(id) ?? centres.get(id))),
   };
 }

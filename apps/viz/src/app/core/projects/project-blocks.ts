@@ -1,4 +1,5 @@
 import type { CodeGraph } from '../graph/code-graph';
+import { ancestorIds } from '../graph/detail-cut';
 import { languageOfFile } from './language-split';
 
 /**
@@ -80,3 +81,15 @@ export function blockLabel(project: string): string {
 export { captionPieces, layoutCaption } from './project-captions';
 export { layerProjects, arrangeBlocks } from './project-arrange';
 export type { BlockSize, BlockArrangement } from './project-arrange';
+
+/** The block of each folder over the nodes of `projectOf`: the one all it holds is in, null when that is several. */
+export function blocksOfFolders(projectOf: ReadonlyMap<string, string>): Map<string, string | null> {
+  const blocks = new Map<string, string | null>();
+  for (const [id, project] of projectOf) {
+    for (const folder of ancestorIds(id)) {
+      const known = blocks.get(folder);
+      blocks.set(folder, known === undefined || known === project ? project : null);
+    }
+  }
+  return blocks;
+}

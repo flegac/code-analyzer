@@ -242,7 +242,7 @@ export class RenderService {
       links.width > 0 &&
       links[link.label].isVisible &&
       !hidden.has(link.kind ?? '') &&
-      (links.crossProject.isVisible || !this.visual.isCrossProject(link)) &&
+      !this.visual.hidesAcrossProjects(link) &&
       !this.clusterShells.hidesLink(link) &&
       !this.isolation.hidesLink(link);
     const inError = batched ? this.linksInError(this.graphs.links().filter(isShown)) : new Set<string>();

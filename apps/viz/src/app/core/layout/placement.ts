@@ -52,6 +52,11 @@ export interface Placement {
   /** The system a node lives in. */
   systemOf(id: string): SphereSystem | undefined;
   /**
+   * The block (sub-project) a node is laid out in; for a folder that holds nodes of several blocks, null; undefined
+   * when the graph is not cut into blocks.
+   */
+  blockOf(id: string): string | null | undefined;
+  /**
    * Where to draw `id`. A part of the hierarchy that stands for what is inside it (a folder, a file or a class shown
    * closed) is drawn at the middle of its content; any other node at its own place.
    */

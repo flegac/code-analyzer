@@ -14,6 +14,7 @@ const wire = (x: number): PlacementWire => ({
   languageBoxes: [],
   positions: new Map([['a', { x, y: 0, z: 0 }]]),
   systemOfId: new Map(),
+  blockOfId: new Map(),
   open: new Map([['a', { x, y: 0, z: 0 }]]),
   closed: new Map(),
 });

@@ -1,6 +1,7 @@
 /** Tests take no room in the layout: they are set afterwards, in the free places of the cluster of what they use. */
 
 import type { Point } from '../cluster/cluster-bounds';
+import type { ProjectBlock } from '../cluster/project-block';
 import type { CodeEdge, CodeNode } from '../graph/code-graph';
 import { outerRadius, type SphereSystem } from '../projects/sphere-systems';
 import { isUse, middles } from './place-whole';
@@ -165,6 +166,23 @@ export function addTests(base: Placement, tests: readonly CodeNode[], edges: rea
     ...base,
     positions,
     systemOf: (id) => placed.get(id)?.system ?? base.systemOf(id),
-    positionOf: (id, closed = false) => (placed.has(id) || ids.has(id) ? (closed ? (centres.get(id) ?? positions.get(id)) : (positions.get(id) ?? centres.get(id))) : base.positionOf(id, closed)),
+    blockOf: (id) => {
+      if (placed.has(id)) return blockAt(base.blocks, positions.get(id));
+      const known = base.blockOf(id);
+      return known !== undefined ? known : blockAt(base.blocks, centres.get(id));
+    },
+    // a folder holding tests only is drawn at their middle
+    positionOf: (id, closed = false) =>
+      placed.has(id) || ids.has(id)
+        ? closed
+          ? (centres.get(id) ?? positions.get(id))
+          : (positions.get(id) ?? centres.get(id))
+        : (base.positionOf(id, closed) ?? centres.get(id)),
   };
+}
+
+/** The block whose frame holds `at`. */
+function blockAt(blocks: readonly ProjectBlock[], at: Point | undefined): string | undefined {
+  if (!at) return undefined;
+  return blocks.find(({ center, width, height }) => Math.abs(at.x - center.x) <= width / 2 && Math.abs(at.y - center.y) <= height / 2)?.id;
 }

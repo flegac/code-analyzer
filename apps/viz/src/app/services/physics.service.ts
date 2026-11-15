@@ -201,6 +201,9 @@ export class PhysicsService {
       node.vz = 0;
       node.fz = undefined;
       node.placed = true;
+      const block = placement.blockOf(node.id);
+      node.write('block', block ?? null);
+      node.write('spansBlocks', block === null);
     }
     this.graphs.graph.cooldownTicks(0);
     this.settled.set(true);

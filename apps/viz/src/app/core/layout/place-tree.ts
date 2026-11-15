@@ -20,6 +20,7 @@ export function placeTreeGraph(graph: CodeGraph, options: PlacementOptions): Pla
     languageBoxes: [],
     positions,
     systemOf: () => undefined,
+    blockOf: () => undefined,
     positionOf: (id) => positions.get(id),
   };
 }

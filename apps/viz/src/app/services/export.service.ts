@@ -98,7 +98,7 @@ export class ExportService {
     if (links.width <= 0) return [];
     const shapes: FigureLink[] = [];
     for (const link of this.graphs.links()) {
-      if (!links[link.label].isVisible || (!links.crossProject.isVisible && this.visual.isCrossProject(link)) || this.shells.hidesLink(link)) continue;
+      if (!links[link.label].isVisible || this.visual.hidesAcrossProjects(link) || this.shells.hidesLink(link)) continue;
       const source = this.graphs.findNode(endpointId(link.source));
       const target = this.graphs.findNode(endpointId(link.target));
       if (!source || !target) continue;

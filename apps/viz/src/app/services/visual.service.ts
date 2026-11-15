@@ -88,10 +88,28 @@ export class VisualService {
     return links.widthByCount ? links.width * Math.sqrt(link.count ?? 1) : links.width;
   }
 
-  /** True for a link between two different sub-projects. */
+  /**
+   * True for a link between two sub-projects that is not drawn: a containment always (the sub-projects stand apart,
+   * their folders are not one tree), any other one when the links between sub-projects are hidden.
+   */
+  hidesAcrossProjects(link: GraphLink): boolean {
+    if (!this.isCrossProject(link)) return false;
+    return link.label === 'hierarchy' || !this.config().links.crossProject.isVisible;
+  }
+
+  /**
+   * True for a link between two different sub-projects: the blocks the layout put its ends in, else their projects. A
+   * folder holding nodes of several blocks stands between them: its links go from one block to another.
+   */
   isCrossProject(link: GraphLink): boolean {
-    const from = this.graphs.findNode(endpointId(link.source))?.read<string>('project') ?? null;
-    const to = this.graphs.findNode(endpointId(link.target))?.read<string>('project') ?? null;
+    const ends = [link.source, link.target].map((end) => this.graphs.findNode(endpointId(end)));
+    if (ends.some((node) => node?.read<boolean>('spansBlocks') === true)) return true;
+    const projectOf = (id: string) => {
+      const node = this.graphs.findNode(id);
+      return node?.read<string>('block') ?? node?.read<string>('project') ?? null;
+    };
+    const from = projectOf(endpointId(link.source));
+    const to = projectOf(endpointId(link.target));
     return from !== null && to !== null && from !== to;
   }
 

@@ -4,13 +4,13 @@ import { Point } from '../cluster/cluster-bounds';
 import { isFlat, projectFlatKey } from '../cluster/flat-clusters';
 import { ProjectBlock } from '../cluster/project-block';
 import { CodeGraph } from '../graph/code-graph';
-import { blockLabel, BlockSize, captionPieces, languagesOf, layoutCaption, projectsOfNodes } from '../projects/project-blocks';
+import { blockLabel, BlockSize, captionPieces, languagesOf, layoutCaption, projectsOfNodes, blocksOfFolders } from '../projects/project-blocks';
 import { outerRadius, SphereSystem } from '../projects/sphere-systems';
 import { splitTests } from '../graph/test-nodes';
 import { arrangeParts, LANGUAGE_GAP_FACTOR } from './arrange-parts';
 import { addTests } from './place-tests';
 import { placeTreeGraph } from './place-tree';
-import { placeWhole } from './place-whole';
+import { middles, placeWhole } from './place-whole';
 import { Placement, PlacementOptions } from './placement';
 
 /** Room kept around the nodes of a block for its frame, in node radii. */
@@ -122,6 +122,7 @@ export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): 
   });
 
   const placementOf = new Map(parts.map((part) => [part.project, part.placement] as const));
+  const folders = blocksOfFolders(projectOf);
   const systemMoves = new Map<SphereSystem, SphereSystem>();
   const systems = parts.flatMap(({ project, placement }) =>
     placement.systems.map((system) => {
@@ -133,6 +134,8 @@ export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): 
   const solarClusters = parts.flatMap(({ project, placement }) => placement.solarClusters.map((cluster) => ({ ...cluster, center: shifted(cluster.center, offsets.get(project)!) })));
   const positions = new Map<string, Point>();
   for (const { project, placement } of parts) for (const [id, at] of placement.positions) positions.set(id, shifted(at, offsets.get(project)!));
+  // a folder no block lays out is drawn at the middle of what it holds, between the blocks when they are several
+  const centres = middles(positions);
 
   const owner = (id: string): { placement: Placement; offset: Point } | undefined => {
     const project = projectOf.get(id);
@@ -150,10 +153,11 @@ export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): 
       const found = owner(id)?.placement.systemOf(id);
       return found ? (systemMoves.get(found) ?? found) : undefined;
     },
+    blockOf: (id) => projectOf.get(id) ?? folders.get(id),
     positionOf: (id, closed = false) => {
       const found = owner(id);
       const at = found?.placement.positionOf(id, closed);
-      return at && found ? shifted(at, found.offset) : undefined;
+      return at && found ? shifted(at, found.offset) : centres.get(id);
     },
   };
 }

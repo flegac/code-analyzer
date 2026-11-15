@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { type CodeGraph, type CodeNode, SCHEMA } from '../graph/code-graph';
 import { packSilos } from './silo-arrange';
-import { arrangeBlocks, blockLabel, captionPieces, layerProjects, layoutCaption, projectUses, projectsOfNodes } from './project-blocks';
+import { arrangeBlocks, blockLabel, captionPieces, layerProjects, layoutCaption, projectUses, projectsOfNodes, blocksOfFolders } from './project-blocks';
 
 const node = (id: string, project?: string, file?: string): CodeNode => ({
   id,
@@ -182,5 +182,16 @@ describe('arrangeBlocks with idle projects', () => {
   it('puts a language on a row of its own', () => {
     expect(centers.get('x')!.y).toBe(centers.get('z')!.y);
     expect(centers.get('y')!.y).not.toBe(centers.get('x')!.y);
+  });
+});
+
+describe('blocksOfFolders', () => {
+  it('gives a folder the block of what it holds, null when that is several', () => {
+    const blocks = blocksOfFolders(new Map([['apps.viz.src::main', 'viz'], ['apps.viz.src::app', 'viz'], ['apps.parser::lib', 'parser']]));
+
+    expect(blocks.get('apps.viz.src')).toBe('viz');
+    expect(blocks.get('apps.viz')).toBe('viz');
+    expect(blocks.get('apps.parser')).toBe('parser');
+    expect(blocks.get('apps')).toBeNull();
   });
 });

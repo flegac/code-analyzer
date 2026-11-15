@@ -108,7 +108,7 @@ const NEUTRAL = '#8a94a6';
           <span>Contains (folder, file, class)</span>
           <cv-info topic="contains" />
         </label>
-        <label class="entry check" title="The links between two sub-projects (shown by default), in the colour of their kind">
+        <label class="entry check" title="The uses between two sub-projects (shown by default), in the colour of their kind; a sub-project never contains another">
           <input type="checkbox" [checked]="crossProjectShown()" (change)="toggleCrossProject()" />
           <span>Links between sub-projects</span>
         </label>
