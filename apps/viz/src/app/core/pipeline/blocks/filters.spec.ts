@@ -10,15 +10,15 @@ const graph = (nodes: CodeNode[], edges: CodeEdge[]): CodeGraph =>
 
 describe('the filters of the kinds', () => {
   const g = graph(
-    [node('f', 'function'), node('g', 'function'), node('gateway', 'interface', { stereotype: 'gateway' }), node('i', 'interface')],
-    [edge('f', 'gateway', 'uses'), edge('gateway', 'g', 'backs'), edge('f', 'g', 'imports')],
+    [node('f', 'function'), node('g', 'function'), node('proposed', 'interface', { stereotype: 'interface' }), node('i', 'interface')],
+    [edge('f', 'proposed', 'uses'), edge('proposed', 'g', 'backs'), edge('f', 'g', 'imports')],
   );
 
-  it('leave the gateways alone, and the links made to and from them', () => {
+  it('leave the proposed interfaces alone, and the links made to and from them', () => {
     const nodes = definitionOf('node-kinds')!.apply(g, { kinds: ['function'] });
     const result = definitionOf('edge-kinds')!.apply('graph' in nodes ? nodes.graph : nodes, { kinds: ['calls'] });
     const kept = 'graph' in result ? result.graph : result;
-    expect(kept.nodes.map((n) => n.id)).toEqual(['f', 'g', 'gateway']);
+    expect(kept.nodes.map((n) => n.id)).toEqual(['f', 'g', 'proposed']);
     expect(kept.edges.map((e) => e.kind)).toEqual(['uses', 'backs']);
   });
 });

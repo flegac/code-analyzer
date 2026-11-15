@@ -2,7 +2,7 @@ import { linkDirections } from '../../cluster/link-direction';
 import type { CodeEdge, CodeGraph, CodeNode, EdgeKind } from '../../graph/code-graph';
 import { type BlockDefinition, type BlockOutput, numberParam } from '../block';
 import { ancestorWhere, keepNodes, strongestEdges } from '../graph-ops';
-import { addLink } from './gateway-legs';
+import { addLink } from './role-links';
 
 const USAGE_KINDS: readonly EdgeKind[] = ['imports', 'calls', 'reads', 'writes', 'type_of', 'extends', 'implements'];
 const SEPARATOR = '\u0000';

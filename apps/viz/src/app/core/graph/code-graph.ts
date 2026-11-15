@@ -20,7 +20,7 @@ export const NODE_KINDS = [
   'service',
 ] as const;
 /**
- * `uses` and `backs` are not in the parsed graph: the `api-gateway` block makes them, from every kind of use of an API and of what implements it.
+ * `uses` and `backs` are not in the parsed graph: the `interfaces` block makes them, from every kind of use of an interface and of what implements it.
  * `within`, `along` and `against` come from the `structure-usage` block: a use that respects the organisation of the project, or not.
  */
 export const EDGE_KINDS = ['contains', 'imports', 'calls', 'reads', 'read_by', 'writes', 'extends', 'implements', 'type_of', 'uses', 'backs', 'within', 'along', 'against'] as const;

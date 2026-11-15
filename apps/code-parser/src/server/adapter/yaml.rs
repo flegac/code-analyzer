@@ -14,7 +14,7 @@ const MAX_BYTES: usize = 256 * 1024;
 
 /// The revision of the shipped files, kept in the folder: bumped when they change, so that a folder made by an older
 /// program takes the new ones. Raise it with any change to the layouts, filters or styles shipped.
-pub const SEED_REVISION: u32 = 20;
+pub const SEED_REVISION: u32 = 21;
 
 /// The file of a folder telling the revision of the shipped files it holds.
 const REVISION_FILE: &str = ".seeds";
@@ -26,12 +26,13 @@ const RETIRED_SEEDS: &[&str] = &[
     "data-regroup",
     "dead-code",
     "field-affinity",
+    "api-gateway",
 ];
 
 /// A file the catalogue starts with: its id and its yaml text.
 pub type Seed = (&'static str, &'static str);
 
-/// The placements (`layouts` folder) a fresh installation starts with: the readings of code (structure, data oriented, data flow, and the API gateway transformation), each meant to be useful as it is.
+/// The placements (`layouts` folder) a fresh installation starts with: the readings of code (structure, data oriented, data flow, and the interfaces between clusters), each meant to be useful as it is.
 pub const LAYOUT_SEEDS: &[Seed] = &[
     (
         "data-oriented",
@@ -39,10 +40,7 @@ pub const LAYOUT_SEEDS: &[Seed] = &[
     ),
     ("structure", include_str!("../../../layouts/structure.yaml")),
     ("data-flow", include_str!("../../../layouts/data-flow.yaml")),
-    (
-        "api-gateway",
-        include_str!("../../../layouts/api-gateway.yaml"),
-    ),
+    ("interfaces", include_str!("../../../layouts/interfaces.yaml")),
 ];
 
 /// The filters a fresh installation starts with: the same readings.

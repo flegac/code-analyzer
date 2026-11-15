@@ -22,8 +22,8 @@ const nodeKinds: BlockDefinition = {
   fields: [{ key: 'kinds', label: 'Kinds', kind: 'multi', options: options(NODE_KINDS) }],
   apply: (graph, params) => {
     const kinds = new Set(listParam(params, 'kinds'));
-    // the data classes and the gateways are made on purpose by their own block: this filter leaves them alone
-    return keepNodes(graph, (node) => kinds.has(node.kind) || CLUSTER_CARD_KINDS.has(node.kind) || node.attrs?.['stereotype'] === 'gateway');
+    // the data classes and the proposed interfaces are made on purpose by their own block: this filter leaves them alone
+    return keepNodes(graph, (node) => kinds.has(node.kind) || CLUSTER_CARD_KINDS.has(node.kind) || node.attrs?.['stereotype'] === 'interface');
   },
 };
 
