@@ -1,7 +1,6 @@
 /**
  * Modularity maximisation (Louvain method) on a small weighted undirected graph.
  * Deterministic: nodes are visited in index order and ties go to the lowest community.
- * Mirrors `apps/code-transform/src/louvain.rs`.
  */
 export class WeightedGraph {
   private readonly adjacency: [number, number][][];

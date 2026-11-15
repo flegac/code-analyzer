@@ -3,7 +3,6 @@ set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
 pm := "bun"
 projects := "data/projects"
 parser := "apps/code-parser/Cargo.toml"
-transform_manifest := "apps/code-transform/Cargo.toml"
 
 [private]
 default:
@@ -12,34 +11,24 @@ default:
 # Install the dependencies of every app
 setup: viz-install
     cargo fetch --manifest-path {{ parser }}
-    cargo fetch --manifest-path {{ transform_manifest }}
 
 # Build every app
 build: viz-build
     cargo build --release --all-features --manifest-path {{ parser }}
-    cargo build --release --manifest-path {{ transform_manifest }}
 
 # Lint and test every app
 check: viz-check
     cargo fmt --manifest-path {{ parser }} --check
     cargo clippy --all-features --manifest-path {{ parser }} --all-targets -- -D warnings
     cargo test --all-features --manifest-path {{ parser }}
-    cargo fmt --manifest-path {{ transform_manifest }} --check
-    cargo clippy --manifest-path {{ transform_manifest }} --all-targets -- -D warnings
-    cargo test --manifest-path {{ transform_manifest }}
 
 # Format the Rust sources
 fmt:
     cargo fmt --manifest-path {{ parser }}
-    cargo fmt --manifest-path {{ transform_manifest }}
 
 # Parse a code base into `data/projects/<name>` (flags: --name, --lang, --exclude, --scip...)
 parse root='.' *flags:
     cargo run --quiet --release --manifest-path {{ parser }} -- {{ root }} --out {{ projects }} {{ flags }}
-
-# Propose a data-oriented regrouping of a parsed project, written as `<name>-dop` (flags: --resolution, --min-similarity...)
-transform name *flags:
-    cargo run --quiet --release --manifest-path {{ transform_manifest }} -- {{ projects }}/{{ name }} --out {{ projects }} {{ flags }}
 
 # Run the REST server alone (parse jobs, catalogue) on http://127.0.0.1:4201
 api *flags:

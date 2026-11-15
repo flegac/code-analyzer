@@ -6,7 +6,6 @@ methods) and explores it in 3D.
 | Path | Role |
 | --- | --- |
 | `apps/code-parser` | Rust executable: parses a folder (Python, TypeScript/JavaScript, Rust, Java, C/C++, GLSL, Slang, SQL) into `graph.json` |
-| `apps/code-transform` | Rust executable: proposes a data-oriented regrouping of a parsed graph (`<name>-dop`) |
 | `apps/viz` | Angular 3D viewer: catalogue of graphs, one tab per open graph |
 | `data/projects` | Parsed projects, written by the parser and served to the viewer by the REST server |
 | `docs/graph-format.md` | The `code-graph/3` exchange format |
@@ -25,7 +24,6 @@ just parse ../repo --name my-name --lang rust,python --exclude 'tests/**'
 just api                    # run the REST server alone (http://127.0.0.1:4201)
 just viz                    # serve the viewer on http://localhost:4200 (starts the server too)
 just viz-front              # serve the viewer alone; join a server later from Settings › Server connection
-just transform              # propose a data-oriented regrouping of code-analyzer as `code-analyzer-dop`
 just check                  # lint and test every app
 just fmt                    # format the Rust sources
 just deploy                 # build the Docker images and start them (see deploy/README.md)
@@ -222,13 +220,6 @@ panels open on the left from the menus, each also on a key (`(`, `é`, `"`, `'`,
 Changing a setting redraws only what it affects: link styles, colours, sizes, the node meshes (text, visibility)
 or the simulation, once per batch of changes. Links are coloured by kind. A new graph starts with the filters of its
 first view and the *Balanced* level of detail.
-
-### Regrouping data (data-oriented design)
-
-`just transform <project>` reads `data/projects/<project>/graph.json` and writes a variant,
-`<project>-dop`, plus `transform.json` (metrics before/after, groups, data that moved). Data used by the
-same transformations ends up in the same proposed type, which also owns the transformations using it
-most. Open the variant in a tab next to the original to compare. See [apps/code-transform](apps/code-transform/README.md).
 
 ### More precise resolution with SCIP
 
