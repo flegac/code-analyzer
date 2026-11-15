@@ -1,9 +1,9 @@
 import type { GraphNode } from '../graph/graph-node';
-import type { SolarCluster } from '../projects/solar-system';
-import type { SphereSystem } from '../projects/sphere-systems';
-import type { Point } from './cluster-bounds';
-import type { Ball } from './enclosing-sphere';
-import { type DrawnCluster, drawnClusters } from './render-spheres';
+import type { SolarCluster } from './solar-system';
+import type { SphereSystem } from './sphere-systems';
+import type { Point } from '../cluster/cluster-bounds';
+import type { Ball } from '../cluster/enclosing-sphere';
+import { type DrawnCluster, drawnClusters } from '../cluster/render-spheres';
 
 /** While the nodes move, the spheres are worked out again at most this often. */
 const REFRESH_MS = 400;

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 
 import { type ClusterBounds, clusterBounds, clusterLabel, fitInRooms, isAnonymous } from '../core/cluster/cluster-bounds';
 import { snapToLayout } from '../core/cluster/layout-bubbles';
-import { DrawnSpheres } from '../core/cluster/drawn-spheres';
+import { DrawnSpheres } from '../core/projects/drawn-spheres';
 import { ClusterNamer } from '../core/cluster/cluster-namer';
 import { boxAround, enclosing } from '../core/cluster/framing';
 import { subLabels } from '../core/render/sub-label-list';
