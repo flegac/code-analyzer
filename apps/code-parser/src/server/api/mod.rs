@@ -4,6 +4,7 @@
 mod documents;
 mod error;
 mod explorer;
+mod hosts;
 mod live;
 mod plugins;
 mod projects;
@@ -16,7 +17,7 @@ use std::sync::Arc;
 
 use axum::Json;
 pub use axum::Router;
-use axum::extract::Request;
+use axum::extract::{Request, State};
 use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
@@ -24,6 +25,7 @@ use axum::routing::get;
 use serde_json::{Value, json};
 
 use self::error::ApiError;
+pub use self::hosts::HostPolicy;
 use super::port::DocumentStore;
 use super::service::{Explorer, Jobs, Live, Plugins, ProjectService};
 
@@ -34,6 +36,7 @@ pub(super) struct Services {
     pub(super) jobs: Jobs,
     pub(super) explorer: Explorer,
     pub(super) plugins: Plugins,
+    pub(super) hosts: HostPolicy,
 }
 
 /// The catalogues of yaml documents, each mounted under its own prefix.
@@ -46,6 +49,7 @@ pub(super) struct Catalogues {
 type AppState = Arc<Services>;
 
 pub(super) fn router(services: Services, catalogues: Catalogues) -> Router {
+    let state = Arc::new(services);
     Router::new()
         .route("/", get(index))
         .route("/api/health", get(health))
@@ -54,20 +58,27 @@ pub(super) fn router(services: Services, catalogues: Catalogues) -> Router {
         .merge(live::routes())
         .merge(explorer::routes())
         .merge(plugins::routes())
-        .with_state(Arc::new(services))
+        .with_state(Arc::clone(&state))
         .nest_service("/api/layouts", documents::routes(catalogues.layouts))
         .nest_service("/api/filters", documents::routes(catalogues.filters))
         .nest_service("/api/styles", documents::routes(catalogues.styles))
-        .layer(middleware::from_fn(local_hosts_only))
-        .layer(middleware::from_fn(local_origins_allowed))
+        .layer(middleware::from_fn_with_state(
+            Arc::clone(&state),
+            allowed_hosts_only,
+        ))
+        .layer(middleware::from_fn_with_state(state, allowed_origins))
 }
 
-/// A viewer served from another local port (or opened on its own) may call the API: CORS opens to local pages only.
-async fn local_origins_allowed(request: Request, next: Next) -> Response {
+/// A viewer served from another local port (or opened on its own) may call the API: CORS opens to the allowed pages only.
+async fn allowed_origins(State(state): State<AppState>, request: Request, next: Next) -> Response {
     let origin = request
         .headers()
         .get(header::ORIGIN)
-        .filter(|origin| origin.to_str().is_ok_and(is_local_origin))
+        .filter(|origin| {
+            origin
+                .to_str()
+                .is_ok_and(|origin| state.hosts.allows_origin(origin))
+        })
         .cloned();
     let Some(origin) = origin else {
         return next.run(request).await;
@@ -97,32 +108,23 @@ async fn local_origins_allowed(request: Request, next: Next) -> Response {
     response
 }
 
-pub(super) fn is_local_origin(origin: &str) -> bool {
-    is_local_host(origin.split("://").last().unwrap_or(origin))
-}
-
-/// Only local clients: a page served under another name (DNS rebinding) is refused.
-async fn local_hosts_only(request: Request, next: Next) -> Response {
+/// Only the allowed names: a page served under another name (DNS rebinding) is refused.
+async fn allowed_hosts_only(
+    State(state): State<AppState>,
+    request: Request,
+    next: Next,
+) -> Response {
     let host = request
         .headers()
         .get(header::HOST)
         .and_then(|value| value.to_str().ok())
         .unwrap_or_default()
         .to_owned();
-    if is_local_host(&host) {
+    if state.hosts.allows_host(&host) {
         next.run(request).await
     } else {
         ApiError::new(StatusCode::BAD_REQUEST, format!("forbidden host {host:?}")).into_response()
     }
-}
-
-fn is_local_host(host: &str) -> bool {
-    let name = if host.starts_with('[') {
-        host.split_inclusive(']').next().unwrap_or_default()
-    } else {
-        host.split(':').next().unwrap_or_default()
-    };
-    matches!(name, "localhost" | "127.0.0.1" | "[::1]")
 }
 
 /// Runs blocking work (disk, parsing) off the async threads.

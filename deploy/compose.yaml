@@ -1,0 +1,30 @@
+# Deployment of code-analyzer: the viewer on http://<bind>:<port>, the server behind it.
+# Settings (environment or a .env file next to this one, see .env.example):
+#   CODE_ANALYZER_WORKSPACE  folder holding the code bases to parse, mounted in the server (default ./workspace)
+#   CODE_ANALYZER_BIND       address the viewer listens on (default 127.0.0.1: this machine only)
+#   CODE_ANALYZER_PORT       port of the viewer (default 8080)
+#   CODE_ANALYZER_HOSTS      host names the viewer is reached under besides localhost, comma separated
+name: code-analyzer
+
+services:
+  server:
+    build: ../apps/code-parser
+    image: code-analyzer-server
+    restart: unless-stopped
+    command: ["--allow-host", "${CODE_ANALYZER_HOSTS:-}"]
+    volumes:
+      - data:/data
+      - ${CODE_ANALYZER_WORKSPACE:-./workspace}:/workspace
+
+  viz:
+    build: ../apps/viz
+    image: code-analyzer-viz
+    restart: unless-stopped
+    depends_on:
+      server:
+        condition: service_healthy
+    ports:
+      - "${CODE_ANALYZER_BIND:-127.0.0.1}:${CODE_ANALYZER_PORT:-8080}:8080"
+
+volumes:
+  data:

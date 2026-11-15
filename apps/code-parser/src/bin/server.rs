@@ -5,6 +5,11 @@ use clap::{Parser, ValueEnum};
 
 use code_parser::server::{CatalogueBackend, Settings, router};
 
+// musl's allocator serialises the threads that parse: a container build would crawl without this one
+#[cfg(target_env = "musl")]
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 #[derive(Debug, Clone, Copy, ValueEnum)]
 enum CatalogueKind {
     /// Read from the project folders (every graph is read to list the projects)
@@ -47,6 +52,12 @@ struct Cli {
     /// Folder holding the language plugins added at run time (zip archives uploaded to `/api/plugins`)
     #[arg(long, default_value = "data/plugins")]
     plugins: PathBuf,
+    /// Folder holding the code bases to parse, where the file explorer opens (default: next to the working directory)
+    #[arg(long)]
+    workspace: Option<PathBuf>,
+    /// Host name the server is reached under besides the local ones, e.g. behind a proxy (repeatable, or comma separated)
+    #[arg(long = "allow-host", value_delimiter = ',')]
+    allowed_hosts: Vec<String>,
 }
 
 #[tokio::main]
@@ -64,7 +75,17 @@ async fn main() -> Result<()> {
         filters_dir: std::path::absolute(&cli.filters).context("resolving the filters folder")?,
         profiles_dir: std::path::absolute(&cli.styles).context("resolving the styles folder")?,
         plugins_dir: std::path::absolute(&cli.plugins).context("resolving the plugins folder")?,
-        repo_root: std::env::current_dir().context("reading the working directory")?,
+        repo_root: match &cli.workspace {
+            Some(workspace) => std::path::absolute(workspace).context("resolving the workspace")?,
+            None => std::env::current_dir().context("reading the working directory")?,
+        },
+        workspace: cli
+            .workspace
+            .as_deref()
+            .map(std::path::absolute)
+            .transpose()
+            .context("resolving the workspace")?,
+        allowed_hosts: cli.allowed_hosts,
     };
 
     let listener = match tokio::net::TcpListener::bind((cli.host.as_str(), cli.port)).await {

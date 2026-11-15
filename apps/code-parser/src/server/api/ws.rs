@@ -18,7 +18,7 @@ use axum::response::{IntoResponse, Response};
 use serde::{Deserialize, Serialize};
 use tokio::sync::broadcast::error::RecvError;
 
-use super::{AppState, is_local_origin};
+use super::AppState;
 use crate::graph::CodeGraph;
 use crate::incremental::{Change, TextEdit};
 use crate::server::service::{Live, LiveError, LiveEvent};
@@ -85,17 +85,17 @@ fn error(project: Option<&str>, message: impl ToString) -> ServerMessage {
     }
 }
 
-/// Upgrades the request; a page served from another site is refused, a socket has no CORS protection.
+/// Upgrades the request; a page served from a site not allowed is refused, a socket has no CORS protection.
 pub async fn handler(
     State(state): State<AppState>,
     headers: HeaderMap,
     upgrade: WebSocketUpgrade,
 ) -> Response {
-    let origin_is_local = headers
+    let origin_allowed = headers
         .get(header::ORIGIN)
         .and_then(|origin| origin.to_str().ok())
-        .is_none_or(is_local_origin);
-    if !origin_is_local {
+        .is_none_or(|origin| state.hosts.allows_origin(origin));
+    if !origin_allowed {
         return (StatusCode::FORBIDDEN, "forbidden origin").into_response();
     }
     let live = state.live.clone();

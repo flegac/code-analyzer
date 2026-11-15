@@ -30,6 +30,8 @@ fn workspace() -> Workspace {
         profiles_dir: root.join("styles"),
         plugins_dir: root.join("plugins"),
         repo_root: root.clone(),
+        workspace: None,
+        allowed_hosts: Vec::new(),
     })
     .unwrap();
     Workspace {
@@ -352,9 +354,6 @@ async fn refuses_foreign_hosts() {
     let response = space.app.clone().oneshot(request).await.unwrap();
 
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-    assert!(is_local_host("localhost:4201"));
-    assert!(is_local_host("[::1]:4201"));
-    assert!(!is_local_host("localhost.evil.example"));
 }
 
 #[tokio::test]

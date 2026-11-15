@@ -23,7 +23,7 @@ use self::adapter::{
     FILTER_SEEDS, FilePlugins, FileProjects, GitCli, LAYOUT_SEEDS, PROFILE_SEEDS, SqliteCatalogue,
     YamlStore,
 };
-use self::api::{Catalogues, Router, Services};
+use self::api::{Catalogues, HostPolicy, Router, Services};
 use self::port::{Catalogue, DocumentStore, PluginStore, ProjectFiles};
 use self::service::{Explorer, Jobs, Library, Live, Plugins, ProjectService, Refresher};
 
@@ -52,6 +52,10 @@ pub struct Settings {
     pub plugins_dir: PathBuf,
     /// Base of the relative folders given to `/api/parse`.
     pub repo_root: PathBuf,
+    /// The folder holding the code bases, where the file explorer opens; next to `repo_root` when none.
+    pub workspace: Option<PathBuf>,
+    /// Host names the server is deployed under, which requests and pages may use besides the local ones.
+    pub allowed_hosts: Vec<String>,
 }
 
 /// Builds the server: the adapters, the services on top of them, and the routes on top of those.
@@ -87,8 +91,12 @@ pub fn router(settings: Settings) -> Result<Router, model::ProjectError> {
             git,
         ),
         live,
-        explorer: Explorer::new(settings.repo_root),
+        explorer: match settings.workspace {
+            Some(workspace) => Explorer::in_workspace(workspace),
+            None => Explorer::new(settings.repo_root),
+        },
         plugins,
+        hosts: HostPolicy::allowing(settings.allowed_hosts),
     };
 
     let yaml = |dir: &std::path::Path, seeds, what: &str| -> Arc<dyn DocumentStore> {

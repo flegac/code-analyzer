@@ -22,3 +22,7 @@ apps/viz/public/src/
 # graphs produced by code-parser (regenerate with `just parse`)
 data/projects/*/graph.json
 data/projects/*/project.json
+
+# local settings and code of a deployment
+deploy/.env
+deploy/workspace/

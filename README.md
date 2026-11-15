@@ -28,6 +28,7 @@ just viz-front              # serve the viewer alone; join a server later from S
 just transform              # propose a data-oriented regrouping of code-analyzer as `code-analyzer-dop`
 just check                  # lint and test every app
 just fmt                    # format the Rust sources
+just deploy                 # build the Docker images and start them (see deploy/README.md)
 ```
 
 The viewer is laid out like a desktop application. A **menu bar** runs along the top: *File* (open from the

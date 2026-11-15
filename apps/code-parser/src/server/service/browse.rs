@@ -45,15 +45,30 @@ pub struct Place {
 #[derive(Debug, Clone)]
 pub struct Explorer {
     repo_root: PathBuf,
+    workspace: Option<PathBuf>,
 }
 
 impl Explorer {
     pub fn new(repo_root: PathBuf) -> Self {
-        Self { repo_root }
+        Self {
+            repo_root,
+            workspace: None,
+        }
     }
 
-    /// Where the explorer opens: next to the repository, where its sibling projects usually are.
+    /// An explorer opening in `workspace`, the folder holding the code bases (in a container, the one mounted).
+    pub fn in_workspace(workspace: PathBuf) -> Self {
+        Self {
+            repo_root: workspace.clone(),
+            workspace: Some(workspace),
+        }
+    }
+
+    /// Where the explorer opens: the workspace, else next to the repository, where its sibling projects usually are.
     pub fn start(&self) -> PathBuf {
+        if let Some(workspace) = &self.workspace {
+            return workspace.clone();
+        }
         self.repo_root
             .parent()
             .unwrap_or(&self.repo_root)
@@ -86,7 +101,12 @@ impl Explorer {
     /// Where the explorer can start: the repository, the home folder and the roots of the machine.
     pub fn places(&self) -> Vec<Place> {
         let mut places = vec![Place {
-            name: "Repository".into(),
+            name: if self.workspace.is_some() {
+                "Workspace"
+            } else {
+                "Repository"
+            }
+            .into(),
             path: Self::display(&self.repo_root),
         }];
         let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"));
@@ -175,5 +195,15 @@ mod tests {
 
         assert_eq!(places[0].name, "Repository");
         assert!(places.len() >= 2);
+    }
+
+    #[test]
+    fn a_workspace_is_where_the_explorer_opens() {
+        let root = tempfile::tempdir().unwrap();
+
+        let explorer = Explorer::in_workspace(root.path().to_path_buf());
+
+        assert_eq!(explorer.start(), root.path());
+        assert_eq!(explorer.places()[0].name, "Workspace");
     }
 }

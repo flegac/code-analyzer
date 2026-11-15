@@ -55,6 +55,11 @@ viz:
 viz-front:
     {{ pm }} run start -- --front
 
+# Build the images and (re)start the deployment in Docker: see deploy/README.md
+[working-directory: 'deploy']
+deploy *flags:
+    docker compose up -d --build {{ flags }}
+
 [private]
 [working-directory: 'apps/viz']
 viz-install:
