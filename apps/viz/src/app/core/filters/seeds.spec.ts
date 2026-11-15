@@ -22,11 +22,11 @@ describe('shipped templates', () => {
 });
 
 describe('shipped filters', () => {
-  it('are found', () => expect(files).toContain('dead-code.yaml'));
+  it('are found', () => expect(files).toContain('structure.yaml'));
 
   it('show the hierarchy links only for the readings that draw the folders', () => {
     const hierarchyLinks = files.filter((file) => (parse(readFileSync(join(dir, file), 'utf8')) as FilterDocument).hierarchyLinks).map((file) => file.replace('.yaml', ''));
-    expect(hierarchyLinks).toEqual(['dead-code', 'field-affinity', 'structure']);
+    expect(hierarchyLinks).toEqual(['structure']);
   });
 
   for (const file of files) {

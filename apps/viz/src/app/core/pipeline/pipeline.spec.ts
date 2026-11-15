@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { type CodeEdge, type CodeGraph, type CodeNode, type EdgeKind, type NodeKind, SCHEMA } from '../graph/code-graph';
 import { type Block, type Params } from './block';
-import { regroup, tokens } from './blocks/dop';
 import { createBlock, seedBlocks, stageOfBlock, viewBlocks } from './registry';
 import { runPipeline, withoutClosedStructure } from './pipeline';
 
@@ -150,43 +149,6 @@ describe('clustering blocks', () => {
   });
 });
 
-describe('data-oriented regrouping', () => {
-  const group = (graph: CodeGraph, field: string) =>
-    graph.nodes.find((n) => n.attrs?.['from'] === field)?.parent;
-
-  it('splits a type holding two unrelated clusters of fields', () => {
-    const { graph, before, after } = regroup(shapes(), { writeWeight: 2, exactOnly: false, resolution: 1, minSimilarity: 0.1 });
-
-    expect(group(graph, 'm::Shape/x')).toBe(group(graph, 'm::Shape/y'));
-    expect(group(graph, 'm::Shape/color')).toBe(group(graph, 'm::Shape/width'));
-    expect(group(graph, 'm::Shape/x')).not.toBe(group(graph, 'm::Shape/color'));
-    expect(group(graph, 'm::Shape/unused')).toBe('proposed::Unused');
-    expect(after.cohesion).toBeGreaterThan(before.cohesion);
-    expect(after.modularity).toBeGreaterThan(before.modularity);
-  });
-
-  it('gives each transformation to the group of its data and keeps the calls', () => {
-    const { graph } = regroup(shapes(), { writeWeight: 2, exactOnly: false, resolution: 1, minSimilarity: 0.1 });
-    const moved = (original: string) => graph.nodes.find((n) => n.attrs?.['from'] === original);
-
-    expect(moved('m::Shape/move_to')?.parent).toBe(moved('m::Shape/x')?.parent);
-    expect(moved('m::main')?.kind).toBe('function');
-    expect(graph.edges.filter((e) => e.source === moved('m::main')?.id && e.kind === 'calls')).toHaveLength(2);
-    expect(graph.views).toBeUndefined();
-  });
-
-  it('runs as a block and reports its metrics', () => {
-    const { graph, steps } = apply(shapes(), 'dop-regroup');
-
-    expect(graph.nodes.some((n) => n.id === 'proposed')).toBe(true);
-    expect(steps[0].info).toContain('cohesion');
-  });
-
-  it('splits identifiers into words', () => {
-    expect(tokens('fooBar_baz2')).toEqual(['foo', 'bar', 'baz2']);
-  });
-});
-
 describe('runPipeline', () => {
   it('chains blocks in order, skipping disabled ones', () => {
     const blocks: Block[] = [
@@ -228,7 +190,7 @@ describe('seedBlocks', () => {
 
 describe('stages', () => {
   it('puts the relations in one stage and the filters in the other', () => {
-    expect(['node-kinds', 'edge-kinds', 'contract', 'communities', 'dop-regroup'].map(stageOfBlock)).toEqual(Array(5).fill('relations'));
+    expect(['node-kinds', 'edge-kinds', 'contract', 'communities'].map(stageOfBlock)).toEqual(Array(4).fill('relations'));
     expect(['select-nodes', 'min-degree', 'min-edge-count', 'neighborhood', 'collapse-depth'].map(stageOfBlock)).toEqual(Array(5).fill('filter'));
   });
 });

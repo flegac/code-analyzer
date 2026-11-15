@@ -13,7 +13,7 @@ const files = readdirSync(dir).filter((file) => file.endsWith('.yaml'));
 
 /** The profiles the server ships must only set what the viewer has a setting for. */
 describe('shipped display profiles', () => {
-  it('are found', () => expect(files).toContain('dead-code.yaml'));
+  it('are found', () => expect(files).toContain('structure.yaml'));
 
   for (const file of files) {
     it(`${file} only sets known settings and applies`, () => {

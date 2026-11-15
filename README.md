@@ -82,8 +82,7 @@ panels open on the left from the menus, each also on a key (`(`, `é`, `"`, `'`,
      reads, writes, inheritance, types), a view of the parser can be taken as a starting point (`dependencies`,
      `structure`, `usage`, `data-flow`, `calls`, `data-model`), and blocks refine them, applied in order: node kinds,
      edge kinds (and exact links only), detecting communities (Louvain, stored in the `cluster` attribute), merging
-     groups (by module, type, kind, file or cluster), regrouping data (the data-oriented regrouping of
-     `code-transform`, run in the browser), and **usage, hubs and problems**: counts who uses what (`fanIn`, `fanOut`,
+     groups (by module, type, kind, file or cluster), and **usage, hubs and problems**: counts who uses what (`fanIn`, `fanOut`,
      `uses`), marks the hubs (used by many) and the problems (loops of uses, classes or modules with too many members,
      code nothing uses) as node attributes, to size nodes by or to filter on. Each block can be switched off, moved and shows the size of the graph it
      outputs. A **Libraries** box decides whether the code outside the project is shown: libraries the code depends on
@@ -229,8 +228,7 @@ first view and the *Balanced* level of detail.
 `just transform <project>` reads `data/projects/<project>/graph.json` and writes a variant,
 `<project>-dop`, plus `transform.json` (metrics before/after, groups, data that moved). Data used by the
 same transformations ends up in the same proposed type, which also owns the transformations using it
-most. Open the variant in a tab next to the original to compare. The viewer also runs the same algorithm as
-the *Regroup data* pipeline block, without leaving the browser. See [apps/code-transform](apps/code-transform/README.md).
+most. Open the variant in a tab next to the original to compare. See [apps/code-transform](apps/code-transform/README.md).
 
 ### More precise resolution with SCIP
 

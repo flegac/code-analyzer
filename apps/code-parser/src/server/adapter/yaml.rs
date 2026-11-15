@@ -14,37 +14,34 @@ const MAX_BYTES: usize = 256 * 1024;
 
 /// The revision of the shipped files, kept in the folder: bumped when they change, so that a folder made by an older
 /// program takes the new ones. Raise it with any change to the layouts, filters or styles shipped.
-pub const SEED_REVISION: u32 = 19;
+pub const SEED_REVISION: u32 = 20;
 
 /// The file of a folder telling the revision of the shipped files it holds.
 const REVISION_FILE: &str = ".seeds";
 
 /// Shipped files that no longer exist: removed from a folder of an older revision, which would otherwise keep them.
-const RETIRED_SEEDS: &[&str] = &["cluster-api", "hierarchy"];
+const RETIRED_SEEDS: &[&str] = &[
+    "cluster-api",
+    "hierarchy",
+    "data-regroup",
+    "dead-code",
+    "field-affinity",
+];
 
 /// A file the catalogue starts with: its id and its yaml text.
 pub type Seed = (&'static str, &'static str);
 
-/// The placements (`layouts` folder) a fresh installation starts with: the readings of code (structure, data oriented, dead code, and the ones of the transformations: API gateway, types split by access), each meant to be useful as it is.
+/// The placements (`layouts` folder) a fresh installation starts with: the readings of code (structure, data oriented, data flow, and the API gateway transformation), each meant to be useful as it is.
 pub const LAYOUT_SEEDS: &[Seed] = &[
     (
         "data-oriented",
         include_str!("../../../layouts/data-oriented.yaml"),
     ),
-    (
-        "data-regroup",
-        include_str!("../../../layouts/data-regroup.yaml"),
-    ),
     ("structure", include_str!("../../../layouts/structure.yaml")),
-    ("dead-code", include_str!("../../../layouts/dead-code.yaml")),
     ("data-flow", include_str!("../../../layouts/data-flow.yaml")),
     (
         "api-gateway",
         include_str!("../../../layouts/api-gateway.yaml"),
-    ),
-    (
-        "field-affinity",
-        include_str!("../../../layouts/field-affinity.yaml"),
     ),
 ];
 
@@ -54,17 +51,8 @@ pub const FILTER_SEEDS: &[Seed] = &[
         "data-oriented",
         include_str!("../../../filters/data-oriented.yaml"),
     ),
-    (
-        "data-regroup",
-        include_str!("../../../filters/data-regroup.yaml"),
-    ),
     ("structure", include_str!("../../../filters/structure.yaml")),
-    ("dead-code", include_str!("../../../filters/dead-code.yaml")),
     ("data-flow", include_str!("../../../filters/data-flow.yaml")),
-    (
-        "field-affinity",
-        include_str!("../../../filters/field-affinity.yaml"),
-    ),
 ];
 
 /// The styles a fresh installation starts with: the same readings.
@@ -73,12 +61,7 @@ pub const PROFILE_SEEDS: &[Seed] = &[
         "data-oriented",
         include_str!("../../../styles/data-oriented.yaml"),
     ),
-    (
-        "data-regroup",
-        include_str!("../../../styles/data-regroup.yaml"),
-    ),
     ("structure", include_str!("../../../styles/structure.yaml")),
-    ("dead-code", include_str!("../../../styles/dead-code.yaml")),
     ("data-flow", include_str!("../../../styles/data-flow.yaml")),
 ];
 
