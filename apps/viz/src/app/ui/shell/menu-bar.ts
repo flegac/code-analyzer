@@ -120,7 +120,7 @@ export class MenuBar {
     this.open.set(null);
   }
 
-  private openParse(source: 'folder' | 'git'): void {
+  private openParse(source: 'folder' | 'git' | 'database'): void {
     this.layout.parseSource.set(source);
     this.layout.parseOpen.set(true);
   }
@@ -137,6 +137,7 @@ export class MenuBar {
         SEPARATOR,
         { label: 'Import a code base from the server…', run: () => this.openParse('folder') },
         { label: 'Import a git repository…', run: () => this.openParse('git') },
+        { label: 'Read the data model of a database…', run: () => this.openParse('database') },
         SEPARATOR,
         {
           label: 'Analyse again from its source',

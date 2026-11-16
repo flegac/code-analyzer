@@ -42,6 +42,7 @@ pub(super) fn graph(nodes: Vec<Node>, edges: Vec<Edge>) -> CodeGraph {
             generated_at: String::new(),
             revision: None,
             format: 0,
+            domain: None,
         },
         nodes,
         edges,

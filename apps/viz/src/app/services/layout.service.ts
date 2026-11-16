@@ -29,8 +29,10 @@ export class LayoutService {
   readonly statsOpen = signal(false);
   /** The popup to parse a code base. */
   readonly parseOpen = signal(false);
-  /** What the parse popup reads: a folder of the machine or a git repository the server downloads. */
-  readonly parseSource = signal<'folder' | 'git'>('folder');
+  /** What the parse popup reads: a folder of the machine, a git repository the server downloads, or a database. */
+  readonly parseSource = signal<'folder' | 'git' | 'database'>('folder');
+  /** The database address the dialog opens with, to read a data model again (its password is asked again). */
+  readonly parseDatabase = signal('');
   /** The popup to choose the address of the server. */
   readonly serverOpen = signal(false);
   /** The popup with the languages of the parser and its plugins. */

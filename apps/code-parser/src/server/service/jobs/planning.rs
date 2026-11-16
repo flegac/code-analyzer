@@ -46,10 +46,39 @@ impl Jobs {
         }))
     }
 
+    /// The database to read the data model of, checked; a relative SQLite file is in the repository.
+    pub(super) fn database(&self, request: &ParseRequest) -> Result<Option<Origin>, StartError> {
+        let Some(address) = request
+            .database
+            .as_deref()
+            .map(str::trim)
+            .filter(|address| !address.is_empty())
+        else {
+            return Ok(None);
+        };
+        let uri = DatabaseUri::parse(address, request.password.as_deref())
+            .map_err(StartError::Invalid)?
+            .rooted(&self.repo_root);
+        if let Some(file) = uri.file().filter(|file| !file.is_file()) {
+            return Err(StartError::Invalid(format!(
+                "{} is not a file",
+                file.display()
+            )));
+        }
+        Ok(Some(Origin::Database(uri)))
+    }
+
     pub(super) fn plan(&self, request: &ParseRequest) -> Result<Plan, StartError> {
-        let origin = Self::repository(request)?;
+        let origin = match self.database(request)? {
+            Some(database) => Some(database),
+            None => Self::repository(request)?,
+        };
         let (root, default_name) = match &origin {
             Some(Origin::Git { uri, .. }) => (PathBuf::new(), Some(Plan::repository_name(uri))),
+            Some(Origin::Database(uri)) => (
+                PathBuf::new(),
+                Some(Plan::project_name(&uri.project_name())),
+            ),
             _ => {
                 let root = self.existing(&request.root, Path::is_dir, "folder")?;
                 let folder = Plan::folder_name(&root).map(|folder| Plan::project_name(&folder));

@@ -78,6 +78,11 @@ impl Refresher {
         let Some(source) = self.library.source(name)? else {
             bail!("the folder of the project is not recorded");
         };
+        if let Some(database) = &source.database {
+            bail!(
+                "the data model of {database} is read again from the viewer, which asks for its password"
+            );
+        }
         let root = PathBuf::from(&source.root);
         if !root.is_dir() {
             bail!("{} is no longer there", root.display());

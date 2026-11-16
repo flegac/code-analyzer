@@ -2,7 +2,8 @@
 
 Parses a code base into a [`code-graph/3`](../../docs/graph-format.md) document: the **data** (fields,
 variables) *and* the **transformations** (functions, methods) of the code, and how they relate
-(`reads`, `writes`, `calls`, `imports`, `extends`...). The 3D viewer in `apps/viz` shows the result.
+(`reads`, `writes`, `calls`, `imports`, `extends`...). The 3D viewer in `apps/viz` shows the result. Its server can
+also read the data model of a database into a graph of tables and foreign keys (see [Data models](#data-models)).
 
 ```bash
 code-parser <ROOT> [--name NAME] [--out data/projects] [--lang python,rust,typescript,java,cpp,glsl,slang,sql]
@@ -83,7 +84,7 @@ just api                   # http://127.0.0.1:4201 (--port, --host, --data <fold
 | `PUT` `POST` | `/api/live/{name}/files/<path>` | replaces the text of a file / creates a file `{text}` |
 | `GET` | `/api/ws` | WebSocket, see below |
 | `GET` | `/api/browse?path=`, `/api/places` | sub-folders of an absolute folder and the places to start from (the viewer's file explorer) |
-| `POST` | `/api/parse` | start a parse job: `{root, name?, langs?, exclude?, gitignore?, scip?}` → `202 {id, name}`; with `git` (an `https://` address, and `reference?` for a branch or tag) in place of `root`, the repository is cloned (last commit only, with the `git` program) into a temporary folder that is deleted once parsed: only the graph is kept |
+| `POST` | `/api/parse` | start a parse job: `{root, name?, langs?, exclude?, gitignore?, scip?}` → `202 {id, name}`; with `git` (an `https://` address, and `reference?` for a branch or tag) in place of `root`, the repository is cloned (last commit only, with the `git` program) into a temporary folder that is deleted once parsed: only the graph is kept; with `database` (and `password?`), the data model of a database is read instead (see below) |
 | `GET` | `/api/jobs`, `/api/jobs/{id}` | job status (`running` / `done` / `failed`) and log |
 | `GET` | `/api/projects/{name}/files/<path>.json` | other json documents of the project (such as presets) |
 | `GET` `POST` | `/api/plugins` | the languages the parser knows; `POST` a zip archive to add one while the server runs |
@@ -94,6 +95,25 @@ just api                   # http://127.0.0.1:4201 (--port, --host, --data <fold
 Errors are `{"detail": message}`. One parse runs at a time (`409` otherwise); a relative `root` is resolved from the
 working directory of the server. It only answers local hosts, serves `.json` files below the data directory and sends
 no CORS headers, so other sites can neither start a parse nor read the graphs.
+
+## Data models
+
+A project can also be the **data model of a database** rather than code: `POST /api/parse` with
+`{"database": "postgres://user@host:5432/shop", "password": "…"}` (or `mysql://`, `mariadb://`, `sqlite:///path/file.db`,
+a relative SQLite file being found from the working directory of the server). The server reads the catalogue of the
+database read-only, never its rows: PostgreSQL through `pg_catalog` (tables, partitioned tables, views, materialized
+views, foreign tables, comments, row estimates), MySQL and MariaDB through `information_schema`, SQLite through its
+pragmas. The code is in `src/datamodel` (feature `database`, part of `server`), apart from the parsing of code.
+
+The graph is a `code-graph/3` document whose `meta.domain` is `data-model`: `schema` nodes contain `table` and `view`
+nodes, which contain their `column` nodes (attributes `type`, `nullable`, `primaryKey`, `foreignKey`, `unique`,
+`default`, `comment`, `position`); every column of a foreign key `references` the column it refers to. The catalogue
+entry carries the `domain` too, and so do the layouts, filters and styles made for data models (`domain: data-model`),
+so that the viewer offers each kind of project its own views. The address is kept without its password (in
+`project.json`, as `database`): reading the model again asks for the password, and a data model has no live session.
+
+The tests reading real servers run when `TEST_POSTGRES_URI` and `TEST_MYSQL_URI` name a database they may create
+tables in (dropped at the end), e.g. `TEST_POSTGRES_URI=postgres://postgres:pw@localhost/test cargo test --features server datamodel`.
 
 ## Live projects
 

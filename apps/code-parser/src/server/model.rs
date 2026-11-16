@@ -29,6 +29,9 @@ pub struct CatalogEntry {
     pub stale: bool,
     /// Being parsed again right now.
     pub refreshing: bool,
+    /// What the graph is a graph of, `None` for code (see [`crate::graph::Meta::domain`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub domain: Option<String>,
 }
 
 impl CatalogEntry {
@@ -75,6 +78,7 @@ impl CatalogEntry {
             revision: text("revision"),
             stale: format < u64::from(FORMAT_REVISION),
             refreshing: false,
+            domain: text("domain"),
         })
     }
 
@@ -90,6 +94,7 @@ impl CatalogEntry {
             revision: graph.meta.revision.clone(),
             stale: graph.meta.format < FORMAT_REVISION,
             refreshing: false,
+            domain: graph.meta.domain.clone(),
         }
     }
 }
@@ -110,6 +115,9 @@ pub struct ProjectSource {
     /// The branch or tag fetched, when one was asked for.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reference: Option<String>,
+    /// The database the data model was read from, without its password: such a project has no code.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub database: Option<String>,
 }
 
 impl ProjectSource {
@@ -126,6 +134,7 @@ impl ProjectSource {
             gitignore: true,
             git: None,
             reference: None,
+            database: None,
         }
     }
 }
@@ -180,6 +189,9 @@ pub struct DocumentSummary {
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// The kind of project the document is made for (`data-model`), `None` for code.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub domain: Option<String>,
 }
 
 /// Names of projects and of catalogue entries are plain names: no separator, no leading dot.

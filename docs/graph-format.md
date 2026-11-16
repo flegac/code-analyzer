@@ -23,7 +23,8 @@ A project lives in `data/projects/<name>/`:
     "root": "C:/Users/me/code-analyzer",          // as given to the parser
     "generator": { "name": "code-parser", "version": "0.1.0" },
     "generatedAt": "2026-10-30T21:00:00Z",         // RFC 3339
-    "revision": "a1cbe17"                           // optional, git HEAD when available
+    "revision": "a1cbe17",                          // optional, git HEAD when available
+    "domain": "data-model"                          // optional: absent for code, `data-model` for a database
   },
   "nodes": [ /* Node */ ],
   "edges": [ /* Edge */ ],
@@ -77,6 +78,13 @@ Node kinds and their role in the data-oriented reading:
 | `method` | **transformation** | function owned by a type |
 | `symbol` | unknown | imported name whose definition was not found (usually external) |
 
+A graph whose `meta.domain` is `data-model` is the data model of a database, not code, and has kinds of its own:
+`schema` (container), `table` and `view` (containers, `attrs.relation`: `table`, `view`, `materialized view`, `foreign
+table`; `attrs.comment`, `attrs.rows` when the engine keeps them), `column` (data: `attrs.type`, `nullable`,
+`position`, and `primaryKey`, `foreignKey`, `unique`, `default`, `comment` when they apply). Ids are
+`schema::table/column`; `meta.languages` holds the engine (`postgres`, `mysql`, `sqlite`) and `meta.root` its
+address without the password.
+
 External nodes (modules imported from a library, their symbols) carry `attrs.library` (the library: `numpy`,
 `@angular/core`, `serde`, `std`) and `attrs.libraryKind` (`standard` for the language's standard library: `os`, `node:fs`,
 `std`; `third-party` otherwise).
@@ -101,6 +109,7 @@ Edges are **directed**, from the object that uses to the object that is used (`s
 | `extends` | type → type | inheritance |
 | `implements` | type → type | interface / trait implementation |
 | `type_of` | data → type | declared type of a field or variable |
+| `references` | column → column | data model only: a column of a foreign key and the column it refers to |
 
 `count` (default 1) is the number of occurrences folded into the edge. `confidence` is `exact`
 (default, omitted) when resolved through scopes, imports or a SCIP index, and `heuristic` when

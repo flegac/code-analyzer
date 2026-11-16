@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { ApiService, type ParseJob, type ParseRequest } from './api.service';
 import { CatalogService } from './catalog.service';
+import { LayoutService } from './layout.service';
 import { RecentProjectsService } from './recent-projects.service';
 import { SceneService } from './scene.service';
 
@@ -14,6 +15,7 @@ export class AnalysisService {
   private readonly catalog = inject(CatalogService);
   private readonly scene = inject(SceneService);
   private readonly recents = inject(RecentProjectsService);
+  private readonly layout = inject(LayoutService);
 
   readonly job = signal<ParseJob | null>(null);
   readonly busy = computed(() => this.job()?.status === 'running');
@@ -34,13 +36,21 @@ export class AnalysisService {
   async openRecent(name: string): Promise<void> {
     if (this.catalog.find(name)) return this.scene.openProject(name);
     const source = this.recents.sourceOf(name);
-    if (source) await this.start(source);
+    if (source) await this.again(source);
   }
 
   /** Analyses a project again from where it came from, to get its latest state. */
   async reload(name: string): Promise<void> {
     const source = this.recents.sourceOf(name);
-    if (source) await this.start({ ...source, name });
+    if (source) await this.again({ ...source, name });
+  }
+
+  /** A code base is parsed again as it was; a database needs its password, which the dialog asks for. */
+  private async again(source: ParseRequest): Promise<void> {
+    if (!source.database) return this.start(source);
+    this.layout.parseDatabase.set(source.database);
+    this.layout.parseSource.set('database');
+    this.layout.parseOpen.set(true);
   }
 
   private async follow(id: string): Promise<void> {

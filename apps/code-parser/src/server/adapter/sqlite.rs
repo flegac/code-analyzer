@@ -18,7 +18,8 @@ const SCHEMA: &str = "
         edges        INTEGER NOT NULL,
         generated_at TEXT,
         revision     TEXT,
-        stale        INTEGER NOT NULL
+        stale        INTEGER NOT NULL,
+        domain       TEXT
     );
     CREATE TABLE IF NOT EXISTS sources (
         id     TEXT PRIMARY KEY,
@@ -28,9 +29,9 @@ const SCHEMA: &str = "
 
 /// Bumped with every change of the tables above. The catalogue is derived from the project folders, so a database of
 /// another version is dropped and filled again at startup rather than migrated (see `Library::index_missing`).
-const SCHEMA_VERSION: i64 = 1;
+const SCHEMA_VERSION: i64 = 2;
 
-const COLUMNS: &str = "id, name, languages, nodes, edges, generated_at, revision, stale";
+const COLUMNS: &str = "id, name, languages, nodes, edges, generated_at, revision, stale, domain";
 
 pub struct SqliteCatalogue {
     connection: Mutex<Connection>,
@@ -100,6 +101,7 @@ impl SqliteCatalogue {
             revision: row.get(6)?,
             stale: row.get(7)?,
             refreshing: false,
+            domain: row.get(8)?,
         })
     }
 }
@@ -165,12 +167,12 @@ impl Catalogue for SqliteCatalogue {
         let languages = serde_json::to_string(&entry.languages).map_err(storage)?;
         self.connection()
             .execute(
-                "INSERT INTO projects (id, name, languages, nodes, edges, generated_at, revision, stale)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+                "INSERT INTO projects (id, name, languages, nodes, edges, generated_at, revision, stale, domain)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
                  ON CONFLICT(id) DO UPDATE SET
                     name = excluded.name, languages = excluded.languages, nodes = excluded.nodes,
                     edges = excluded.edges, generated_at = excluded.generated_at,
-                    revision = excluded.revision, stale = excluded.stale",
+                    revision = excluded.revision, stale = excluded.stale, domain = excluded.domain",
                 params![
                     entry.id,
                     entry.name,
@@ -179,7 +181,8 @@ impl Catalogue for SqliteCatalogue {
                     entry.edges as i64,
                     entry.generated_at,
                     entry.revision,
-                    entry.stale
+                    entry.stale,
+                    entry.domain
                 ],
             )
             .map(drop)

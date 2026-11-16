@@ -37,14 +37,15 @@ import { LiveService } from './live.service';
 import { PhysicsService } from './physics.service';
 import { RecentProjectsService } from './recent-projects.service';
 import { PipelineService } from './pipeline.service';
+import { DATA_MODEL } from '../core/graph/domain';
 import { RenderService } from './render.service';
 import { type LoadedProject, ProjectService } from './project.service';
 import { type SavedTabState, TabsService } from './tabs.service';
 import { ViewStoreService } from './view-store.service';
 import { VisualService } from './visual.service';
 
-/** The template of each axis (placement, filter, style) a project starts with. */
-const DEFAULT_TEMPLATE = 'structure';
+/** The template of each axis (placement, filter, style) a project starts with, by what it is a graph of. */
+const defaultTemplate = (domain: string | null): string => (domain === DATA_MODEL ? 'data-model' : 'structure');
 /** How long the layout must stay still before the camera fits it. */
 const FIT_QUIET_MS = 400;
 
@@ -322,7 +323,8 @@ export class SceneService {
     this.tabs.activate(id);
     this.apply(loaded, tab.saved ?? stored);
     this.syncUrl(id);
-    if (id.startsWith('local:')) this.live.unfollow();
+    // a data model has no files to follow
+    if (id.startsWith('local:') || this.projects.domain() === DATA_MODEL) this.live.unfollow();
     else {
       this.live.follow(id);
       this.recents.opened(id);
@@ -385,7 +387,8 @@ export class SceneService {
   private async applyDefaultViews(): Promise<void> {
     for (const catalog of [this.layouts, this.filters, this.styles]) {
       if (!catalog.loaded()) await catalog.refresh();
-      if (catalog.entries().some((entry) => entry.id === DEFAULT_TEMPLATE)) await catalog.load(DEFAULT_TEMPLATE);
+      const template = defaultTemplate(this.projects.domain());
+      if (catalog.entries().some((entry) => entry.id === template)) await catalog.load(template);
     }
   }
 

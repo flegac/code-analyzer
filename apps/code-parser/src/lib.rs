@@ -5,6 +5,8 @@
 //! with SCIP indexes ([`scip`]).
 
 pub mod audit;
+#[cfg(feature = "database")]
+pub mod datamodel;
 pub mod facts;
 pub mod graph;
 pub mod incremental;
@@ -165,6 +167,7 @@ pub(crate) fn meta_for(
         ),
         revision,
         format: graph::FORMAT_REVISION,
+        domain: None,
     }
 }
 

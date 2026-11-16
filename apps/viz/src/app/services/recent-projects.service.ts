@@ -27,7 +27,8 @@ export class RecentProjectsService {
   }
 
   /** A project was analysed from `source`. */
-  analysed(name: string, source: ParseRequest): void {
+  /** Remembers where a project came from; never the password of a database. */
+  analysed(name: string, { password: _password, ...source }: ParseRequest): void {
     this.put({ name, source: { ...source, name }, openedAt: Date.now() });
   }
 

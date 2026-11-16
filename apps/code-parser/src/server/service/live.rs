@@ -135,6 +135,7 @@ impl Live {
             .inner
             .library
             .source(name)?
+            .filter(|source| source.database.is_none())
             .ok_or_else(|| LiveError::NoSource(name.to_owned()))?;
         let project_name = name.to_owned();
         let git = Arc::clone(&self.inner.git);

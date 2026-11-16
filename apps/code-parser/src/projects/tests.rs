@@ -38,6 +38,7 @@ fn graph(nodes: Vec<Node>) -> CodeGraph {
             generated_at: String::new(),
             revision: None,
             format: 0,
+            domain: None,
         },
         nodes,
         edges: Vec::new(),

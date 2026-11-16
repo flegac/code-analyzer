@@ -40,7 +40,7 @@ const NEUTRAL = '#8a94a6';
           <span class="head">View <cv-info [heading]="help('View', layouts, 'placement')" [text]="helpText(layouts, 'placement')" /></span>
           <select title="A way to read the code: where things stand, what is shown and how it looks" (change)="chooseLayout($any($event.target).value)">
           <option value="" [selected]="layouts.applied() === null" disabled>Custom</option>
-          @for (entry of layouts.entries(); track entry.id) {
+          @for (entry of views(); track entry.id) {
             <option [value]="entry.id" [selected]="entry.id === layouts.applied()">{{ entry.name }}</option>
           }
           </select>
@@ -158,6 +158,8 @@ export class ConfigPanel {
   private readonly projects = inject(ProjectService);
 
 
+  /** The views made for what the project is a graph of: code, or the data model of a database. */
+  protected readonly views = computed(() => this.layouts.entries().filter((entry) => (entry.domain ?? null) === this.projects.domain()));
   protected readonly nodeEntries = computed(() => {
     const shown = new Set(this.pipeline.shownNodeKinds());
     const { types, mesh } = this.visual.config();

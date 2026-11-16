@@ -29,6 +29,7 @@ fn fixture() -> Fixture {
                 gitignore: true,
                 git: None,
                 reference: None,
+                database: None,
             },
         )
         .unwrap();
@@ -69,6 +70,7 @@ async fn opens_a_git_project_from_a_fresh_clone_that_lives_with_the_session() {
                 gitignore: true,
                 git: Some("https://example.org/team/demo.git".into()),
                 reference: Some("main".into()),
+                database: None,
             },
         )
         .unwrap();

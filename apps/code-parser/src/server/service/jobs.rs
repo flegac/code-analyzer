@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use super::library::Library;
 use super::live::Live;
+use crate::datamodel::{self, DatabaseUri};
 use crate::lang::Lang;
 use crate::server::model::{MAX_SIZE_BYTES, ProjectSource, is_valid_name};
 use crate::server::port::GitFetcher;
@@ -52,6 +53,11 @@ pub struct ParseRequest {
     pub git: Option<String>,
     /// The branch or tag of the repository to take, default: the one it offers.
     pub reference: Option<String>,
+    /// A database to read the data model of (`postgres://`, `mysql://`, `mariadb://`, `sqlite://`), read-only. Only
+    /// the address without its password is kept.
+    pub database: Option<String>,
+    /// The password of the database, when the address does not hold it.
+    pub password: Option<String>,
     /// Project name, default: the folder name.
     pub name: Option<String>,
     /// Empty means every language.
@@ -76,6 +82,7 @@ enum Origin {
         uri: String,
         reference: Option<String>,
     },
+    Database(crate::datamodel::DatabaseUri),
 }
 
 struct Plan {

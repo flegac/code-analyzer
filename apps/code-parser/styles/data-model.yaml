@@ -1,0 +1,11 @@
+name: Data model
+domain: data-model
+description: >-
+  Each cluster of tables keeps a colour of its own, views drawn apart; a link thickens with the columns of the keys
+  it stands for.
+visual:
+  types:
+    colorBy: group
+  links:
+    widthByCount: true
+    opacity: 0.6

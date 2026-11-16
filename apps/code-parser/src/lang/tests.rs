@@ -142,6 +142,7 @@ mod languages {
                 generated_at: String::new(),
                 revision: None,
                 format: 0,
+                domain: None,
             },
         )
     }

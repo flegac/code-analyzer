@@ -18,6 +18,11 @@ pub enum NodeKind {
     Function,
     Method,
     Symbol,
+    /// A schema of a database (a data model, not code).
+    Schema,
+    Table,
+    View,
+    Column,
 }
 
 impl NodeKind {
@@ -29,6 +34,11 @@ impl NodeKind {
     /// Classes, interfaces and enums: what fields are typed with and what is inherited.
     pub fn is_type(self) -> bool {
         matches!(self, Self::Class | Self::Interface | Self::Enum)
+    }
+
+    /// What a data model is made of: none of it is code.
+    pub fn is_data_model(self) -> bool {
+        matches!(self, Self::Schema | Self::Table | Self::View | Self::Column)
     }
 
     pub fn is_transformation(self) -> bool {
@@ -47,6 +57,8 @@ pub enum EdgeKind {
     Extends,
     Implements,
     TypeOf,
+    /// A column of a foreign key to the column it refers to.
+    References,
 }
 
 impl EdgeKind {
@@ -61,6 +73,7 @@ impl EdgeKind {
             Self::Extends => "extends",
             Self::Implements => "implements",
             Self::TypeOf => "type_of",
+            Self::References => "references",
         }
     }
 }

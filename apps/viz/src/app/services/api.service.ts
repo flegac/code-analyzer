@@ -30,6 +30,10 @@ export interface ParseRequest {
   git?: string;
   /** Branch or tag of the repository, default: the one it offers. */
   reference?: string;
+  /** A database (`postgres://`, `mysql://`, `mariadb://`, `sqlite://`) whose data model is read instead of code. */
+  database?: string;
+  /** The password of the database when its address holds none; never kept. */
+  password?: string;
   /** Empty: named after the folder. */
   name: string;
   /** Empty: every language. */

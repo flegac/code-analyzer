@@ -88,6 +88,9 @@ pub struct Meta {
     /// `FORMAT_REVISION` of the parser that made the graph; 0 for graphs made before it was recorded.
     #[serde(default)]
     pub format: u32,
+    /// What the graph is a graph of: `None` for code, `data-model` for the data model of a database.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub domain: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

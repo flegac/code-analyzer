@@ -1,0 +1,23 @@
+name: Data model
+domain: data-model
+description: >-
+  The data model of a database: every table and view is a card listing its columns, keys first, and the foreign keys
+  link the tables that hold them to the tables they refer to. The tables that the keys bind tightly make a cluster,
+  named after its most referenced table, within each schema; the most referenced tables stand at the middle.
+blocks:
+  - type: table-cards
+    params: { types: true }
+  - type: table-groups
+    params: { resolution: 1, bySchema: true }
+cluster:
+  groupBy: attribute
+  attribute: cluster
+physics:
+  layout: force
+  showClusters: true
+  clusterMinSize: 2
+  constraints:
+    spherical: true
+    sphericalDepth: 2
+    systems: cluster
+    showSpheres: true

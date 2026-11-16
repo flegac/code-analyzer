@@ -10,7 +10,7 @@ describe('node styles', () => {
   it('draws every kind with its own style by default', () => {
     expect(styleKey('method', apart)).toBe('method');
     expect(styleKey('field', apart)).toBe('field');
-    expect(styleKeys(apart)).toHaveLength(13);
+    expect(styleKeys(apart)).toHaveLength(17);
   });
 
   it('shares one style between the kinds of a merged group', () => {
@@ -20,7 +20,7 @@ describe('node styles', () => {
     expect(styleKey('function', merge)).toBe('transformation');
     expect(styleKey('constant', merge)).toBe('data');
     expect(styleKey('class', merge)).toBe('class');
-    expect(styleKeys(merge)).toEqual(['package', 'module', 'class', 'interface', 'enum', 'data', 'transformation', 'symbol', 'model', 'service']);
+    expect(styleKeys(merge)).toEqual(['package', 'module', 'class', 'interface', 'enum', 'data', 'transformation', 'symbol', 'model', 'service', 'schema', 'table', 'view', 'column']);
   });
 
   it('never merges containers', () => {

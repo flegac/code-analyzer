@@ -24,6 +24,7 @@ fn meta() -> Meta {
         generated_at: rfc3339_utc(0),
         revision: None,
         format: 0,
+        domain: None,
     }
 }
 

@@ -46,6 +46,10 @@ const GROUP_OF: Record<NodeKind, keyof TypeMerge | null> = {
   symbol: null,
   model: null,
   service: null,
+  schema: null,
+  table: null,
+  view: null,
+  column: null,
 };
 
 /** Key of the style a kind is drawn with: its own, or the one of its merged group. */
@@ -78,6 +82,10 @@ export const STYLE_LABELS: Record<string, string> = {
   symbol: 'External symbol',
   model: 'Data class (the data of a cluster)',
   service: 'Service class (the operations of a cluster)',
+  schema: 'Schema (of a database)',
+  table: 'Table',
+  view: 'View',
+  column: 'Column',
 };
 
 const style = (color: string, shape: NodeShape, size = 1): NodeStyle => ({ color, shape, size });
@@ -102,6 +110,10 @@ export const DEFAULT_TYPES: TypesConfig = {
     symbol: style('#95a5a6', 'ring', 0.7),
     model: style('#2ecc71', 'square', 1.2),
     service: style('#f39c12', 'square', 1.2),
+    schema: style('#7f8c9a', 'square', 1.3),
+    table: style('#4f8cff', 'square', 1.2),
+    view: style('#c678dd', 'diamond', 1.1),
+    column: style('#2ecc71', 'sphere', 0.7),
   },
 };
 

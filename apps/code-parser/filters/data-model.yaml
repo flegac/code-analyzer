@@ -1,0 +1,8 @@
+name: Data model
+domain: data-model
+description: >-
+  Tables, views and their columns, and the foreign keys between them. The schemas are the clusters, not nodes.
+nodeKinds: [table, view, column]
+edgeKinds: [references]
+hierarchyLinks: false
+labels: { nodes: true, clusters: true }

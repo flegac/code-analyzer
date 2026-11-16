@@ -13,5 +13,13 @@ The viewer reads the catalogue, graphs and configs only through the REST API of 
 (`/api` is proxied to it). Open one with `?project=<name>`; otherwise the most recent project is shown.
 A folder can also be opened from disk with the 📂 button.
 
+File › *Read the data model of a database…* (or the *Database* tab of *Open a project*) gives the server the address of
+a PostgreSQL, MySQL/MariaDB or SQLite database, and a password apart: its tables, views, columns and foreign keys become a
+project of its own kind (`meta.domain: data-model`). Such a project is offered the views made for it only (the
+`domain: data-model` layouts, filters and styles, *Data model* by default), and the code views are kept for code: the
+blocks of the data model live in `src/app/core/pipeline/datamodel` (`table-cards`: every table a card listing its
+columns, keys first; `table-groups`: the tables the keys bind tightly in one cluster per schema, named after the most
+referenced). The password is neither kept by the server nor by the viewer: reading the model again asks for it.
+
 Keys (AZERTY): `z q s d a e` rotate the camera, `w x c` align it on an axis, `space` zooms to fit,
 `& é " '` toggle the table, filter, settings and config panels.

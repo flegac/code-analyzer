@@ -1,7 +1,8 @@
 import { DOCUMENT } from '@angular/common';
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { parseCodeGraph } from '../core/graph/code-graph';
+import { domainOf } from '../core/graph/domain';
 import { type Preset, Project, type ProjectConfig } from '../core/graph/project';
 import { ApiService } from './api.service';
 import { CatalogService } from './catalog.service';
@@ -27,6 +28,8 @@ export class ProjectService {
 
   /** Project currently displayed. */
   readonly project = signal<Project | null>(null);
+  /** What the open project is a graph of: `null` for code, `data-model` for a database. */
+  readonly domain = computed(() => domainOf(this.project()?.graph));
 
   /** The project to open at the start: the one the `?project=` query parameter asks for, else the last one opened that the catalogue still has; null when there is none. */
   startupName(recent: readonly string[]): string | null {

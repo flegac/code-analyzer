@@ -30,7 +30,7 @@ impl Jobs {
         plan: &Plan,
     ) -> Result<(PathBuf, Option<tempfile::TempDir>)> {
         match &plan.origin {
-            Origin::Folder => Ok((plan.root.clone(), None)),
+            Origin::Folder | Origin::Database(_) => Ok((plan.root.clone(), None)),
             Origin::Git { uri, reference } => {
                 self.log(id, &format!("fetching {uri}\n"));
                 let temporary = tempfile::Builder::new()
@@ -47,6 +47,9 @@ impl Jobs {
     }
 
     pub(super) fn analyse(&self, id: &str, plan: &Plan) -> Result<String> {
+        if let Origin::Database(uri) = &plan.origin {
+            return self.explore(id, &plan.name, uri);
+        }
         // `_checkout` keeps the clone until the analysis is over
         let (root, _checkout) = self.checkout(id, plan)?;
         self.log(id, &format!("analysing {}\n", root.display()));
@@ -56,6 +59,7 @@ impl Jobs {
         let (recorded_root, git, reference) = match &plan.origin {
             Origin::Folder => (plan.root.to_string_lossy().into_owned(), None, None),
             Origin::Git { uri, reference } => (uri.clone(), Some(uri.clone()), reference.clone()),
+            Origin::Database(_) => unreachable!("a database is explored, not parsed"),
         };
         self.library.save_source(
             &plan.name,
@@ -70,9 +74,36 @@ impl Jobs {
                 gitignore: walk.respect_ignore_files,
                 git,
                 reference,
+                database: None,
             },
         )?;
         Ok(format!("{}\n{}\n", stats.summary(&plan.name), target))
+    }
+
+    /// Reads the data model of a database into the graph of the project; the address is kept without its password.
+    fn explore(&self, id: &str, name: &str, uri: &DatabaseUri) -> Result<String> {
+        let address = uri.redacted();
+        self.log(id, &format!("reading the data model of {address}\n"));
+        let model = datamodel::introspect(uri)?;
+        let graph = datamodel::to_graph(&model, name, &address);
+        let target = self.library.save_graph(name, &graph)?;
+        self.library.save_source(
+            name,
+            &ProjectSource {
+                database: Some(address.clone()),
+                ..ProjectSource::of_folder(address)
+            },
+        )?;
+        let keys: usize = model
+            .tables
+            .iter()
+            .map(|table| table.foreign_keys.len())
+            .sum();
+        let columns: usize = model.tables.iter().map(|table| table.columns.len()).sum();
+        Ok(format!(
+            "{name}: {} tables and views, {columns} columns, {keys} foreign keys\n{target}\n",
+            model.tables.len()
+        ))
     }
 
     pub(super) fn log(&self, id: &str, text: &str) {

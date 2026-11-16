@@ -18,12 +18,17 @@ export const NODE_KINDS = [
   'model',
   /** Not in the parsed graph: the operations of a cluster gathered as one class. */
   'service',
+  /** The data model of a database (a graph of the `data-model` domain), not code. */
+  'schema',
+  'table',
+  'view',
+  'column',
 ] as const;
 /**
  * `uses` and `backs` are not in the parsed graph: the `interfaces` block makes them, from every kind of use of an interface and of what implements it.
  * `within`, `along` and `against` come from the `structure-usage` block: a use that respects the organisation of the project, or not.
  */
-export const EDGE_KINDS = ['contains', 'imports', 'calls', 'reads', 'read_by', 'writes', 'extends', 'implements', 'type_of', 'uses', 'backs', 'within', 'along', 'against'] as const;
+export const EDGE_KINDS = ['contains', 'imports', 'calls', 'reads', 'read_by', 'writes', 'extends', 'implements', 'type_of', 'uses', 'backs', 'within', 'along', 'against', 'references'] as const;
 
 /** The kinds of link a block of a view makes: what that view is about, so that no filter of the kinds of the code drops them. */
 export const ROLE_EDGE_KINDS: ReadonlySet<string> = new Set(['uses', 'backs', 'within', 'along', 'against']);
@@ -64,6 +69,8 @@ export interface CodeGraphMeta {
   generator?: { name: string; version?: string };
   generatedAt?: string;
   revision?: string;
+  /** What the graph is a graph of: absent for code, `data-model` for the data model of a database. */
+  domain?: string;
 }
 
 export interface CodeGraph {
@@ -88,6 +95,10 @@ export const ROLE_OF: Record<NodeKind, Role> = {
   symbol: 'unknown',
   model: 'data',
   service: 'transformation',
+  schema: 'container',
+  table: 'container',
+  view: 'container',
+  column: 'data',
 };
 
 /** Classes, interfaces and enums: what fields are typed with and what is inherited. */
@@ -108,10 +119,14 @@ const CATEGORY_OF: Record<NodeKind, string> = {
   symbol: 'Other',
   model: 'Data class',
   service: 'Service class',
+  schema: 'Schema',
+  table: 'Table',
+  view: 'View',
+  column: 'Column',
 };
 
 /** When several edge kinds join the same pair, the first one listed is displayed. */
-const KIND_PRIORITY: readonly EdgeKind[] = ['against', 'along', 'within', 'uses', 'backs', 'writes', 'reads', 'calls', 'extends', 'implements', 'type_of', 'imports', 'contains'];
+const KIND_PRIORITY: readonly EdgeKind[] = ['against', 'along', 'within', 'uses', 'backs', 'writes', 'reads', 'calls', 'extends', 'implements', 'type_of', 'references', 'imports', 'contains'];
 
 const isNodeKind = (value: unknown): value is NodeKind => NODE_KINDS.includes(value as NodeKind);
 const isEdgeKind = (value: unknown): value is EdgeKind => EDGE_KINDS.includes(value as EdgeKind);

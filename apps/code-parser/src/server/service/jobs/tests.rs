@@ -232,3 +232,60 @@ fn rejects_a_missing_scip_index() {
 
     assert!(matches!(jobs.start(&request), Err(StartError::Invalid(_))));
 }
+
+#[test]
+fn reads_the_data_model_of_a_database_and_keeps_its_address_without_the_password() {
+    let workspace = tempfile::tempdir().unwrap();
+    let connection = rusqlite::Connection::open(workspace.path().join("shop.db")).unwrap();
+    connection
+        .execute_batch("CREATE TABLE customer (id INTEGER PRIMARY KEY); CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER REFERENCES customer);")
+        .unwrap();
+    drop(connection);
+    let jobs = jobs_in(workspace.path());
+
+    let started = jobs
+        .start(&ParseRequest {
+            database: Some("sqlite://shop.db".into()),
+            password: Some("unused".into()),
+            ..ParseRequest::default()
+        })
+        .unwrap();
+    let job = wait(&jobs, &started.id);
+
+    assert_eq!(started.name, "shop");
+    assert_eq!(job.status, Status::Done, "{}", job.log);
+    assert!(
+        job.log
+            .contains("2 tables and views, 3 columns, 1 foreign keys"),
+        "{}",
+        job.log
+    );
+    let source = jobs.library.source("shop").unwrap().unwrap();
+    assert!(
+        source
+            .database
+            .as_deref()
+            .is_some_and(|address| address.ends_with("/shop.db") && !address.contains("unused")),
+        "{source:?}"
+    );
+    assert_eq!(
+        jobs.library.entry("shop").unwrap().domain.as_deref(),
+        Some(crate::datamodel::DOMAIN)
+    );
+}
+
+#[test]
+fn refuses_a_database_it_cannot_read() {
+    let workspace = tempfile::tempdir().unwrap();
+    let jobs = jobs_in(workspace.path());
+    for address in ["sqlite://missing.db", "oracle://host/db"] {
+        let request = ParseRequest {
+            database: Some(address.into()),
+            ..ParseRequest::default()
+        };
+        assert!(
+            matches!(jobs.start(&request), Err(StartError::Invalid(_))),
+            "{address}"
+        );
+    }
+}

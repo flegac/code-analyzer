@@ -11,6 +11,7 @@ fn entry(id: &str, generated_at: &str) -> CatalogEntry {
         revision: None,
         stale: false,
         refreshing: false,
+        domain: None,
     }
 }
 
