@@ -60,6 +60,8 @@ tower = { version = "0.5", features = ["util"] }
 
 [lints.rust]
 unsafe_code = "forbid"
+# MSVC reports LNK4217 for every symbol tree-sitter and wasmtime import from each other
+linker_messages = "allow"
 
 # wasmtime compiles the language grammars: debug builds of it make every test crawl
 [profile.dev.package."*"]

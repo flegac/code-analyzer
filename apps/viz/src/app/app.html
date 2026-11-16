@@ -41,15 +41,25 @@
 }
 
 @if (layout.statsOpen()) {
-  <cv-stats-dialog (closed)="layout.statsOpen.set(false)" />
+  @defer {
+    <cv-stats-dialog (closed)="layout.statsOpen.set(false)" />
+  }
 }
 @if (report.open()) {
-  <cv-report-dialog (closed)="report.close()" />
+  @defer {
+    <cv-report-dialog (closed)="report.close()" />
+  }
 }
 @if (layout.serverOpen()) {
-  <cv-server-dialog (closed)="layout.serverOpen.set(false)" />
+  @defer {
+    <cv-server-dialog (closed)="layout.serverOpen.set(false)" />
+  }
 }
 @if (layout.languagesOpen()) {
-  <cv-languages-dialog (closed)="layout.languagesOpen.set(false)" />
+  @defer {
+    <cv-languages-dialog (closed)="layout.languagesOpen.set(false)" />
+  }
 }
-<cv-parse-dialog [(open)]="layout.parseOpen" />
+@defer (when layout.parseOpen()) {
+  <cv-parse-dialog [(open)]="layout.parseOpen" />
+}
