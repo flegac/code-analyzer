@@ -10,6 +10,8 @@ export interface NodeMeshes {
   resize(radius: number): void;
   /** Size in the scene of the card the node is drawn as; absent for a plain node. */
   cardExtent?(): { width: number; height: number } | null;
+  /** How far above the middle of the card the row listing `member` stands, in the scene; null when no row lists it. */
+  rowOffset?(member: string): number | null;
   /** The id of the member (field, operation) listed in the card under the ray, if the node is a card. */
   pick?(raycaster: Raycaster): string | null;
 }

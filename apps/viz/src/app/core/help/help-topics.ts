@@ -76,6 +76,19 @@ export const HELP = {
     'Problems',
     'Every finding of the audit, heaviest first, grouped by rule or by file as in the problems view of an IDE. Filter by level, nodes or links, and words; a click goes to the node. The code tells the reading (DOP data oriented, ARC structure, USE usage, DEAD dead code) and the rule.',
   ),
+  tableSpacing: topic('Room between tables', 'The room kept between two tables of a group, side by side and from one layer to the next. A table stands above the tables it refers to.'),
+  tableGroups: topic(
+    'Groups of tables',
+    'The tables the keys bind tightly make a group, drawn in a box of its own and named after its most referenced table. A higher resolution makes more, smaller groups.',
+  ),
+  schemasApart: topic('Schemas apart', 'Each schema has groups of its own: a table is never grouped with a table of another schema, though the references between them stay drawn.'),
+  columnTypes: topic('Column types', 'Each column of a card shows its type after its name; "?" marks a column that may be null, PK a primary key, FK a foreign key.'),
+  declaredKeys: topic('Declared foreign keys', 'The foreign key constraints the database holds. Each one is drawn from the row of its column to the table it refers to.'),
+  inferredKeys: topic(
+    'References read from the names',
+    'References the database does not declare, read from the names of the columns: a column named like the key of another table (customer_id and customers.id, hub_customer_hk and hub_customer.hub_customer_hk), of the same type. dbt models and Data Vaults hold no constraint at all; these keys are marked fk, in lower case, on the cards.',
+  ),
+  linkWidth: topic('Link width', 'The width of the references on the screen, in pixels: it stays the same however far the view is.'),
 } as const satisfies Record<string, HelpTopic>;
 
 export type HelpId = keyof typeof HELP;

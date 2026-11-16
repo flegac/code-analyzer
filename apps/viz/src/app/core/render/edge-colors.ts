@@ -20,3 +20,6 @@ export const EDGE_COLORS: Readonly<Record<string, string>> = {
   along: '#958cf2',
   against: '#cf173f',
 };
+
+/** The colours of the references of a data model: the foreign keys the database declares, those read from the names of the columns. */
+export const REFERENCE_COLORS = { declared: '#56b4e9', inferred: '#e69f00' } as const;

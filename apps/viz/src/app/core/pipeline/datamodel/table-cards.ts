@@ -1,9 +1,10 @@
-import type { AttrValue, CodeGraph, CodeNode } from '../../graph/code-graph';
+import type { AttrValue, CodeEdge, CodeGraph, CodeNode } from '../../graph/code-graph';
 import { NAME_SEPARATOR, cardSizeInRadii, sectionRows } from '../../graph/data-class';
 import { type BlockDefinition, type BlockOutput, booleanParam } from '../block';
 import { mergeNodes } from '../graph-ops';
 import { occupiedBy } from '../blocks/type-cards';
 import { isRelation } from '../../graph/domain';
+import { KEY_TARGETS, type TableKey, encodeKeys } from '../../graph/table-keys';
 
 /** Upper case for what the database declares, lower case for a reference read from the names of the columns. */
 const KEY_MARK = { both: 'PF', bothInferred: 'Pf', primary: 'PK', foreign: 'FK', inferred: 'fk', none: '  ' } as const;
@@ -42,26 +43,59 @@ export function tableCard(table: CodeNode, columns: readonly CodeNode[], showTyp
   };
 }
 
+/** Which references are drawn: those the database declares, those read from the names of the columns. */
+export interface ReferenceKinds {
+  declared: boolean;
+  inferred: boolean;
+}
+
+const isInferred = (edge: CodeEdge): boolean => edge.confidence === 'heuristic';
+
+/** The keys each table holds, from the references between columns: one per table referred to, its columns in order. */
+export function keysOfTables(graph: CodeGraph, relations: ReadonlyMap<string, CodeNode>): Map<string, TableKey[]> {
+  const parentOf = new Map(graph.nodes.map((node) => [node.id, node.parent] as const));
+  const keys = new Map<string, Map<string, { columns: string[]; inferred: boolean }>>();
+  for (const edge of graph.edges) {
+    if (edge.kind !== 'references') continue;
+    const [holder, target] = [parentOf.get(edge.source), parentOf.get(edge.target)];
+    if (!holder || !target || !relations.has(holder) || !relations.has(target)) continue;
+    const towards = keys.get(holder) ?? new Map<string, { columns: string[]; inferred: boolean }>();
+    const key = towards.get(target) ?? { columns: [], inferred: true };
+    if (!key.columns.includes(edge.source)) key.columns.push(edge.source);
+    key.inferred &&= isInferred(edge);
+    towards.set(target, key);
+    keys.set(holder, towards);
+  }
+  return new Map([...keys].map(([holder, towards]) => [holder, [...towards].map(([target, key]) => ({ target, ...key }))] as const));
+}
+
 /**
  * Draws every table and view as a card listing its columns, the keys first. The columns are gathered into their
- * table, so a foreign key becomes a link from the table that holds it to the table it refers to, counted per column.
+ * table, so a foreign key becomes a link from the table that holds it to the table it refers to, counted per column;
+ * the card keeps which of its columns leads to which table, for the link to start from the row of its key.
  */
-export function cardTables(graph: CodeGraph, showTypes = true): { graph: CodeGraph; cards: number } {
+export function cardTables(graph: CodeGraph, showTypes = true, kinds: ReferenceKinds = { declared: true, inferred: true }): { graph: CodeGraph; cards: number } {
   const relations = new Map(graph.nodes.filter(isRelation).map((node) => [node.id, node] as const));
   if (relations.size === 0) return { graph, cards: 0 };
+  const kept: CodeGraph = { ...graph, edges: graph.edges.filter((edge) => edge.kind !== 'references' || (isInferred(edge) ? kinds.inferred : kinds.declared)) };
+  const keys = keysOfTables(kept, relations);
   const columns = new Map<string, CodeNode[]>();
-  for (const node of graph.nodes) {
+  for (const node of kept.nodes) {
     if (node.kind !== 'column' || !node.parent || !relations.has(node.parent)) continue;
     columns.set(node.parent, [...(columns.get(node.parent) ?? []), node]);
   }
   const merged = mergeNodes(
-    graph,
+    kept,
     (node) => (node.kind === 'column' && node.parent && relations.has(node.parent) ? node.parent : node.id),
     (id) => {
       throw new Error(`table ${id} is gone`);
     },
   );
-  const nodes = merged.nodes.map((node) => (relations.has(node.id) ? { ...node, attrs: { ...node.attrs, ...tableCard(node, columns.get(node.id) ?? [], showTypes) } } : node));
+  const nodes = merged.nodes.map((node) => {
+    if (!relations.has(node.id)) return node;
+    const held = keys.get(node.id) ?? [];
+    return { ...node, attrs: { ...node.attrs, ...tableCard(node, columns.get(node.id) ?? [], showTypes), ...(held.length > 0 ? { [KEY_TARGETS]: encodeKeys(held) } : {}) } };
+  });
   return { graph: { ...merged, nodes }, cards: relations.size };
 }
 
@@ -71,11 +105,17 @@ const tableCards: BlockDefinition = {
   group: 'transform',
   description:
     'Draws every table and view of a data model as a card listing its columns (PK primary key, FK foreign key, PF both, ' +
-    'fk a reference read from the names of the columns, "?" when it may be null). The columns are gathered into their table: a foreign key becomes a link between two tables.',
-  defaults: { types: true },
-  fields: [{ key: 'types', label: 'Show the types of the columns', kind: 'boolean' }],
+    'fk a reference read from the names of the columns, "?" when it may be null). The columns are gathered into their table: ' +
+    'a foreign key becomes a link from the row of its column to the table it refers to.',
+  defaults: { types: true, declared: true, inferred: true },
+  fields: [
+    { key: 'types', label: 'Show the types of the columns', kind: 'boolean' },
+    { key: 'declared', label: 'Foreign keys the database declares', kind: 'boolean' },
+    { key: 'inferred', label: 'References read from the names of the columns', kind: 'boolean' },
+  ],
   apply: (graph, params): BlockOutput => {
-    const result = cardTables(graph, booleanParam(params, 'types', true));
+    const kinds = { declared: booleanParam(params, 'declared', true), inferred: booleanParam(params, 'inferred', true) };
+    const result = cardTables(graph, booleanParam(params, 'types', true), kinds);
     return { graph: result.graph, info: result.cards === 0 ? 'no table (not a data model)' : `${result.cards} tables and views` };
   },
 };

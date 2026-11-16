@@ -22,6 +22,8 @@ import { HighlightService } from './highlight.service';
 import { PipelineService } from './pipeline.service';
 import { ProblemService } from './problem.service';
 import { problemColor } from '../core/problems/problem-color';
+import { DATA_MODEL } from '../core/graph/domain';
+import { ProjectService } from './project.service';
 
 const asNode = (node: object) => node as GraphNode;
 const asLink = (link: object) => link as GraphLink;
@@ -49,6 +51,8 @@ const ARROW_SIZE = 0.5;
 /** From this weight a link counts as in error: drawn thick, and alone even in a batched graph. */
 const LINK_IN_ERROR = 0.25;
 const MAX_LINKS_IN_ERROR = 400;
+/** Width on screen of the links of a big graph, batched. */
+const HAIRLINE_PX = 1;
 
 @Injectable({ providedIn: 'root' })
 export class RenderService {
@@ -66,6 +70,7 @@ export class RenderService {
   private readonly highlight = inject(HighlightService);
   private readonly directions = inject(LinkDirectionService);
   private readonly isolation = inject(IsolationService);
+  private readonly projects = inject(ProjectService);
 
   private snapshot: Snapshot | null = null;
   private pending = new Set<RenderStep>();
@@ -236,7 +241,9 @@ export class RenderService {
 
   private styleGraph(): void {
     const { links } = this.visual.config();
-    const batched = this.tier().batchedLinks;
+    // the references of a data model start from the rows of their keys, which only the batched lines know
+    const dataModel = this.projects.domain() === DATA_MODEL;
+    const batched = this.tier().batchedLinks || dataModel;
     const hidden = this.pipeline.hiddenEdgeKinds();
     const isShown = (link: GraphLink) =>
       links.width > 0 &&
@@ -265,7 +272,10 @@ export class RenderService {
       this.visual.expectedRadius() * ARROW_SIZE,
       links.opacity,
     );
-    if (batched) this.batchedLinks.show(this.graphs.links().filter((link) => isShown(link) && !drawnAlone(link)), (link) => this.linkColor(link), links.opacity, links.particles);
+    if (batched) {
+      const style = { opacity: links.opacity, particles: links.particles, width: dataModel ? links.width : HAIRLINE_PX, unit: this.visual.expectedRadius() };
+      this.batchedLinks.show(this.graphs.links().filter((link) => isShown(link) && !drawnAlone(link)), (link) => this.linkColor(link), style);
+    }
     else this.batchedLinks.clear();
   }
 }

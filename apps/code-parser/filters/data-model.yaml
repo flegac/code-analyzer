@@ -5,4 +5,4 @@ description: >-
 nodeKinds: [table, view, column]
 edgeKinds: [references]
 hierarchyLinks: false
-labels: { nodes: true, clusters: true }
+labels: { nodes: true, clusters: false }

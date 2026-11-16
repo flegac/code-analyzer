@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { CodeEdge, CodeGraph, CodeNode } from '../../graph/code-graph';
 import { cardTables, columnRow } from './table-cards';
 import { groupTables } from './table-groups';
+import { KEY_TARGETS, decodeKeys } from '../../graph/table-keys';
 
 const table = (id: string, schema = 'public'): CodeNode => ({ id: `${schema}::${id}`, kind: 'table', name: id, parent: schema, attrs: { relation: 'table' } });
 const column = (table: string, name: string, attrs: CodeNode['attrs'] = {}, schema = 'public'): CodeNode => ({
@@ -47,6 +48,20 @@ describe('cardTables', () => {
     expect(graph.edges).toContainEqual(expect.objectContaining({ source: 'public::orders', target: 'public::customer', kind: 'references' }));
   });
 
+  it('keeps on each card which of its columns leads to which table', () => {
+    expect(decodeKeys(String(card('public::orders').attrs?.[KEY_TARGETS]))).toEqual([{ target: 'public::customer', columns: ['public::orders/customer_id'], inferred: false }]);
+    expect(card('public::customer').attrs?.[KEY_TARGETS]).toBeUndefined();
+  });
+
+  it('draws the references read from the names of the columns only when asked', () => {
+    const guessed = { ...shop, edges: shop.edges.map((edge, at) => (at === 0 ? { ...edge, confidence: 'heuristic' as const } : edge)) };
+    const declaredOnly = cardTables(guessed, true, { declared: true, inferred: false }).graph;
+    const all = cardTables(guessed).graph;
+
+    expect(declaredOnly.edges.map((edge) => edge.source)).toEqual(['public::line']);
+    expect(decodeKeys(String(all.nodes.find((node) => node.id === 'public::orders')!.attrs?.[KEY_TARGETS]))[0].inferred).toBe(true);
+  });
+
   it('marks a column that is both key and reference', () => {
     expect(columnRow(column('line', 'order_id', { primaryKey: true, foreignKey: true }), false)).toBe('PF order_id');
     expect(columnRow(column('sat', 'position_hk', { foreignKey: true, inferredKey: true }), false)).toBe('fk position_hk');
@@ -70,6 +85,6 @@ describe('groupTables', () => {
     const cluster = (id: string) => graph.nodes.find((node) => node.id === id)!.attrs!['cluster'];
 
     expect(cluster('log::audit')).not.toBe(cluster('public::customer'));
-    expect(String(graph.nodes.find((node) => node.id === 'log::audit')!.attrs!['clusterName'])).toMatch(/^log · /);
+    expect(String(graph.nodes.find((node) => node.id === 'log::audit')!.attrs!['clusterName'])).toMatch(/ \(log\)$/);
   });
 });

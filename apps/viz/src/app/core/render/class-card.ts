@@ -87,6 +87,13 @@ export class ClassCard implements NodeMeshes {
     return this.bands.find((band) => y >= band.top && y < band.bottom)?.id ?? null;
   }
 
+  /** How far above the middle of the card the row of `member` stands, in the scene; null when the card does not list it. */
+  rowOffset(member: string): number | null {
+    const band = this.bands.find((entry) => entry.id === member);
+    if (!band) return null;
+    return (0.5 - (band.top + band.bottom) / 2 / this.pixelHeight) * this.mesh.scale.y;
+  }
+
   resize(): void {
     const height = this.lines * CARD_LINE_IN_RADII * this.appearance.expectedRadius();
     this.mesh.scale.set(height * this.aspect, height, 1);

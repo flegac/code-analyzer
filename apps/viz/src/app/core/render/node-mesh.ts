@@ -50,6 +50,10 @@ export class NodeMeshModel implements NodeMeshes {
     return this.card?.extent() ?? null;
   }
 
+  rowOffset(member: string): number | null {
+    return this.card?.rowOffset(member) ?? null;
+  }
+
   /** The member of the card under the ray, when the node is a card. */
   pick(raycaster: THREE.Raycaster): string | null {
     if (!this.card) return null;

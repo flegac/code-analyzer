@@ -1,6 +1,6 @@
 import type { CodeGraph } from '../graph/code-graph';
 import type { Placement, PlacementOptions } from './placement';
-import { PlacementRunner } from './placement-runner';
+import type { PlacementRunner } from './placement-runner';
 import { type PlacementWire, fromWire } from './placement-wire';
 
 export interface PlacementJob {
@@ -29,7 +29,8 @@ interface Waiting {
  */
 export class PlacementClient {
   private readonly worker: Worker | null;
-  private readonly runner = new PlacementRunner();
+  /** Without a worker, the layout code is only loaded the first time it is needed: it stays out of the first bundle. */
+  private runner: Promise<PlacementRunner> | null = null;
   private running: Waiting | null = null;
   private next: Waiting | null = null;
   private count = 0;
@@ -42,7 +43,10 @@ export class PlacementClient {
 
   place(graph: CodeGraph, options: PlacementOptions, signature: string): Promise<Placement | null> {
     const job = { id: ++this.count, graph, options, signature };
-    if (!this.worker) return Promise.resolve(this.runner.run(graph, options, signature));
+    if (!this.worker) {
+      this.runner ??= import('./placement-runner').then(({ PlacementRunner }) => new PlacementRunner());
+      return this.runner.then((runner) => runner.run(graph, options, signature));
+    }
     return new Promise((resolve, reject) => {
       this.next?.resolve(null);
       this.next = { job, resolve, reject };

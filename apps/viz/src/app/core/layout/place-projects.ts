@@ -12,6 +12,7 @@ import { addTests } from './place-tests';
 import { placeTreeGraph } from './place-tree';
 import { middles, placeWhole } from './place-whole';
 import { Placement, PlacementOptions } from './placement';
+import { cardsExtent, placeTables } from './place-tables';
 
 /** Room kept around the nodes of a block for its frame, in node radii. */
 export const FRAME_MARGIN = 4;
@@ -49,10 +50,10 @@ export const shifted = (at: Point, by: Point): Point => ({ x: at.x + by.x, y: at
  * as a whole.
  */
 export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): Placement {
-  const projectOf = options.projectBlocks === false ? new Map<string, string>() : projectsOfNodes(graph, (options.projects ?? []).map(([name]) => name));
-  const known = new Map(options.projects ?? []);
+  const projectOf = options.tables ? groupsOfNodes(graph, options.groupAttribute) : options.projectBlocks === false ? new Map<string, string>() : projectsOfNodes(graph, (options.projects ?? []).map(([name]) => name));
+  const known = new Map(options.tables ? [] : (options.projects ?? []));
   const projects = projectOf.size === 0 ? [] : [...new Set([...projectOf.values(), ...known.keys()])].sort();
-  const inner = options.tree ? placeTreeGraph : placeWhole;
+  const inner = options.tables ? placeTables : options.tree ? placeTreeGraph : placeWhole;
   if (projects.length < 2) return inner(graph, options);
 
   const measured = projects.map((project) => {
@@ -61,9 +62,9 @@ export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): 
     const part: CodeGraph = { ...graph, nodes, edges: graph.edges.filter((edge) => ids.has(edge.source) && ids.has(edge.target)) };
     const placement = inner(part, { ...options, flat: isFlat(options.flatOverrides, projectFlatKey(project), options.flat ?? false) });
     // a project the view shows nothing of keeps a block, empty
-    const { min, max } = nodes.length === 0 ? { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } } : extentOf(placement);
+    const { min, max } = nodes.length === 0 ? { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } } : options.tables ? cardsExtent(nodes, placement.positions, options.unit) : extentOf(placement);
     // the spheres seen in perspective reach past the plane of the frame: the room grows with the block
-    const margin = FRAME_MARGIN * options.unit + FRAME_GROWTH * Math.max(max.x - min.x, max.y - min.y);
+    const margin = FRAME_MARGIN * options.unit + (options.tables ? 0 : FRAME_GROWTH * Math.max(max.x - min.x, max.y - min.y));
     return { project, nodes, placement, min, max, margin };
   });
   const biggest = Math.max(...measured.map(({ min, max, margin }) => Math.max(max.x - min.x, max.y - min.y) + 2 * margin));
@@ -98,7 +99,7 @@ export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): 
     const at = part?.placement.positions.get(id);
     return part && at ? { x: at.x - (part.min.x + part.max.x) / 2, y: at.y - (part.min.y + part.max.y) / 2 - part.caption.band / 2, z: 0 } : undefined;
   };
-  const { arrangement, languageBoxes } = arrangeParts({ graph, projectOf, sizes, languageOf, silos: options.languageSilos === true, inBlock, gap, boxGap: Math.max(LANGUAGE_GAP_FACTOR * frame, 2 * gap), unit: options.unit });
+  const { arrangement, languageBoxes } = arrangeParts({ graph, projectOf, sizes, languageOf, silos: options.languageSilos === true && !options.tables, inBlock, gap, boxGap: Math.max(LANGUAGE_GAP_FACTOR * frame, 2 * gap), unit: options.unit });
   const cleared = arrangement.centers;
 
   const offsets = new Map<string, Point>();
@@ -160,6 +161,16 @@ export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): 
       return at && found ? shifted(at, found.offset) : centres.get(id);
     },
   };
+}
+
+/** The cluster of each node, by the attribute naming it, when the tables of a data model stand in boxes. */
+function groupsOfNodes(graph: CodeGraph, attribute: string | null): Map<string, string> {
+  const groups = new Map<string, string>();
+  for (const node of graph.nodes) {
+    const group = node.attrs?.[attribute ?? 'cluster'];
+    if (typeof group === 'string') groups.set(node.id, group);
+  }
+  return groups;
 }
 
 /** The placement of a graph: the code on its own, then the tests set around what they use. */

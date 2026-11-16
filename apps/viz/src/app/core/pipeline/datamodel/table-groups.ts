@@ -13,8 +13,8 @@ export interface TableGroups {
 
 /**
  * Groups the tables that foreign keys bind tightly (Louvain communities over the references, weighed by the columns
- * of the keys), within each schema unless told otherwise. A group is named after its most referenced table (the most linked among equals); the
- * tables bound to nothing make one group of their own per schema.
+ * of the keys), within each schema unless told otherwise. A group is named after its most referenced table (the most linked among equals), its schema
+ * after it when there are several; the tables bound to nothing make one group of their own per schema.
  */
 export function groupTables(graph: CodeGraph, resolution = 1, bySchema = true): TableGroups {
   const nodes = new Map(graph.nodes.map((node) => [node.id, node] as const));
@@ -54,7 +54,7 @@ export function groupTables(graph: CodeGraph, resolution = 1, bySchema = true): 
   const nameOf = (key: string): string => {
     const schema = bySchema ? key.slice(0, key.lastIndexOf('.')) : '';
     const head = key.endsWith(`.${STANDALONE}`) ? 'standalone tables' : (tables[named.get(key)!].name ?? tables[named.get(key)!].id);
-    return bySchema && new Set(tables.map(schemaOf)).size > 1 ? `${schema} · ${head}` : head;
+    return bySchema && new Set(tables.map(schemaOf)).size > 1 ? `${head} (${schema})` : head;
   };
 
   const clusterOfTable = new Map(tables.map((table, at) => [table.id, keyOf[at]] as const));

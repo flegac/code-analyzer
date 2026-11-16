@@ -18,8 +18,13 @@ a PostgreSQL, MySQL/MariaDB or SQLite database, and a password apart: its tables
 project of its own kind (`meta.domain: data-model`). Such a project is offered the views made for it only (the
 `domain: data-model` layouts, filters and styles, *Data model* by default), and the code views are kept for code: the
 blocks of the data model live in `src/app/core/pipeline/datamodel` (`table-cards`: every table a card listing its
-columns, keys first; `table-groups`: the tables the keys bind tightly in one cluster per schema, named after the most
-referenced). The password is neither kept by the server nor by the viewer: reading the model again asks for it.
+columns, keys first, and which of them leads to which table; `table-groups`: the tables the keys bind tightly in one
+cluster per schema, named after the most referenced). The `tables` placement (`src/app/core/layout/place-tables.ts`,
+with dagre) puts each group in a box, in a plane, a table above the tables it refers to; a reference is drawn from the
+row of its key to the table it leads to, blue when the database declares it, orange when it is read from the names of
+the columns. The Configuration panel of a data model sets the tables shown, the two kinds of references, the groups and
+the room between tables. The password is neither kept by the server nor by the viewer: reading the model again asks for
+it.
 
 Keys (AZERTY): `z q s d a e` rotate the camera, `w x c` align it on an axis, `space` zooms to fit,
 `& é " '` toggle the table, filter, settings and config panels.

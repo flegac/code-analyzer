@@ -6,8 +6,7 @@ import { pairKey } from '../cluster/cluster-links';
 import { pairWeights } from '../cluster/link-direction';
 import { problemColor } from '../problems/problem-color';
 
-import type { LinkEnds } from './batched-links';
-import { BatchedParticles } from './batched-particles';
+import { BatchedParticles, type ParticleEnds } from './batched-particles';
 import { logPosition } from './label-size';
 
 /** The sphere of a cluster: all an arrow needs of it. */
@@ -71,7 +70,7 @@ export class ClusterLinkMeshes {
   /** With `byDirection`, each way of a link is coloured by how much of the traffic goes that way: green for the major one, red for the other. */
   update(links: readonly Scoped[], bounds: ReadonlyMap<string, Ball>, checked: ReadonlySet<string>, dotsPerLink = 0, byDirection = false): void {
     const wanted = new Set<string>();
-    const ends: LinkEnds[] = [];
+    const ends: ParticleEnds[] = [];
     const keys: string[] = [];
     const median = medianRadius(bounds);
     const ranges = new Map<string | undefined, { low: number; high: number }>();

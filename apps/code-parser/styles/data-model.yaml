@@ -1,11 +1,14 @@
 name: Data model
 domain: data-model
 description: >-
-  Each cluster of tables keeps a colour of its own, views drawn apart; a link thickens with the columns of the keys
-  it stands for.
+  Each group of tables keeps a colour of its own, views drawn apart. The references are lines a few pixels wide, blue
+  for the foreign keys the database declares, orange for those read from the names of the columns.
 visual:
   types:
     colorBy: group
   links:
-    widthByCount: true
-    opacity: 0.6
+    width: 2
+    opacity: 0.85
+    particles: 0
+    interCluster: true
+    betweenClusters: false

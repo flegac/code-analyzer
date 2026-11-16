@@ -32,6 +32,8 @@ export interface PlacementOptions {
   languageSilos?: boolean;
   /** The nodes hang from the top as a tree (`cone` in space, `layer` in a plane) instead of standing on spheres. */
   tree?: 'cone' | 'layer';
+  /** The tables of a data model in a plane, each cluster of tables in a box of its own (see `placeTables`). */
+  tables?: boolean;
   /** Every cluster is given the same orientation: the API on top, the operations under it, the data at the bottom. */
   orient?: boolean;
   /** Every project of the code base with its languages, also those the view shows nothing of: they keep their block. */

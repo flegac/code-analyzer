@@ -2,9 +2,12 @@ import { Injectable, inject } from '@angular/core';
 
 import type { GraphLink } from '../core/graph/graph.model';
 import { endpointId } from '../core/graph/graph.model';
+import * as THREE from 'three';
+
 import { BatchedLinks, type LinkEnds } from '../core/render/batched-links';
-import { BatchedParticles } from '../core/render/batched-particles';
-import { LinkMarkers } from '../core/render/link-markers';
+import { BatchedParticles, type ParticleEnds } from '../core/render/batched-particles';
+import type { ScreenAxes } from '../core/render/link-span';
+import { LinkMarkers, screenAxes } from '../core/render/link-markers';
 import { GraphService } from './graph.service';
 
 /** Draws the links of a big graph as thin lines, and the dots running along them, each in one call. */
@@ -26,15 +29,20 @@ export class BatchedLinkService {
     this.markers = markers;
     scene.add(links.object, particles.object, markers.object);
     const camera = this.graphs.graph.camera();
-    const stopTicks = this.graphs.onTick(() => links.update());
+    const renderer = this.graphs.graph.renderer();
+    const scratch = new THREE.Matrix4();
+    const axes: ScreenAxes = { right: new THREE.Vector3(), up: new THREE.Vector3() };
+    const viewport = new THREE.Vector2();
+    // the cards face the camera: where a link meets them changes as the view turns
     let frame = requestAnimationFrame(function run(now) {
+      renderer.getSize(viewport);
+      links.update(screenAxes(camera, scratch, axes), { width: viewport.x, height: viewport.y });
       particles.update(now);
       markers.update(camera);
       frame = requestAnimationFrame(run);
     });
     return () => {
       cancelAnimationFrame(frame);
-      stopTicks();
       scene.remove(links.object, particles.object, markers.object);
       links.dispose();
       particles.dispose();
@@ -45,26 +53,20 @@ export class BatchedLinkService {
     };
   }
 
-  /** Draws `shown`, each in the colour `colorOf` gives it. */
-  show(shown: readonly GraphLink[], colorOf: (link: GraphLink) => string, opacity: number, perLink: number): void {
+  /** Draws `shown`, each in the colour `colorOf` gives it, `width` pixels wide; `unit` is the radius of a node. */
+  show(shown: readonly GraphLink[], colorOf: (link: GraphLink) => string, style: { opacity: number; particles: number; width: number; unit: number }): void {
     const ends: LinkEnds[] = [];
-    const directed: LinkEnds[] = [];
+    const directed: ParticleEnds[] = [];
     for (const link of shown) {
       const source = this.graphs.findNode(endpointId(link.source));
       const target = this.graphs.findNode(endpointId(link.target));
       if (!source || !target) continue;
-      const end = {
-        source,
-        target,
-        color: colorOf(link),
-        sourceRadius: source.read<number>('radius') ?? 0,
-        targetRadius: target.read<number>('radius') ?? 0,
-      };
+      const end = { source, target, color: colorOf(link) };
       ends.push(end);
-      if (link.label === 'relation') directed.push(end);
+      if (link.label === 'relation') directed.push({ ...end, sourceRadius: source.read<number>('radius') ?? 0, targetRadius: target.read<number>('radius') ?? 0 });
     }
-    this.links?.set(ends, opacity);
-    this.particles?.set(directed, perLink);
+    this.links?.set(ends, style.opacity, style.width, style.unit);
+    this.particles?.set(directed, style.particles);
   }
 
   /** Marks the start (a disc) and the end (an arrowhead) of `shown`, on the border of the nodes or cards they join. */

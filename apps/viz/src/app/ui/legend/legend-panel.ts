@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 
 import { CARD_ROLES } from '../../core/render/card-roles';
 import { type LegendSection, buildLegend } from '../../core/render/legend';
+import { DATA_MODEL } from '../../core/graph/domain';
+import { ProjectService } from '../../services/project.service';
 import { ClusterShellService } from '../../services/cluster-shell.service';
 import { GraphService } from '../../services/graph.service';
 import { PhysicsService } from '../../services/physics.service';
@@ -58,12 +60,14 @@ import { PANEL_STYLES } from './panel-styles';
         </section>
       }
       <section>
-        <h4>Layers and boundaries</h4>
+        <h4>{{ dataModel() ? 'Layout' : 'Layers and boundaries' }}</h4>
         @for (line of legend().layers; track line) {
           <div class="note">{{ line }}</div>
         }
-        <div class="note">Bubbles: the coloured ones bound the clusters, the white ones the clusters inside them</div>
-        <div class="note">Name of a cluster: at the centre of its bubble; its size follows the cluster's</div>
+        @if (!dataModel()) {
+          <div class="note">Bubbles: the coloured ones bound the clusters, the white ones the clusters inside them</div>
+          <div class="note">Name of a cluster: at the centre of its bubble; its size follows the cluster's</div>
+        }
       </section>
       </div>
     
@@ -85,6 +89,9 @@ export class LegendPanel {
   private readonly shells = inject(ClusterShellService);
   private readonly highlight = inject(HighlightService);
   private readonly problems = inject(ProblemService);
+  private readonly projects = inject(ProjectService);
+
+  protected readonly dataModel = computed(() => this.projects.domain() === DATA_MODEL);
 
 
   private readonly highlighted = computed(() => {
@@ -106,6 +113,7 @@ export class LegendPanel {
       edgeKinds: new Set(links.flatMap((link) => (link.label === 'relation' && link.kind ? [link.kind] : []))),
       clusters: this.shells.clusters().map(({ label, color }) => ({ label, color })),
       problems: this.highlighted(),
+      dataModel: this.dataModel(),
     });
   });
 

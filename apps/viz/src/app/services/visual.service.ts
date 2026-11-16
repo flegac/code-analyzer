@@ -3,7 +3,8 @@ import chroma from 'chroma-js';
 
 import type { GraphNode } from '../core/graph/graph-node';
 import { type GraphLink, endpointId } from '../core/graph/graph.model';
-import { edgeColor } from '../core/render/edge-colors';
+import { REFERENCE_COLORS, edgeColor } from '../core/render/edge-colors';
+import { KEY_TARGETS, decodeKeys, keyTowards } from '../core/graph/table-keys';
 import { isReached } from '../core/render/node-appearance';
 import { styleOf } from '../core/render/node-style';
 import { nodeTooltipHtml } from '../core/render/node-tooltip';
@@ -116,6 +117,7 @@ export class VisualService {
   linkColor(link: GraphLink): string {
     const { links } = this.config();
     if (link.label === 'hierarchy') return links.hierarchy.color;
+    if (link.kind === 'references') return this.referenceColor(link);
     const typed = link.kind ? edgeColor(link.kind) : undefined;
     if (typed) return typed;
 
@@ -124,5 +126,12 @@ export class VisualService {
     const metric = (node: GraphNode | undefined) => node?.read<number>(links.metrics) ?? 0;
     const ratio = Math.min(1, Math.max(0, (metric(source) + metric(target)) / 2));
     return chroma.mix(links.colorLow, links.colorHigh, ratio, 'rgb').css();
+  }
+
+  /** A reference of a data model, in the colour of the key making it: declared by the database or read from the names. */
+  private referenceColor(link: GraphLink): string {
+    const source = this.graphs.findNode(endpointId(link.source));
+    const key = source && keyTowards(decodeKeys(source.read<string>(KEY_TARGETS)), endpointId(link.target));
+    return key?.inferred ? REFERENCE_COLORS.inferred : REFERENCE_COLORS.declared;
   }
 }

@@ -18,6 +18,8 @@ import { PANEL_STYLES } from '../legend/panel-styles';
 import { LegendPanel } from '../legend/legend-panel';
 import { HighlightPicker } from '../highlight/highlight-picker';
 import { ViewSettings } from '../view/view-settings';
+import { DataModelSettings } from '../view/data-model-settings';
+import { DATA_MODEL } from '../../core/graph/domain';
 
 /** The colour of a swatch when the view does not colour by type. */
 const NEUTRAL = '#8a94a6';
@@ -28,7 +30,7 @@ const NEUTRAL = '#8a94a6';
 @Component({
   selector: 'cv-config',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HighlightPicker, InfoIcon, LegendPanel, SliderField, ViewSettings],
+  imports: [DataModelSettings, HighlightPicker, InfoIcon, LegendPanel, SliderField, ViewSettings],
   template: `
     <header>
       <strong>Configuration</strong>
@@ -45,8 +47,13 @@ const NEUTRAL = '#8a94a6';
           }
           </select>
         </label>
-        <cv-highlight-picker />
+        @if (!dataModel()) {
+          <cv-highlight-picker />
+        }
       </div>
+      @if (dataModel()) {
+        <cv-data-model-settings />
+      } @else {
       <section>
         <cv-view-settings />
       </section>
@@ -113,6 +120,7 @@ const NEUTRAL = '#8a94a6';
           <span>Links between sub-projects</span>
         </label>
       </section>
+      }
       <section>
         <cv-legend />
       </section>
@@ -159,6 +167,7 @@ export class ConfigPanel {
 
 
   /** The views made for what the project is a graph of: code, or the data model of a database. */
+  protected readonly dataModel = computed(() => this.projects.domain() === DATA_MODEL);
   protected readonly views = computed(() => this.layouts.entries().filter((entry) => (entry.domain ?? null) === this.projects.domain()));
   protected readonly nodeEntries = computed(() => {
     const shown = new Set(this.pipeline.shownNodeKinds());

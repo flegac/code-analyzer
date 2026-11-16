@@ -2,7 +2,7 @@ import type { NodeKind } from '../graph/code-graph';
 import type { VisualConfig } from '../visual-config';
 import { FLOW, HEAT } from './attribute-colors';
 import { PROBLEM_GRADIENT } from '../problems/problem-color';
-import { edgeColor } from './edge-colors';
+import { REFERENCE_COLORS, edgeColor } from './edge-colors';
 import { type NodeShape, STYLE_LABELS, styleKey } from './node-style';
 
 export interface LegendSwatch {
@@ -44,6 +44,8 @@ export interface LegendInput {
   clusters: readonly { label: string; color: string }[];
   /** The highlight the colours show, none when they do not: what it is, what its ends mean, and whether links follow. */
   problems?: { name: string; low: string; high: string; description: string; links: boolean } | null;
+  /** The graph is the data model of a database: tables in boxes, references between them. */
+  dataModel?: boolean;
 }
 
 const METRIC_LABELS: Record<string, string> = {
@@ -81,7 +83,25 @@ const CATEGORICAL = new Set(['group', 'cluster', 'kind', 'project', 'hub', 'prob
 const metricLabel = (metric: string): string => METRIC_LABELS[metric] ?? metric;
 
 export function buildLegend(input: LegendInput): Legend {
-  return { nodes: nodesSection(input), links: linksSection(input), layers: layersOf(input) };
+  return input.dataModel ? dataModelLegend(input) : { nodes: nodesSection(input), links: linksSection(input), layers: layersOf(input) };
+}
+
+function dataModelLegend({ clusters }: LegendInput): Legend {
+  const swatches = clusters.slice(0, MAX_CLUSTERS).map(({ label, color }): LegendSwatch => ({ label, color, shape: 'square' }));
+  if (clusters.length > MAX_CLUSTERS) swatches.push({ label: `${clusters.length - MAX_CLUSTERS} more`, color: '#6b7a99', shape: 'square' });
+  return {
+    nodes: { title: 'Colour: group of tables', swatches, gradient: null, notes: ['Each group stands in a box, named after its most referenced table'] },
+    links: {
+      title: 'References',
+      swatches: [
+        { label: 'Foreign key the database declares (FK)', color: REFERENCE_COLORS.declared, shape: 'line' },
+        { label: 'Read from the names of the columns (fk)', color: REFERENCE_COLORS.inferred, shape: 'line' },
+      ],
+      gradient: null,
+      notes: ['From the row of the key (a dot) to the table it refers to (an arrowhead)'],
+    },
+    layers: ['A table stands above the tables it refers to', 'Tables bound to no other: in rows at the bottom of their box'],
+  };
 }
 
 function nodesSection({ visual, clusters, problems }: LegendInput): LegendSection {

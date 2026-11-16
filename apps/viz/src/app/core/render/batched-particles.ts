@@ -1,6 +1,13 @@
 import * as THREE from 'three';
 
-import type { LinkEnds } from './batched-links';
+/** A link the dots run along, from the surface of its source to that of its target. */
+export interface ParticleEnds {
+  source: { x: number; y: number; z: number };
+  target: { x: number; y: number; z: number };
+  color: string;
+  sourceRadius?: number;
+  targetRadius?: number;
+}
 
 const MAX_POINTS = 8000;
 const FULL_TURN_MS = 3000;
@@ -13,7 +20,7 @@ const finite = (value: number): number => (Number.isFinite(value) ? value : 0);
 export class BatchedParticles {
   readonly object: THREE.Points;
   private readonly material: THREE.PointsMaterial;
-  private ends: readonly LinkEnds[] = [];
+  private ends: readonly ParticleEnds[] = [];
   private perLink = 0;
   private positions = new Float32Array(0);
 
@@ -25,7 +32,7 @@ export class BatchedParticles {
   }
 
   /** Replaces the links followed: `perLink` dots on each (fewer when they would be too many). */
-  set(links: readonly LinkEnds[], perLink: number): void {
+  set(links: readonly ParticleEnds[], perLink: number): void {
     this.ends = links;
     this.perLink = links.length === 0 ? 0 : Math.min(Math.floor(perLink), Math.floor(MAX_POINTS / links.length));
     const count = links.length * this.perLink;
@@ -45,7 +52,7 @@ export class BatchedParticles {
   }
 
   /** Follows other ends (same number of links as the last `set`, so the dots and their colours are kept). */
-  retarget(links: readonly LinkEnds[]): void {
+  retarget(links: readonly ParticleEnds[]): void {
     if (links.length === this.ends.length) this.ends = links;
   }
 

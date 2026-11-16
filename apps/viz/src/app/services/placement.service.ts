@@ -56,6 +56,7 @@ export class PlacementService {
       languageSilos: config.constraints.languageSilos,
       orient: config.constraints.orient,
       tree,
+      tables: config.layout === 'tables',
       projects: this.projectsOf(),
       minSize: config.clusterMinSize,
       layerOf: config.constraints.layerOf,

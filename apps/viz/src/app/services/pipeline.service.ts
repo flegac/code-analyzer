@@ -160,6 +160,16 @@ export class PipelineService {
     this.blocks.update((blocks) => [...blocks, createBlock(type, params)]);
   }
 
+  /** The parameters of the first block of `type`, as the pipeline runs it. */
+  paramsOf(type: string): Params {
+    return this.blocks().find((block) => block.type === type)?.params ?? {};
+  }
+
+  /** Changes some parameters of the blocks of `type`. */
+  setParams(type: string, patch: Params): void {
+    this.blocks.update((blocks) => blocks.map((block) => (block.type === type ? { ...block, params: { ...block.params, ...patch } } : block)));
+  }
+
   remove(id: string): void {
     this.blocks.update((blocks) => blocks.filter((block) => block.id !== id));
   }
