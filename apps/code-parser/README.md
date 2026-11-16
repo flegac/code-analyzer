@@ -99,8 +99,8 @@ no CORS headers, so other sites can neither start a parse nor read the graphs.
 ## Data models
 
 A project can also be the **data model of a database** rather than code: `POST /api/parse` with
-`{"database": "postgres://user@host:5432/shop", "password": "…"}` (or `mysql://`, `mariadb://`, `sqlite:///path/file.db`,
-a relative SQLite file being found from the working directory of the server). The server reads the catalogue of the
+`{"database": "postgres://user@host:5432/shop", "password": "…"}` (or `mysql://`, `mariadb://`; a SQLite file as `sqlite:///path/file.db`, `sqlite:///C:/data/file.db`
+or simply its path, `C:\data\file.db`, a relative one being found from the working directory of the server). The server reads the catalogue of the
 database read-only, never its rows: PostgreSQL through `pg_catalog` (tables, partitioned tables, views, materialized
 views, foreign tables, comments, row estimates), MySQL and MariaDB through `information_schema`, SQLite through its
 pragmas. The code is in `src/datamodel` (feature `database`, part of `server`), apart from the parsing of code.

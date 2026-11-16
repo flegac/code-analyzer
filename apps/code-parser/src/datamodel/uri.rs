@@ -8,27 +8,43 @@ use url::Url;
 use super::Engine;
 
 const MAX_URI_LEN: usize = 500;
+const SQLITE_EXTENSIONS: &[&str] = &["db", "sqlite", "sqlite3", "db3"];
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Target {
+    Server(Url),
+    File(PathBuf),
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DatabaseUri {
     engine: Engine,
-    url: Url,
+    target: Target,
 }
 
 impl DatabaseUri {
-    /// An address like `postgres://user@host:5432/shop`, `mysql://user@host/shop` or `sqlite:///data/shop.db`; a
+    /// An address like `postgres://user@host:5432/shop` or `mysql://user@host/shop`, a SQLite file as
+    /// `sqlite:///data/shop.db`, `sqlite:///C:/data/shop.db` or simply its path (`C:\data\shop.db`, `shop.sqlite`); a
     /// `password` given apart replaces the one of the address.
     pub fn parse(text: &str, password: Option<&str>) -> Result<Self, String> {
         let text = text.trim();
         if text.len() > MAX_URI_LEN || text.chars().any(char::is_control) {
             return Err("the database address is too long or holds control characters".into());
         }
+        if let Some(file) = sqlite_file(text) {
+            if file.as_os_str().is_empty() {
+                return Err("a SQLite address names a file: sqlite:///path/to/file.db".into());
+            }
+            return Ok(Self {
+                engine: Engine::Sqlite,
+                target: Target::File(file),
+            });
+        }
         let mut url =
             Url::parse(text).map_err(|error| format!("not a database address: {error}"))?;
         let engine = match url.scheme() {
             "postgres" | "postgresql" => Engine::Postgres,
             "mysql" | "mariadb" => Engine::Mysql,
-            "sqlite" => Engine::Sqlite,
             other => {
                 return Err(format!(
                     "{other}:// databases are not supported (postgres, mysql, mariadb, sqlite)"
@@ -39,20 +55,17 @@ impl DatabaseUri {
             url = Url::parse(&format!("mysql{}", &text[url.scheme().len()..]))
                 .map_err(|error| error.to_string())?;
         }
-        if engine != Engine::Sqlite && url.host_str().is_none_or(str::is_empty) {
+        if url.host_str().is_none_or(str::is_empty) {
             return Err("the database address has no host".into());
-        }
-        if engine == Engine::Sqlite
-            && url.path().trim_matches('/').is_empty()
-            && url.host_str().is_none_or(str::is_empty)
-        {
-            return Err("a SQLite address names a file: sqlite:///path/to/file.db".into());
         }
         if let Some(password) = password.filter(|password| !password.is_empty()) {
             url.set_password(Some(password))
                 .map_err(|()| "this address cannot hold a password")?;
         }
-        Ok(Self { engine, url })
+        Ok(Self {
+            engine,
+            target: Target::Server(url),
+        })
     }
 
     pub fn engine(&self) -> Engine {
@@ -60,77 +73,101 @@ impl DatabaseUri {
     }
 
     /// The address to connect with, password included.
-    pub fn connection(&self) -> &str {
-        self.url.as_str()
+    pub fn connection(&self) -> String {
+        match &self.target {
+            Target::Server(url) => url.to_string(),
+            Target::File(file) => sqlite_address(file),
+        }
     }
 
     /// The address without its password: what is shown and kept.
     pub fn redacted(&self) -> String {
-        let mut url = self.url.clone();
-        let _ = url.set_password(None);
-        url.to_string()
+        match &self.target {
+            Target::Server(url) => {
+                let mut url = url.clone();
+                let _ = url.set_password(None);
+                url.to_string()
+            }
+            Target::File(file) => sqlite_address(file),
+        }
     }
 
     /// The database named by the address (`shop` in `postgres://host/shop`), if any.
     pub fn database(&self) -> Option<String> {
-        match self.engine {
-            Engine::Sqlite => None,
-            _ => self
-                .url
+        match &self.target {
+            Target::Server(url) => url
                 .path_segments()?
                 .next()
                 .filter(|name| !name.is_empty())
                 .map(str::to_owned),
+            Target::File(_) => None,
         }
     }
 
     /// The file of a SQLite database.
     pub fn file(&self) -> Option<PathBuf> {
-        (self.engine == Engine::Sqlite).then(|| {
-            let host = self.url.host_str().unwrap_or_default();
-            let path = percent_decode_str(self.url.path())
-                .decode_utf8_lossy()
-                .into_owned();
-            // `sqlite:///C:/data/x.db` on Windows, `sqlite://data/x.db` relative
-            let path = match path.as_bytes() {
-                [b'/', drive, b':', ..] if drive.is_ascii_alphabetic() => path[1..].to_owned(),
-                _ if !host.is_empty() => format!("{host}{path}"),
-                _ => path,
-            };
-            PathBuf::from(path)
-        })
+        match &self.target {
+            Target::File(file) => Some(file.clone()),
+            Target::Server(_) => None,
+        }
     }
 
     /// The address with the file of a SQLite database made absolute from `root` when it is relative.
     pub fn rooted(self, root: &Path) -> Self {
-        match self.file() {
-            Some(file) if file.is_relative() => {
-                let absolute = root.join(file).to_string_lossy().replace('\\', "/");
-                let path = if absolute.starts_with('/') {
-                    absolute
-                } else {
-                    format!("/{absolute}")
-                };
-                let mut url = self.url;
-                url.set_host(None).ok();
-                url.set_path(&path);
-                Self { url, ..self }
-            }
+        match self.target {
+            Target::File(file) if file.is_relative() => Self {
+                target: Target::File(root.join(file)),
+                ..self
+            },
             _ => self,
         }
     }
 
     /// The name of a project made from the database: the database, else the file, else the host.
     pub fn project_name(&self) -> String {
-        let name = match self.engine {
-            Engine::Sqlite => self.file().and_then(|file| {
-                file.file_stem()
-                    .map(|stem| stem.to_string_lossy().into_owned())
-            }),
-            _ => self.database(),
-        };
-        name.or_else(|| self.url.host_str().map(str::to_owned))
-            .unwrap_or_else(|| "database".into())
+        match &self.target {
+            Target::File(file) => file
+                .file_stem()
+                .map(|stem| stem.to_string_lossy().into_owned()),
+            Target::Server(url) => self
+                .database()
+                .or_else(|| url.host_str().map(str::to_owned)),
+        }
+        .unwrap_or_else(|| "database".into())
+    }
+}
+
+/// The file a SQLite address names, read as a path whatever the slashes: `sqlite:///data/x.db` (absolute),
+/// `sqlite:///C:/x.db` and `sqlite://C:\x.db` (Windows), `sqlite://data/x.db` and `sqlite:x.db` (relative), or a path
+/// alone that ends like a SQLite file. `None` when the text is no SQLite address.
+fn sqlite_file(text: &str) -> Option<PathBuf> {
+    let rest = match text.get(..7) {
+        Some(scheme) if scheme.eq_ignore_ascii_case("sqlite:") => &text[7..],
+        _ => {
+            let extension = Path::new(text).extension()?.to_str()?;
+            let plain = !text.contains("://")
+                && SQLITE_EXTENSIONS
+                    .iter()
+                    .any(|known| known.eq_ignore_ascii_case(extension));
+            return plain.then(|| PathBuf::from(text));
+        }
+    };
+    let rest = rest.strip_prefix("//").unwrap_or(rest);
+    let rest = rest.split('?').next().unwrap_or_default();
+    let path = percent_decode_str(rest).decode_utf8_lossy().into_owned();
+    let path = match path.as_bytes() {
+        [b'/', drive, b':', ..] if drive.is_ascii_alphabetic() => path[1..].to_owned(),
+        _ => path,
+    };
+    Some(PathBuf::from(path))
+}
+
+fn sqlite_address(file: &Path) -> String {
+    let path = file.to_string_lossy().replace('\\', "/");
+    if path.starts_with('/') {
+        format!("sqlite://{path}")
+    } else {
+        format!("sqlite:///{path}")
     }
 }
 
@@ -168,20 +205,44 @@ mod tests {
     }
 
     #[test]
-    fn reads_the_file_of_a_sqlite_database() {
-        let uri = DatabaseUri::parse("sqlite:///var/data/chinook%20v2.db", None).unwrap();
-        assert_eq!(uri.file(), Some(PathBuf::from("/var/data/chinook v2.db")));
-        assert_eq!(uri.project_name(), "chinook v2");
+    fn reads_the_file_of_a_sqlite_database_however_it_is_written() {
+        let file = |text: &str| DatabaseUri::parse(text, None).unwrap().file().unwrap();
         assert_eq!(
-            DatabaseUri::parse("sqlite:///C:/data/x.db", None)
+            file("sqlite:///var/data/chinook%20v2.db"),
+            PathBuf::from("/var/data/chinook v2.db")
+        );
+        assert_eq!(
+            file("sqlite:///var/data/my shop.db"),
+            PathBuf::from("/var/data/my shop.db")
+        );
+        for windows in [
+            "sqlite:///C:/data/x.db",
+            "sqlite://C:/data/x.db",
+            "SQLite://C:/data/x.db?mode=ro",
+        ] {
+            assert_eq!(file(windows), PathBuf::from("C:/data/x.db"), "{windows}");
+        }
+        assert_eq!(
+            file(r"sqlite://C:\data\x.db"),
+            PathBuf::from(r"C:\data\x.db")
+        );
+        assert_eq!(
+            file(r"C:\Users\Flo\Documents\shop.sqlite"),
+            PathBuf::from(r"C:\Users\Flo\Documents\shop.sqlite")
+        );
+        assert_eq!(file("/srv/shop.db"), PathBuf::from("/srv/shop.db"));
+        assert_eq!(file("sqlite:shop.db"), PathBuf::from("shop.db"));
+        assert_eq!(
+            DatabaseUri::parse("sqlite:///var/data/chinook%20v2.db", None)
                 .unwrap()
-                .file(),
-            Some(PathBuf::from("C:/data/x.db"))
+                .project_name(),
+            "chinook v2"
         );
         let relative = DatabaseUri::parse("sqlite://data/x.db", None)
             .unwrap()
             .rooted(Path::new("/srv"));
         assert_eq!(relative.file(), Some(PathBuf::from("/srv/data/x.db")));
+        assert_eq!(relative.redacted(), "sqlite:///srv/data/x.db");
     }
 
     #[test]
@@ -191,6 +252,7 @@ mod tests {
             "postgres:///shop",
             "sqlite://",
             "nonsense",
+            "notes.txt",
         ] {
             assert!(DatabaseUri::parse(text, None).is_err(), "{text}");
         }

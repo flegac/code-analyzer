@@ -32,18 +32,19 @@ const EXAMPLES = [
 ] as const;
 
 const HTTPS_REPOSITORY = /^https:\/\/[^\s/?#]+\/\S+$/;
-const DATABASE = /^(postgres|postgresql|mysql|mariadb|sqlite):\/\/\S+$/;
-
-/** Same rule as the server: the database of the address, else its SQLite file, else its host. */
-const databaseName = (uri: string): string => {
-  const [, scheme = '', rest = ''] = /^(\w+):\/\/(.*)$/.exec(uri.split(/[?#]/)[0] ?? '') ?? [];
-  if (scheme === 'sqlite') return projectName(decodeURIComponent(rest).replace(/\.[^./\\]+$/, ''));
-  const [authority = '', ...path] = rest.split('/');
-  return projectName(path.find(Boolean) ?? authority.split('@').pop()?.split(':')[0] ?? '');
-};
-
 /** Same rule as the server: `https://host/team/app.git` is named `app`. */
 const repositoryName = (uri: string): string => projectName((uri.split(/[?#]/)[0] ?? '').replace(/\/+$/, '').replace(/\.git$/, ''));
+
+const DATABASE = /^(postgres|postgresql|mysql|mariadb):\/\/\S+$/i;
+/** A SQLite file: its address (`sqlite:///C:/data/shop.db`), or simply its path on the machine of the server. */
+const SQLITE = /^sqlite:.+|\.(db|sqlite|sqlite3|db3)$/i;
+
+/** Same rule as the server: the database of the address, else the name of its SQLite file, else its host. */
+const databaseName = (address: string): string => {
+  if (SQLITE.test(address)) return projectName(decodeURIComponent(address.split('?')[0] ?? '').replace(/\.[^./\\]+$/, ''));
+  const [authority = '', ...path] = (address.split(/[?#]/)[0] ?? '').replace(/^\w+:\/\//, '').split('/');
+  return projectName(path.find(Boolean) ?? authority.split('@').pop()?.split(':')[0] ?? '');
+};
 
 /** Popup to open a project: a code base (a folder of the machine, picked in a file explorer, or a git repository the server downloads), or the data model of a database. */
 @Component({
@@ -172,9 +173,9 @@ const repositoryName = (uri: string): string => projectName((uri.split(/[?#]/)[0
           </div>
         } @else if (source() === 'database') {
           <div class="repository">
-            <input type="text" placeholder="postgres://user@host:5432/shop · mysql://user@host/shop · sqlite:///data/shop.db" aria-label="Database address" [value]="database()" (input)="database.set($any($event.target).value)" />
+            <input type="text" placeholder="postgres://user@host:5432/shop · mysql://user@host/shop · C:\data\shop.db" aria-label="Database address" [value]="database()" (input)="database.set($any($event.target).value)" />
             <input type="password" placeholder="Password (when the address holds none)" aria-label="Database password" autocomplete="off" [value]="password()" (input)="password.set($any($event.target).value)" />
-            <p class="muted">The server reads the catalogue of the database (schemas, tables, views, columns, keys), never its rows. The address is kept without its password, which is asked again to read the model anew.</p>
+            <p class="muted">The server reads the catalogue of the database (schemas, tables, views, columns, keys), never its rows. A SQLite file is given by its path on the machine of the server. The address is kept without its password, which is asked again to read the model anew.</p>
           </div>
         } @else {
           <div class="places">
@@ -275,7 +276,7 @@ export class ParseDialog {
       case 'git':
         return HTTPS_REPOSITORY.test(this.uri().trim());
       case 'database':
-        return DATABASE.test(this.database().trim());
+        return DATABASE.test(this.database().trim()) || SQLITE.test(this.database().trim());
       default:
         return !!this.listing();
     }
