@@ -99,7 +99,7 @@ no CORS headers, so other sites can neither start a parse nor read the graphs.
 ## Data models
 
 A project can also be the **data model of a database** rather than code: `POST /api/parse` with
-`{"database": "postgres://user@host:5432/shop", "password": "…"}` (or `mysql://`, `mariadb://`; a SQLite file as `sqlite:///path/file.db`, `sqlite:///C:/data/file.db`
+`{"database": "postgres://host:5432/shop", "user": "…", "password": "…"}` (user and password optional, in place of those of the address; a driver after the engine, `postgresql+psycopg://`, is left out) (or `mysql://`, `mariadb://`; a SQLite file as `sqlite:///path/file.db`, `sqlite:///C:/data/file.db`
 or simply its path, `C:\data\file.db`, a relative one being found from the working directory of the server). The server reads the catalogue of the
 database read-only, never its rows: PostgreSQL through `pg_catalog` (tables, partitioned tables, views, materialized
 views, foreign tables, comments, row estimates), MySQL and MariaDB through `information_schema`, SQLite through its
@@ -109,7 +109,8 @@ The graph is a `code-graph/3` document whose `meta.domain` is `data-model`: `sch
 nodes, which contain their `column` nodes (attributes `type`, `nullable`, `primaryKey`, `foreignKey`, `unique`,
 `default`, `comment`, `position`); every column of a foreign key `references` the column it refers to. The catalogue
 entry carries the `domain` too, and so do the layouts, filters and styles made for data models (`domain: data-model`),
-so that the viewer offers each kind of project its own views. The address is kept without its password (in
+so that the viewer offers each kind of project its own views. A project is named after the server, its port and the
+database (`localhost-5432-shop`), a SQLite one after its file. The address is kept without its password (in
 `project.json`, as `database`): reading the model again asks for the password, and a data model has no live session.
 
 The tests reading real servers run when `TEST_POSTGRES_URI` and `TEST_MYSQL_URI` name a database they may create

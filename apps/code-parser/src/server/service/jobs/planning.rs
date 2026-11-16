@@ -56,9 +56,13 @@ impl Jobs {
         else {
             return Ok(None);
         };
-        let uri = DatabaseUri::parse(address, request.password.as_deref())
-            .map_err(StartError::Invalid)?
-            .rooted(&self.repo_root);
+        let uri = DatabaseUri::parse(
+            address,
+            request.user.as_deref(),
+            request.password.as_deref(),
+        )
+        .map_err(StartError::Invalid)?
+        .rooted(&self.repo_root);
         if let Some(file) = uri.file().filter(|file| !file.is_file()) {
             return Err(StartError::Invalid(format!(
                 "{} is not a file",

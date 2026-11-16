@@ -49,6 +49,7 @@ export class AnalysisService {
   private async again(source: ParseRequest): Promise<void> {
     if (!source.database) return this.start(source);
     this.layout.parseDatabase.set(source.database);
+    this.layout.parseUser.set(source.user ?? '');
     this.layout.parseSource.set('database');
     this.layout.parseOpen.set(true);
   }

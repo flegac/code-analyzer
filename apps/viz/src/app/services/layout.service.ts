@@ -33,6 +33,8 @@ export class LayoutService {
   readonly parseSource = signal<'folder' | 'git' | 'database'>('folder');
   /** The database address the dialog opens with, to read a data model again (its password is asked again). */
   readonly parseDatabase = signal('');
+  /** The user of that database, when it was given apart from the address. */
+  readonly parseUser = signal('');
   /** The popup to choose the address of the server. */
   readonly serverOpen = signal(false);
   /** The popup with the languages of the parser and its plugins. */

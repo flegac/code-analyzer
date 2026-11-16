@@ -35,15 +35,22 @@ const HTTPS_REPOSITORY = /^https:\/\/[^\s/?#]+\/\S+$/;
 /** Same rule as the server: `https://host/team/app.git` is named `app`. */
 const repositoryName = (uri: string): string => projectName((uri.split(/[?#]/)[0] ?? '').replace(/\/+$/, '').replace(/\.git$/, ''));
 
-const DATABASE = /^(postgres|postgresql|mysql|mariadb):\/\/\S+$/i;
+/** A database server; a driver after the engine, as SQLAlchemy writes it (`postgresql+psycopg://`), is left out. */
+const DATABASE = /^(postgres|postgresql|mysql|mariadb)(\+\w+)?:\/\/\S+$/i;
 /** A SQLite file: its address (`sqlite:///C:/data/shop.db`), or simply its path on the machine of the server. */
-const SQLITE = /^sqlite:.+|\.(db|sqlite|sqlite3|db3)$/i;
+const SQLITE = /^sqlite(\+\w+)?:.+|\.(db|sqlite|sqlite3|db3)$/i;
 
-/** Same rule as the server: the database of the address, else the name of its SQLite file, else its host. */
+/** Same rule as the server: the server, its port and the database (`localhost-5432-shop`), or the name of a SQLite file. */
 const databaseName = (address: string): string => {
   if (SQLITE.test(address)) return projectName(decodeURIComponent(address.split('?')[0] ?? '').replace(/\.[^./\\]+$/, ''));
-  const [authority = '', ...path] = (address.split(/[?#]/)[0] ?? '').replace(/^\w+:\/\//, '').split('/');
-  return projectName(path.find(Boolean) ?? authority.split('@').pop()?.split(':')[0] ?? '');
+  try {
+    const url = new URL(address.replace(/^(\w+)\+\w+:/, '$1:'));
+    const port = url.port || (url.protocol.startsWith('postgres') ? '5432' : '3306');
+    const database = url.pathname.split('/').find(Boolean);
+    return projectName([url.hostname.replace(/^\[|\]$/g, ''), port, database && decodeURIComponent(database)].filter(Boolean).join('-'));
+  } catch {
+    return '';
+  }
 };
 
 /** Popup to open a project: a code base (a folder of the machine, picked in a file explorer, or a git repository the server downloads), or the data model of a database. */
@@ -174,8 +181,11 @@ const databaseName = (address: string): string => {
         } @else if (source() === 'database') {
           <div class="repository">
             <input type="text" placeholder="postgres://user@host:5432/shop · mysql://user@host/shop · C:\data\shop.db" aria-label="Database address" [value]="database()" (input)="database.set($any($event.target).value)" />
-            <input type="password" placeholder="Password (when the address holds none)" aria-label="Database password" autocomplete="off" [value]="password()" (input)="password.set($any($event.target).value)" />
-            <p class="muted">The server reads the catalogue of the database (schemas, tables, views, columns, keys), never its rows. A SQLite file is given by its path on the machine of the server. The address is kept without its password, which is asked again to read the model anew.</p>
+            <div class="options">
+              <input type="text" placeholder="User (optional)" aria-label="Database user" autocomplete="off" [value]="user()" (input)="user.set($any($event.target).value)" />
+              <input type="password" placeholder="Password (optional)" aria-label="Database password" autocomplete="off" [value]="password()" (input)="password.set($any($event.target).value)" />
+            </div>
+            <p class="muted">The server reads the catalogue of the database (schemas, tables, views, columns, keys), never its rows. A user or a password given here replaces the one of the address. A SQLite file is given by its path on the machine of the server. The address is kept without its password, which is asked again to read the model anew.</p>
           </div>
         } @else {
           <div class="places">
@@ -269,6 +279,7 @@ export class ParseDialog {
   protected readonly uri = signal('');
   protected readonly reference = signal('');
   protected readonly database = this.layout.parseDatabase;
+  protected readonly user = this.layout.parseUser;
   protected readonly password = signal('');
 
   protected readonly ready = computed(() => {
@@ -354,7 +365,8 @@ export class ParseDialog {
     if (!this.ready() || this.analysis.busy()) return;
     const password = this.password();
     this.password.set('');
-    await this.analysis.start({ root: '', database: this.database().trim(), ...(password ? { password } : {}), name: '', langs: [], exclude: [], gitignore: true });
+    const user = this.user().trim();
+    await this.analysis.start({ root: '', database: this.database().trim(), ...(user ? { user } : {}), ...(password ? { password } : {}), name: '', langs: [], exclude: [], gitignore: true });
     if (this.analysis.job()?.status === 'done') this.open.set(false);
   }
 

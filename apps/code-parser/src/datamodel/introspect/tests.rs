@@ -50,7 +50,7 @@ fn check(variable: &str) {
     };
     run(&address, DROP_SCRIPT);
     run(&address, SCHEMA_SCRIPT);
-    let model = introspect(&DatabaseUri::parse(&address, None).unwrap());
+    let model = introspect(&DatabaseUri::parse(&address, None, None).unwrap());
     run(&address, DROP_SCRIPT);
     let model = model.unwrap();
 

@@ -23,14 +23,17 @@ pub struct DatabaseUri {
 }
 
 impl DatabaseUri {
-    /// An address like `postgres://user@host:5432/shop` or `mysql://user@host/shop`, a SQLite file as
-    /// `sqlite:///data/shop.db`, `sqlite:///C:/data/shop.db` or simply its path (`C:\data\shop.db`, `shop.sqlite`); a
-    /// `password` given apart replaces the one of the address.
-    pub fn parse(text: &str, password: Option<&str>) -> Result<Self, String> {
+    /// An address like `postgres://user@host:5432/shop` or `mysql://user@host/shop` (a driver after the engine, as
+    /// SQLAlchemy writes it, `postgresql+psycopg://`, is left out), a SQLite file as `sqlite:///data/shop.db`,
+    /// `sqlite:///C:/data/shop.db` or simply its path (`C:\data\shop.db`, `shop.sqlite`); a `user` and a `password`
+    /// given apart replace those of the address.
+    pub fn parse(text: &str, user: Option<&str>, password: Option<&str>) -> Result<Self, String> {
         let text = text.trim();
         if text.len() > MAX_URI_LEN || text.chars().any(char::is_control) {
             return Err("the database address is too long or holds control characters".into());
         }
+        let text = without_driver(text);
+        let text = text.as_str();
         if let Some(file) = sqlite_file(text) {
             if file.as_os_str().is_empty() {
                 return Err("a SQLite address names a file: sqlite:///path/to/file.db".into());
@@ -57,6 +60,10 @@ impl DatabaseUri {
         }
         if url.host_str().is_none_or(str::is_empty) {
             return Err("the database address has no host".into());
+        }
+        if let Some(user) = user.map(str::trim).filter(|user| !user.is_empty()) {
+            url.set_username(user)
+                .map_err(|()| "this address cannot hold a user")?;
         }
         if let Some(password) = password.filter(|password| !password.is_empty()) {
             url.set_password(Some(password))
@@ -123,23 +130,57 @@ impl DatabaseUri {
         }
     }
 
-    /// The name of a project made from the database: the database, else the file, else the host.
+    /// The name of a project made from the database: its server and port, then the database when the address names
+    /// one (`localhost-5432-shop`); the name of the file for SQLite.
     pub fn project_name(&self) -> String {
         match &self.target {
-            Target::File(file) => file
-                .file_stem()
-                .map(|stem| stem.to_string_lossy().into_owned()),
-            Target::Server(url) => self
-                .database()
-                .or_else(|| url.host_str().map(str::to_owned)),
+            Target::File(file) => file.file_stem().map_or_else(
+                || "database".into(),
+                |stem| stem.to_string_lossy().into_owned(),
+            ),
+            Target::Server(url) => {
+                let port = url.port().unwrap_or(match self.engine {
+                    Engine::Postgres => 5432,
+                    _ => 3306,
+                });
+                let host = url
+                    .host_str()
+                    .unwrap_or("database")
+                    .trim_matches(['[', ']']);
+                [
+                    Some(host.to_owned()),
+                    Some(port.to_string()),
+                    self.database(),
+                ]
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+                .join("-")
+            }
         }
-        .unwrap_or_else(|| "database".into())
     }
 }
 
 /// The file a SQLite address names, read as a path whatever the slashes: `sqlite:///data/x.db` (absolute),
 /// `sqlite:///C:/x.db` and `sqlite://C:\x.db` (Windows), `sqlite://data/x.db` and `sqlite:x.db` (relative), or a path
 /// alone that ends like a SQLite file. `None` when the text is no SQLite address.
+/// `postgresql+psycopg://…` as `postgresql://…`: the driver of a client library means nothing here.
+fn without_driver(text: &str) -> String {
+    match text.split_once("://") {
+        Some((scheme, rest)) if scheme.contains('+') => {
+            format!("{}://{rest}", scheme.split('+').next().unwrap_or(scheme))
+        }
+        _ => match text.split_once(':') {
+            Some((scheme, rest))
+                if scheme.contains('+') && scheme.to_ascii_lowercase().starts_with("sqlite") =>
+            {
+                format!("sqlite:{rest}")
+            }
+            _ => text.to_owned(),
+        },
+    }
+}
+
 fn sqlite_file(text: &str) -> Option<PathBuf> {
     let rest = match text.get(..7) {
         Some(scheme) if scheme.eq_ignore_ascii_case("sqlite:") => &text[7..],
@@ -180,6 +221,7 @@ mod tests {
         let uri = DatabaseUri::parse(
             "postgresql://shop:s3cret@db.local:5433/shop?sslmode=require",
             None,
+            None,
         )
         .unwrap();
         assert_eq!(uri.engine(), Engine::Postgres);
@@ -189,13 +231,53 @@ mod tests {
         );
         assert!(uri.connection().contains("s3cret"));
         assert_eq!(uri.database().as_deref(), Some("shop"));
-        assert_eq!(uri.project_name(), "shop");
+        assert_eq!(uri.project_name(), "db.local-5433-shop");
+    }
+
+    #[test]
+    fn leaves_out_the_driver_of_a_client_library() {
+        let uri = DatabaseUri::parse(
+            "postgresql+psycopg://chess:chess@localhost:5432/chess_warehouse",
+            None,
+            None,
+        )
+        .unwrap();
+        assert_eq!(uri.engine(), Engine::Postgres);
+        assert_eq!(
+            uri.redacted(),
+            "postgresql://chess@localhost:5432/chess_warehouse"
+        );
+        assert_eq!(uri.project_name(), "localhost-5432-chess_warehouse");
+        assert_eq!(
+            DatabaseUri::parse("mysql+pymysql://db.lan", None, None)
+                .unwrap()
+                .project_name(),
+            "db.lan-3306"
+        );
+        assert_eq!(
+            DatabaseUri::parse("sqlite+pysqlite:///data/x.db", None, None)
+                .unwrap()
+                .file(),
+            Some(PathBuf::from("/data/x.db"))
+        );
+    }
+
+    #[test]
+    fn takes_a_user_and_a_password_given_apart() {
+        let uri =
+            DatabaseUri::parse("postgres://localhost/shop", Some("reader"), Some("pw")).unwrap();
+        assert_eq!(uri.connection(), "postgres://reader:pw@localhost/shop");
+        assert_eq!(uri.redacted(), "postgres://reader@localhost/shop");
     }
 
     #[test]
     fn takes_a_password_given_apart() {
-        let uri =
-            DatabaseUri::parse("mariadb://root@localhost/employees", Some("p@ss/word")).unwrap();
+        let uri = DatabaseUri::parse(
+            "mariadb://root@localhost/employees",
+            None,
+            Some("p@ss/word"),
+        )
+        .unwrap();
         assert_eq!(uri.engine(), Engine::Mysql);
         assert!(
             uri.connection()
@@ -206,7 +288,12 @@ mod tests {
 
     #[test]
     fn reads_the_file_of_a_sqlite_database_however_it_is_written() {
-        let file = |text: &str| DatabaseUri::parse(text, None).unwrap().file().unwrap();
+        let file = |text: &str| {
+            DatabaseUri::parse(text, None, None)
+                .unwrap()
+                .file()
+                .unwrap()
+        };
         assert_eq!(
             file("sqlite:///var/data/chinook%20v2.db"),
             PathBuf::from("/var/data/chinook v2.db")
@@ -233,12 +320,12 @@ mod tests {
         assert_eq!(file("/srv/shop.db"), PathBuf::from("/srv/shop.db"));
         assert_eq!(file("sqlite:shop.db"), PathBuf::from("shop.db"));
         assert_eq!(
-            DatabaseUri::parse("sqlite:///var/data/chinook%20v2.db", None)
+            DatabaseUri::parse("sqlite:///var/data/chinook%20v2.db", None, None)
                 .unwrap()
                 .project_name(),
             "chinook v2"
         );
-        let relative = DatabaseUri::parse("sqlite://data/x.db", None)
+        let relative = DatabaseUri::parse("sqlite://data/x.db", None, None)
             .unwrap()
             .rooted(Path::new("/srv"));
         assert_eq!(relative.file(), Some(PathBuf::from("/srv/data/x.db")));
@@ -254,7 +341,7 @@ mod tests {
             "nonsense",
             "notes.txt",
         ] {
-            assert!(DatabaseUri::parse(text, None).is_err(), "{text}");
+            assert!(DatabaseUri::parse(text, None, None).is_err(), "{text}");
         }
     }
 }

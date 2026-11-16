@@ -32,6 +32,8 @@ export interface ParseRequest {
   reference?: string;
   /** A database (`postgres://`, `mysql://`, `mariadb://`, `sqlite://`) whose data model is read instead of code. */
   database?: string;
+  /** The user of the database, in place of the one of its address. */
+  user?: string;
   /** The password of the database when its address holds none; never kept. */
   password?: string;
   /** Empty: named after the folder. */

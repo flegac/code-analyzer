@@ -56,6 +56,8 @@ pub struct ParseRequest {
     /// A database to read the data model of (`postgres://`, `mysql://`, `mariadb://`, `sqlite://`), read-only. Only
     /// the address without its password is kept.
     pub database: Option<String>,
+    /// The user of the database, in place of the one of the address.
+    pub user: Option<String>,
     /// The password of the database, when the address does not hold it.
     pub password: Option<String>,
     /// Project name, default: the folder name.
