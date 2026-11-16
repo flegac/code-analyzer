@@ -84,7 +84,17 @@ impl Jobs {
     fn explore(&self, id: &str, name: &str, uri: &DatabaseUri) -> Result<String> {
         let address = uri.redacted();
         self.log(id, &format!("reading the data model of {address}\n"));
-        let model = datamodel::introspect(uri)?;
+        let mut model = datamodel::introspect(uri)?;
+        let keys = |model: &datamodel::DataModel| -> usize {
+            model
+                .tables
+                .iter()
+                .map(|table| table.foreign_keys.len())
+                .sum()
+        };
+        let declared = keys(&model);
+        datamodel::infer_references(&mut model);
+        let inferred = keys(&model) - declared;
         let graph = datamodel::to_graph(&model, name, &address);
         let target = self.library.save_graph(name, &graph)?;
         self.library.save_source(
@@ -94,14 +104,9 @@ impl Jobs {
                 ..ProjectSource::of_folder(address)
             },
         )?;
-        let keys: usize = model
-            .tables
-            .iter()
-            .map(|table| table.foreign_keys.len())
-            .sum();
         let columns: usize = model.tables.iter().map(|table| table.columns.len()).sum();
         Ok(format!(
-            "{name}: {} tables and views, {columns} columns, {keys} foreign keys\n{target}\n",
+            "{name}: {} tables and views, {columns} columns, {declared} foreign keys declared, {inferred} read from the names of the columns\n{target}\n",
             model.tables.len()
         ))
     }

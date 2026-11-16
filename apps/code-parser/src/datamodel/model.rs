@@ -53,6 +53,8 @@ pub struct ForeignKey {
     pub target_table: String,
     /// Empty when the key refers to the primary key of the target without naming its columns (SQLite).
     pub target_columns: Vec<String>,
+    /// Not declared by the database: read from the names of the columns and of the keys (see `infer`).
+    pub inferred: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -70,6 +72,13 @@ pub struct Table {
 }
 
 impl Table {
+    /// Notes a set of columns that identifies a row, once however many indexes or constraints say so.
+    pub fn add_unique(&mut self, columns: Vec<String>) {
+        if !columns.is_empty() && !self.unique.contains(&columns) {
+            self.unique.push(columns);
+        }
+    }
+
     pub fn new(schema: impl Into<String>, name: impl Into<String>, kind: RelationKind) -> Self {
         Self {
             schema: schema.into(),

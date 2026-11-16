@@ -10,8 +10,11 @@ const SCHEMA_SCRIPT: &[&str] = &[
     "CREATE TABLE ca_line (order_id INT, sku VARCHAR(20), qty INT, PRIMARY KEY (order_id, sku), \
      FOREIGN KEY (order_id) REFERENCES ca_orders (id))",
     "CREATE VIEW ca_big AS SELECT * FROM ca_orders",
+    "CREATE TABLE ca_hub (ca_hk VARCHAR(32) NOT NULL, epd VARCHAR(20))",
+    "CREATE UNIQUE INDEX ca_hub_hk ON ca_hub (ca_hk)",
 ];
 const DROP_SCRIPT: &[&str] = &[
+    "DROP TABLE IF EXISTS ca_hub",
     "DROP VIEW IF EXISTS ca_big",
     "DROP TABLE IF EXISTS ca_line",
     "DROP TABLE IF EXISTS ca_orders",
@@ -89,6 +92,7 @@ fn check(variable: &str) {
     );
     assert_eq!(table("ca_line").primary_key, ["order_id", "sku"]);
     assert_eq!(table("ca_big").kind, RelationKind::View);
+    assert_eq!(table("ca_hub").unique, [vec!["ca_hk".to_owned()]]);
 }
 
 #[test]

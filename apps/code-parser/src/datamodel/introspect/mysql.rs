@@ -101,7 +101,7 @@ pub(super) async fn tables(uri: &DatabaseUri, timeout: Duration) -> Result<Vec<T
                 {} AS target_schema, {} AS target_table, {} AS target_column \
          FROM information_schema.KEY_COLUMN_USAGE k JOIN information_schema.TABLE_CONSTRAINTS t \
            ON t.CONSTRAINT_SCHEMA = k.CONSTRAINT_SCHEMA AND t.TABLE_NAME = k.TABLE_NAME AND t.CONSTRAINT_NAME = k.CONSTRAINT_NAME \
-         WHERE {} AND t.CONSTRAINT_TYPE IN ('PRIMARY KEY', 'UNIQUE', 'FOREIGN KEY') \
+         WHERE {} AND t.CONSTRAINT_TYPE IN ('PRIMARY KEY', 'FOREIGN KEY') \
          ORDER BY k.TABLE_SCHEMA, k.TABLE_NAME, k.CONSTRAINT_NAME, k.ORDINAL_POSITION",
         text("k.TABLE_SCHEMA"),
         text("k.TABLE_NAME"),
@@ -132,16 +132,11 @@ pub(super) async fn tables(uri: &DatabaseUri, timeout: Duration) -> Result<Vec<T
         };
         match row.try_get::<String, _>("constraint_type")?.as_str() {
             "PRIMARY KEY" => table.primary_key.push(column),
-            "UNIQUE" if fresh => table.unique.push(vec![column]),
-            "UNIQUE" => table
-                .unique
-                .last_mut()
-                .into_iter()
-                .for_each(|key| key.push(column.clone())),
             _ => {
                 let target_column: Option<String> = row.try_get("target_column")?;
                 if fresh {
                     table.foreign_keys.push(ForeignKey {
+                        inferred: false,
                         name: Some(constraint),
                         columns: Vec::new(),
                         target_schema: row
@@ -158,6 +153,40 @@ pub(super) async fn tables(uri: &DatabaseUri, timeout: Duration) -> Result<Vec<T
                     key.target_columns.extend(target_column);
                 }
             }
+        }
+    }
+
+    // every unique index, a unique constraint being one
+    let query = format!(
+        "SELECT {} AS schema_name, {} AS table_name, {} AS index_name, {} AS column_name \
+         FROM information_schema.STATISTICS WHERE NON_UNIQUE = 0 AND INDEX_NAME <> 'PRIMARY' AND {} \
+         ORDER BY TABLE_SCHEMA, TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX",
+        text("TABLE_SCHEMA"),
+        text("TABLE_NAME"),
+        text("INDEX_NAME"),
+        text("COLUMN_NAME"),
+        within("TABLE_SCHEMA"),
+    );
+    let mut indexes: Vec<((String, String, String), Vec<String>)> = Vec::new();
+    for row in bound(query, &database)
+        .fetch_all(&mut connection)
+        .await
+        .context("reading the unique indexes")?
+    {
+        let index = (
+            row.try_get("schema_name")?,
+            row.try_get("table_name")?,
+            row.try_get("index_name")?,
+        );
+        let column: String = row.try_get("column_name")?;
+        match indexes.last_mut() {
+            Some((last, columns)) if *last == index => columns.push(column),
+            _ => indexes.push((index, vec![column])),
+        }
+    }
+    for ((schema, name, _), columns) in indexes {
+        if let Some(table) = tables.get(&schema, &name) {
+            table.add_unique(columns);
         }
     }
     connection.close().await.ok();

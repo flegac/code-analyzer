@@ -107,7 +107,11 @@ pragmas. The code is in `src/datamodel` (feature `database`, part of `server`), 
 
 The graph is a `code-graph/3` document whose `meta.domain` is `data-model`: `schema` nodes contain `table` and `view`
 nodes, which contain their `column` nodes (attributes `type`, `nullable`, `primaryKey`, `foreignKey`, `unique`,
-`default`, `comment`, `position`); every column of a foreign key `references` the column it refers to. The catalogue
+`default`, `comment`, `position`); every column of a foreign key `references` the column it refers to. The keys a database does not declare (a Data
+Vault built by dbt has none) are read from the names of the columns (`src/datamodel/infer.rs`): a column bearing the
+name of a unique key of another table (a primary key, a unique constraint or index), with a role before it or not
+(`from_position_hk` → `hub_position.position_hk`), or the name of the table before a generic key (`customer_id` →
+`customers.id`), of the same type; those references are `heuristic` and their columns `inferredKey` (`fk` on the cards). The catalogue
 entry carries the `domain` too, and so do the layouts, filters and styles made for data models (`domain: data-model`),
 so that the viewer offers each kind of project its own views. A project is named after the server, its port and the
 database (`localhost-5432-shop`), a SQLite one after its file. The address is kept without its password (in

@@ -86,12 +86,17 @@ pub fn to_graph(model: &DataModel, name: &str, address: &str) -> CodeGraph {
                     .map(|target| target.primary_key.clone())
                     .unwrap_or_default()
             };
+            let confidence = if key.inferred {
+                Confidence::Heuristic
+            } else {
+                Confidence::Exact
+            };
             for (column, target) in key.columns.iter().zip(&targets) {
                 builder.add_edge(
                     &column_id(&table.schema, &table.name, column),
                     &column_id(&key.target_schema, &key.target_table, target),
                     EdgeKind::References,
-                    Confidence::Exact,
+                    confidence,
                 );
             }
         }
@@ -150,10 +155,10 @@ fn add_table(builder: &mut GraphBuilder, table: &Table) {
         attrs,
     ));
 
-    let referring: Vec<&String> = table
+    let referring: Vec<(&String, bool)> = table
         .foreign_keys
         .iter()
-        .flat_map(|key| &key.columns)
+        .flat_map(|key| key.columns.iter().map(|column| (column, key.inferred)))
         .collect();
     for (position, column) in table.columns.iter().enumerate() {
         let mut attrs = BTreeMap::from([
@@ -167,8 +172,16 @@ fn add_table(builder: &mut GraphBuilder, table: &Table) {
         if table.primary_key.contains(&column.name) {
             attrs.insert("primaryKey".into(), AttrValue::Bool(true));
         }
-        if referring.contains(&&column.name) {
+        let keys: Vec<bool> = referring
+            .iter()
+            .filter(|(name, _)| **name == column.name)
+            .map(|(_, inferred)| *inferred)
+            .collect();
+        if !keys.is_empty() {
             attrs.insert("foreignKey".into(), AttrValue::Bool(true));
+        }
+        if !keys.is_empty() && keys.iter().all(|inferred| *inferred) {
+            attrs.insert("inferredKey".into(), AttrValue::Bool(true));
         }
         if table
             .unique
@@ -217,6 +230,7 @@ mod tests {
         let mut order = Table::new("public", "order", RelationKind::Table);
         order.columns = vec![column("id"), column("customer_id")];
         order.foreign_keys = vec![ForeignKey {
+            inferred: false,
             name: None,
             columns: vec!["customer_id".into()],
             target_schema: "public".into(),

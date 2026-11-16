@@ -27,6 +27,7 @@ pub(super) async fn tables(uri: &DatabaseUri, timeout: Duration) -> Result<Vec<T
     relations(&mut connection, &mut tables).await?;
     columns(&mut connection, &mut tables).await?;
     constraints(&mut connection, &mut tables).await?;
+    unique_indexes(&mut connection, &mut tables).await?;
     connection.close().await.ok();
     Ok(tables.finish())
 }
@@ -127,8 +128,9 @@ async fn constraints(connection: &mut PgConnection, tables: &mut Tables) -> Resu
         let columns: Vec<String> = row.try_get("columns")?;
         match row.try_get::<String, _>("constraint_kind")?.as_str() {
             "p" => table.primary_key = columns,
-            "u" => table.unique.push(columns),
+            "u" => table.add_unique(columns),
             _ => table.foreign_keys.push(ForeignKey {
+                inferred: false,
                 name: Some(row.try_get("constraint_name")?),
                 columns,
                 target_schema: row
@@ -139,6 +141,31 @@ async fn constraints(connection: &mut PgConnection, tables: &mut Tables) -> Resu
                     .unwrap_or_default(),
                 target_columns: row.try_get("target_columns")?,
             }),
+        }
+    }
+    Ok(())
+}
+
+/// The unique indexes made apart from any constraint (dbt, a Data Vault): a key all the same.
+async fn unique_indexes(connection: &mut PgConnection, tables: &mut Tables) -> Result<()> {
+    let query = format!(
+        "SELECT n.nspname::text AS schema_name, c.relname::text AS table_name, \
+                ARRAY(SELECT a.attname::text FROM unnest(i.indkey::int2[]) WITH ORDINALITY k(number, position) \
+                      JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.number ORDER BY k.position) AS columns \
+         FROM pg_index i JOIN pg_class c ON c.oid = i.indrelid JOIN pg_namespace n ON n.oid = c.relnamespace \
+         WHERE i.indisunique AND NOT i.indisprimary AND i.indexprs IS NULL AND i.indpred IS NULL AND {OWN_SCHEMAS} \
+         ORDER BY 1, 2"
+    );
+    for row in sqlx::query(AssertSqlSafe(query))
+        .fetch_all(&mut *connection)
+        .await
+        .context("reading the unique indexes")?
+    {
+        if let Some(table) = tables.get(
+            &row.try_get::<String, _>("schema_name")?,
+            &row.try_get::<String, _>("table_name")?,
+        ) {
+            table.add_unique(row.try_get("columns")?);
         }
     }
     Ok(())

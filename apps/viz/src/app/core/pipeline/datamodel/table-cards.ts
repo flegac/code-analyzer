@@ -5,7 +5,8 @@ import { mergeNodes } from '../graph-ops';
 import { occupiedBy } from '../blocks/type-cards';
 import { isRelation } from '../../graph/domain';
 
-const KEY_MARK = { both: 'PF', primary: 'PK', foreign: 'FK', none: '  ' } as const;
+/** Upper case for what the database declares, lower case for a reference read from the names of the columns. */
+const KEY_MARK = { both: 'PF', bothInferred: 'Pf', primary: 'PK', foreign: 'FK', inferred: 'fk', none: '  ' } as const;
 
 const flag = (column: CodeNode, key: string): boolean => column.attrs?.[key] === true;
 const position = (column: CodeNode): number => Number(column.attrs?.['position'] ?? 0);
@@ -14,7 +15,8 @@ const position = (column: CodeNode): number => Number(column.attrs?.['position']
 export function columnRow(column: CodeNode, showTypes = true): string {
   const primary = flag(column, 'primaryKey');
   const foreign = flag(column, 'foreignKey');
-  const mark = KEY_MARK[primary && foreign ? 'both' : primary ? 'primary' : foreign ? 'foreign' : 'none'];
+  const inferred = flag(column, 'inferredKey');
+  const mark = KEY_MARK[primary && foreign ? (inferred ? 'bothInferred' : 'both') : primary ? 'primary' : foreign ? (inferred ? 'inferred' : 'foreign') : 'none'];
   const type = showTypes && typeof column.attrs?.['type'] === 'string' ? ` ${column.attrs['type']}` : '';
   const nullable = column.attrs?.['nullable'] === true ? '?' : '';
   return `${mark} ${column.name ?? column.id}${type}${nullable}`;
@@ -69,7 +71,7 @@ const tableCards: BlockDefinition = {
   group: 'transform',
   description:
     'Draws every table and view of a data model as a card listing its columns (PK primary key, FK foreign key, PF both, ' +
-    '"?" when it may be null). The columns are gathered into their table: a foreign key becomes a link between two tables.',
+    'fk a reference read from the names of the columns, "?" when it may be null). The columns are gathered into their table: a foreign key becomes a link between two tables.',
   defaults: { types: true },
   fields: [{ key: 'types', label: 'Show the types of the columns', kind: 'boolean' }],
   apply: (graph, params): BlockOutput => {

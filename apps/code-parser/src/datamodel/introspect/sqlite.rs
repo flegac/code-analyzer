@@ -94,6 +94,7 @@ fn read_keys(connection: &Connection, table: &mut Table) -> Result<()> {
         let (id, target, from, to) = row?;
         if last != Some(id) {
             table.foreign_keys.push(ForeignKey {
+                inferred: false,
                 name: None,
                 columns: Vec::new(),
                 target_schema: SCHEMA.into(),
@@ -108,8 +109,9 @@ fn read_keys(connection: &Connection, table: &mut Table) -> Result<()> {
         }
     }
 
-    let mut indexes = connection
-        .prepare("SELECT name FROM pragma_index_list(?1) WHERE \"unique\" = 1 AND origin = 'u'")?;
+    let mut indexes = connection.prepare(
+        "SELECT name FROM pragma_index_list(?1) WHERE \"unique\" = 1 AND origin != 'pk'",
+    )?;
     let names = indexes
         .query_map([&table.name], |row| row.get::<_, String>(0))?
         .collect::<rusqlite::Result<Vec<_>>>()?;

@@ -49,6 +49,7 @@ describe('cardTables', () => {
 
   it('marks a column that is both key and reference', () => {
     expect(columnRow(column('line', 'order_id', { primaryKey: true, foreignKey: true }), false)).toBe('PF order_id');
+    expect(columnRow(column('sat', 'position_hk', { foreignKey: true, inferredKey: true }), false)).toBe('fk position_hk');
   });
 });
 
