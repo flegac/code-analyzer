@@ -9,7 +9,7 @@ import { ClusterNamer } from '../core/cluster/cluster-namer';
 import { boxAround, enclosing } from '../core/cluster/framing';
 import { subLabels } from '../core/render/sub-label-list';
 import { SUBSTANTIAL, type ClusterLink, clusterLinks, showsDetail, substantialLinks } from '../core/cluster/cluster-links';
-import { NAME_SEPARATOR } from '../core/graph/data-class';
+import { NAME_SEPARATOR, cardReach } from '../core/graph/data-class';
 import type { GraphNode } from '../core/graph/graph-node';
 import { groupColors } from '../core/cluster/group-colors';
 import { endpointId, type GraphLink } from '../core/graph/graph.model';
@@ -69,6 +69,11 @@ export class ClusterShellService {
   private readonly grouping = inject(ClusterService);
   private readonly visual = inject(VisualService);
   private readonly injector = inject(Injector);
+  /** A card reaches half its diagonal from its place, a point its radius: the spheres hold the cards whole. */
+  private readonly extentOf = (node: GraphNode): number => {
+    const card = cardReach(node);
+    return card === null ? (node.read<number>('radius') ?? 0) : card * this.visual.expectedRadius();
+  };
   private readonly problems = inject(ProblemService);
   private readonly arrows = inject(ClusterArrowService);
 
@@ -264,7 +269,7 @@ export class ClusterShellService {
   regionOf(id: string): { center: { x: number; y: number; z: number }; radius: number } | null {
     const inside = this.graphs.nodes().filter((node) => (node.id === id || ancestorIds(node.id).includes(id)) && Number.isFinite(node.x + node.y + node.z));
     if (inside.length === 0) return null;
-    const { center, radius } = enclosing(inside.map((node) => ({ center: { x: node.x, y: node.y, z: node.z }, radius: node.read<number>('radius') ?? 0 })));
+    const { center, radius } = enclosing(inside.map((node) => ({ center: { x: node.x, y: node.y, z: node.z }, radius: this.extentOf(node) })));
     return { center, radius: Math.max(radius, 1) };
   }
 
@@ -428,8 +433,9 @@ export class ClusterShellService {
             clusterBounds(nodes, {
               minSize: clusterMinSize,
               spheresOf: this.cutBySpheres() ? (node) => this.physics.systemOf(node) : undefined,
+              extentOf: this.extentOf,
             }),
-            this.drawn.of(this.physics.solarClusters(), nodes, (node) => this.physics.systemOf(node), now),
+            this.drawn.of(this.physics.solarClusters(), nodes, (node) => this.physics.systemOf(node), this.extentOf, now),
             (id) => this.drawn.clusterOf(id),
           ),
           this.physics.blocks(),

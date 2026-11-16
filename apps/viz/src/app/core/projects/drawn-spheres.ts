@@ -20,7 +20,13 @@ export class DrawnSpheres {
   private regionList: readonly DrawnRegion[] = [];
   private nodeCluster = new Map<string, DrawnCluster<SolarCluster>>();
 
-  of(solar: readonly SolarCluster[], nodes: readonly GraphNode[], systemOf: (node: GraphNode) => SphereSystem | undefined, now: number): readonly DrawnCluster<SolarCluster>[] {
+  of(
+    solar: readonly SolarCluster[],
+    nodes: readonly GraphNode[],
+    systemOf: (node: GraphNode) => SphereSystem | undefined,
+    extentOf: (node: GraphNode) => number,
+    now: number,
+  ): readonly DrawnCluster<SolarCluster>[] {
     const signature = signatureOf(nodes);
     const fresh = solar === this.solar && (signature === this.signature || now - this.at < REFRESH_MS);
     if (fresh) return this.list;
@@ -30,7 +36,7 @@ export class DrawnSpheres {
     for (const node of nodes) {
       const system = systemOf(node);
       if (system?.id == null || !Number.isFinite(node.x + node.y + node.z)) continue;
-      const radius = node.read<number>('radius') ?? 0;
+      const radius = extentOf(node);
       const key = keyOf(system.id, system.center);
       keyOfNode.set(node.id, key);
       own.set(key, [...(own.get(key) ?? []), { center: { x: node.x, y: node.y, z: node.z }, radius }]);

@@ -27,4 +27,11 @@ describe('separateOnSphere', () => {
     separateOnSphere(directions, [0, 1], [50, 80], [8, 8]);
     expect([...directions]).toEqual([1, 0, 0, 1, 0, 0]);
   });
+
+  it('keeps the points clear of a card, but leaves two points as they are', () => {
+    const directions = Float64Array.from([1, 0, 0, 0.9995, 0.0316, 0, 0, 1, 0, 0.0316, 0.9995, 0]);
+    separateOnSphere(directions, [0, 0, 0, 0], [50, 50, 50, 50], [8, 0, 0, 0], { pointReach: 2 });
+    expect(chord(directions, 0, 1, 50)).toBeGreaterThanOrEqual(10 * 0.98);
+    expect(chord(directions, 2, 3, 50)).toBeLessThan(2);
+  });
 });

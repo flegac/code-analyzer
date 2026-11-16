@@ -5,7 +5,7 @@ import { idTree } from '../graph/detail-cut';
 import type { SphereSystem } from './sphere-systems';
 import { roomBetween } from './cluster-room';
 import { directedKey } from './flow';
-import { MARGIN, ownLayers } from './layers';
+import { MARGIN, POINTS, type SystemRoom, outerReach, ownLayers } from './layers';
 import { packSpheres } from './system-pack';
 
 /** A cluster of the hierarchy, as a sphere holding its sub-clusters at the middle and its own nodes on spheres around them. */
@@ -50,6 +50,8 @@ export interface SolarOptions {
   flat?: boolean;
   /** Clusters whose own sub-clusters are, or are not, kept in a plane whatever `flat` says. */
   flatOverrides?: FlatOverrides;
+  /** What the own nodes of a cluster take beyond their number (cards); points without. */
+  roomOf?: (ids: readonly string[]) => SystemRoom;
 }
 
 interface Built {
@@ -59,6 +61,8 @@ interface Built {
   subs: Built[];
   /** Radii of the spheres of the direct nodes, innermost first; none without. */
   layers: number[];
+  /** How far the widest direct node of the outermost layer reaches beyond it. */
+  reach: number;
   radius: number;
   /** Where each sub-cluster stands, around the centre. */
   offsets: Map<string, Point>;
@@ -99,7 +103,7 @@ export function solarSystem(ids: readonly string[], linkList: Iterable<NodeLink>
 
   const make = (id: string, level: number): Built => {
     const entry = tree.get(id);
-    const built: Built = { id, direct: entry?.exists ? [id] : [], subs: [], layers: [], radius: 0, offsets: new Map() };
+    const built: Built = { id, direct: entry?.exists ? [id] : [], subs: [], layers: [], reach: 0, radius: 0, offsets: new Map() };
     for (const child of entry?.children ?? []) {
       const childEntry = tree.get(child);
       if (!childEntry) continue;
@@ -175,7 +179,7 @@ function splitByFlow(built: Built, links: readonly NodeLink[]): void {
   const users = built.direct.filter((id) => balance.get(id)! > 0);
   const used = built.direct.filter((id) => balance.get(id)! <= 0);
   if (Math.min(users.length, used.length) < built.direct.length * FLOW_SPLIT_SHARE) return;
-  const side = (key: string, name: string, direct: string[]): Built => ({ id: `${built.id}\u0000${key}`, name, direct, subs: [], layers: [], radius: 0, offsets: new Map() });
+  const side = (key: string, name: string, direct: string[]): Built => ({ id: `${built.id}\u0000${key}`, name, direct, subs: [], layers: [], reach: 0, radius: 0, offsets: new Map() });
   built.subs.push(side('users', 'users', users), side('used', 'used', used));
   built.direct = [];
 }
@@ -196,10 +200,14 @@ function size(built: Built, options: SolarOptions, uses: Uses): void {
   const pull = uses.pull.get(built.id) ?? new Map<string, number>();
   const flow = uses.flow.get(built.id);
   const direct = built.direct.length;
+  const { reach, core } = direct > 0 && options.roomOf ? options.roomOf(built.direct) : POINTS;
+  const layered = { ...options, reach };
+  const extent = (layers: readonly number[]) => (layers.length > 0 ? layers[layers.length - 1] + outerReach(layers, reach) : 0);
 
   if (discs.length === 0) {
-    built.layers = ownLayers(direct, 0, options);
-    built.radius = (built.layers.length > 0 ? built.layers[built.layers.length - 1] : 0) + margin;
+    built.layers = ownLayers(direct, core, layered);
+    built.reach = outerReach(built.layers, reach);
+    built.radius = extent(built.layers) + margin;
     return;
   }
   if (direct === 0) {
@@ -209,24 +217,25 @@ function size(built: Built, options: SolarOptions, uses: Uses): void {
     return;
   }
 
-  const centre = ownLayers(direct, 0, options);
-  const sun = centre[centre.length - 1] + margin;
+  const centre = ownLayers(direct, core, layered);
+  const sun = extent(centre) + margin;
   const around = packSpheres(discs, pull, gap, sun, flat, flow);
   const outside = packSpheres(discs, pull, gap, 0, flat, flow);
-  const outer = ownLayers(direct, outside.radius, options);
+  const outer = ownLayers(direct, Math.max(outside.radius, core), layered);
   const radiusAround = Math.max(sun, around.radius) + margin;
-  const radiusOutside = outer[outer.length - 1] + margin;
+  const radiusOutside = extent(outer) + margin;
 
   const atTheMiddle = radiusAround <= radiusOutside * SUN_TOLERANCE;
   const packed = atTheMiddle ? around : outside;
   built.subs.forEach((sub) => built.offsets.set(sub.id, packed.centers.get(sub.id) ?? ORIGIN));
   built.layers = atTheMiddle ? centre : outer;
+  built.reach = outerReach(built.layers, reach);
   built.radius = atTheMiddle ? radiusAround : radiusOutside;
 }
 
 function place(built: Built, parent: string | null, center: Point, depth: number, options: SolarOptions, clusters: SolarCluster[], systems: SphereSystem[]): void {
   clusters.push({ id: built.id, parent, depth, center, radius: built.radius, ...(built.name === undefined ? {} : { name: built.name }) });
-  if (built.direct.length > 0) systems.push({ id: built.id, center, radii: built.layers, nodeCount: built.direct.length });
+  if (built.direct.length > 0) systems.push({ id: built.id, center, radii: built.layers, nodeCount: built.direct.length, ...(built.reach > 0 ? { reach: built.reach } : {}) });
   for (const sub of built.subs) {
     const offset = built.offsets.get(sub.id) ?? ORIGIN;
     place(sub, built.id, { x: center.x + offset.x, y: center.y + offset.y, z: center.z + offset.z }, depth + 1, options, clusters, systems);

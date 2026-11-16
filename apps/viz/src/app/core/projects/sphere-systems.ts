@@ -1,6 +1,6 @@
 import type { Point } from '../cluster/cluster-bounds';
 import type { GraphNode } from '../graph/graph-node';
-import { MARGIN, ownLayers } from './layers';
+import { MARGIN, POINTS, type SystemRoom, outerReach, ownLayers } from './layers';
 import { packSpheres } from './system-pack';
 
 /** A set of concentric spheres around a centre: where the nodes of one sub-project, or of one cluster, live. */
@@ -11,9 +11,12 @@ export interface SphereSystem {
   /** Radii of the spheres, innermost first. */
   radii: number[];
   nodeCount: number;
+  /** How far its widest outermost node (a card) reaches beyond the last sphere, none for points. */
+  reach?: number;
 }
 
-export const outerRadius = (system: SphereSystem): number => system.radii[system.radii.length - 1] ?? 0;
+/** Where the nodes of a system stop, their cards included. */
+export const outerRadius = (system: SphereSystem): number => (system.radii[system.radii.length - 1] ?? 0) + (system.reach ?? 0);
 
 /** The sub-project a node belongs to (the `project` attribute of the parser), null for none. */
 export const projectOf = (node: GraphNode): string | null => node.read<string>('project');
@@ -39,6 +42,8 @@ export interface SystemOptions {
   arrangement?: 'ring' | { weights: ReadonlyMap<string, number>; flow?: ReadonlyMap<string, number> };
   /** The centres of the systems are kept in one plane. */
   flat?: boolean;
+  /** The room of the nodes of each system beyond their number; points without. */
+  roomOf?: (id: string | null) => SystemRoom;
 }
 
 /**
@@ -46,21 +51,27 @@ export interface SystemOptions {
  * the nodes that belong to none, which sit at the origin, the related ones close (clusters). Without at least two
  * of them there is a single system at the origin.
  */
-export function buildSystems(counts: ReadonlyMap<string | null, number>, { depth, unit, gap, fixedLayers, spacing, arrangement = 'ring', flat = false }: SystemOptions): SphereSystem[] {
+export function buildSystems(counts: ReadonlyMap<string | null, number>, { depth, unit, gap, fixedLayers, spacing, arrangement = 'ring', flat = false, roomOf = () => POINTS }: SystemOptions): SphereSystem[] {
   const origin = { x: 0, y: 0, z: 0 };
-  const make = (id: string | null, count: number, center: Point): SphereSystem => ({ id, center, radii: ownLayers(count, 0, { depth, unit, fixedLayers, spacing }), nodeCount: count });
+  const make = (id: string | null, count: number, center: Point, { reach, core } = roomOf(id)): SphereSystem => {
+    const radii = ownLayers(count, core, { depth, unit, fixedLayers, spacing, reach });
+    const beyond = outerReach(radii, reach);
+    return { id, center, radii, nodeCount: count, ...(beyond > 0 ? { reach: beyond } : {}) };
+  };
   const reach = (entry: SphereSystem): number => outerRadius(entry) + unit * MARGIN;
 
   const named = [...counts].filter(([id]) => id !== null) as [string, number][];
   if (named.length < 2) {
     const total = [...counts.values()].reduce((sum, count) => sum + count, 0);
-    return [make(null, total, origin)];
+    const rooms = [...counts.keys()].map(roomOf);
+    const reach = (layer: number, layers: number) => Math.max(...rooms.map((room) => room.reach(layer, layers)));
+    return [make(null, total, origin, { reach, core: Math.max(...rooms.map((room) => room.core)) })];
   }
 
   named.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const shared = counts.get(null) ?? 0;
   const centre = shared > 0 ? make(null, shared, origin) : null;
-  const sizes = named.map(([, count]) => reach(make(null, count, origin)));
+  const sizes = named.map(([id, count]) => reach(make(id, count, origin)));
 
   if (arrangement !== 'ring') {
     const packed = packSpheres(

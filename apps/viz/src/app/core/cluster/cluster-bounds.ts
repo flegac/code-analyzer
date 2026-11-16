@@ -36,10 +36,14 @@ export interface ClusterOptions {
   minSize?: number;
   /** The concentric spheres a node sits on: a cluster is then one per sphere it has nodes on. */
   spheresOf?: (node: GraphNode) => { center: Point; radii: readonly number[] } | undefined;
+  /** How far a node reaches from its place: its radius, unless it is drawn bigger (a card). */
+  extentOf?: (node: GraphNode) => number;
 }
 
+const radiusOf = (node: GraphNode): number => node.read<number>('radius') ?? 0;
+
 /** The clusters of at least `minSize` positioned nodes; nodes without a cluster belong to none. */
-export function clusterBounds(nodes: readonly GraphNode[], { minSize = DEFAULT_MIN_SIZE, spheresOf }: ClusterOptions = {}): ClusterBounds[] {
+export function clusterBounds(nodes: readonly GraphNode[], { minSize = DEFAULT_MIN_SIZE, spheresOf, extentOf = radiusOf }: ClusterOptions = {}): ClusterBounds[] {
   // a group found in several sub-projects (the nodes linked to nothing, a folder name) is one cluster in each, never one around them all
   const projectsOf = new Map<ClusterKey, Set<string>>();
   for (const node of nodes) {
@@ -64,7 +68,7 @@ export function clusterBounds(nodes: readonly GraphNode[], { minSize = DEFAULT_M
   const bounds: ClusterBounds[] = [];
   for (const [key, { group, layer, project, members }] of groups) {
     if (members.filter((member) => member.id !== String(group)).length < minSize) continue;
-    const { center, radius } = enclosingBall(members.map((node) => ({ center: { x: node.x, y: node.y, z: node.z }, radius: node.read<number>('radius') ?? 0 })));
+    const { center, radius } = enclosingBall(members.map((node) => ({ center: { x: node.x, y: node.y, z: node.z }, radius: extentOf(node) })));
     bounds.push({ key, group, layer, size: members.length, members: members.map((member) => member.id), center, radius, ...(project === undefined ? {} : { project }) });
   }
   return bounds;

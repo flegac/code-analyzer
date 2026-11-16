@@ -25,6 +25,8 @@ export function seedPositions(
   links: readonly SeedLink[] = [],
   /** How far a node reaches around its place (half a card's diagonal, 0 for a plain node): cards closer than that are parted. */
   reachOf?: (node: GraphNode) => number,
+  /** How far the cards keep the plain nodes. */
+  pointReach = 0,
 ): void {
   const bySystem = new Map<readonly number[], { center: SphereSystem['center']; members: GraphNode[] }>();
   for (const node of nodes) {
@@ -81,6 +83,7 @@ export function seedPositions(
         groups,
         ordered.map(({ radius }) => radius),
         ordered.map(({ node }) => reachOf(node)),
+        { pointReach },
       );
     }
 

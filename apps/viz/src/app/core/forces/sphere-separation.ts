@@ -2,6 +2,8 @@ export interface SeparationOptions {
   iterations?: number;
   /** Share added to the sum of two reaches before two points count as apart. */
   spacing?: number;
+  /** Reach of the points without one, as far as the points with one must clear them. */
+  pointReach?: number;
 }
 
 const DEFAULT_ITERATIONS = 80;
@@ -12,28 +14,34 @@ const TOLERANCE = 0.02;
 /**
  * Moves apart the points of a sphere whose discs of radius `reaches[i]` overlap, each along the sphere and the least it
  * takes. `directions` holds the unit vectors (x, y, z) of the points, changed in place; `radii[i]` is the radius of the
- * sphere point `i` is on, and only points of the same sphere (same `groups` value) with a reach are compared. Nothing moves when
- * nothing overlaps; when there is not room for all, the overlaps are shared out.
+ * sphere point `i` is on. Only points of the same sphere (same `groups` value) are compared, and only where one of
+ * the two has a reach: the others count `pointReach`. Nothing moves when nothing overlaps; when there is not room for
+ * all, the overlaps are shared out.
  */
 export function separateOnSphere(
   directions: Float64Array,
   groups: readonly number[],
   radii: ArrayLike<number>,
   reaches: ArrayLike<number>,
-  { iterations = DEFAULT_ITERATIONS, spacing = DEFAULT_SPACING }: SeparationOptions = {},
+  { iterations = DEFAULT_ITERATIONS, spacing = DEFAULT_SPACING, pointReach = 0 }: SeparationOptions = {},
 ): void {
-  const members = new Map<number, number[]>();
+  const members = new Map<number, { all: number[]; wide: number[] }>();
   groups.forEach((group, index) => {
-    if (reaches[index] > 0) members.set(group, [...(members.get(group) ?? []), index]);
+    const entry = members.get(group) ?? members.set(group, { all: [], wide: [] }).get(group)!;
+    entry.all.push(index);
+    if (reaches[index] > 0) entry.wide.push(index);
   });
+  const reachOf = (index: number) => (reaches[index] > 0 ? reaches[index] : pointReach);
 
-  for (const list of members.values()) {
-    if (list.length < 2) continue;
+  for (const { all, wide } of members.values()) {
+    if (wide.length === 0 || all.length < 2) continue;
     for (let step = 0; step < iterations; step++) {
       let worst = 0;
-      for (let first = 0; first < list.length; first++) {
-        for (let second = first + 1; second < list.length; second++) {
-          worst = Math.max(worst, push(directions, list[first], list[second], radii[list[first]], (reaches[list[first]] + reaches[list[second]]) * spacing));
+      for (const first of wide) {
+        for (const second of all) {
+          // two wide points are parted once
+          if (second === first || (reaches[second] > 0 && second < first)) continue;
+          worst = Math.max(worst, push(directions, first, second, radii[first], (reachOf(first) + reachOf(second)) * spacing));
         }
       }
       if (worst < TOLERANCE) break;

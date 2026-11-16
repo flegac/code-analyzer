@@ -64,7 +64,9 @@ export function nestedClusters(
     const to = stand.get(target);
     return from !== undefined && to !== undefined ? [{ source: from, target: to, weight }] : [];
   });
-  const solar = solarSystem([...stand.values()], links, options);
+  const realOf = (id: string) => real.get(id) ?? id;
+  const { roomOf } = options;
+  const solar = solarSystem([...stand.values()], links, { ...options, ...(roomOf ? { roomOf: (ids: readonly string[]) => roomOf(ids.map(realOf)) } : {}) });
 
   // the sub-clusters are named after what they hold, apart from the words their cluster is made of
   const names = new Map<string, string>();

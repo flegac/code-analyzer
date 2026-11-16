@@ -36,6 +36,13 @@ export function cardSizeInRadii(widestChars: number, sections: readonly number[]
   return { width: width * radii, height: height * radii };
 }
 
+/** How far a card reaches from its middle, half its diagonal, in node radii; `null` for a node drawn as a point. */
+export function cardReach(node: { read<T>(key: string): T | null }): number | null {
+  const width = node.read<number>('cardWidth');
+  const height = node.read<number>('cardHeight');
+  return width !== null && height !== null ? Math.hypot(width, height) / 2 : null;
+}
+
 /** The real home of a member in the code: `a::Class/field` belongs to `a::Class`, `a::function` to the file `a`. */
 export function ownerOf(id: string): string {
   const slash = id.lastIndexOf('/');

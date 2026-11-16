@@ -7,7 +7,22 @@ export interface LayerOptions {
   fixedLayers?: boolean;
   /** Room around each node and between layers, as a multiple of the tightest one (default 1). */
   spacing?: number;
+  /** How far the widest node (a card) of each layer (0 innermost, of `layers`) reaches beyond its place; points without. */
+  reach?: LayerReach;
 }
+
+export type LayerReach = (layer: number, layers: number) => number;
+
+/** What the nodes of a system take beyond their number: the reach of the widest of each layer, and what sits at the middle. */
+export interface SystemRoom {
+  reach: LayerReach;
+  core: number;
+}
+
+export const POINTS: SystemRoom = { reach: () => 0, core: 0 };
+
+/** How far the nodes on the outermost of `radii` reach beyond it. */
+export const outerReach = (radii: readonly number[], reach: LayerReach = POINTS.reach): number => (radii.length > 0 ? reach(radii.length - 1, radii.length) : 0);
 
 /** Room kept around a sphere, in node radii. */
 export const MARGIN = 1.8;
@@ -19,18 +34,18 @@ const NODE_SPACE = 2.6;
 const NODES_PER_LAYER = 10;
 
 /** Radii of the spheres holding `count` nodes around something that reaches `inner` from the middle. */
-export function ownLayers(count: number, inner: number, { depth, unit, fixedLayers = false, spacing = 1 }: LayerOptions): number[] {
+export function ownLayers(count: number, inner: number, { depth, unit, fixedLayers = false, spacing = 1, reach = POINTS.reach }: LayerOptions): number[] {
   if (count === 0) return [];
   const layers = fixedLayers ? Math.max(1, depth) : Math.max(1, Math.min(depth, Math.ceil(count / NODES_PER_LAYER)));
-  const step = LAYER_STEP * spacing * unit;
-  const fits = (first: number) => {
-    let room = 0;
-    for (let layer = 0; layer < layers; layer++) room += capacity(first + layer * step, unit * spacing);
-    return room >= count;
-  };
-  let first = Math.max(unit * MARGIN, inner > 0 ? inner + unit * MARGIN : 0);
+  // the cards of two layers in the same direction must clear each other
+  const steps = Array.from({ length: layers }, (_, layer) =>
+    layer === 0 ? 0 : Math.max(LAYER_STEP * spacing * unit, reach(layer - 1, layers) + reach(layer, layers) + unit * MARGIN),
+  );
+  const radiiFrom = (first: number) => steps.reduce<number[]>((radii, step, layer) => [...radii, layer === 0 ? first : radii[layer - 1] + step], []);
+  const fits = (first: number) => radiiFrom(first).reduce((room, radius) => room + capacity(radius, unit * spacing), 0) >= count;
+  let first = Math.max(unit * MARGIN, inner > 0 ? inner + unit * MARGIN + reach(0, layers) : 0);
   while (!fits(first)) first += unit * 0.25;
-  return Array.from({ length: layers }, (_, layer) => first + layer * step);
+  return radiiFrom(first);
 }
 
 /** How many nodes a sphere of `radius` holds without them touching. */

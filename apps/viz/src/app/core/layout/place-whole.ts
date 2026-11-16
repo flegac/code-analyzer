@@ -4,66 +4,18 @@ import { Point } from '../cluster/cluster-bounds';
 import { NodeLink } from '../cluster/cluster-links';
 import { seedPositions } from '../forces/seed-positions';
 import { CodeGraph } from '../graph/code-graph';
-import { CARD_LINE_IN_RADII, CLUSTER_CARD_KINDS } from '../graph/data-class';
+import { CLUSTER_CARD_KINDS, cardReach } from '../graph/data-class';
 import { idTree } from '../graph/detail-cut';
 import { GraphNode } from '../graph/graph-node';
 import { clusterSystems } from '../projects/cluster-systems';
 import { nestedClusters } from '../projects/nested-clusters';
 import { SolarCluster, solarSystem } from '../projects/solar-system';
+import { type SystemRoom } from '../projects/layers';
 import { SphereSystem, SystemsKind, buildSystems, countSystems, projectOf, systemLookup } from '../projects/sphere-systems';
+import { classGrid, placeClasses } from './class-grid';
 import { layerOfNode } from './layer';
 import { orientVertically } from './orient';
 import { Placement, PlacementOptions } from './placement';
-
-const groupOf = (node: GraphNode): string => node.id.slice(node.id.indexOf('.') + 1);
-
-/** Sorts the cards of a cluster group by group (`model.7.a` next to `service.7.a`). */
-export const cardOrder = (a: GraphNode, b: GraphNode): number => (groupOf(a) < groupOf(b) ? -1 : groupOf(a) > groupOf(b) ? 1 : a.id < b.id ? -1 : 1);
-
-/**
- * Puts the cards of each system at its middle, clear of one another: a group of the cluster is a column with its
- * operations on top and its data right under them, the groups side by side, in bands when there are many. Columns and
- * rows are as wide and as high as the cards they hold.
- */
-export function placeClasses(classes: readonly GraphNode[], systemOf: (node: GraphNode) => SphereSystem | undefined, unit: number): void {
-  const bySystem = new Map<SphereSystem, GraphNode[]>();
-  for (const node of classes) {
-    const system = systemOf(node);
-    if (system) bySystem.set(system, [...(bySystem.get(system) ?? []), node]);
-  }
-  const margin = 0.25 * unit;
-  const size = (node: GraphNode | undefined, key: 'cardWidth' | 'cardHeight') => (node ? (node.read<number>(key) ?? (node.read<number>('occupies') ?? 1) * CARD_LINE_IN_RADII) * unit : 0);
-  const span = (lengths: readonly number[]) => lengths.reduce((sum, length) => sum + length, 0) + margin * Math.max(0, lengths.length - 1);
-  for (const [{ center }, sharing] of bySystem) {
-    const groups = new Map<string, { operations?: GraphNode; data?: GraphNode }>();
-    for (const node of [...sharing].sort(cardOrder)) {
-      const entry = groups.get(groupOf(node)) ?? {};
-      if (node.read<string>('kind') === 'model') entry.data = node;
-      else entry.operations = node;
-      groups.set(groupOf(node), entry);
-    }
-    const columns = Math.ceil(Math.sqrt(groups.size));
-    const bands = [...groups.values()].reduce<{ operations?: GraphNode; data?: GraphNode }[][]>((rows, group, index) => {
-      if (index % columns === 0) rows.push([]);
-      rows[rows.length - 1].push(group);
-      return rows;
-    }, []);
-    const widths = Array.from({ length: columns }, (_, column) => Math.max(0, ...bands.map((band) => Math.max(size(band[column]?.operations, 'cardWidth'), size(band[column]?.data, 'cardWidth')))));
-    const rowHeights = bands.map((band) => [Math.max(0, ...band.map((group) => size(group.operations, 'cardHeight'))), Math.max(0, ...band.map((group) => size(group.data, 'cardHeight')))]);
-    const bandHeights = rowHeights.map((heights) => span(heights.filter((height) => height > 0)));
-    const left = center.x - span(widths) / 2;
-    let top = center.y + span(bandHeights) / 2;
-    bands.forEach((band, bandIndex) => {
-      const [operationsHeight, dataHeight] = rowHeights[bandIndex];
-      band.forEach((group, column) => {
-        const x = left + widths.slice(0, column).reduce((sum, w) => sum + w + margin, 0) + widths[column] / 2;
-        if (group.operations) Object.assign(group.operations, { x, y: top - operationsHeight / 2, z: center.z });
-        if (group.data) Object.assign(group.data, { x, y: top - (operationsHeight > 0 ? operationsHeight + margin : 0) - dataHeight / 2, z: center.z });
-      });
-      top -= bandHeights[bandIndex] + margin;
-    });
-  }
-}
 
 /** A stand-in for a node that takes room for several: same cluster, no links. */
 export function copyOf(node: GraphNode, copy: number): GraphNode {
@@ -99,6 +51,18 @@ export function placeWhole(graph: CodeGraph, options: PlacementOptions): Placeme
   // a card stands for several nodes: it keeps the room of as many in the spheres of its cluster
   const weighed = nodes.flatMap((node) => [node, ...Array.from({ length: Math.max(1, node.read<number>('occupies') ?? 1) - 1 }, (_, copy) => copyOf(node, copy))]);
   const gathered = new Set(nodes.filter((node) => CLUSTER_CARD_KINDS.has(node.read<string>('kind') ?? '')).map((node) => node.id));
+  // the cards are not points: one on a sphere keeps what is around it clear of its whole size, the cards at the middle push the spheres out
+  const byId = new Map(nodes.map((node) => [node.id, node] as const));
+  const reachOf = (node: GraphNode): number => (gathered.has(node.id) ? 0 : (cardReach(node) ?? 0) * options.unit);
+  const roomOf = (members: readonly GraphNode[]): SystemRoom => {
+    const cards = members.filter((node) => reachOf(node) > 0).map((node) => ({ reach: reachOf(node), layer: layerOfNode(options.layerOf, node) }));
+    return {
+      // a card on a free layer may land on any of them
+      reach: (layer, layers) => cards.reduce((far, card) => (card.layer < 1 || Math.min(card.layer, layers) - 1 === layer ? Math.max(far, card.reach) : far), 0),
+      core: classGrid(members.filter((node) => gathered.has(node.id)), options.unit).reach,
+    };
+  };
+  const footprint = { roomOf: (ids: readonly string[]) => roomOf(ids.flatMap((id) => byId.get(id) ?? [])) };
 
   const usage: NodeLink[] = [];
   const incoming = new Map<string, string[]>();
@@ -121,7 +85,7 @@ export function placeWhole(graph: CodeGraph, options: PlacementOptions): Placeme
   let arrangement: { weights: ReadonlyMap<string, number>; flow: ReadonlyMap<string, number> } | null = null;
 
   if (kind === 'hierarchy') {
-    const solar = solarSystem(nodes.map((node) => node.id), usage, { depth, unit, gap, spacing, minSize: options.minSize, fixedLayers, flat: options.flat, flatOverrides: options.flatOverrides });
+    const solar = solarSystem(nodes.map((node) => node.id), usage, { depth, unit, gap, spacing, minSize: options.minSize, fixedLayers, flat: options.flat, flatOverrides: options.flatOverrides, ...footprint });
     if (solar.systems.length >= 2) {
       systems = solar.systems;
       keyOf = (node) => solar.clusterOf.get(node.id) ?? null;
@@ -140,7 +104,7 @@ export function placeWhole(graph: CodeGraph, options: PlacementOptions): Placeme
       arrangement = { weights: clusters.weights, flow: clusters.flow };
       if (options.subgroupAttribute && nodes.some((node) => node.read('subgroup') !== null)) {
         const subOf = (node: GraphNode) => (node.read<string>('subgroup') ?? null);
-        const nested = nestedClusters(weighed, clusters.keyOf, subOf, usage, { depth, unit, gap, spacing, minSize: options.minSize, fixedLayers, flat: options.flat, flatOverrides: options.flatOverrides });
+        const nested = nestedClusters(weighed, clusters.keyOf, subOf, usage, { depth, unit, gap, spacing, minSize: options.minSize, fixedLayers, flat: options.flat, flatOverrides: options.flatOverrides, ...footprint });
         systems = nested.systems;
         keyOf = nested.keyOf;
         solarClusters = nested.clusters;
@@ -150,19 +114,18 @@ export function placeWhole(graph: CodeGraph, options: PlacementOptions): Placeme
     }
   }
 
-  systems ??= buildSystems(counts, { depth, unit, gap, spacing, fixedLayers, arrangement: arrangement ?? 'ring', flat: kind === 'project' || options.flat });
+  if (!systems) {
+    const grouped = new Map<string | null, GraphNode[]>();
+    for (const node of nodes) (grouped.get(keyOf(node)) ?? grouped.set(keyOf(node), []).get(keyOf(node))!).push(node);
+    systems = buildSystems(counts, { depth, unit, gap, spacing, fixedLayers, arrangement: arrangement ?? 'ring', flat: kind === 'project' || options.flat, roomOf: (id) => roomOf(grouped.get(id) ?? []) });
+  }
   const lookup = systemLookup(systems, keyOf);
   const systemById = new Map<string, SphereSystem | undefined>(nodes.map((node) => [node.id, lookup(node)]));
   const first = systems[0];
 
   // the operations are drawn towards the data they use as a whole: the class itself sits at the middle of its system
   const seeded = usage.filter((link) => !gathered.has(link.source) && !gathered.has(link.target));
-  const reachOf = (node: GraphNode): number => {
-    const width = node.read<number>('cardWidth');
-    const height = node.read<number>('cardHeight');
-    return width !== null && height !== null ? (Math.hypot(width, height) / 2) * unit : 0;
-  };
-  seedPositions(nodes, (node) => systemById.get(node.id) ?? first, (node) => layerOfNode(options.layerOf, node), seeded, reachOf);
+  seedPositions(nodes, (node) => systemById.get(node.id) ?? first, (node) => layerOfNode(options.layerOf, node), seeded, reachOf, unit);
   placeClasses(nodes.filter((node) => gathered.has(node.id)), (node) => systemById.get(node.id), unit);
   if (options.orient) orientVertically(nodes, (node) => systemById.get(node.id), gathered);
 
