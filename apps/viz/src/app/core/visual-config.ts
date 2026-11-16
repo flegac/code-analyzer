@@ -97,7 +97,7 @@ export const DEFAULT_VISUAL_CONFIG: VisualConfig = {
 };
 
 /** How the graph is laid out: free force simulation, or one of the hierarchical (DAG) layouts. */
-export type LayoutAlgorithm = 'force' | 'tree-down' | 'tree-up' | 'tree-right' | 'tree-left' | 'radial' | 'layers' | 'structure' | 'tables';
+export type LayoutAlgorithm = 'force' | 'tree-down' | 'tree-up' | 'tree-right' | 'tree-left' | 'radial' | 'layers' | 'structure' | 'tables' | 'vault';
 
 export type DagMode = 'td' | 'bu' | 'lr' | 'rl' | 'radialout' | 'zout';
 
@@ -111,6 +111,7 @@ export const LAYOUT_OPTIONS: readonly { value: LayoutAlgorithm; label: string; d
   { value: 'layers', label: 'Layers in depth', dagMode: 'zout' },
   { value: 'structure', label: 'Tree of the folders and files (3D, or a plane in 2D)', dagMode: null },
   { value: 'tables', label: 'Tables in a plane, a box per group of tables (data models)', dagMode: null },
+  { value: 'vault', label: 'Data Vault in a plane, each hub and link amid its satellites (data models)', dagMode: null },
 ];
 
 export interface PhysicsConfig {

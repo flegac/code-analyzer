@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { CARD_ROLES } from '../../core/render/card-roles';
 import { type LegendSection, buildLegend } from '../../core/render/legend';
 import { DATA_MODEL } from '../../core/graph/domain';
+import { VAULT_ATTRIBUTE } from '../../core/graph/vault';
 import { ProjectService } from '../../services/project.service';
 import { ClusterShellService } from '../../services/cluster-shell.service';
 import { GraphService } from '../../services/graph.service';
@@ -102,9 +103,11 @@ export class LegendPanel {
   protected readonly legend = computed(() => {
     const links = this.graphs.links();
     const nodeKinds = new Set<string>();
+    let vault = false;
     for (const node of this.graphs.nodes()) {
       const kind = node.read<string>('kind');
       if (kind !== null) nodeKinds.add(kind);
+      vault ||= node.read(VAULT_ATTRIBUTE) !== null;
     }
     return buildLegend({
       visual: this.visual.config(),
@@ -114,6 +117,7 @@ export class LegendPanel {
       clusters: this.shells.clusters().map(({ label, color }) => ({ label, color })),
       problems: this.highlighted(),
       dataModel: this.dataModel(),
+      vault,
     });
   });
 

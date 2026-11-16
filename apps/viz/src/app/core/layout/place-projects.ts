@@ -13,6 +13,7 @@ import { placeTreeGraph } from './place-tree';
 import { middles, placeWhole } from './place-whole';
 import { Placement, PlacementOptions } from './placement';
 import { cardsExtent, placeTables } from './place-tables';
+import { placeVault } from './place-vault';
 
 /** Room kept around the nodes of a block for its frame, in node radii. */
 export const FRAME_MARGIN = 4;
@@ -50,6 +51,7 @@ export const shifted = (at: Point, by: Point): Point => ({ x: at.x + by.x, y: at
  * as a whole.
  */
 export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): Placement {
+  if (options.vault) return placeVault(graph, options);
   const projectOf = options.tables ? groupsOfNodes(graph, options.groupAttribute) : options.projectBlocks === false ? new Map<string, string>() : projectsOfNodes(graph, (options.projects ?? []).map(([name]) => name));
   const known = new Map(options.tables ? [] : (options.projects ?? []));
   const projects = projectOf.size === 0 ? [] : [...new Set([...projectOf.values(), ...known.keys()])].sort();

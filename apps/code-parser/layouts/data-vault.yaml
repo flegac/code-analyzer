@@ -1,0 +1,26 @@
+name: Data Vault
+domain: data-model
+description: >-
+  The data model of a Data Vault: every table is a card listing its columns, keys first, coloured by what it is in the
+  vault, told by the prefix of its name: hubs blue, links red, satellites yellow, the other tables grey. Each hub and
+  each link stands amid its satellites, in a sphere: the cluster. The clusters, and the tables in none, stand apart
+  without overlapping, each near those it refers to: a link between the hubs it joins.
+blocks:
+  - type: table-cards
+    params: { types: true, declared: true, inferred: true }
+  - type: data-vault
+    params:
+      hub: hub_,h_
+      link: link_,lnk_,l_
+      satellite: sat_,s_,lsat_,msat_,esat_,ma_sat_
+cluster:
+  groupBy: attribute
+  attribute: cluster
+physics:
+  layout: vault
+  showClusters: true
+  clusterMinSize: 2
+  constraints:
+    nodeSpacing: 1
+    clusterSpacing: 2
+    showSpheres: true

@@ -57,6 +57,7 @@ export class PlacementService {
       orient: config.constraints.orient,
       tree,
       tables: config.layout === 'tables',
+      vault: config.layout === 'vault',
       projects: this.projectsOf(),
       minSize: config.clusterMinSize,
       layerOf: config.constraints.layerOf,

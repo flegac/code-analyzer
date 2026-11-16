@@ -9,11 +9,19 @@ export const FLOW = ['#4f8cff', '#2ec4b6', '#ffd166'];
 /** Attributes that are not worse as they grow: they have a palette of their own. */
 const PALETTES: Readonly<Record<string, readonly string[]>> = { stage: FLOW };
 
+/** The colours of a Data Vault, as it is usually drawn: hubs blue, links red, satellites yellow, the rest grey. */
+export const VAULT_COLORS: Readonly<Record<string, string>> = { hub: '#4f8cff', link: '#ff5c7a', satellite: '#ffd166', other: '#7f8c9a' };
+
+/** Attributes whose values each have a colour of their own, the same whatever the graph. */
+const FIXED: Readonly<Record<string, Readonly<Record<string, string>>>> = { vault: VAULT_COLORS };
+
 /**
  * One colour per value, `null` where a node has no value: numbers are spread from green to red between
  * the smallest and the largest, anything else gets a colour per distinct value.
  */
 export function colorsByValue(values: readonly unknown[], attribute?: string): (string | null)[] {
+  const fixed = attribute ? FIXED[attribute] : undefined;
+  if (fixed) return values.map((value) => (value === null || value === undefined ? null : (fixed[String(value)] ?? null)));
   const present = values.filter((value) => value !== null && value !== undefined);
   if (present.length > 0 && present.every((value) => typeof value === 'number')) return heat(values, (attribute && PALETTES[attribute]) || HEAT);
   return categories(values, present);

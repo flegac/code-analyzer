@@ -7,6 +7,7 @@ import type { NodeKind } from '../core/graph/code-graph';
 import { problemColor } from '../core/problems/problem-color';
 import { groupColors } from '../core/cluster/group-colors';
 import { colorsByValue } from '../core/render/attribute-colors';
+import { VAULT_ATTRIBUTE } from '../core/graph/vault';
 import { labelPriority, labelled } from '../core/render/label-priority';
 import { renderTier } from '../core/render/render-tier';
 import { shadeOf, styleKey, styleOf } from '../core/render/node-style';
@@ -121,8 +122,10 @@ export class NodeAttributesService {
       node.write('shape', style.shape);
       if (types.colorBy === 'type' || mesh.color !== null) node.write('color', style.color);
     }
-    if (mesh.color !== null) {
-      const colors = colorsByValue(nodes.map((node) => node.read(mesh.color)), mesh.color);
+    // the tables of a Data Vault take the colour of what they are in it, unless the style says otherwise
+    const by = mesh.color ?? (nodes.some((node) => node.read(VAULT_ATTRIBUTE) !== null) ? VAULT_ATTRIBUTE : null);
+    if (by !== null) {
+      const colors = colorsByValue(nodes.map((node) => node.read(by)), by);
       nodes.forEach((node, index) => node.write('color', colors[index] ?? FALLBACK_COLOR));
       return;
     }

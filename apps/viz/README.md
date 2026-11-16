@@ -22,7 +22,11 @@ columns, keys first, and which of them leads to which table; `table-groups`: the
 cluster per schema, named after the most referenced). The `tables` placement (`src/app/core/layout/place-tables.ts`,
 with dagre) puts each group in a box, in a plane, a table above the tables it refers to; a reference is drawn from the
 row of its key to the table it leads to, blue when the database declares it, orange when it is read from the names of
-the columns. The Configuration panel of a data model sets the tables shown, the two kinds of references, the groups and
+the columns. The *Data Vault* placement reads the model as a Data Vault: `data-vault` tells the hubs, links and
+satellites apart by the prefixes of their names (cards blue, red, yellow, the other tables grey) and makes a cluster of
+each hub and each link with its satellites; the `vault` placement (`src/app/core/layout/place-vault.ts`) sets each hub or
+link amid the rings of its satellites and the circles of the clusters apart, without overlapping, each near those it
+refers to, the clusters drawn as spheres. The Configuration panel of a data model sets the tables shown, the two kinds of references, the groups and
 the room between tables. The password is neither kept by the server nor by the viewer: reading the model again asks for
 it.
 

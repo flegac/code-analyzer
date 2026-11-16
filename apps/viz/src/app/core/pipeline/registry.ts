@@ -16,9 +16,10 @@ import { DATA_FLOW_BLOCKS } from './blocks/dataflow';
 import { USAGE_BLOCKS } from './blocks/usage';
 import { TABLE_CARD_BLOCKS } from './datamodel/table-cards';
 import { TABLE_GROUP_BLOCKS } from './datamodel/table-groups';
+import { DATA_VAULT_BLOCKS } from './datamodel/data-vault';
 import { type Block, type BlockDefinition, type BlockGroup, type BlockStage, type Params, stageOfGroup } from './block';
 
-export const BLOCK_DEFINITIONS: readonly BlockDefinition[] = [...FILTER_BLOCKS, ...OBJECT_BLOCKS, ...PACKAGE_BLOCKS, ...DETAIL_BLOCKS, ...USAGE_BLOCKS, ...DATA_FLOW_BLOCKS, ...DATA_CLASS_BLOCKS, ...TYPE_CARD_BLOCKS, ...LINE_CARD_BLOCKS, ...QUERY_CARD_BLOCKS, ...CLUSTER_BLOCKS, ...SETTLE_BLOCKS, ...INTERFACE_BLOCKS, ...STRUCTURE_USAGE_BLOCKS, ...TABLE_CARD_BLOCKS, ...TABLE_GROUP_BLOCKS];
+export const BLOCK_DEFINITIONS: readonly BlockDefinition[] = [...FILTER_BLOCKS, ...OBJECT_BLOCKS, ...PACKAGE_BLOCKS, ...DETAIL_BLOCKS, ...USAGE_BLOCKS, ...DATA_FLOW_BLOCKS, ...DATA_CLASS_BLOCKS, ...TYPE_CARD_BLOCKS, ...LINE_CARD_BLOCKS, ...QUERY_CARD_BLOCKS, ...CLUSTER_BLOCKS, ...SETTLE_BLOCKS, ...INTERFACE_BLOCKS, ...STRUCTURE_USAGE_BLOCKS, ...TABLE_CARD_BLOCKS, ...TABLE_GROUP_BLOCKS, ...DATA_VAULT_BLOCKS];
 
 const definitions = new Map(BLOCK_DEFINITIONS.map((definition) => [definition.type, definition] as const));
 

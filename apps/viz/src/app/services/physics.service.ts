@@ -127,7 +127,7 @@ export class PhysicsService {
       .onDagError(() => undefined);
 
     // on spheres, the places come from the layout alone: nothing is simulated, so nothing moves by itself
-    if (config.layout === 'structure' || config.layout === 'tables') {
+    if (config.layout === 'structure' || config.layout === 'tables' || config.layout === 'vault') {
       this.placeTree(forces, config, ticket);
       return;
     }
@@ -212,7 +212,7 @@ export class PhysicsService {
 
   /** Hangs the folders, files and types of the graph from the top, in space or (2D) in a plane, the brothers in the order of their uses: nothing is simulated, the places come from the structure alone. */
   private placeTree(forces: ForceApi, config: PhysicsConfig, ticket: number): void {
-    const tree = config.layout === 'tables' ? undefined : config.constraints.flatClusters ? 'layer' : 'cone';
+    const tree = config.layout === 'tables' || config.layout === 'vault' ? undefined : config.constraints.flatClusters ? 'layer' : 'cone';
     const placement = this.placements.placement(config, tree);
     if (placement instanceof Promise) {
       this.whenPlaced(forces, placement, ticket, ({ blocks }) => {

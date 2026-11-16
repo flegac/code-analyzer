@@ -34,6 +34,8 @@ export interface PlacementOptions {
   tree?: 'cone' | 'layer';
   /** The tables of a data model in a plane, each cluster of tables in a box of its own (see `placeTables`). */
   tables?: boolean;
+  /** The tables of a Data Vault in a plane, each hub and link amid its satellites in a circle, the circles apart (see `placeVault`). */
+  vault?: boolean;
   /** Every cluster is given the same orientation: the API on top, the operations under it, the data at the bottom. */
   orient?: boolean;
   /** Every project of the code base with its languages, also those the view shows nothing of: they keep their block. */

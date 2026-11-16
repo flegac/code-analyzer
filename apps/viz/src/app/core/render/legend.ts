@@ -1,6 +1,6 @@
 import type { NodeKind } from '../graph/code-graph';
 import type { VisualConfig } from '../visual-config';
-import { FLOW, HEAT } from './attribute-colors';
+import { FLOW, HEAT, VAULT_COLORS } from './attribute-colors';
 import { PROBLEM_GRADIENT } from '../problems/problem-color';
 import { REFERENCE_COLORS, edgeColor } from './edge-colors';
 import { type NodeShape, STYLE_LABELS, styleKey } from './node-style';
@@ -46,6 +46,8 @@ export interface LegendInput {
   problems?: { name: string; low: string; high: string; description: string; links: boolean } | null;
   /** The graph is the data model of a database: tables in boxes, references between them. */
   dataModel?: boolean;
+  /** The tables are told apart as the hubs, links and satellites of a Data Vault. */
+  vault?: boolean;
 }
 
 const METRIC_LABELS: Record<string, string> = {
@@ -86,20 +88,34 @@ export function buildLegend(input: LegendInput): Legend {
   return input.dataModel ? dataModelLegend(input) : { nodes: nodesSection(input), links: linksSection(input), layers: layersOf(input) };
 }
 
-function dataModelLegend({ clusters }: LegendInput): Legend {
+const REFERENCES: LegendSection = {
+  title: 'References',
+  swatches: [
+    { label: 'Foreign key the database declares (FK)', color: REFERENCE_COLORS.declared, shape: 'line' },
+    { label: 'Read from the names of the columns (fk)', color: REFERENCE_COLORS.inferred, shape: 'line' },
+  ],
+  gradient: null,
+  notes: ['From the row of the key (a dot) to the table it refers to (an arrowhead)'],
+};
+
+/** A Data Vault: the tables by what they are in it, a cluster per hub and per link with its satellites. */
+function dataVaultLegend(): Legend {
+  const labels: Record<string, string> = { hub: 'Hub (business keys)', link: 'Link (between hubs)', satellite: 'Satellite (history of a hub or a link)', other: 'Other table' };
+  const swatches = Object.entries(labels).map(([kind, label]): LegendSwatch => ({ label, color: VAULT_COLORS[kind], shape: 'square' }));
+  return {
+    nodes: { title: 'Colour: part of the Data Vault', swatches, gradient: null, notes: ['Told apart by the prefixes of the names of the tables'] },
+    links: REFERENCES,
+    layers: ['Each hub and each link amid its satellites: a sphere, the cluster', 'The clusters stand apart, each near those it refers to', 'Other tables: alone, in no cluster'],
+  };
+}
+
+function dataModelLegend({ clusters, visual, vault }: LegendInput): Legend {
+  if (visual.mesh.color === 'vault' || (vault && visual.mesh.color === null)) return dataVaultLegend();
   const swatches = clusters.slice(0, MAX_CLUSTERS).map(({ label, color }): LegendSwatch => ({ label, color, shape: 'square' }));
   if (clusters.length > MAX_CLUSTERS) swatches.push({ label: `${clusters.length - MAX_CLUSTERS} more`, color: '#6b7a99', shape: 'square' });
   return {
     nodes: { title: 'Colour: group of tables', swatches, gradient: null, notes: ['Each group stands in a box, named after its most referenced table'] },
-    links: {
-      title: 'References',
-      swatches: [
-        { label: 'Foreign key the database declares (FK)', color: REFERENCE_COLORS.declared, shape: 'line' },
-        { label: 'Read from the names of the columns (fk)', color: REFERENCE_COLORS.inferred, shape: 'line' },
-      ],
-      gradient: null,
-      notes: ['From the row of the key (a dot) to the table it refers to (an arrowhead)'],
-    },
+    links: REFERENCES,
     layers: ['A table stands above the tables it refers to', 'Tables bound to no other: in rows at the bottom of their box'],
   };
 }
