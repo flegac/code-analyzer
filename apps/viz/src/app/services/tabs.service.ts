@@ -36,6 +36,11 @@ export class TabsService {
   readonly tabs = signal<readonly Tab[]>([]);
   readonly activeId = signal<string | null>(null);
   readonly active = computed(() => this.tabs().find((tab) => tab.id === this.activeId()) ?? null);
+  /** The project of the server the active tab shows (its files can be read and edited), null for a local one. */
+  readonly serverProject = computed(() => {
+    const id = this.activeId();
+    return id !== null && !id.startsWith('local:') ? id : null;
+  });
 
   find(id: string): Tab | undefined {
     return this.tabs().find((tab) => tab.id === id);

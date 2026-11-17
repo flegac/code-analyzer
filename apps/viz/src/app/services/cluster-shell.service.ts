@@ -32,6 +32,7 @@ import { PhysicsService } from './physics.service';
 import { IsolationService } from './isolation.service';
 import { ProblemService } from './problem.service';
 import { VisualService } from './visual.service';
+import { VAULT_ATTRIBUTE } from '../core/graph/vault';
 
 /** Room left around a cluster that is brought into view. */
 const FIT_PADDING = 1.15;
@@ -59,6 +60,8 @@ export interface ClusterEntry {
  */
 /** Cluster bounds and colours are measured at this pace: the camera and labels still follow every frame. */
 const BOUNDS_EVERY_MS = 66;
+/** Height on the screen from which the card of a hub reads as the name of its cluster, in pixels. */
+const LEGIBLE_CARD_PX = 70;
 
 @Injectable({ providedIn: 'root' })
 export class ClusterShellService {
@@ -382,6 +385,26 @@ export class ClusterShellService {
     return kind !== 'hierarchy' && kind !== 'cluster';
   }
 
+  /**
+   * A cluster of a Data Vault is named after its hub (or link): once the card of that hub stands big enough on the
+   * screen for its title to be read, the name over the cluster would only say it again.
+   */
+  private namedByItsCard(camera: THREE.PerspectiveCamera, height: number): ((cluster: ClusterBounds) => boolean) | undefined {
+    if (this.physics.config().layout !== 'vault' || height <= 0) return undefined;
+    const viewHeight = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const at = new THREE.Vector3();
+    return (cluster) => {
+      const anchor = cluster.members.map((id) => this.graphs.findNode(id)).find((node) => {
+        const kind = node?.read<string>(VAULT_ATTRIBUTE);
+        return kind === 'hub' || kind === 'link';
+      });
+      const extent = anchor?.meshes?.cardExtent?.();
+      if (!anchor || !extent) return false;
+      const distance = Math.max(1e-6, camera.position.distanceTo(at.set(anchor.x, anchor.y, anchor.z)));
+      return (extent.height / (distance * viewHeight)) * height >= LEGIBLE_CARD_PX;
+    };
+  }
+
   private measuredAt = 0;
   private readonly namer = new ClusterNamer();
 
@@ -459,7 +482,9 @@ export class ClusterShellService {
     const focused = this.selected() !== null || this.focus.scope().length > 0;
     const boundaries = showClusters && this.physics.config().constraints.showSpheres;
     const reference = this.nameReference();
+    const namedByItself = this.namedByItsCard(camera, screen.clientHeight);
     shells.update(drawn, this.colors, this.selected(), this.checked(), {
+      namedByItself,
       spheres: boundaries,
       sphereColors: this.physics.config().constraints.sphereColors,
       names: showClusterNames,

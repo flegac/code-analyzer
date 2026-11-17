@@ -5,7 +5,7 @@ import type { CodeGraph, CodeNode } from '../graph/code-graph';
 import { CARD_LINE_IN_RADII } from '../graph/data-class';
 import type { Placement, PlacementOptions } from './placement';
 
-/** Room between two cards of a layer, and between two layers, in node radii (times the node spacing). */
+/** Room between two cards of a layer, and between two layers side by side, in node radii (times the node spacing). */
 const CARD_GAP = 2;
 const LAYER_GAP = 5;
 
@@ -49,8 +49,9 @@ function gridUnder(loose: readonly CodeNode[], top: number, left: number, gap: n
 }
 
 /**
- * The tables of a data model in a plane, in layers: a table stands above the tables it refers to, so that every
- * reference goes down, from the key to the table it leads to. Each card takes the room of its own size.
+ * The tables of a data model in a plane, in layers side by side: a table stands left of the tables it refers to, so
+ * that every reference leaves its card by the side of the row of its key, on the way to the table it leads to, and
+ * reaches that table by its side; none turns back over its card. Each card takes the room of its own size.
  */
 export function placeTables(graph: CodeGraph, options: Pick<PlacementOptions, 'unit' | 'spacing'>): Placement {
   const { unit } = options;
@@ -60,7 +61,7 @@ export function placeTables(graph: CodeGraph, options: Pick<PlacementOptions, 'u
   const bound = new Set(edges.flatMap((edge) => [edge.source, edge.target]));
 
   const layered = new dagre.graphlib.Graph();
-  layered.setGraph({ rankdir: 'TB', nodesep: CARD_GAP * spacing * unit, ranksep: LAYER_GAP * spacing * unit });
+  layered.setGraph({ rankdir: 'LR', nodesep: CARD_GAP * spacing * unit, ranksep: LAYER_GAP * spacing * unit });
   layered.setDefaultEdgeLabel(() => ({}));
   for (const node of graph.nodes) if (bound.has(node.id)) layered.setNode(node.id, cardSize(node, unit));
   for (const edge of edges) layered.setEdge(edge.source, edge.target, { weight: edge.count ?? 1 });

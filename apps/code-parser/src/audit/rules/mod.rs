@@ -2,6 +2,7 @@
 
 mod cycles;
 mod data_oriented;
+mod data_vault;
 mod dead_code;
 mod direction;
 mod inheritance;
@@ -16,6 +17,7 @@ pub fn for_lens(lens: Lens) -> Vec<Box<dyn Rule>> {
         Lens::DataOriented => data_oriented::rules(),
         Lens::Structure => structure::rules(),
         Lens::DeadCode => dead_code::rules(),
+        Lens::DataVault => data_vault::rules(),
     }
 }
 

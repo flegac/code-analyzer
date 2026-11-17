@@ -69,13 +69,13 @@ just api                   # http://127.0.0.1:4201 (--port, --host, --data <fold
 | `GET` | `/api/projects/{name}/graph` | the `code-graph/3` document |
 | `GET` `PUT` | `/api/projects/{name}/config` | project configuration (`config.json`, `{}` when absent) |
 | `DELETE` | `/api/projects/{name}` | remove the project folder |
-| `GET` | `/api/projects/{name}/problems?lens=` | the `problem-report/1` of a project (see `docs/problem-report-format.md`); lenses `data-oriented`, `structure`, `dead-code` |
+| `GET` | `/api/projects/{name}/problems?lens=` | the `problem-report/1` of a project (see `docs/problem-report-format.md`); lenses `data-oriented`, `structure`, `dead-code`, `data-vault` |
 | `GET` | `/api/audit/rules` | the rules of every lens, with their codes |
 | `GET` | `/api/layouts`, `/api/filters`, `/api/styles` | placements, filters and styles of the viewer (`{id, name, description}`), by name |
 | `GET` `PUT` `DELETE` | `/api/layouts/{id}` | one layout as json; `PUT` stores a mapping with a `name` as yaml |
 | `GET` `PUT` | `/api/layouts/{id}/yaml` | the yaml text as written (comments kept); `PUT` takes the raw text and refuses invalid yaml |
 | same three | `/api/filters`, `/api/styles` | the filters and the styles, kept the same way in `data/filters` and `data/styles` |
-| `GET` | `/api/live/{name}/files`, `/graph` | files of the live project, and its graph with the revision deltas are counted from |
+| `GET` | `/api/live/{name}/graph` | the graph of the live project, with the revision deltas are counted from |
 | `GET` | `/api/live/{name}/source/<path>` | text of a file as the server has it |
 | `GET` | `/api/live/{name}/cst/<path>?depth=` | the concrete syntax tree of a file, kept up to date (default depth 64, max 256) |
 | `PATCH` | `/api/live/{name}/files/<path>` | edits `{changes: [{start, end, text}]}` (UTF-8 byte offsets), applied in memory and on disk |

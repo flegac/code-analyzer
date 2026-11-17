@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import { type TabId, isDocumentTab } from '../../core/dock/dock-model';
-import { BrowserPanel } from '../browser/browser-panel';
 import { ClustersPanel } from '../clusters/clusters-panel';
 import { ConfigPanel } from '../config/config-panel';
 import { DocumentPanel } from '../document/document-panel';
@@ -11,7 +10,7 @@ import { ProblemsPanel } from '../problems/problems-panel';
 @Component({
   selector: 'cv-panel-view',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BrowserPanel, ClustersPanel, ConfigPanel, DocumentPanel, ProblemsPanel],
+  imports: [ClustersPanel, ConfigPanel, DocumentPanel, ProblemsPanel],
   styles: `
     :host {
       display: contents;
@@ -24,9 +23,6 @@ import { ProblemsPanel } from '../problems/problems-panel';
   `,
   template: `
     @switch (tab()) {
-      @case ('browser') {
-        <cv-browser-panel />
-      }
       @case ('clusters') {
         <cv-clusters-panel />
       }

@@ -1,0 +1,16 @@
+name: Usage
+description: >-
+  Who uses whom. The clusters are the folders and files; in each sphere the most used elements sit on the inner
+  layer, the least used on the outer ones.
+blocks:
+  - type: usage-metrics
+    params: { hubFanIn: 8, godMembers: 25, unused: true }
+  - type: type-cards
+    params: { types: [class, interface, enum, module] }
+physics:
+  layout: force
+  showClusters: true
+  constraints:
+    spherical: true
+    sphericalDepth: 3
+    showSpheres: true

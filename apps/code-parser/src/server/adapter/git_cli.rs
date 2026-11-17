@@ -40,7 +40,14 @@ impl GitFetcher for GitCli {
     fn fetch(&self, uri: &str, reference: Option<&str>, target: &Path) -> Result<(), String> {
         let mut command = Command::new("git");
         command
-            .args(["clone", "--quiet", "--depth", "1", "--single-branch", "--no-tags"])
+            .args([
+                "clone",
+                "--quiet",
+                "--depth",
+                "1",
+                "--single-branch",
+                "--no-tags",
+            ])
             .args(reference.into_iter().flat_map(|name| ["--branch", name]))
             .args(["--", uri])
             .arg(target)
@@ -112,7 +119,10 @@ mod tests {
     #[test]
     fn clones_the_last_commit_of_a_repository() {
         let origin = tempfile::tempdir().unwrap();
-        if !git(origin.path(), &["init", "--quiet", "--initial-branch", "main"]) {
+        if !git(
+            origin.path(),
+            &["init", "--quiet", "--initial-branch", "main"],
+        ) {
             return; // git is not available here
         }
         fs::write(origin.path().join("app.py"), "def run():\n    return 1\n").unwrap();

@@ -1,15 +1,14 @@
 name: Structure
 description: >-
-  The organisation of the project as a tree hanging from the top: folders, then their files, then the types as cards,
-  each level below its parent. Every use (import, call, read, write...) between two objects is one link, green when it
-  stays in the structure (a file and its folder), blue when it joins neighbours the way most uses between them go, red
-  when it goes against.
+  The real organisation of the code: folders, files, classes and what they hold, nested as spheres. The layers of
+  a sphere are the levels of detail: files, types, operations.
 blocks:
   - type: type-cards
-  - type: structure-usage
-    params: { level: type, alongPerNode: 2 }
-cluster:
-  groupBy: hierarchy
 physics:
-  layout: structure
+  layout: force
   showClusters: true
+  constraints:
+    spherical: true
+    sphericalDepth: 3
+    showSpheres: true
+    layerOf: { package: 1, module: 1, class: 2, interface: 2, enum: 2, field: 3, variable: 3, constant: 3, function: 3, method: 3 }

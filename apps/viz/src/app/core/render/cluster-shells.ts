@@ -37,6 +37,8 @@ export interface ShellMode {
   reference?: number;
   /** Looking at one cluster: names stay at the middle of their sphere and the nodes in front may hide them. */
   focused?: boolean;
+  /** Whether a cluster is already named by what the screen shows of it (the card of its hub, big enough to be read). */
+  namedByItself?: (cluster: ClusterBounds) => boolean;
 }
 
 interface NamePlace {
@@ -91,7 +93,7 @@ export class ClusterShells {
       material.color.set(sphereColor(mode.sphereColors, 1, colors.get(cluster.group)));
       material.opacity = cluster.key === selected ? SELECTED_OPACITY : IDLE_OPACITY;
 
-      const showName = mode.names && named.has(cluster.key);
+      const showName = mode.names && named.has(cluster.key) && !(mode.namedByItself?.(cluster) ?? false);
       const sprite = showName ? this.nameOf(cluster, sphereColor(mode.sphereColors === 'levels' ? 'levels' : 'clusters', 1, colors.get(cluster.group)), checked.has(cluster.key)) : this.names.get(cluster.key);
       if (sprite) {
         sprite.visible = showName;

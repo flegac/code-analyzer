@@ -13,7 +13,10 @@ import { placeTreeGraph } from './place-tree';
 import { middles, placeWhole } from './place-whole';
 import { Placement, PlacementOptions } from './placement';
 import { cardsExtent, placeTables } from './place-tables';
-import { placeVault } from './place-vault';
+import { placeTableClusters, placeVault, vaultExtent } from './place-vault';
+import type { UntangledLink } from './untangle';
+import { VAULT_LAYER_ATTRIBUTE, layerRank } from '../graph/vault';
+import type { BlockArrangement } from '../projects/project-arrange';
 
 /** Room kept around the nodes of a block for its frame, in node radii. */
 export const FRAME_MARGIN = 4;
@@ -48,25 +51,51 @@ export const shifted = (at: Point, by: Point): Point => ({ x: at.x + by.x, y: at
 /**
  * Lays a graph out on spheres. A graph of several sub-projects gets each laid out on its own, as if it were the only
  * one, in a block; the blocks then stand in layers worked out from the links between them. Any other graph is laid out
- * as a whole.
+ * as a whole. The tables of a Data Vault stand in a box per layer of its architecture, in a row in the order the data
+ * flows through them.
  */
 export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): Placement {
-  if (options.vault) return placeVault(graph, options);
-  const projectOf = options.tables ? groupsOfNodes(graph, options.groupAttribute) : options.projectBlocks === false ? new Map<string, string>() : projectsOfNodes(graph, (options.projects ?? []).map(([name]) => name));
-  const known = new Map(options.tables ? [] : (options.projects ?? []));
-  const projects = projectOf.size === 0 ? [] : [...new Set([...projectOf.values(), ...known.keys()])].sort();
-  const inner = options.tables ? placeTables : options.tree ? placeTreeGraph : placeWhole;
+  // the groups of tables of a data model are spheres, not boxes
+  if (options.tables && !options.vault) return placeTableClusters(graph, options);
+  const vault = options.vault === true;
+  // the tables of a data model are cards in a plane, framed tight
+  const cards = options.tables === true || vault;
+  const projectOf = vault
+    ? groupsOfNodes(graph, VAULT_LAYER_ATTRIBUTE)
+    : options.tables
+      ? groupsOfNodes(graph, options.groupAttribute)
+      : options.projectBlocks === false
+        ? new Map<string, string>()
+        : projectsOfNodes(graph, (options.projects ?? []).map(([name]) => name));
+  const known = new Map(cards ? [] : (options.projects ?? []));
+  const projects = projectOf.size === 0 ? [] : [...new Set([...projectOf.values(), ...known.keys()])].sort(vault ? (a, b) => layerRank(a) - layerRank(b) || a.localeCompare(b) : undefined);
+  const inner = vault ? placeVault : options.tables ? placeTables : options.tree ? placeTreeGraph : placeWhole;
   if (projects.length < 2) return inner(graph, options);
 
   const measured = projects.map((project) => {
     const nodes = graph.nodes.filter((node) => projectOf.get(node.id) === project);
     const ids = new Set(nodes.map((node) => node.id));
     const part: CodeGraph = { ...graph, nodes, edges: graph.edges.filter((edge) => ids.has(edge.source) && ids.has(edge.target)) };
-    const placement = inner(part, { ...options, flat: isFlat(options.flatOverrides, projectFlatKey(project), options.flat ?? false) });
+    const partOptions = { ...options, flat: isFlat(options.flatOverrides, projectFlatKey(project), options.flat ?? false) };
+    // the layers stand in a row: a link to another layer leaves its box on the side of that layer
+    const beyond = (): UntangledLink[] => {
+      const rank = projects.indexOf(project);
+      const wayTo = (id: string) => Math.sign(projects.indexOf(projectOf.get(id) ?? '') - rank);
+      return graph.edges.flatMap((edge) => {
+        const [from, to] = [ids.has(edge.source), ids.has(edge.target)];
+        const away = from && !to ? wayTo(edge.target) : to && !from ? wayTo(edge.source) : 0;
+        return away === 0 ? [] : [{ source: edge.source, target: edge.target, weight: edge.count ?? 1, away }];
+      });
+    };
+    const placement = vault ? placeVault(part, partOptions, beyond()) : inner(part, partOptions);
     // a project the view shows nothing of keeps a block, empty
-    const { min, max } = nodes.length === 0 ? { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } } : options.tables ? cardsExtent(nodes, placement.positions, options.unit) : extentOf(placement);
+    const { min, max } = nodes.length === 0 ? { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } } : vault
+          ? vaultExtent(nodes, placement.positions, options.unit, options.groupAttribute)
+          : options.tables
+            ? cardsExtent(nodes, placement.positions, options.unit)
+            : extentOf(placement);
     // the spheres seen in perspective reach past the plane of the frame: the room grows with the block
-    const margin = FRAME_MARGIN * options.unit + (options.tables ? 0 : FRAME_GROWTH * Math.max(max.x - min.x, max.y - min.y));
+    const margin = FRAME_MARGIN * options.unit + (cards ? 0 : FRAME_GROWTH * Math.max(max.x - min.x, max.y - min.y));
     return { project, nodes, placement, min, max, margin };
   });
   const biggest = Math.max(...measured.map(({ min, max, margin }) => Math.max(max.x - min.x, max.y - min.y) + 2 * margin));
@@ -101,7 +130,9 @@ export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): 
     const at = part?.placement.positions.get(id);
     return part && at ? { x: at.x - (part.min.x + part.max.x) / 2, y: at.y - (part.min.y + part.max.y) / 2 - part.caption.band / 2, z: 0 } : undefined;
   };
-  const { arrangement, languageBoxes } = arrangeParts({ graph, projectOf, sizes, languageOf, silos: options.languageSilos === true && !options.tables, inBlock, gap, boxGap: Math.max(LANGUAGE_GAP_FACTOR * frame, 2 * gap), unit: options.unit });
+  const { arrangement, languageBoxes } = vault
+    ? { arrangement: inRow(sizes, gap), languageBoxes: [] }
+    : arrangeParts({ graph, projectOf, sizes, languageOf, silos: options.languageSilos === true && !cards, inBlock, gap, boxGap: Math.max(LANGUAGE_GAP_FACTOR * frame, 2 * gap), unit: options.unit });
   const cleared = arrangement.centers;
 
   const offsets = new Map<string, Point>();
@@ -119,7 +150,8 @@ export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): 
       center: target,
       ...sizeOf(part),
       caption,
-      depth: max.z - min.z + 2 * margin,
+      // a plane of cards keeps no depth: the spheres of its clusters reach before and behind it as far as across
+      depth: cards ? Math.max(sizeOf(part).width, sizeOf(part).height) : max.z - min.z + 2 * margin,
       nodeCount: nodes.length,
     };
   });
@@ -163,6 +195,19 @@ export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): 
       return at && found ? shifted(at, found.offset) : centres.get(id);
     },
   };
+}
+
+/** The blocks side by side from left to right in the order given, their middles on one line, `gap` apart. */
+export function inRow(sizes: readonly BlockSize[], gap: number): BlockArrangement {
+  const total = sizes.reduce((sum, size) => sum + size.width, 0) + gap * Math.max(0, sizes.length - 1);
+  const tallest = Math.max(0, ...sizes.map((size) => size.height));
+  const centers = new Map<string, Point>();
+  let left = -total / 2;
+  for (const size of sizes) {
+    centers.set(size.id, { x: left + size.width / 2, y: 0, z: 0 });
+    left += size.width + gap;
+  }
+  return { layers: new Map(sizes.map((size, index) => [size.id, index] as const)), centers, slack: new Map(sizes.map((size) => [size.id, (tallest - size.height) / 2] as const)) };
 }
 
 /** The cluster of each node, by the attribute naming it, when the tables of a data model stand in boxes. */

@@ -412,11 +412,10 @@ async fn parse_sources(space: &Workspace) {
 }
 
 #[tokio::test]
-async fn serves_files_syntax_tree_and_edits_of_a_live_project() {
+async fn serves_syntax_tree_and_edits_of_a_live_project() {
     let space = workspace();
     parse_sources(&space).await;
 
-    let (_, files) = call(&space.app, Method::GET, "/api/live/sources/files", None).await;
     let (_, tree) = call(
         &space.app,
         Method::GET,
@@ -433,7 +432,6 @@ async fn serves_files_syntax_tree_and_edits_of_a_live_project() {
     .await;
     let (_, graph) = call(&space.app, Method::GET, "/api/live/sources/graph", None).await;
 
-    assert_eq!(files[0]["path"], "app.py");
     assert_eq!(tree["kind"], "module");
     assert_eq!(status, StatusCode::OK);
     assert_eq!(change["revision"], 1);
@@ -515,7 +513,7 @@ async fn refuses_bad_edits_and_creates_files() {
         None,
     )
     .await;
-    let missing = call(&space.app, Method::GET, "/api/live/nothing/files", None).await;
+    let missing = call(&space.app, Method::GET, "/api/live/nothing/graph", None).await;
     let created = call(
         &space.app,
         Method::POST,

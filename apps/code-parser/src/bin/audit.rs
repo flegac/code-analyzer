@@ -17,7 +17,7 @@ struct Cli {
     graph: PathBuf,
 
     /// The reading to judge by
-    #[arg(short, long, default_value = "data-oriented", value_parser = ["data-oriented", "structure", "dead-code"])]
+    #[arg(short, long, default_value = "data-oriented", value_parser = ["data-oriented", "structure", "dead-code", "data-vault"])]
     lens: String,
 
     /// Audit the nodes of libraries too

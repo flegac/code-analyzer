@@ -44,7 +44,7 @@ export interface LegendInput {
   clusters: readonly { label: string; color: string }[];
   /** The highlight the colours show, none when they do not: what it is, what its ends mean, and whether links follow. */
   problems?: { name: string; low: string; high: string; description: string; links: boolean } | null;
-  /** The graph is the data model of a database: tables in boxes, references between them. */
+  /** The graph is the data model of a database: tables in spheres, references between them. */
   dataModel?: boolean;
   /** The tables are told apart as the hubs, links and satellites of a Data Vault. */
   vault?: boolean;
@@ -114,9 +114,9 @@ function dataModelLegend({ clusters, visual, vault }: LegendInput): Legend {
   const swatches = clusters.slice(0, MAX_CLUSTERS).map(({ label, color }): LegendSwatch => ({ label, color, shape: 'square' }));
   if (clusters.length > MAX_CLUSTERS) swatches.push({ label: `${clusters.length - MAX_CLUSTERS} more`, color: '#6b7a99', shape: 'square' });
   return {
-    nodes: { title: 'Colour: group of tables', swatches, gradient: null, notes: ['Each group stands in a box, named after its most referenced table'] },
+    nodes: { title: 'Colour: group of tables', swatches, gradient: null, notes: ['Each group stands in a sphere, named after its most referenced table'] },
     links: REFERENCES,
-    layers: ['A table stands above the tables it refers to', 'Tables bound to no other: in rows at the bottom of their box'],
+    layers: ['A table stands left of the tables it refers to', 'Tables bound to no other: in rows at the bottom of their sphere'],
   };
 }
 

@@ -47,9 +47,7 @@ const NEUTRAL = '#8a94a6';
           }
           </select>
         </label>
-        @if (!dataModel()) {
-          <cv-highlight-picker />
-        }
+        <cv-highlight-picker />
       </div>
       @if (dataModel()) {
         <cv-data-model-settings />
@@ -107,7 +105,7 @@ const NEUTRAL = '#8a94a6';
           <cv-info topic="betweenClusters" />
         </label>
         @if (betweenClustersShown()) {
-          <cv-slider label="Arrow threshold" help="arrowThreshold" [min]="0.05" [max]="0.6" [step]="0.05" [value]="arrowShare()" [live]="false" (valueChange)="visual.patch({ links: { betweenMinShare: $event } })" />
+          <cv-slider label="Arrow threshold" help="arrowThreshold" [min]="0.05" [max]="0.6" [step]="0.05" [value]="arrowShare()" (valueChange)="visual.patch({ links: { betweenMinShare: $event } })" />
         }
         <label class="entry check">
           <input type="checkbox" [checked]="hierarchyShown()" (change)="toggleHierarchy()" />

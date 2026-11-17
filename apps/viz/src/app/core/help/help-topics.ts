@@ -74,15 +74,27 @@ export const HELP = {
   problemLinks: topic('Links in error', 'A link that carries a finding is drawn thicker and in the colour of its weight; the heavier it is, the thicker.'),
   problemsTable: topic(
     'Problems',
-    'Every finding of the audit, heaviest first, grouped by rule or by file as in the problems view of an IDE. Filter by level, nodes or links, and words; a click goes to the node. The code tells the reading (DOP data oriented, ARC structure, USE usage, DEAD dead code) and the rule.',
+    'Every finding of the audit, heaviest first, grouped by rule or by file as in the problems view of an IDE. Filter by level, nodes or links, and words; a click goes to the node. The code tells the reading (DOP data oriented, ARC structure, USE usage, DEAD dead code, DV Data Vault) and the rule.',
   ),
-  tableSpacing: topic('Room between tables', 'The room kept between two tables of a group, side by side and from one layer to the next. A table stands above the tables it refers to.'),
+  tableSpacing: topic('Room between tables', 'The room kept between two tables of a group, one above the other and from one layer to the next. A table stands left of the tables it refers to.'),
+  linkCurves: topic(
+    'Curves of the references',
+    'A reference is a curve from the row of its key to the table it refers to, leaving and reaching the cards across their sides, bent aside around the cards in its way. These settings shape it; they change the drawing only, not where the tables stand.',
+  ),
+  curveTension: topic('Tension', 'How far the curve keeps the way it leaves and reaches a card with: low, nearly straight lines; high, wide curves.'),
+  curvePull: topic('Turn at the cards', 'How much a link turns to leave or reach a card straight across its side rather than heading at once to the other end.'),
+  curveDetour: topic('Detour', 'The most a link bends aside to go round the cards in its way, as a share of its length; 0 never bends it, the links run over the cards.'),
+  curveClearance: topic('Room around the cards', 'The room a link going round a card keeps from it, in node radii: more room, longer detours.'),
+  curveTwists: topic(
+    'S-bends',
+    'A link that no arc clears may also bend in an S: its two handles moved aside each its own way, a second control point of its shape. Slower to work out on a big model.',
+  ),
   tableGroups: topic(
     'Groups of tables',
-    'The tables the keys bind tightly make a group, drawn in a box of its own and named after its most referenced table. A higher resolution makes more, smaller groups.',
+    'The tables the keys bind tightly make a group, drawn in a sphere of its own and named after its most referenced table; a table alone in its group is in none. A higher resolution makes more, smaller groups.',
   ),
   schemasApart: topic('Schemas apart', 'Each schema has groups of its own: a table is never grouped with a table of another schema, though the references between them stay drawn.'),
-  columnTypes: topic('Column types', 'Each column of a card shows its type after its name; "?" marks a column that may be null, PK a primary key, FK a foreign key.'),
+  columnTypes: topic('Column types', 'Each column of a card shows its type after its name, by its usual short name (varchar, timestamptz, int…) as the database lists it, and "null" when it may be empty. PK marks a primary key, FK a foreign key (fk when read from the column names). The cards keep their size either way.'),
   declaredKeys: topic('Declared foreign keys', 'The foreign key constraints the database holds. Each one is drawn from the row of its column to the table it refers to.'),
   inferredKeys: topic(
     'References read from the names',

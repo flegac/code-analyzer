@@ -104,8 +104,8 @@ export class ClassCard implements NodeMeshes {
     const kind = this.node.read<string>('stereotype');
     const stereotype = kind ? `«${kind}»` : null;
     const sections = [rowsOf(this.node, 'data', 'members'), rowsOf(this.node, 'operation', 'operations')].filter((rows) => rows.length > 0);
-    // while the colours show the problems, a card is as green as it is where the code has it, and red as it is rebuilt
-    const toned = this.node.read<boolean>('problemColored') === true;
+    // while a highlight colours the view, a card takes the colour of its verdict, not that of its role (a hub, a service…)
+    const toned = this.node.read<boolean>('problemColored') === true || this.node.read<boolean>('highlighted') === true;
     const from = JSON.stringify([color, title, kind, toned, sections]);
     if (from === this.drawnFrom) return;
     this.drawnFrom = from;
@@ -118,7 +118,11 @@ export class ClassCard implements NodeMeshes {
     const small = `italic ${FONT_PX - 3}px ${MONO}`;
     const measure = (font: string, text: string) => ((context.font = font), context.measureText(text).width);
     const widest = Math.max(stereotype ? measure(small, stereotype) : 0, ...sections.flat().map((row) => measure(plain, row.text)));
-    const { width, height } = cardPixels(widest / CARD_PX.char, sections.map((rows) => rows.length), stereotype !== null, measure(bold, title) / CARD_PX.titleChar);
+    const measured = cardPixels(widest / CARD_PX.char, sections.map((rows) => rows.length), stereotype !== null, measure(bold, title) / CARD_PX.titleChar);
+    // as wide as the layout made room for (a table keeps its size, its column types shown or not), wider if its text needs it
+    const planned = this.node.read<number>('cardWidth');
+    const height = measured.height;
+    const width = planned !== null ? Math.max(measured.width, Math.round((planned * CARD_PX.line) / CARD_LINE_IN_RADII)) : measured.width;
     const header = CARD_PX.titleLine + 4 + (stereotype ? CARD_PX.stereotype : 0);
 
     canvas.width = width * PIXEL_RATIO;

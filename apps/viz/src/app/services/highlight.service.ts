@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
-import { type Highlight, highlightById } from '../core/highlights/highlight';
+import { type Highlight, highlightById, highlightFits } from '../core/highlights/highlight';
 import { type MeasuredNodes, measureGraph } from '../core/highlights/measures';
 import { ProjectService } from './project.service';
 
@@ -15,7 +15,11 @@ export class HighlightService {
   private readonly projects = inject(ProjectService);
 
   readonly currentId = signal(NO_HIGHLIGHT);
-  readonly current = computed<Highlight | null>(() => highlightById(this.currentId()) ?? null);
+  /** The highlight chosen, none when it is not made for the project shown (code, or a data model). */
+  readonly current = computed<Highlight | null>(() => {
+    const highlight = highlightById(this.currentId());
+    return highlight && highlightFits(highlight, this.projects.domain()) ? highlight : null;
+  });
 
   /** The rules of the audit the colours show, none when the highlight is a metric or there is none. */
   readonly audit = computed(() => {

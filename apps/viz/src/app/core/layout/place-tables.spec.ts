@@ -16,11 +16,12 @@ const options = { systems: 'auto' as const, depth: 1, unit: 1, gap: 1, minSize: 
 
 describe('placeTables', () => {
   const { positions } = placeTables(shop, { unit: 1 });
+  const x = (id: string) => positions.get(id)!.x;
   const y = (id: string) => positions.get(id)!.y;
 
-  it('sets a table above the tables it refers to, in a plane', () => {
-    expect(y('line')).toBeGreaterThan(y('orders'));
-    expect(y('orders')).toBeGreaterThan(y('customer'));
+  it('sets a table left of the tables it refers to, in a plane: a reference leaves its card by the side', () => {
+    expect(x('line')).toBeLessThan(x('orders'));
+    expect(x('orders')).toBeLessThan(x('customer'));
     expect([...positions.values()].every((at) => at.z === 0)).toBe(true);
   });
 
@@ -39,17 +40,15 @@ describe('placeTables', () => {
 });
 
 describe('the tables of several groups', () => {
-  it('stand in a box per group, side by side, every card inside its box', () => {
+  it('stand in a circle per group, in no box, the circles apart', () => {
     const placement = placeWithoutTests(shop, options);
 
-    expect(placement.blocks.map((block) => block.id).sort()).toEqual(['goods', 'sales']);
-    for (const block of placement.blocks) {
-      const inside = shop.nodes.filter((node) => placement.blockOf(node.id) === block.id);
-      const { min, max } = cardsExtent(inside, placement.positions, 1);
-      expect(min.x).toBeGreaterThanOrEqual(block.center.x - block.width / 2);
-      expect(max.x).toBeLessThanOrEqual(block.center.x + block.width / 2);
-      expect(min.y).toBeGreaterThanOrEqual(block.center.y - block.height / 2);
-      expect(max.y).toBeLessThanOrEqual(block.center.y + block.height / 2);
-    }
+    expect(placement.blocks).toEqual([]);
+    const [sales, goods] = ['sales', 'goods'].map((group) => {
+      const { min, max } = cardsExtent(shop.nodes.filter((node) => node.attrs?.['cluster'] === group), placement.positions, 1);
+      return { min, max };
+    });
+    // the boxes of the cards of two groups do not overlap
+    expect(sales.max.x <= goods.min.x || goods.max.x <= sales.min.x || sales.max.y <= goods.min.y || goods.max.y <= sales.min.y).toBe(true);
   });
 });

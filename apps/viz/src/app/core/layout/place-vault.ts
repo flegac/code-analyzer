@@ -2,8 +2,10 @@ import type { Point } from '../cluster/cluster-bounds';
 import { type Ball, enclosingBall } from '../cluster/enclosing-sphere';
 import type { CodeGraph, CodeNode } from '../graph/code-graph';
 import { VAULT_ATTRIBUTE } from '../graph/vault';
-import { cardSize } from './place-tables';
+import { cardSize, placeTables } from './place-tables';
 import type { Placement, PlacementOptions } from './placement';
+import { seedDiscs } from './seed-discs';
+import { type Disc, type DiscFreedom, type UntangledLink, untangle } from './untangle';
 
 /** Room between two cards of a cluster, in node radii (times the node spacing). */
 const CARD_GAP = 1.5;
@@ -22,15 +24,6 @@ export const cardReachIn = (node: CodeNode, unit: number): number => {
   return Math.hypot(width, height) / 2;
 };
 
-/** A cluster, or a table in none, as the circle holding its cards, which keep their places in it. */
-interface Disc {
-  id: string;
-  radius: number;
-  /** Where each card stands from the middle of the circle. */
-  offsets: Map<string, Point>;
-  x: number;
-  y: number;
-}
 
 /**
  * The cards of a cluster around the one it is made of (its hub or its link), in rings: each card takes a slot as wide as
@@ -65,11 +58,15 @@ export function ringAround(anchor: CodeNode | undefined, satellites: readonly Co
   return places;
 }
 
-/** The circle of a cluster: its cards around its hub or link, the circle the smallest holding them all. */
-function discOf(id: string, nodes: readonly CodeNode[], unit: number, gap: number): Disc {
+/** The cards of a Data Vault cluster around its hub or link, in rings. */
+const vaultRings = (nodes: readonly CodeNode[], unit: number, gap: number): Map<string, Point> => {
   const anchor = nodes.find((node) => node.attrs?.[VAULT_ATTRIBUTE] === 'hub' || node.attrs?.[VAULT_ATTRIBUTE] === 'link');
   const around = nodes.filter((node) => node !== anchor).sort((a, b) => (a.name ?? a.id).localeCompare(b.name ?? b.id));
-  const places = ringAround(anchor, around, unit, gap);
+  return ringAround(anchor, around, unit, gap);
+};
+
+/** The circle of a cluster: its cards where `places` puts them, the circle the smallest holding them all. */
+function discOf(id: string, nodes: readonly CodeNode[], unit: number, places: ReadonlyMap<string, Point>): Disc {
   const reachOf = new Map(nodes.map((node) => [node.id, cardReachIn(node, unit)] as const));
   // the ball the viewer draws around the cluster is this one: the circles are kept apart as they will be seen
   const ball: Ball = enclosingBall([...places].map(([member, center]) => ({ center, radius: reachOf.get(member)! })));
@@ -190,9 +187,34 @@ function relax(discs: Disc[], weights: ReadonlyMap<string, ReadonlyMap<string, n
 /**
  * The tables of a Data Vault in a plane: each hub and each link at the middle of the ring of its satellites, the circle
  * around them the cluster; the clusters, and the tables in none, are circles set down without overlapping, each near
- * those it is linked to (a link between the hubs it joins).
+ * those it is linked to (a link between the hubs it joins). `beyond` are the links to tables laid out apart (in the
+ * box of another layer), on the side they stand: the cards leave them the way clear.
  */
-export function placeVault(graph: CodeGraph, options: Pick<PlacementOptions, 'unit' | 'spacing' | 'gap' | 'groupAttribute'>): Placement {
+export function placeVault(graph: CodeGraph, options: Pick<PlacementOptions, 'unit' | 'spacing' | 'gap' | 'groupAttribute' | 'seed'>, beyond: readonly UntangledLink[] = []): Placement {
+  return placeInDiscs(graph, options, (nodes, _part, cardGap) => vaultRings(nodes, options.unit, cardGap), { turns: true }, beyond);
+}
+
+/**
+ * The tables of a data model in a plane, each group of tables in a circle of its own: inside it, laid out in layers by
+ * `placeTables` (a table above those it refers to); the circles, which the viewer draws as the spheres of the clusters,
+ * set down without overlapping, each near those it is linked to.
+ */
+export function placeTableClusters(graph: CodeGraph, options: Pick<PlacementOptions, 'unit' | 'spacing' | 'gap' | 'groupAttribute' | 'seed'>): Placement {
+  return placeInDiscs(graph, options, (_nodes, part) => new Map(placeTables(part, options).positions), { turns: false });
+}
+
+/**
+ * The cards of each cluster (and each card in none) placed by `arrange` around any middle, in the circle the smallest
+ * holding them; the circles set down apart, without overlapping, each near those it is linked to the most, then moved,
+ * mirrored or turned (as `freedom` lets them) for the links to cross the fewest cards (see `untangle`).
+ */
+function placeInDiscs(
+  graph: CodeGraph,
+  options: Pick<PlacementOptions, 'unit' | 'spacing' | 'gap' | 'groupAttribute' | 'seed'>,
+  arrange: (nodes: readonly CodeNode[], part: CodeGraph, cardGap: number) => ReadonlyMap<string, Point>,
+  freedom: DiscFreedom,
+  beyond: readonly UntangledLink[] = [],
+): Placement {
   const { unit } = options;
   const spacing = options.spacing ?? 1;
   const cardGap = CARD_GAP * spacing * unit;
@@ -208,7 +230,13 @@ export function placeVault(graph: CodeGraph, options: Pick<PlacementOptions, 'un
     members.set(id, [...(members.get(id) ?? []), node]);
     discOfNode.set(node.id, id);
   }
-  const discs = [...members].sort(([a], [b]) => a.localeCompare(b)).map(([id, nodes]) => discOf(id, nodes, unit, cardGap));
+  const discs = [...members]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([id, nodes]) => {
+      const ids = new Set(nodes.map((node) => node.id));
+      const part: CodeGraph = { ...graph, nodes, edges: graph.edges.filter((edge) => ids.has(edge.source) && ids.has(edge.target)) };
+      return discOf(id, nodes, unit, arrange(nodes, part, cardGap));
+    });
 
   const weights = new Map<string, Map<string, number>>();
   const add = (from: string, to: string, weight: number) => {
@@ -225,6 +253,11 @@ export function placeVault(graph: CodeGraph, options: Pick<PlacementOptions, 'un
 
   setDown(discs, weights, gap);
   relax(discs, weights, gap);
+  // a placement seen before is taken back where it still holds: the untangling goes on from where it was left
+  if (options.seed && seedDiscs(discs, options.seed) > 0) separate(discs, gap, 400);
+  const nodes = new Map(graph.nodes.map((node) => [node.id, node] as const));
+  const links = graph.edges.filter((edge) => edge.source !== edge.target).map((edge) => ({ source: edge.source, target: edge.target, weight: edge.count ?? 1 }));
+  untangle(discs, [...links, ...beyond], (id) => cardSize(nodes.get(id)!, unit), gap, freedom);
 
   const positions = new Map<string, Point>();
   for (const disc of discs) for (const [id, at] of disc.offsets) positions.set(id, { x: disc.x + at.x, y: disc.y + at.y, z: 0 });
@@ -239,4 +272,33 @@ export function placeVault(graph: CodeGraph, options: Pick<PlacementOptions, 'un
     blockOf: () => undefined,
     positionOf: (id) => positions.get(id),
   };
+}
+
+/**
+ * The box holding the cards of a Data Vault laid out by `placeVault` and the spheres drawn around its clusters (the
+ * smallest ball holding the circles of their cards, which may reach past the cards themselves).
+ */
+export function vaultExtent(nodes: readonly CodeNode[], positions: ReadonlyMap<string, Point>, unit: number, attribute: string | null): { min: Point; max: Point } {
+  const min = { x: Infinity, y: Infinity, z: 0 };
+  const max = { x: -Infinity, y: -Infinity, z: 0 };
+  const include = (x: number, y: number, reach: number): void => {
+    min.x = Math.min(min.x, x - reach);
+    max.x = Math.max(max.x, x + reach);
+    min.y = Math.min(min.y, y - reach);
+    max.y = Math.max(max.y, y + reach);
+  };
+  const clusters = new Map<string, { center: Point; radius: number }[]>();
+  for (const node of nodes) {
+    const at = positions.get(node.id);
+    if (!at) continue;
+    const reach = cardReachIn(node, unit);
+    include(at.x, at.y, reach);
+    const group = node.attrs?.[attribute ?? 'cluster'];
+    if (typeof group === 'string') clusters.set(group, [...(clusters.get(group) ?? []), { center: at, radius: reach }]);
+  }
+  for (const circles of clusters.values()) {
+    const ball = enclosingBall(circles);
+    include(ball.center.x, ball.center.y, ball.radius);
+  }
+  return Number.isFinite(min.x) ? { min, max } : { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } };
 }

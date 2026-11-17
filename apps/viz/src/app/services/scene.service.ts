@@ -28,6 +28,7 @@ import { ClusterShellService } from './cluster-shell.service';
 import { ContextMenuService } from './context-menu.service';
 import { NavigationService } from './navigation.service';
 import { PivotMarkerService } from './pivot-marker.service';
+import { PlacementStoreService } from './placement-store.service';
 import { SelectionService } from './selection.service';
 import { ClusterFocusService } from './cluster-focus.service';
 import { BatchedLinkService } from './batched-link.service';
@@ -98,11 +99,17 @@ export class SceneService {
   private readonly menus = inject(ContextMenuService);
   private readonly navigation = inject(NavigationService);
   private readonly pivotMarker = inject(PivotMarkerService);
+  private readonly placements = inject(PlacementStoreService);
 
-  /** Positions to restore on the next rebuild, after switching back to a tab. */
+  /** Positions to restore on the next rebuild, after switching back to a tab or opening a project shown before. */
   private lastRelation: GraphModel | null = null;
   private lastHierarchy: GraphModel | null = null;
   private pendingPositions: ReadonlyMap<string, { x: number; y: number; z: number }> | null = null;
+  /** The pending positions were kept from an earlier session: the layout only needs a few steps from there. */
+  private positionsKept = false;
+  /** The views a project was opened with: setting them is not choosing another view, which lays the graph out afresh. */
+  private openedWith: string | null = null;
+  private keepTimer: ReturnType<typeof setTimeout> | undefined;
   /** Zoom to fit once the layout is stable: after a project is opened or a reset. */
   private fitWhenSettled = false;
   private fitTimer: ReturnType<typeof setTimeout> | null = null;
@@ -119,10 +126,11 @@ export class SceneService {
     });
     // another view of the code: laid out from scratch and fitted, as if it had just been opened
     effect(() => {
-      this.layouts.applied();
-      this.filters.applied();
+      const views = JSON.stringify([this.layouts.applied(), this.filters.applied()]);
       untracked(() => {
-        if (!this.graphs.ready()) return;
+        const opening = this.openedWith === views;
+        this.openedWith = null;
+        if (opening || !this.graphs.ready()) return;
         this.pendingPositions = null;
         this.keepPrevious = false;
         this.fitWhenSettled = true;
@@ -157,6 +165,7 @@ export class SceneService {
       if (this.graphs.revealing()) return;
       this.physics.markStopped();
       this.scheduleFit();
+      this.keepPositions();
     });
     const pointerOf = (event: MouseEvent) => {
       const area = graph.renderer().domElement.getBoundingClientRect();
@@ -316,12 +325,14 @@ export class SceneService {
       return;
     }
 
+    // where its nodes stood the last time it was shown, in this session or an earlier one
+    const kept = tab.saved || id.startsWith('local:') ? null : await this.placements.positions(id);
     tab.loaded = loaded;
     this.store.armed.set(false);
     const stored = storedView(loaded.project.view);
     this.store.remember(id, loaded.project.view);
     this.tabs.activate(id);
-    this.apply(loaded, tab.saved ?? stored);
+    this.apply(loaded, tab.saved ?? stored, kept);
     this.syncUrl(id);
     // a data model has no files to follow
     if (id.startsWith('local:') || this.projects.domain() === DATA_MODEL) this.live.unfollow();
@@ -345,6 +356,7 @@ export class SceneService {
   private leave(): void {
     const tab = this.tabs.active();
     if (!tab) return;
+    this.keepPositions(0);
     tab.saved = {
       blocks: this.pipeline.blocks(),
       hiddenEdgeKinds: [...this.pipeline.hiddenEdgeKinds()],
@@ -358,9 +370,11 @@ export class SceneService {
     };
   }
 
-  private apply({ project, preset }: LoadedProject, saved: SavedTabState | undefined): void {
+  private apply({ project, preset }: LoadedProject, saved: SavedTabState | undefined, kept: ReadonlyMap<string, { x: number; y: number; z: number }> | null = null): void {
     this.applySettings(preset, saved);
-    this.pendingPositions = saved?.positions ?? null;
+    this.pendingPositions = saved?.positions ?? kept;
+    this.positionsKept = !saved?.positions && kept !== null;
+    this.openedWith = JSON.stringify([saved?.applied?.layout ?? null, saved?.applied?.filter ?? null]);
     this.keepPrevious = false;
     this.fitWhenSettled = true;
     this.error.set(null);
@@ -453,14 +467,34 @@ export class SceneService {
       target: endpointId(link.target),
     }));
     this.graphs.setData(nodes, links);
+    // the nodes stand where they were: a simulation only settles them
+    if (this.positionsKept) this.physics.fromKeptPositions();
     this.pendingPositions = null;
+    this.positionsKept = false;
     this.keepPrevious = true;
 
     this.render.refresh(relation);
     this.render.simulate();
     void this.physics.landed().then(() => {
-      if (this.physics.settled()) this.scheduleFit();
+      if (this.physics.settled()) {
+        this.scheduleFit();
+        this.keepPositions();
+      }
     });
+  }
+
+  /** Keeps where the nodes of the project shown stand, `delay` ms from now unless they move again: the next opening draws them there. */
+  private keepPositions(delay = 1000): void {
+    clearTimeout(this.keepTimer);
+    const keep = () => {
+      const id = this.tabs.serverProject();
+      if (!id || !this.graphs.ready()) return;
+      const positions = new Map<string, { x: number; y: number; z: number }>();
+      for (const node of this.graphs.nodes()) if (Number.isFinite(node.x + node.y + node.z)) positions.set(node.id, { x: node.x, y: node.y, z: node.z });
+      if (positions.size > 0) void this.placements.keepPositions(id, positions);
+    };
+    if (delay <= 0) keep();
+    else this.keepTimer = setTimeout(keep, delay);
   }
 
   /** The camera fits once nothing has moved for a moment: a later rebuild or a simulation step cancels it. */

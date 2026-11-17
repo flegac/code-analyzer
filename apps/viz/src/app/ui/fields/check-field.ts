@@ -9,16 +9,19 @@ import { InfoIcon } from '../info/info-icon';
   imports: [InfoIcon],
   template: `
     <label class="field check" (click)="$event.stopPropagation()">
+      <span class="field-label" [title]="label()">{{ label() }}</span>
       <input
         type="checkbox"
         [checked]="checked()"
         [indeterminate]="indeterminate()"
         (change)="checkedChange.emit($any($event.target).checked)"
       />
-      <span>{{ label() }}</span>
-      @if (help(); as topic) {
-        <cv-info [topic]="topic" />
-      }
+      <span class="field-value"></span>
+      <span class="field-help">
+        @if (help(); as topic) {
+          <cv-info [topic]="topic" />
+        }
+      </span>
     </label>
   `,
 })

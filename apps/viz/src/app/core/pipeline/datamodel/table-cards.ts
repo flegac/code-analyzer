@@ -12,30 +12,63 @@ const KEY_MARK = { both: 'PF', bothInferred: 'Pf', primary: 'PK', foreign: 'FK',
 const flag = (column: CodeNode, key: string): boolean => column.attrs?.[key] === true;
 const position = (column: CodeNode): number => Number(column.attrs?.['position'] ?? 0);
 
-/** How a column reads on the card of its table: its keys, its name, its type, `?` when it may be null. */
-export function columnRow(column: CodeNode, showTypes = true): string {
+/** The short names of the SQL types, as a database lists them in its catalogue (`information_schema`). */
+const SHORT_TYPES: Readonly<Record<string, string>> = {
+  'character varying': 'varchar',
+  character: 'char',
+  integer: 'int',
+  'timestamp with time zone': 'timestamptz',
+  'timestamp without time zone': 'timestamp',
+  'time with time zone': 'timetz',
+  'time without time zone': 'time',
+  'double precision': 'double',
+  boolean: 'bool',
+  'bit varying': 'varbit',
+};
+
+/** A SQL type as a card shows it: its usual short name (`varchar`, `timestamptz`…), its length kept. */
+export function shortType(type: string): string {
+  const lower = type.trim().toLowerCase();
+  const sized = /^(.*?)\s*(\(.*\))\s*(.*)$/.exec(lower);
+  // "character varying(255)", "timestamp(3) with time zone": the size goes after the short name
+  const name = sized ? `${sized[1]}${sized[3] ? ` ${sized[3]}` : ''}` : lower;
+  return `${SHORT_TYPES[name] ?? name}${sized ? sized[2] : ''}`;
+}
+
+/** The longest name a card lines the types up after: a longer one pushes its type further. */
+const ALIGNED_NAME = 28;
+
+/**
+ * How a column reads on the card of its table: its keys, its name, its type (lined up after the names, `nameWidth`
+ * wide), `null` when it may be empty.
+ */
+export function columnRow(column: CodeNode, showTypes = true, nameWidth = 0): string {
   const primary = flag(column, 'primaryKey');
   const foreign = flag(column, 'foreignKey');
   const inferred = flag(column, 'inferredKey');
   const mark = KEY_MARK[primary && foreign ? (inferred ? 'bothInferred' : 'both') : primary ? 'primary' : foreign ? (inferred ? 'inferred' : 'foreign') : 'none'];
-  const type = showTypes && typeof column.attrs?.['type'] === 'string' ? ` ${column.attrs['type']}` : '';
-  const nullable = column.attrs?.['nullable'] === true ? '?' : '';
-  return `${mark} ${column.name ?? column.id}${type}${nullable}`;
+  const name = column.name ?? column.id;
+  if (!showTypes) return `${mark} ${name}`;
+  const type = typeof column.attrs?.['type'] === 'string' ? shortType(column.attrs['type']) : '';
+  const nullable = column.attrs?.['nullable'] === true ? ' null' : '';
+  return `${mark} ${name.padEnd(Math.min(nameWidth, ALIGNED_NAME))} ${type}${nullable}`.trimEnd();
 }
 
 /** What a table needs to be drawn as a card listing its columns, keys first. */
 export function tableCard(table: CodeNode, columns: readonly CodeNode[], showTypes: boolean): Record<string, AttrValue> {
   const keyed = (column: CodeNode) => (flag(column, 'primaryKey') ? 0 : flag(column, 'foreignKey') ? 1 : 2);
   const ordered = [...columns].sort((a, b) => keyed(a) - keyed(b) || position(a) - position(b));
-  const rows = ordered.map((column) => columnRow(column, showTypes));
+  const nameWidth = Math.max(0, ...ordered.map((column) => (column.name ?? column.id).length));
+  const rows = ordered.map((column) => columnRow(column, showTypes, nameWidth));
+  // the card is as wide with the types as without: showing them only fills it
+  const typed = showTypes ? rows : ordered.map((column) => columnRow(column, true, nameWidth));
   const title = table.name ?? table.id;
   const stereotype = String(table.attrs?.['relation'] ?? table.kind);
-  const widest = Math.max(stereotype.length + 2, ...rows.slice(0, 40).map((row) => row.length));
+  const widest = Math.max(stereotype.length + 2, ...typed.slice(0, 40).map((row) => row.length));
   const { width, height } = cardSizeInRadii(widest, [sectionRows(rows.length)], true, title.length);
   return {
     title,
     stereotype,
-    displacement: 0,
     ...(rows.length > 0 ? { dataNames: rows.join(NAME_SEPARATOR), dataIds: ordered.map((column) => column.id).join(NAME_SEPARATOR), members: rows.length } : {}),
     cardWidth: +width.toFixed(2),
     cardHeight: +height.toFixed(2),

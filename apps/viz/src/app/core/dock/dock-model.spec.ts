@@ -18,7 +18,13 @@ describe('dock model', () => {
 
     const closed = toggle(shown, 'problems');
     expect(zoneOf(closed, 'problems')).toBeNull();
-    expect(closed.zones.right.active).toBe('clusters');
+    expect(closed.zones.right.active).toBe('config');
+  });
+
+  it('opens on the configuration, the clusters behind it, even when the clusters were shown last', () => {
+    expect(initialDock().zones.right).toMatchObject({ panels: ['config', 'clusters'], active: 'config' });
+    const saved = { zones: { right: { panels: ['clusters', 'config'], active: 'clusters', size: 340 } } };
+    expect(restore(saved).zones.right).toMatchObject({ panels: ['clusters', 'config'], active: 'config' });
   });
 
   it('opens a document in the bottom zone, as a tab among the others, and forgets it when it is closed', () => {
@@ -30,14 +36,14 @@ describe('dock model', () => {
   });
 
   it('moves a panel to another zone at the place asked for, and remembers it as its home', () => {
-    const state = move(initialDock(), 'config', 'left', 0);
+    const state = move(show(initialDock(), 'problems'), 'config', 'bottom', 0);
 
-    expect(state.zones.left.panels).toEqual(['config', 'browser']);
-    expect(state.zones.left.active).toBe('config');
+    expect(state.zones.bottom.panels).toEqual(['config', 'problems']);
+    expect(state.zones.bottom.active).toBe('config');
     expect(state.zones.right.panels).toEqual(['clusters']);
 
     const reopened = show(toggle(state, 'config'), 'config');
-    expect(zoneOf(reopened, 'config')).toBe('left');
+    expect(zoneOf(reopened, 'config')).toBe('bottom');
   });
 
   it('only changes the home of a closed panel when it is moved', () => {
@@ -54,7 +60,7 @@ describe('dock model', () => {
   it('restores a saved layout, dropping what it cannot place twice or does not know', () => {
     const saved: unknown = {
       zones: {
-        left: { panels: ['config', 'nope', 'config', 'doc:a.rs'], active: 'gone', size: 420 },
+        left: { panels: ['browser', 'config', 'nope', 'config', 'doc:a.rs'], active: 'gone', size: 420 },
         right: { panels: ['config', 'clusters'], active: 'config', size: 'wide' },
       },
       homes: { legend: 'sideways' },

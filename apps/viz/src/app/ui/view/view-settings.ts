@@ -23,7 +23,6 @@ import { PANEL_STYLES } from '../legend/panel-styles';
         [max]="20"
         [step]="0.5"
         [value]="constraints().clusterSpacing"
-        [live]="false"
         (valueChange)="physics.patch({ constraints: { clusterSpacing: $event } })"
       />
       <cv-slider
@@ -33,21 +32,21 @@ import { PANEL_STYLES } from '../legend/panel-styles';
         [max]="4"
         [step]="0.1"
         [value]="constraints().nodeSpacing"
-        [live]="false"
         (valueChange)="physics.patch({ constraints: { nodeSpacing: $event } })"
       />
-      <cv-slider label="Max nodes (0: no limit)" help="maxNodes" [min]="0" [max]="10000" [step]="100" [value]="pipeline.detail() ?? 0" [live]="false" (valueChange)="pipeline.setMaxNodes($event)" />
+      <cv-slider label="Max nodes (0: no limit)" help="maxNodes" [every]="400" [min]="0" [max]="10000" [step]="100" [value]="pipeline.detail() ?? 0" (valueChange)="pipeline.setMaxNodes($event)" />
       <cv-check label="Languages in silos" help="languageSilos" [checked]="constraints().languageSilos" (checkedChange)="physics.patch({ constraints: { languageSilos: $event } })" />
       <cv-check label="Sub-projects as blocks" help="projectBlocks" [checked]="constraints().projectBlocks" (checkedChange)="physics.patch({ constraints: { projectBlocks: $event } })" />
       <cv-check label="One block per language" help="splitLanguages" [checked]="pipeline.splitLanguages()" (checkedChange)="pipeline.splitLanguages.set($event)" />
       <cv-check label="Clusters in a plane (2D)" help="flatClusters" [checked]="constraints().flatClusters" (checkedChange)="physics.patch({ constraints: { flatClusters: $event } })" />
-      <label class="picker">
-        <span>Sphere colours</span>
+      <label class="field">
+        <span class="field-label">Sphere colours</span>
         <select title="How the cluster spheres are coloured" (change)="physics.patch({ constraints: { sphereColors: $any($event.target).value } })">
           @for (option of sphereOptions; track option.value) {
             <option [value]="option.value" [selected]="option.value === constraints().sphereColors">{{ option.label }}</option>
           }
         </select>
+        <span class="field-help"></span>
       </label>
       <cv-check label="Cluster boundaries" help="boundaries" [checked]="constraints().showSpheres" (checkedChange)="physics.patch({ constraints: { showSpheres: $event } })" />
       </div>
@@ -66,13 +65,6 @@ import { PANEL_STYLES } from '../legend/panel-styles';
       cv-slider,
       cv-check {
         display: block;
-      }
-      .picker {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.5rem;
-        margin: 0.25rem 0;
       }
     `,
   ],

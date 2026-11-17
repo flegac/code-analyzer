@@ -57,7 +57,9 @@ mod tests {
     fn cuts_the_definitions_out_of_an_archive() {
         let mut archive = b"PGDMP\x01\x0e\x00\xff\xfe".to_vec();
         archive.extend_from_slice(b"\x00\x01 CREATE TABLE public.album (\n    id integer NOT NULL\n);\n\x00\x07 DROP TABLE public.album;\n");
-        archive.extend_from_slice(b"\xff\xfe ALTER TABLE ONLY public.album\n    ADD CONSTRAINT k PRIMARY KEY (id);\n\x00");
+        archive.extend_from_slice(
+            b"\xff\xfe ALTER TABLE ONLY public.album\n    ADD CONSTRAINT k PRIMARY KEY (id);\n\x00",
+        );
         let script = String::from_utf8(readable(&archive).into_owned()).unwrap();
         assert_eq!(
             script,
@@ -67,7 +69,13 @@ mod tests {
 
     #[test]
     fn leaves_other_files_alone() {
-        assert!(matches!(readable(b"CREATE TABLE a (id int);"), Cow::Borrowed(_)));
-        assert!(matches!(readable(b"PGDMP\x00 nothing to read"), Cow::Borrowed(_)));
+        assert!(matches!(
+            readable(b"CREATE TABLE a (id int);"),
+            Cow::Borrowed(_)
+        ));
+        assert!(matches!(
+            readable(b"PGDMP\x00 nothing to read"),
+            Cow::Borrowed(_)
+        ));
     }
 }

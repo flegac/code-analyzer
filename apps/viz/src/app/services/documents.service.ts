@@ -4,9 +4,9 @@ import { documentTab } from '../core/dock/dock-model';
 import { type LineRange, forgetFile } from '../core/editor/code-editor';
 import { shortName } from '../core/render/node-tooltip';
 import { ApiService, type ParserProblem } from './api.service';
-import { BrowserService } from './browser.service';
 import { DockService } from './dock.service';
 import { GraphService } from './graph.service';
+import { TabsService } from './tabs.service';
 
 const CHECK_DELAY_MS = 400;
 
@@ -37,21 +37,19 @@ interface Buffer {
 @Injectable({ providedIn: 'root' })
 export class DocumentsService {
   private readonly api = inject(ApiService);
-  private readonly files = inject(BrowserService);
+  private readonly tabs = inject(TabsService);
   private readonly dock = inject(DockService);
   private readonly graphs = inject(GraphService);
 
   readonly documents = signal<ReadonlyMap<string, OpenDocument>>(new Map());
   readonly buffers = signal<ReadonlyMap<string, Buffer>>(new Map());
-  /** The file opened last, to be marked in the tree. */
-  readonly current = signal<string | null>(null);
   readonly message = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
   readonly busy = signal(false);
   private readonly problems = signal<ReadonlyMap<string, readonly ParserProblem[]>>(new Map());
 
   constructor() {
     effect(() => {
-      this.files.project();
+      this.tabs.serverProject();
       untracked(() => this.closeAll());
     });
     effect(() => {
@@ -84,10 +82,7 @@ export class DocumentsService {
       view: request.view ?? known?.view ?? (path ? 'code' : 'node'),
     };
     this.documents.update((all) => new Map(all).set(key, next));
-    if (path !== null) {
-      if (activate) this.current.set(path);
-      void this.load(path);
-    }
+    if (path !== null) void this.load(path);
     if (activate) {
       this.message.set(null);
       this.dock.show(documentTab(key));
@@ -134,7 +129,7 @@ export class DocumentsService {
   }
 
   async save(path: string): Promise<void> {
-    const project = this.files.project();
+    const project = this.tabs.serverProject();
     const buffer = this.buffers().get(path);
     if (!project || !buffer || this.busy()) return;
     this.busy.set(true);
@@ -156,9 +151,9 @@ export class DocumentsService {
   }
 
   private async check(path: string): Promise<void> {
-    const project = this.files.project();
+    const project = this.tabs.serverProject();
     const buffer = this.buffers().get(path);
-    if (!project || !buffer || !this.files.files().some((file) => file.path === path)) return this.setProblems(path, []);
+    if (!project || !buffer) return this.setProblems(path, []);
     try {
       const problems = await this.api.checkText(project, path, buffer.saved, buffer.text);
       if (this.buffers().get(path)?.text === buffer.text) this.setProblems(path, problems);
@@ -172,7 +167,7 @@ export class DocumentsService {
   }
 
   private async load(path: string): Promise<void> {
-    const project = this.files.project();
+    const project = this.tabs.serverProject();
     if (!project || this.buffers().has(path)) return;
     try {
       const text = await this.api.fileText(project, path);
@@ -190,7 +185,6 @@ export class DocumentsService {
   private closeAll(): void {
     for (const key of this.documents().keys()) this.dock.hide(documentTab(key));
     this.forget(new Set());
-    this.current.set(null);
     this.message.set(null);
   }
 
@@ -205,7 +199,6 @@ export class DocumentsService {
     for (const path of gone.map((key) => all.get(key)?.path).filter((path): path is string => !!path && !used.has(path))) {
       this.buffers.update((buffers) => new Map([...buffers].filter(([other]) => other !== path)));
       this.problems.update((problems) => new Map([...problems].filter(([other]) => other !== path)));
-      if (this.current() === path) this.current.set(null);
       void forgetFile(path);
     }
   }

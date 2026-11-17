@@ -55,9 +55,6 @@ import { PanelView, isBare } from './panel-view';
   `,
   template: `
     <header>
-      @if (isDocument()) {
-        <button type="button" aria-label="Back to the files" (click)="dock.show('browser')">‹ Files</button>
-      }
       <h2>{{ title() }}</h2>
       <button type="button" aria-label="Back to the graph" (click)="close()">3D ✕</button>
     </header>

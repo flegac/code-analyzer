@@ -1,0 +1,8 @@
+name: Data flow
+description: >-
+  Data (fields, variables, constants, enums) and operations (functions, methods), and what carries data between them:
+  writes, reads and calls. Labels of the nodes and of the clusters shown.
+nodeKinds: [field, variable, constant, enum, function, method]
+edgeKinds: [calls, reads, writes]
+hierarchyLinks: false
+labels: { nodes: true, clusters: true }

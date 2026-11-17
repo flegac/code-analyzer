@@ -40,6 +40,12 @@ export interface PlacementOptions {
   orient?: boolean;
   /** Every project of the code base with its languages, also those the view shows nothing of: they keep their block. */
   projects?: readonly (readonly [string, readonly string[]])[];
+  /**
+   * Where the nodes stood in a placement worked out before (kept from an earlier session): the clusters of tables
+   * that are still the same are taken back from there, and improved further. Not part of what the placement is
+   * keyed by.
+   */
+  seed?: ReadonlyMap<string, Point>;
 }
 
 /** Where every node of a graph stands, worked out from the graph alone: the same graph always gets the same places. */

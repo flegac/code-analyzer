@@ -1,18 +1,8 @@
 name: Structure
 description: >-
-  Folders and files by kind, the tree in white with dots running from the parent to what it holds, and the uses in
-  three colours: green inside the structure, blue between neighbours the usual way, red against it, thicker the more
-  uses they add up.
+  Each kind of object (folder, file, class, interface, function, method...) has its own colour and shape, and the
+  links of the hierarchy (what contains what), inheritance and imports stand out.
 visual:
-  types:
-    styles:
-      package: { color: '#7f8c9a', shape: square, size: 4 }
-      module: { color: '#4f8cff', shape: square, size: 3 }
-      class: { color: '#f5a623', shape: hexagon, size: 1.5 }
   links:
-    opacity: 0.8
-    particles: 2
-    interCluster: true
-    betweenClusters: false
-    widthByCount: true
+    opacity: 0.5
     hierarchy: { color: '#ffffff' }

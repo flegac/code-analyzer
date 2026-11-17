@@ -3,7 +3,7 @@ export type ZoneId = 'left' | 'right' | 'bottom';
 
 export const ZONES: readonly ZoneId[] = ['left', 'right', 'bottom'];
 
-export type PanelId = 'browser' | 'clusters' | 'config' | 'problems';
+export type PanelId = 'clusters' | 'config' | 'problems';
 
 /** A tab for one open document (a file, a node): `doc:` and what identifies it. */
 export type DocumentTab = `doc:${string}`;
@@ -26,7 +26,6 @@ export interface PanelInfo {
 }
 
 export const PANELS: readonly PanelInfo[] = [
-  { id: 'browser', title: 'Files', home: 'left' },
   { id: 'clusters', title: 'Clusters', home: 'right' },
   { id: 'config', title: 'Configuration', home: 'right' },
   { id: 'problems', title: 'Problems', home: 'bottom' },
@@ -56,8 +55,8 @@ const homes = (): Record<PanelId, ZoneId> => Object.fromEntries(PANELS.map((pane
 export function initialDock(): DockState {
   return {
     zones: {
-      left: { panels: ['browser'], active: 'browser', size: 300 },
-      right: { panels: ['clusters', 'config'], active: 'clusters', size: 340 },
+      left: { panels: [], active: null, size: 300 },
+      right: { panels: ['config', 'clusters'], active: 'config', size: 340 },
       bottom: { panels: [], active: null, size: 300 },
     },
     homes: homes(),
@@ -117,6 +116,9 @@ export function resize(state: DockState, zone: ZoneId, size: number): DockState 
   return withZone(state, zone, { ...state.zones[zone], size: Math.max(MIN_SIZE, Math.round(size)) });
 }
 
+/** The panel shown when the application opens. */
+const OPENING: PanelId = 'config';
+
 /** A saved state, checked: unknown panels and zones are dropped (documents are not kept), and a panel is never in two places. */
 export function restore(saved: unknown): DockState {
   const fresh = initialDock();
@@ -133,7 +135,8 @@ export function restore(saved: unknown): DockState {
       placed.add(panel);
       panels.push(panel as TabId);
     }
-    const active = zone?.active && panels.includes(zone.active) ? zone.active : (panels[0] ?? null);
+    // the application opens on its configuration, wherever it was put; the other zones on the tab last shown
+    const active = panels.includes(OPENING) ? OPENING : zone?.active && panels.includes(zone.active) ? zone.active : (panels[0] ?? null);
     const size = typeof zone?.size === 'number' && Number.isFinite(zone.size) ? Math.max(MIN_SIZE, zone.size) : fresh.zones[id].size;
     result.zones[id] = { panels, active, size };
   }

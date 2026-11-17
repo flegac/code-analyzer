@@ -16,16 +16,23 @@ pub enum Lens {
     DataOriented,
     Structure,
     DeadCode,
+    DataVault,
 }
 
 impl Lens {
-    pub const ALL: [Lens; 3] = [Lens::DataOriented, Lens::Structure, Lens::DeadCode];
+    pub const ALL: [Lens; 4] = [
+        Lens::DataOriented,
+        Lens::Structure,
+        Lens::DeadCode,
+        Lens::DataVault,
+    ];
 
     pub fn id(self) -> &'static str {
         match self {
             Self::DataOriented => "data-oriented",
             Self::Structure => "structure",
             Self::DeadCode => "dead-code",
+            Self::DataVault => "data-vault",
         }
     }
 
@@ -35,6 +42,7 @@ impl Lens {
             Self::DataOriented => "DOP",
             Self::Structure => "ARC",
             Self::DeadCode => "DEAD",
+            Self::DataVault => "DV",
         }
     }
 
@@ -43,6 +51,7 @@ impl Lens {
             Self::DataOriented => "Data oriented",
             Self::Structure => "Structure",
             Self::DeadCode => "Dead code",
+            Self::DataVault => "Data Vault",
         }
     }
 
@@ -56,6 +65,9 @@ impl Lens {
             }
             Self::DeadCode => {
                 "Code that nothing reaches: functions, methods, data and types that no other code of the project uses, or that only unused code uses."
+            }
+            Self::DataVault => {
+                "The design of a Data Vault: a satellite describes one hub or one link and keeps history, a link joins hubs, a hub holds a business key only, and the vault depends on nothing downstream."
             }
         }
     }

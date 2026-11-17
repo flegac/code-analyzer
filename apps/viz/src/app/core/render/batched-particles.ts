@@ -7,6 +7,8 @@ export interface ParticleEnds {
   color: string;
   sourceRadius?: number;
   targetRadius?: number;
+  /** The way the link is drawn, from border to border: the dots follow it rather than the straight line between the middles. */
+  along?: (t: number, into: THREE.Vector3) => THREE.Vector3;
 }
 
 const MAX_POINTS = 8000;
@@ -23,6 +25,7 @@ export class BatchedParticles {
   private ends: readonly ParticleEnds[] = [];
   private perLink = 0;
   private positions = new Float32Array(0);
+  private readonly spot = new THREE.Vector3();
 
   constructor() {
     this.material = new THREE.PointsMaterial({ vertexColors: true, size: PARTICLE_PX, sizeAttenuation: false, transparent: true, depthWrite: false });
@@ -61,7 +64,15 @@ export class BatchedParticles {
     const { positions, ends, perLink } = this;
     if (perLink === 0) return;
     const turn = (now % FULL_TURN_MS) / FULL_TURN_MS;
-    ends.forEach(({ source, target, sourceRadius = 0, targetRadius = 0 }, index) => {
+    ends.forEach(({ source, target, sourceRadius = 0, targetRadius = 0, along }, index) => {
+      if (along) {
+        const phase = (index * 0.618034) % 1;
+        for (let dot = 0; dot < perLink; dot++) {
+          along((turn + phase + dot / perLink) % 1, this.spot);
+          positions.set([this.spot.x, this.spot.y, this.spot.z], (index * perLink + dot) * 3);
+        }
+        return;
+      }
       const sx = finite(source.x);
       const sy = finite(source.y);
       const sz = finite(source.z);

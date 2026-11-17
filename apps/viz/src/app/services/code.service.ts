@@ -1,17 +1,17 @@
 import { Injectable, effect, inject, untracked } from '@angular/core';
 
 import { ApiService } from './api.service';
-import { BrowserService } from './browser.service';
 import { DocumentsService } from './documents.service';
 import { GraphService } from './graph.service';
 import { LiveService } from './live.service';
+import { TabsService } from './tabs.service';
 
 /** Follows the selected node: its tab, when open, shows its lines; the tab is brought forward only on request. */
 @Injectable({ providedIn: 'root' })
 export class CodeService {
   private readonly api = inject(ApiService);
   private readonly graphs = inject(GraphService);
-  private readonly files = inject(BrowserService);
+  private readonly tabs = inject(TabsService);
   private readonly documents = inject(DocumentsService);
   private readonly live = inject(LiveService);
 
@@ -19,7 +19,7 @@ export class CodeService {
 
   constructor() {
     effect(() => {
-      const project = this.files.project();
+      const project = this.tabs.serverProject();
       const id = this.graphs.selectedMember() ?? this.graphs.selected()?.id ?? null;
       const revision = this.live.revision();
       const nodeId = this.graphs.selected()?.id ?? id;
@@ -29,7 +29,7 @@ export class CodeService {
 
   /** Opens the code of the selection and brings its tab forward. */
   view(): void {
-    const project = this.files.project();
+    const project = this.tabs.serverProject();
     const id = this.graphs.selectedMember() ?? this.graphs.selected()?.id ?? null;
     const nodeId = this.graphs.selected()?.id ?? id;
     if (project && id && nodeId) void this.show(project, id, nodeId, true);

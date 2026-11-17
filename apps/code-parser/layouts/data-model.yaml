@@ -4,7 +4,9 @@ description: >-
   The data model of a database: every table and view is a card listing its columns, keys first. A reference goes from
   the row of its key to the table it leads to; the foreign keys the database declares and those read from the names of
   the columns can each be shown or not. The tables the keys bind tightly make a group, named after its most referenced
-  table, within each schema: each group is a box in a plane, a table above the tables it refers to.
+  table, within each schema: each group is a sphere in a plane, a table left of the tables it refers to inside it, so
+  that a reference leaves its card by the side; the spheres stand apart, each near those it refers to, moved and
+  mirrored so that the references cross the fewest cards. A table bound to no other of its group is in none.
 blocks:
   - type: table-cards
     params: { types: true, declared: true, inferred: true }
@@ -19,5 +21,5 @@ physics:
   clusterMinSize: 2
   constraints:
     nodeSpacing: 1
-    clusterSpacing: 6
-    showSpheres: false
+    clusterSpacing: 2
+    showSpheres: true

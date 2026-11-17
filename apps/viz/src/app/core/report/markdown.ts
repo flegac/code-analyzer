@@ -10,7 +10,7 @@ const GLOSSARY: readonly (readonly [string, string])[] = [
   ['Subject', 'What a finding is about: a node, or a link between two nodes. The nodes listed under it are the others that take part in the problem, with their part.'],
   ['Weight', 'From 0.00 (correct) to 1.00 (a problem). The weights of one subject add up without passing 1: two of 0.5 make 0.75.'],
   ['Level', 'low below 0.25, medium below 0.50, high below 0.75, critical above.'],
-  ['Lens', 'A way of reading the code with its own rules: hierarchy (ARC, the architecture), data-oriented (DOP, data and who writes it) and dead code (DEAD, what nothing reaches).'],
+  ['Lens', 'A way of reading the code with its own rules: hierarchy (ARC, the architecture), data-oriented (DOP, data and who writes it) and dead code (DEAD, what nothing reaches) and, for a data model, Data Vault (DV, the design of the vault).'],
   ['Audited code', 'Libraries and tests (test folders, spec files) are left out.'],
 ];
 

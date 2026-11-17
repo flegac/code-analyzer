@@ -1,3 +1,4 @@
+import { DATA_MODEL } from '../graph/domain';
 import type { LensId } from '../problems/report';
 
 export type MetricId = 'lines' | 'dependencies' | 'dependents' | 'test-reach';
@@ -16,6 +17,8 @@ export interface Highlight {
   low: string;
   high: string;
   measure: Measure;
+  /** What it colours: code (the default), or a database's data model (`data-model`). */
+  domain?: string;
 }
 
 const audit = (lens: LensId, codes?: readonly string[]): Measure => ({ kind: 'audit', lens, ...(codes ? { codes } : {}) });
@@ -95,6 +98,57 @@ export const HIGHLIGHTS: readonly Highlight[] = [
     measure: audit('data-oriented'),
   },
   {
+    id: 'vault-design',
+    name: 'Data Vault design',
+    group: 'Problems',
+    description:
+      'Every way the Data Vault goes against the method: satellites of several parents or of none, links joining fewer than two hubs or other links, hubs with references, satellites without history or with a key of their own, the vault depending on staging or the marts.',
+    low: 'by the method',
+    high: 'against it',
+    measure: audit('data-vault'),
+    domain: DATA_MODEL,
+  },
+  {
+    id: 'vault-parents',
+    name: 'Satellites and their parents',
+    group: 'Problems',
+    description: 'A satellite describes one hub or one link: those of several parents (a link not modelled), of none, or with a hash key of their own.',
+    low: 'one parent',
+    high: 'several or none',
+    measure: audit('data-vault', ['DV001', 'DV002', 'DV008']),
+    domain: DATA_MODEL,
+  },
+  {
+    id: 'vault-links',
+    name: 'Hubs and links',
+    group: 'Problems',
+    description: 'A link joins two hubs or more, a hub holds a business key only: links of one hub, links on links, hubs with references, references to satellites, hubs nothing describes, hubs and links without key.',
+    low: 'by the method',
+    high: 'against it',
+    measure: audit('data-vault', ['DV003', 'DV004', 'DV005', 'DV006', 'DV009', 'DV011']),
+    domain: DATA_MODEL,
+  },
+  {
+    id: 'vault-history',
+    name: 'Satellites without history',
+    group: 'Problems',
+    description: 'A satellite keeps every version of the descriptions: those without a load date, or whose parent key is unique (one row per parent).',
+    low: 'keeps history',
+    high: 'overwrites',
+    measure: audit('data-vault', ['DV007']),
+    domain: DATA_MODEL,
+  },
+  {
+    id: 'vault-layers',
+    name: 'Layers against the flow',
+    group: 'Problems',
+    description: 'Tables of the vault referring to staging, landing or the information marts, or the raw vault to the business vault: the vault depends on a layer it feeds.',
+    low: 'with the flow',
+    high: 'against it',
+    measure: audit('data-vault', ['DV010']),
+    domain: DATA_MODEL,
+  },
+  {
     id: 'size',
     name: 'Size (lines)',
     group: 'Metrics',
@@ -133,3 +187,6 @@ export const HIGHLIGHTS: readonly Highlight[] = [
 ];
 
 export const highlightById = (id: string): Highlight | undefined => HIGHLIGHTS.find((highlight) => highlight.id === id);
+
+/** Whether a highlight colours a graph of `domain` (null for code). */
+export const highlightFits = (highlight: Highlight, domain: string | null): boolean => (highlight.domain ?? null) === domain;

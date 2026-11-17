@@ -55,7 +55,7 @@ async fn get_graph(
 
 #[derive(Debug, Deserialize)]
 struct ProblemQuery {
-    /// `data-oriented` (default), `structure` or `dead-code`.
+    /// `data-oriented` (default), `structure`, `dead-code` or `data-vault`.
     lens: Option<String>,
     /// Audit the nodes of libraries too.
     #[serde(default)]

@@ -512,7 +512,10 @@ fn digests_the_findings_of_every_lens_as_data() {
     let digest = digest(&graph, &reports, DigestOptions { per_rule: 2 });
 
     assert_eq!(digest.schema, DIGEST_SCHEMA);
-    assert_eq!(digest.lenses, ["data-oriented", "structure", "dead-code"]);
+    assert_eq!(
+        digest.lenses,
+        ["data-oriented", "structure", "dead-code", "data-vault"]
+    );
     assert!(
         digest
             .rules
@@ -538,4 +541,123 @@ fn digests_the_findings_of_every_lens_as_data() {
     let json = serde_json::to_value(&digest).unwrap();
     assert_eq!(json["project"]["name"], "t");
     assert!(json["nodes"]["hub"]["uses"].is_number());
+}
+
+/// A Data Vault: schemas, tables and their columns (`name` or `name!` for a unique one), references between columns.
+fn vault(tables: &[(&str, &str, &[&str])], references: &[(&str, &str)]) -> CodeGraph {
+    let mut nodes = Vec::new();
+    for (schema, table, columns) in tables {
+        if !nodes.iter().any(|node: &Node| node.id == *schema) {
+            nodes.push(node(schema, NodeKind::Schema, None));
+        }
+        let id = format!("{schema}::{table}");
+        let mut held = node(&id, NodeKind::Table, Some(schema));
+        held.name = (*table).to_owned();
+        nodes.push(held);
+        for column in *columns {
+            let name = column.trim_end_matches('!');
+            let mut cell = node(&format!("{id}/{name}"), NodeKind::Column, Some(&id));
+            cell.name = name.to_owned();
+            if column.ends_with('!') {
+                cell.attrs.insert("unique".into(), AttrValue::Bool(true));
+            }
+            nodes.push(cell);
+        }
+    }
+    let edges = references
+        .iter()
+        .map(|(from, to)| edge(from, to, EdgeKind::References, 1))
+        .collect();
+    graph(nodes, edges)
+}
+
+fn vault_findings(graph: &CodeGraph) -> Vec<(String, String)> {
+    audit(graph, Lens::DataVault, AuditOptions::default())
+        .findings
+        .into_iter()
+        .filter_map(|finding| match finding.subject {
+            Subject::Node { id } => Some((finding.code, id)),
+            Subject::Link { .. } => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_well_made_vault_has_no_finding() {
+    let graph = vault(
+        &[
+            (
+                "rv",
+                "hub_customer",
+                &["customer_hk!", "customer_id", "load_dts"],
+            ),
+            ("rv", "hub_order", &["order_hk!", "order_id", "load_dts"]),
+            (
+                "rv",
+                "link_order_customer",
+                &["link_hk!", "customer_hk", "order_hk", "load_dts"],
+            ),
+            (
+                "rv",
+                "sat_customer",
+                &["customer_hk", "load_dts", "hashdiff", "name"],
+            ),
+        ],
+        &[
+            (
+                "rv::link_order_customer/customer_hk",
+                "rv::hub_customer/customer_hk",
+            ),
+            ("rv::link_order_customer/order_hk", "rv::hub_order/order_hk"),
+            (
+                "rv::sat_customer/customer_hk",
+                "rv::hub_customer/customer_hk",
+            ),
+        ],
+    );
+    assert_eq!(vault_findings(&graph), vec![]);
+}
+
+#[test]
+fn a_vault_tells_what_goes_against_the_method() {
+    let graph = vault(
+        &[
+            ("stg", "stg_customer", &["customer_id"]),
+            (
+                "rv",
+                "hub_customer",
+                &["customer_hk!", "customer_id", "load_dts"],
+            ),
+            ("rv", "hub_source", &["source_hk!", "load_dts"]),
+            ("rv", "hub_lonely", &["lonely_hk!"]),
+            ("rv", "link_alone", &["link_hk!", "customer_hk", "load_dts"]),
+            (
+                "rv",
+                "sat_mixed",
+                &["customer_hk", "source_hk", "eval_hk", "load_dts"],
+            ),
+            ("rv", "sat_flat", &["customer_hk!", "name"]),
+        ],
+        &[
+            ("rv::link_alone/customer_hk", "rv::hub_customer/customer_hk"),
+            ("rv::sat_mixed/customer_hk", "rv::hub_customer/customer_hk"),
+            ("rv::sat_mixed/source_hk", "rv::hub_source/source_hk"),
+            ("rv::sat_flat/customer_hk", "rv::hub_customer/customer_hk"),
+            (
+                "rv::hub_customer/customer_id",
+                "stg::stg_customer/customer_id",
+            ),
+        ],
+    );
+    let found = vault_findings(&graph);
+    let has = |code: &str, id: &str| found.contains(&(code.to_owned(), id.to_owned()));
+    assert!(has("DV001", "rv::sat_mixed"), "{found:?}");
+    assert!(has("DV003", "rv::link_alone"), "{found:?}");
+    assert!(has("DV005", "rv::hub_customer"), "{found:?}");
+    assert!(has("DV007", "rv::sat_flat"), "{found:?}");
+    assert!(has("DV008", "rv::sat_mixed"), "{found:?}");
+    assert!(has("DV010", "rv::hub_customer"), "{found:?}");
+    assert!(has("DV011", "rv::hub_lonely"), "{found:?}");
+    // a satellite with a load date and a parent key that is not unique keeps history
+    assert!(!has("DV007", "rv::sat_mixed"), "{found:?}");
 }

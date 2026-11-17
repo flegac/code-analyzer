@@ -24,6 +24,8 @@ import { ProblemService } from './problem.service';
 import { problemColor } from '../core/problems/problem-color';
 import { DATA_MODEL } from '../core/graph/domain';
 import { ProjectService } from './project.service';
+import { layerTargets } from '../core/render/layer-links';
+import { VAULT_LAYER_ATTRIBUTE } from '../core/graph/vault';
 
 const asNode = (node: object) => node as GraphNode;
 const asLink = (link: object) => link as GraphLink;
@@ -53,6 +55,8 @@ const LINK_IN_ERROR = 0.25;
 const MAX_LINKS_IN_ERROR = 400;
 /** Width on screen of the links of a big graph, batched. */
 const HAIRLINE_PX = 1;
+/** How much thicker a link in error is drawn among batched lines. */
+const HEAVY_FACTOR = 2.5;
 
 @Injectable({ providedIn: 'root' })
 export class RenderService {
@@ -101,6 +105,10 @@ export class RenderService {
     effect(() => {
       this.graphs.highlighted();
       untracked(() => this.request(new Set<RenderStep>(['colors'])));
+    });    // the boxes of the layers, which the links between far layers stop at, come with the placement
+    effect(() => {
+      this.physics.blocks();
+      untracked(() => this.request(new Set<RenderStep>(['links'])));
     });
   }
 
@@ -208,7 +216,7 @@ export class RenderService {
   private problemWeight(link: GraphLink): number {
     const source = endpointId(link.source);
     const target = endpointId(link.target);
-    if (this.highlight.metric()) return this.problems.linkWeight(source, target);
+    if (this.highlight.metric() || !this.problems.judgesWays()) return this.problems.linkWeight(source, target);
     return this.directions.weight(source, target) ?? this.problems.linkWeight(source, target);
   }
 
@@ -233,7 +241,7 @@ export class RenderService {
   private linkWidth(link: GraphLink): number {
     const base = this.visual.linkWidth(link);
     if (!this.problems.coloursLinks() || link.label !== 'relation') return base;
-    const factor = this.highlight.metric() ? null : this.directions.widthFactor(endpointId(link.source), endpointId(link.target));
+    const factor = this.highlight.metric() || !this.problems.judgesWays() ? null : this.directions.widthFactor(endpointId(link.source), endpointId(link.target));
     if (factor !== null) return factor > 1 ? Math.max(base, 1) * factor : base;
     const weight = this.problemWeight(link);
     return weight < LINK_IN_ERROR ? base : Math.max(base, 1) * (1 + 3 * weight);
@@ -253,7 +261,9 @@ export class RenderService {
       !this.clusterShells.hidesLink(link) &&
       !this.isolation.hidesLink(link);
     const inError = batched ? this.linksInError(this.graphs.links().filter(isShown)) : new Set<string>();
-    const drawnAlone = (link: GraphLink) => !batched || inError.has(linkKey(endpointId(link.source), endpointId(link.target)));
+    const isInError = (link: GraphLink) => inError.has(linkKey(endpointId(link.source), endpointId(link.target)));
+    // a data model is not simulated: a link drawn alone would stay where it was first put, so those in error stay batched, thicker
+    const drawnAlone = (link: GraphLink) => !batched || (!dataModel && isInError(link));
     this.graphs.graph
       .nodeLabel((node) => this.visual.nodeTooltip(asNode(node), this.problems.nodeVerdict(asNode(node).id)))
       .nodeVisibility((node) => !this.isolation.hides(asNode(node)))
@@ -266,15 +276,23 @@ export class RenderService {
       .linkColor((link) => this.linkColor(asLink(link)))
       .linkVisibility((link) => drawnAlone(asLink(link)) && isShown(asLink(link)))
       .linkOpacity(links.opacity);
+    // between the layers of a Data Vault, a link to a layer that is not next to its own stops at the box of that layer
+    const blocks = this.physics.blocks();
+    this.batchedLinks.endAt(dataModel && this.physics.config().layout === 'vault' && blocks.length > 1 ? layerTargets(blocks, (node) => node.read<string>(VAULT_LAYER_ATTRIBUTE)) : null);
     this.batchedLinks.mark(
       this.graphs.links().filter(isShown),
       (link) => this.linkColor(link),
       this.visual.expectedRadius() * ARROW_SIZE,
       links.opacity,
+      // the references of a data model bend from the side of a card to the side of another; plain nodes stay straight
+      dataModel,
+      links.curve,
+      isInError,
     );
     if (batched) {
-      const style = { opacity: links.opacity, particles: links.particles, width: dataModel ? links.width : HAIRLINE_PX, unit: this.visual.expectedRadius() };
-      this.batchedLinks.show(this.graphs.links().filter((link) => isShown(link) && !drawnAlone(link)), (link) => this.linkColor(link), style);
+      const width = dataModel ? links.width : HAIRLINE_PX;
+      const style = { opacity: links.opacity, particles: links.particles, width, unit: this.visual.expectedRadius(), curved: dataModel, heavyWidth: Math.max(width, 1) * HEAVY_FACTOR, curve: links.curve };
+      this.batchedLinks.show(this.graphs.links().filter((link) => isShown(link) && !drawnAlone(link)), (link) => this.linkColor(link), style, isInError);
     }
     else this.batchedLinks.clear();
   }

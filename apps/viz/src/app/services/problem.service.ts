@@ -1,6 +1,6 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
-import { LENS_LABELS, type LensId, type NodeVerdict, ProblemIndex, type ProblemReport, isLensId } from '../core/problems/report';
+import { DATA_MODEL_LENSES, LENS_LABELS, type LensId, type NodeVerdict, ProblemIndex, type ProblemReport, isLensId } from '../core/problems/report';
 import { restrictReport } from '../core/problems/restrict';
 import { ApiService } from './api.service';
 import { FilterCatalogService } from './filter-catalog.service';
@@ -26,6 +26,11 @@ export class ProblemService {
   readonly coloursLinks = computed(() => this.enabled());
   /** Whether the arrows between clusters tell the way of the uses: only for the problems of the audit. */
   readonly judgesDirections = computed(() => this.highlight.audit() !== null);
+  /** Whether the colour of a link between clusters tells the way it goes: not for a data model, whose links are judged by its own rules. */
+  readonly judgesWays = computed(() => {
+    const audit = this.highlight.audit();
+    return audit !== null && !DATA_MODEL_LENSES.includes(audit.lens);
+  });
   /** The reading to judge by when it is not the one of the filter; null follows the filter. */
   readonly chosen = signal<LensId | null>(null);
   /** How many views need the report right now, besides the colours. */

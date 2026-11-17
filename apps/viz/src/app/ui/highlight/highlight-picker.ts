@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
-import { HIGHLIGHTS, type HighlightGroup } from '../../core/highlights/highlight';
+import { HIGHLIGHTS, type HighlightGroup, highlightFits } from '../../core/highlights/highlight';
+import { ProjectService } from '../../services/project.service';
 import { HighlightService, NO_HIGHLIGHT } from '../../services/highlight.service';
 import { InfoIcon } from '../info/info-icon';
 import { PANEL_STYLES } from '../legend/panel-styles';
@@ -35,7 +36,7 @@ const GROUPS: readonly HighlightGroup[] = ['Problems', 'Metrics'];
     <label class="picker">
       <span class="head">
         Highlight
-        <cv-info heading="Highlight" text="Colours the code to point at one aspect: a kind of problem the audit finds, or a measure. Green is correct, red is a problem. The view only decides where things stand." />
+        <cv-info heading="Highlight" text="Colours the code, or the tables of a data model, to point at one aspect: a kind of problem the audit finds, or a measure. Green is correct, red is a problem, on the nodes and cards and on the links. The view only decides where things stand." />
       </span>
       <select title="Colour the code by a problem or a measure" (change)="highlight.choose($any($event.target).value)">
         <option [value]="none" [selected]="highlight.current() === null">None: the colours of the style</option>
@@ -61,5 +62,11 @@ export class HighlightPicker {
   protected readonly none = NO_HIGHLIGHT;
   protected readonly explaining = signal(false);
 
-  protected readonly groups = computed(() => GROUPS.map((name) => ({ name, entries: HIGHLIGHTS.filter((entry) => entry.group === name) })));
+  private readonly projects = inject(ProjectService);
+
+  /** The highlights made for what the project is a graph of: code, or a data model. */
+  protected readonly groups = computed(() => {
+    const domain = this.projects.domain();
+    return GROUPS.map((name) => ({ name, entries: HIGHLIGHTS.filter((entry) => entry.group === name && highlightFits(entry, domain)) })).filter((group) => group.entries.length > 0);
+  });
 }

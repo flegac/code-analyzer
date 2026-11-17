@@ -12,13 +12,12 @@ use serde_json::{Value, json};
 use super::AppState;
 use super::error::{ApiError, ApiResult};
 use crate::incremental::{
-    Change, CstNode, Diagnostic, FileInfo, NodeSource, TextEdit, WorkspaceError,
+    Change, CstNode, Diagnostic, NodeSource, TextEdit, WorkspaceError,
 };
 use crate::server::service::LiveProject;
 
 pub(super) fn routes() -> Router<AppState> {
     Router::new()
-        .route("/api/live/{name}/files", get(live_files))
         .route("/api/live/{name}/graph", get(live_graph))
         .route("/api/live/{name}/source/{*path}", get(live_source))
         .route("/api/live/{name}/cst/{*path}", get(live_cst))
@@ -35,14 +34,6 @@ pub(super) fn routes() -> Router<AppState> {
 
 async fn live_project(state: &AppState, name: &str) -> ApiResult<Arc<LiveProject>> {
     Ok(state.live.open(name).await?)
-}
-
-async fn live_files(
-    State(state): State<AppState>,
-    UrlPath(name): UrlPath<String>,
-) -> ApiResult<Json<Vec<FileInfo>>> {
-    let project = live_project(&state, &name).await?;
-    Ok(Json(project.read(|workspace| workspace.files()).await))
 }
 
 /// The graph as the live session has it now, with the revision deltas are counted from.

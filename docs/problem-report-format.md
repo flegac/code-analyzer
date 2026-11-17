@@ -7,7 +7,7 @@ parsed nor of how the report is shown. The viewer measures nothing: it asks for 
 Where it comes from:
 
 - `code-audit <graph.json | project folder> --lens structure [--external] [--tests] [--out report.json]`
-- `GET /api/projects/{name}/problems?lens=data-oriented|structure[&external=true]` (the server audits the graph of the project)
+- `GET /api/projects/{name}/problems?lens=data-oriented|structure|dead-code|data-vault[&external=true]` (the server audits the graph of the project)
 - `GET /api/audit/rules`: the catalogue of the rules of every lens, with no project
 - `GET /api/projects/{name}/report[?perRule=100&external=true]`: the findings of every lens as one `problem-digest/1` (data, for a viewer to rank, filter and write up); see below
 
@@ -20,6 +20,7 @@ the prefix of the lens and are never reused:
 | --------------- | ------ | ------------------------------------------------------------------------------- |
 | `data-oriented` | `DOP`  | data belongs to the type that holds it: data written from outside its type      |
 | `structure`     | `ARC`  | architecture: import cycles, parts that hold or import too much, deep inheritance, uses against the main direction |
+| `data-vault`    | `DV`   | the design of a Data Vault (a database's data model, its hubs, links and satellites told by the prefixes of their names): satellites of several parents or of none, links of fewer than two hubs or on links, hubs with references, satellites without history, the vault depending on staging or the marts |
 
 A rule is kept only when what it finds is an error that can be corrected: no rule counts what is merely big, used or unused
 (dead code, hubs and utilities are not design errors, and cannot be told from entry points and public API). Codes of the rules
@@ -34,6 +35,20 @@ removed are not reused.
 | `ARC005` | uses (imports, calls, reads, writes...) from a folder to a folder beside it that mostly uses the other way (with the uses to move) |
 | `ARC006` | a file with many lines (200 or fewer is fine, 1000 or more is the worst), with its largest members |
 | `DOP001` | fields written by operations of another type and another file (with who writes what)     |
+| `DV001`  | a satellite that refers to several hubs or links: a link not modelled (with its parents) |
+| `DV002`  | a satellite that refers to no hub nor link                                               |
+| `DV003`  | a link holding the key of fewer than two hubs                                            |
+| `DV004`  | a link that refers to another link                                                       |
+| `DV005`  | a hub that refers to another table of the vault                                          |
+| `DV006`  | a table of the vault that refers to a satellite                                          |
+| `DV007`  | a satellite without history: no load date, or its parent key unique                      |
+| `DV008`  | a satellite holding a hash key of its own, leading to no parent                          |
+| `DV009`  | a hub or link without primary key nor unique column                                      |
+| `DV010`  | a table of the vault that refers to staging, landing or a mart, or the raw vault to the business vault |
+| `DV011`  | a hub no satellite nor link refers to                                                    |
+
+The `data-vault` lens reads the references read from the names of the columns too (a data model often declares none),
+a finding resting only on them weighing 0.85 of what it would.
 
 A new lens is a new prefix and a list of rules in `src/audit/rules/`; the viewer needs no change to show it.
 

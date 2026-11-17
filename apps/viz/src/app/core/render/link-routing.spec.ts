@@ -1,0 +1,113 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+
+import { GraphNode } from '../graph/graph-node';
+import { KEY_TARGETS, encodeKeys } from '../graph/table-keys';
+import { crossesBox, routeBends } from './link-routing';
+import { DEFAULT_CURVE, linkCurve } from './link-span';
+
+const axes = { right: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0) };
+
+const card = (id: string, x: number, y = 0, width = 10, height = 6): GraphNode => {
+  const node = new GraphNode(id);
+  Object.assign(node, { x, y, z: 0 });
+  node.write('radius', 1);
+  node.meshes = { setLabelVisible() {}, labelSize: () => null, recolor() {}, resize() {}, cardExtent: () => ({ width, height }) };
+  return node;
+};
+
+/** The least distance from the middle of `box` to the curve of the link, bent by `bend`, along the vertical. */
+function clears(source: GraphNode, target: GraphNode, bend: number, box: GraphNode): boolean {
+  const curve = new THREE.CubicBezierCurve3(new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3());
+  linkCurve(source, target, axes, 1, curve, true, bend);
+  const extent = box.meshes!.cardExtent!()!;
+  const points = curve.getPoints(64);
+  return points.slice(1).every((point, index) => !crossesBox(points[index].x, points[index].y, point.x, point.y, { x: box.x, y: box.y, halfWidth: extent.width / 2, halfHeight: extent.height / 2 }, 0));
+}
+
+describe('crossesBox', () => {
+  it('tells a piece crossing a box from one passing by', () => {
+    const box = { x: 0, y: 0, halfWidth: 2, halfHeight: 1 };
+    expect(crossesBox(-5, 0, 5, 0, box, 0)).toBe(true);
+    expect(crossesBox(-5, 2, 5, 2, box, 0)).toBe(false);
+    expect(crossesBox(-5, 2, 5, 2, box, 1.5)).toBe(true);
+    expect(crossesBox(-5, 0, -3, 0, box, 0)).toBe(false);
+  });
+});
+
+describe('routeBends', () => {
+  it('leaves straight a link with nothing in its way', () => {
+    const [a, b, aside] = [card('a', 0), card('b', 60), card('c', 30, 40)];
+    expect([...routeBends([{ source: a, target: b }], [a, b, aside], axes, 1)]).toEqual([0]);
+  });
+
+  it('bends a link around a card in its way, by no more than it takes', () => {
+    const [a, b, between] = [card('a', 0), card('b', 80), card('c', 40)];
+    expect(clears(a, b, 0, between)).toBe(false);
+    const [bend] = routeBends([{ source: a, target: b }], [a, b, between], axes, 1);
+    expect(bend).not.toBe(0);
+    expect(clears(a, b, bend, between)).toBe(true);
+    // the card is 6 high: half of it and some room, not much more
+    expect(Math.abs(bend)).toBeLessThan(15);
+  });
+
+  it('sets the links joining the same two tables apart, either way', () => {
+    const [a, b] = [card('a', 0), card('b', 60)];
+    const bends = routeBends(
+      [
+        { source: a, target: b },
+        { source: b, target: a },
+      ],
+      [a, b],
+      axes,
+      1,
+    );
+    expect(bends[0]).not.toBe(0);
+    // the left of a link going back is the right of the other: same number, they bulge to opposite sides
+    expect(bends[1]).toBeCloseTo(bends[0]);
+    const curves = [[a, b, bends[0]], [b, a, bends[1]]].map(([source, target, bend]) => {
+      const curve = new THREE.CubicBezierCurve3(new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3());
+      linkCurve(source as GraphNode, target as GraphNode, axes, 1, curve, true, bend as number);
+      return curve.getPoint(0.5);
+    });
+    expect(Math.sign(curves[0].y)).toBe(-Math.sign(curves[1].y));
+  });
+});
+
+describe('a link and the card it leaves', () => {
+  it('heads out of the card from the row of its key, and does not run back over it, when the table it leads to is above', () => {
+    const source = card('s', 0, 0, 10, 6);
+    source.meshes = { ...source.meshes!, rowOffset: () => -2 };
+    source.write(KEY_TARGETS, encodeKeys([{ target: 't', columns: ['s/t_id'], inferred: true }]));
+    const target = card('t', -3, 40);
+    const [bend] = routeBends([{ source, target }], [source, target], axes, 1);
+    const curve = new THREE.CubicBezierCurve3(new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3());
+    linkCurve(source, target, axes, 1, curve, true, bend);
+    const inside = curve.getPoints(32).slice(1, -1).filter((point) => Math.abs(point.x) < 5 - 1e-6 && Math.abs(point.y) < 3 - 1e-6);
+    expect(inside).toEqual([]);
+  });
+});
+
+describe('routeBends, styled', () => {
+  it('leaves the links over the cards when no detour is allowed', () => {
+    const [a, b, between] = [card('a', 0), card('b', 80), card('c', 40)];
+    expect([...routeBends([{ source: a, target: b }], [a, b, between], axes, 1, { ...DEFAULT_CURVE, detour: 0 })]).toEqual([0]);
+  });
+
+  it('bends a link in an S when an arc cannot clear the cards, and tells it', () => {
+    // a tall card under the way near its start, one over it near its end: an arc clears one or the other, not both
+    const [a, b] = [card('a', 0), card('b', 120)];
+    const [low, high] = [card('l', 35, -9, 10, 22), card('h', 85, 9, 10, 22)];
+    const style = { ...DEFAULT_CURVE, detour: 0.15 };
+    const twists = new Float64Array(1);
+    const [bend] = routeBends([{ source: a, target: b }], [a, b, low, high], axes, 1, { ...style, twists: true }, twists);
+    expect(twists[0]).not.toBe(0);
+    const curve = new THREE.CubicBezierCurve3(new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3());
+    linkCurve(a, b, axes, 1, curve, true, bend, twists[0], style);
+    const points = curve.getPoints(64);
+    for (const box of [low, high]) {
+      const extent = box.meshes!.cardExtent!()!;
+      expect(points.slice(1).some((point, index) => crossesBox(points[index].x, points[index].y, point.x, point.y, { x: box.x, y: box.y, halfWidth: extent.width / 2, halfHeight: extent.height / 2 }, 0))).toBe(false);
+    }
+  });
+});

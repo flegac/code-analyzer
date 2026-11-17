@@ -84,12 +84,7 @@ pub fn router(settings: Settings) -> Result<Router, model::ProjectError> {
     let refresher = Refresher::new(library.clone(), live.clone());
     let services = Services {
         projects: ProjectService::new(library.clone(), files, refresher, live.clone()),
-        jobs: Jobs::new(
-            library,
-            settings.repo_root.clone(),
-            live.clone(),
-            git,
-        ),
+        jobs: Jobs::new(library, settings.repo_root.clone(), live.clone(), git),
         live,
         explorer: match settings.workspace {
             Some(workspace) => Explorer::in_workspace(workspace),

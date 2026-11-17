@@ -13,12 +13,16 @@ static STATEMENT_START: LazyLock<Regex> = LazyLock::new(|| {
 
 fn is_comment(line: &str) -> bool {
     let line = line.trim_start();
-    line.starts_with("--") || line.starts_with("/*") || line.starts_with('*') || line.starts_with('#')
+    line.starts_with("--")
+        || line.starts_with("/*")
+        || line.starts_with('*')
+        || line.starts_with('#')
 }
 
 /// A foreign key target the grammar reads apart from its statement: kept, the script handles it.
 fn is_late_reference(node: Node<'_>) -> bool {
-    node.child(0).is_some_and(|first| first.kind() == "keyword_references")
+    node.child(0)
+        .is_some_and(|first| first.kind() == "keyword_references")
 }
 
 fn root_errors(tree: &Tree) -> Vec<Node<'_>> {
@@ -39,7 +43,10 @@ pub fn errors(tree: &Tree) -> usize {
 pub fn blanked(source: &[u8], tree: &Tree) -> Option<Vec<u8>> {
     let mut out = source.to_vec();
     let mut changed = false;
-    for error in root_errors(tree).into_iter().filter(|e| !is_late_reference(*e)) {
+    for error in root_errors(tree)
+        .into_iter()
+        .filter(|e| !is_late_reference(*e))
+    {
         let text = &source[error.start_byte()..error.end_byte()];
         let text = String::from_utf8_lossy(text);
         let mut offset = error.start_byte();

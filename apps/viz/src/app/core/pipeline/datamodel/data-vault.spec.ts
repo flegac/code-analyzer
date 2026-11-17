@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { CodeEdge, CodeGraph, CodeNode } from '../../graph/code-graph';
-import { markDataVault, prefixList, vaultKindOf } from './data-vault';
+import { markDataVault, prefixList, vaultKindOf, vaultLayerOf } from './data-vault';
 
 const table = (name: string): CodeNode => ({ id: `db::public.${name}`, kind: 'table', name, parent: 'db::public' });
 const reference = (source: string, target: string, count = 1): CodeEdge => ({ source: `db::public.${source}`, target: `db::public.${target}`, kind: 'references', count });
@@ -62,5 +62,58 @@ describe('markDataVault', () => {
     expect(attrs('calendar')['vault']).toBe('other');
     expect(attrs('hub_order')['stereotype']).toBe('hub');
     expect(attrs('lsat_order_customer')['vault']).toBe('satellite');
+  });
+});
+
+describe('vaultLayerOf', () => {
+  it('reads the layer from the name of the schema, the longest word winning', () => {
+    expect(vaultLayerOf('raw_vault', 'hub_x', 'hub')).toBe('Raw Vault');
+    expect(vaultLayerOf('business_vault', 'sat_x', 'satellite')).toBe('Business Vault');
+    expect(vaultLayerOf('edw_stg', 'orders', 'other')).toBe('Staging');
+    expect(vaultLayerOf('mart', 'opening', 'other')).toBe('Information Mart');
+    expect(vaultLayerOf('reference', 'ref_speed', 'other')).toBe('Reference');
+  });
+
+  it('falls back on the prefix of the name of the table, then on what it is in the vault', () => {
+    expect(vaultLayerOf('public', 'pit_customer', 'other')).toBe('Business Vault');
+    expect(vaultLayerOf('public', 'dim_customer', 'other')).toBe('Information Mart');
+    expect(vaultLayerOf('public', 'hub_customer', 'hub')).toBe('Raw Vault');
+    expect(vaultLayerOf('control', 'delivery', 'other')).toBe('Other');
+  });
+});
+
+describe('markDataVault, in layers', () => {
+  const inSchema = (schema: string, name: string): CodeNode => ({ id: `db::${schema}.${name}`, kind: 'table', name, parent: `db::${schema}` });
+  const graph: CodeGraph = {
+    schema: 'code-graph/3',
+    meta: { name: 'db', domain: 'data-model' },
+    nodes: [
+      { id: 'db::raw_vault', kind: 'schema', name: 'raw_vault' },
+      { id: 'db::business_vault', kind: 'schema', name: 'business_vault' },
+      inSchema('raw_vault', 'hub_customer'),
+      inSchema('raw_vault', 'sat_customer'),
+      inSchema('business_vault', 'sat_customer_score'),
+    ],
+    edges: [
+      { source: 'db::raw_vault.sat_customer', target: 'db::raw_vault.hub_customer', kind: 'references' },
+      { source: 'db::business_vault.sat_customer_score', target: 'db::raw_vault.hub_customer', kind: 'references' },
+    ],
+  };
+
+  it('tells each table its layer, and keeps each cluster in one layer', () => {
+    const { graph: marked, layers } = markDataVault(graph);
+    const attrs = (name: string) => marked.nodes.find((node) => node.name === name)?.attrs ?? {};
+    expect(attrs('hub_customer')['vaultLayer']).toBe('Raw Vault');
+    expect(attrs('sat_customer_score')['vaultLayer']).toBe('Business Vault');
+    expect(attrs('sat_customer')['cluster']).toBe('hub_customer');
+    expect(attrs('sat_customer_score')['cluster']).toBeUndefined();
+    expect(layers).toEqual({ 'Raw Vault': 2, 'Business Vault': 1 });
+  });
+
+  it('tells no layer without the patterns, the clusters reaching over the schemas', () => {
+    const { graph: marked } = markDataVault(graph, undefined, null);
+    const score = marked.nodes.find((node) => node.name === 'sat_customer_score')!;
+    expect(score.attrs?.['vaultLayer']).toBeUndefined();
+    expect(score.attrs?.['cluster']).toBe('hub_customer');
   });
 });

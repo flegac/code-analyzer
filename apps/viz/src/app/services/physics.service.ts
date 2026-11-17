@@ -1,5 +1,5 @@
 import { isFlat, withFlat } from '../core/cluster/flat-clusters';
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 
 import { clusterForce } from '../core/forces/cluster-force';
 import { renderTier } from '../core/render/render-tier';
@@ -27,6 +27,8 @@ import { VisualService } from './visual.service';
 const PROJECT_GAP = 12;
 /** Share of the usual simulation length kept when the nodes start on their spheres. */
 const SEEDED_COOLDOWN_SHARE = 0.5;
+/** Share of the ticks left to a graph whose nodes stand where they stood when it was last shown: a few, to settle it. */
+const KEPT_COOLDOWN_SHARE = 0.1;
 
 /** Cheap fingerprint of the node ids, to tell a graph that changed from one applied again. */
 function hashOf(ids: readonly string[]): number {
@@ -60,6 +62,8 @@ export class PhysicsService {
   private removedCenter: unknown = null;
   /** True when the last layout put new nodes on their spheres. */
   private seeded = false;
+  /** The nodes stand where they stood when the project was last shown (see `fromKeptPositions`). */
+  private kept = false;
   private lookup: (node: GraphNode) => SphereSystem | undefined = () => undefined;
   /** Numbers the layouts asked for: a placement worked out for an older one is dropped. */
   private ticket = 0;
@@ -102,6 +106,20 @@ export class PhysicsService {
   /** The boxes of the languages around their blocks, when they stand in silos. */
   readonly languageBoxes = signal<readonly LanguageBox[]>([]);
 
+  /** A placement improved after it was drawn: the nodes go where it now puts them, nothing else changes. */
+  private readonly refinedPlacement = effect(() => {
+    if (this.placements.refined() === 0) return;
+    untracked(() => {
+      const layout = this.config().layout;
+      if (layout === 'tables' || layout === 'vault') this.apply();
+    });
+  });
+
+  /** The next layout starts from where the nodes stood when the project was last shown: it only settles them. */
+  fromKeptPositions(): void {
+    this.kept = true;
+  }
+
   markStopped(): void {
     this.settled.set(true);
   }
@@ -109,6 +127,9 @@ export class PhysicsService {
   /** Applies the configuration; `forceRun` simulates even when the user paused physics (new data needs a layout). */
   apply(forceRun = false): void {
     const ticket = ++this.ticket;
+    // only the first layout after the positions were restored is a short one
+    const kept = this.kept;
+    this.kept = false;
     this.landing = Promise.resolve();
     const graph = this.graphs.graph;
     const forces = graph as unknown as ForceApi;
@@ -154,7 +175,7 @@ export class PhysicsService {
     for (const node of this.graphs.nodes()) node.fz = config.constraints.planar ? 0 : undefined;
 
     // nodes laid out on their spheres beforehand only need a short refinement
-    const ticks = this.tier().cooldownTicks * (this.seeded ? SEEDED_COOLDOWN_SHARE : 1);
+    const ticks = this.tier().cooldownTicks * (kept ? KEPT_COOLDOWN_SHARE : this.seeded ? SEEDED_COOLDOWN_SHARE : 1);
     this.seeded = false;
     graph.cooldownTicks(simulating ? Math.ceil(ticks) : 0);
     if (simulating) graph.d3ReheatSimulation();

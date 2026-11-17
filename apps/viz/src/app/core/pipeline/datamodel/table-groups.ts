@@ -14,7 +14,8 @@ export interface TableGroups {
 /**
  * Groups the tables that foreign keys bind tightly (Louvain communities over the references, weighed by the columns
  * of the keys), within each schema unless told otherwise. A group is named after its most referenced table (the most linked among equals), its schema
- * after it when there are several; the tables bound to nothing make one group of their own per schema.
+ * after it when there are several; the tables bound to nothing make one group of their own per schema. A group of a
+ * single table is none: that table is in no cluster.
  */
 export function groupTables(graph: CodeGraph, resolution = 1, bySchema = true): TableGroups {
   const nodes = new Map(graph.nodes.map((node) => [node.id, node] as const));
@@ -57,14 +58,17 @@ export function groupTables(graph: CodeGraph, resolution = 1, bySchema = true): 
     return bySchema && new Set(tables.map(schemaOf)).size > 1 ? `${head} (${schema})` : head;
   };
 
-  const clusterOfTable = new Map(tables.map((table, at) => [table.id, keyOf[at]] as const));
+  // a group of one table is no cluster: a sphere around a single card says nothing
+  const sizes = new Map<string, number>();
+  for (const key of keyOf) sizes.set(key, (sizes.get(key) ?? 0) + 1);
+  const clusterOfTable = new Map(tables.flatMap((table, at) => ((sizes.get(keyOf[at]) ?? 0) > 1 ? [[table.id, keyOf[at]] as const] : [])));
   const result = graph.nodes.map((node) => {
     const table = tableOf(node.id);
     const key = table && clusterOfTable.get(table.id);
     // the cluster is its name: the viewer shows a cluster by the value of its attribute
     return key === undefined ? node : { ...node, attrs: { ...node.attrs, cluster: nameOf(key), clusterName: nameOf(key) } };
   });
-  return { graph: { ...graph, nodes: result }, groups: new Set(keyOf).size };
+  return { graph: { ...graph, nodes: result }, groups: new Set(clusterOfTable.values()).size };
 }
 
 const tableGroups: BlockDefinition = {

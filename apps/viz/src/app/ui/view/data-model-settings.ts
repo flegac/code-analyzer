@@ -7,6 +7,7 @@ import { PhysicsService } from '../../services/physics.service';
 import { PipelineService } from '../../services/pipeline.service';
 import { ProjectService } from '../../services/project.service';
 import { VisualService } from '../../services/visual.service';
+import type { VisualConfig } from '../../core/visual-config';
 import { CheckField } from '../fields/check-field';
 import { SliderField } from '../fields/slider-field';
 import { InfoIcon } from '../info/info-icon';
@@ -49,13 +50,21 @@ const GROUPS = 'table-groups';
         <cv-info topic="inferredKeys" />
         <span class="count">{{ references().inferred }}</span>
       </label>
-      <cv-slider label="Link width (px)" help="linkWidth" [min]="1" [max]="6" [step]="0.5" [value]="visual.config().links.width" [live]="false" (valueChange)="visual.patch({ links: { width: $event } })" />
+      <cv-slider label="Link width (px)" help="linkWidth" [min]="1" [max]="6" [step]="0.5" [value]="visual.config().links.width" (valueChange)="visual.patch({ links: { width: $event } })" />
+    </section>
+    <section>
+      <h4>Curves <cv-info topic="linkCurves" /></h4>
+      <cv-slider label="Tension" help="curveTension" [min]="0.05" [max]="0.7" [step]="0.05" [value]="curve().tension" (valueChange)="setCurve({ tension: $event })" />
+      <cv-slider label="Turn at the cards" help="curvePull" [min]="0" [max]="1.5" [step]="0.05" [value]="curve().pull" (valueChange)="setCurve({ pull: $event })" />
+      <cv-slider label="Detour" help="curveDetour" [min]="0" [max]="1.5" [step]="0.05" [value]="curve().detour" (valueChange)="setCurve({ detour: $event })" />
+      <cv-slider label="Room around the cards" help="curveClearance" [min]="0" [max]="3" [step]="0.1" [value]="curve().clearance" (valueChange)="setCurve({ clearance: $event })" />
+      <cv-check label="S-bends (a second control point)" help="curveTwists" [checked]="curve().twists" (checkedChange)="setCurve({ twists: $event })" />
     </section>
     <section>
       <h4>Groups</h4>
-      <cv-slider label="Resolution" help="tableGroups" [min]="0.1" [max]="5" [step]="0.1" [value]="groups().resolution" [live]="false" (valueChange)="pipeline.setParams(groupsBlock, { resolution: $event })" />
+      <cv-slider label="Resolution" help="tableGroups" [every]="400" [min]="0.1" [max]="5" [step]="0.1" [value]="groups().resolution" (valueChange)="pipeline.setParams(groupsBlock, { resolution: $event })" />
       <cv-check label="Schemas apart" help="schemasApart" [checked]="groups().bySchema" (checkedChange)="pipeline.setParams(groupsBlock, { bySchema: $event })" />
-      <cv-slider label="Room between tables" help="tableSpacing" [min]="0.5" [max]="4" [step]="0.1" [value]="physics.config().constraints.nodeSpacing" [live]="false" (valueChange)="physics.patch({ constraints: { nodeSpacing: $event } })" />
+      <cv-slider label="Room between tables" help="tableSpacing" [min]="0.5" [max]="4" [step]="0.1" [value]="physics.config().constraints.nodeSpacing" (valueChange)="physics.patch({ constraints: { nodeSpacing: $event } })" />
     </section>
   `,
   styles: [
@@ -81,6 +90,12 @@ export class DataModelSettings {
   protected readonly cardsBlock = CARDS;
   protected readonly groupsBlock = GROUPS;
   protected readonly colors = REFERENCE_COLORS;
+
+  protected readonly curve = computed(() => this.visual.config().links.curve);
+
+  protected setCurve(patch: Partial<VisualConfig['links']['curve']>): void {
+    this.visual.patch({ links: { curve: patch } });
+  }
 
   protected readonly cards = computed(() => {
     const params = this.pipeline.paramsOf(CARDS);

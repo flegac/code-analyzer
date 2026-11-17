@@ -35,11 +35,20 @@ export function toWire(placement: Placement, graph: CodeGraph): PlacementWire {
   return { kind, systems, solarClusters, blocks, languageBoxes, positions, systemOfId, blockOfId, open, closed };
 }
 
-export function fromWire({ systemOfId, blockOfId, open, closed, ...data }: PlacementWire): Placement {
-  return {
+/** The wire each placement was read from, to keep it as it came. */
+const wires = new WeakMap<Placement, PlacementWire>();
+
+export function fromWire(wire: PlacementWire): Placement {
+  const { systemOfId, blockOfId, open, closed, ...data } = wire;
+  const placement: Placement = {
     ...data,
     systemOf: (id) => systemOfId.get(id),
     blockOf: (id) => blockOfId.get(id),
     positionOf: (id, isClosed = false) => (isClosed ? (closed.get(id) ?? open.get(id)) : open.get(id)),
   };
+  wires.set(placement, wire);
+  return placement;
 }
+
+/** A placement as data, to keep: the wire it was read from, else worked out for the nodes of `graph`. */
+export const wireOf = (placement: Placement, graph: CodeGraph): PlacementWire => wires.get(placement) ?? toWire(placement, graph);
