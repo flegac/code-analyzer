@@ -227,7 +227,8 @@ class PieceGrid {
 const CARD_COST = 12;
 const LINK_COST = 2;
 const LENGTH_COST = 0.02;
-const TURN_COST = 0.5;
+/** A change of direction costs more than which side of a card is used: a clear elbow beats a bent-over joint. */
+const TURN_COST = 3;
 /** Room kept between the runs of links that leave or reach the same side of a card, in node radii. */
 const PARALLEL_GAP = 2.5;
 /** What two runs closer than that cost, the runs just touching costing the most. */
@@ -247,9 +248,9 @@ const JOINT_NEAR_COST = 2;
 const LONG_LINK = 20;
 const JOINT_EARLY_COST = 2;
 /** What it costs to leave or reach a card by a side other than the one facing the other card. */
-const SIDE_COST = 1.5;
+const SIDE_COST = 0.5;
 /** Leaving by the top or bottom loses the row of the key: a little more than a change of left/right. */
-const KEY_SIDE_COST = 1;
+const KEY_SIDE_COST = 0.5;
 /** A turn may ride another one only when they lead to the same place; otherwise they are told apart. */
 const MERGE_BONUS = 6;
 const SEPARATE_COST = 5;
