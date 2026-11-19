@@ -197,6 +197,16 @@ const piecesCross = (ax: number, ay: number, bx: number, by: number, cx: number,
   return orient(ax, ay, bx, by, cx, cy) * orient(ax, ay, bx, by, dx, dy) < 0 && orient(cx, cy, dx, dy, ax, ay) * orient(cx, cy, dx, dy, bx, by) < 0;
 };
 
+/** Whether two axis-aligned pieces lie on the same line and run over each other, end to end not counting. */
+const piecesOverlap = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number): boolean => {
+  const flat = Math.abs(ay - by) < 1e-9 && Math.abs(cy - dy) < 1e-9 && Math.abs(ay - cy) < 1e-9;
+  const upright = Math.abs(ax - bx) < 1e-9 && Math.abs(cx - dx) < 1e-9 && Math.abs(ax - cx) < 1e-9;
+  if (!flat && !upright) return false;
+  const [a0, a1] = flat ? [Math.min(ax, bx), Math.max(ax, bx)] : [Math.min(ay, by), Math.max(ay, by)];
+  const [b0, b1] = flat ? [Math.min(cx, dx), Math.max(cx, dx)] : [Math.min(cy, dy), Math.max(cy, dy)];
+  return Math.min(a1, b1) - Math.max(a0, b0) > 1e-6;
+};
+
 /** The pieces of the links routed, in cells of the screen, to tell quickly which ones a piece may cross. */
 class PieceGrid {
   private readonly cells = new Map<string, number[]>();
@@ -247,12 +257,14 @@ const JOINT_NEAR_COST = 2;
 /** A long link joins up with the others going to the same card early, and rides their common way from there. */
 const LONG_LINK = 20;
 const JOINT_EARLY_COST = 2;
+/** How far from the card the early way out is still preferred, in stubs. */
+const JOINT_EARLY_REACH = 8;
 /** What it costs to leave or reach a card by a side other than the one facing the other card. */
 const SIDE_COST = 0.5;
 /** Leaving by the top or bottom loses the row of the key: a little more than a change of left/right. */
 const KEY_SIDE_COST = 0.5;
-/** A turn may ride another one only when they lead to the same place; otherwise they are told apart. */
-const MERGE_BONUS = 6;
+/** A turn may ride another one only when they lead to the same place; less than a crossed link, so it never adds one. */
+const MERGE_BONUS = 1.5;
 const SEPARATE_COST = 5;
 /** The four borders a card can be left or reached across. */
 const SIDES: readonly SpanSide[] = [
@@ -299,7 +311,7 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
   const xs: number[] = [];
   const ys: number[] = [];
   const wired = new PieceGrid(Math.max(middle * 1.5, 6 * unit));
-  const pieces = new Map<number, number[]>();
+  const pieces = new Map<number, { wire: number[]; peer: string }>();
   const neighbours = new Set<number>();
 
   /** The cards the path crosses: any but the two it joins, and those it runs back over. */
@@ -334,16 +346,19 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
     return crossed.size;
   };
 
-  /** The pieces of the links routed before this one that the path crosses. */
-  const linkCrossings = (count: number): number => {
+  /** The pieces of the links routed before this one that the path crosses, or runs over when they go elsewhere. */
+  const linkCrossings = (count: number, peer: string): number => {
     let crossings = 0;
     for (let at = 0; at + 1 < count; at++) {
       neighbours.clear();
       wired.near(xs[at], ys[at], xs[at + 1], ys[at + 1], neighbours);
       for (const index of neighbours) {
-        const wire = pieces.get(index)!;
+        const { wire, peer: other } = pieces.get(index)!;
         for (let piece = 0; piece + 3 < wire.length; piece += 4) {
-          if (piecesCross(xs[at], ys[at], xs[at + 1], ys[at + 1], wire[piece], wire[piece + 1], wire[piece + 2], wire[piece + 3])) crossings++;
+          const [cx, cy, dx, dy] = [wire[piece], wire[piece + 1], wire[piece + 2], wire[piece + 3]];
+          if (piecesCross(xs[at], ys[at], xs[at + 1], ys[at + 1], cx, cy, dx, dy)) crossings++;
+          // links to the same card ride together on purpose; another destination must not be run over
+          else if (other !== peer && piecesOverlap(xs[at], ys[at], xs[at + 1], ys[at + 1], cx, cy, dx, dy)) crossings++;
         }
       }
     }
@@ -394,12 +409,13 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
   const jointCost = (port: Port, shape: OrthoShape, peer: string, long: boolean, joining: boolean): number => {
     if (shape.kind !== 'joint' || !Number.isFinite(shape.joint)) return 0;
     const reach = stub * STUB_REACH;
+    const early = stub * JOINT_EARLY_REACH;
     if (joining) {
       for (const used of joints.get(jointKey(port)) ?? []) {
         const distance = Math.abs(used.line - shape.joint);
-        if (distance >= reach) continue;
-        const share = 1 - distance / reach;
-        // the same destination: ride the way already taken. Another one: keep the turns apart
+        // keep the ways apart well past the stub: two collinear turns would otherwise run over each other
+        if (distance >= early) continue;
+        const share = 1 - distance / early;
         return used.peer === peer ? -MERGE_BONUS * share : SEPARATE_COST * share;
       }
     }
@@ -407,7 +423,7 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
     const exit = Math.abs(port.sx) > 0.5 ? port.x : port.y;
     const direction = Math.sign(Math.abs(port.sx) > 0.5 ? port.sx : port.sy) || 1;
     const away = (shape.joint - exit) * direction;
-    return away < reach ? (long ? JOINT_EARLY_COST * (away / reach) : JOINT_NEAR_COST * (1 - away / reach)) : 0;
+    return long ? JOINT_EARLY_COST * (Math.min(away, early) / early) : away < reach ? JOINT_NEAR_COST * (1 - away / reach) : 0;
   };
 
   links.forEach((link, index) => {
@@ -422,13 +438,17 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
       const [edgeA, edgeB] = Math.abs(a.sx) > 0.5 ? [box.x - box.halfWidth - margin - 1e-3, box.x + box.halfWidth + margin + 1e-3] : [box.y - box.halfHeight - margin - 1e-3, box.y + box.halfHeight + margin + 1e-3];
       for (const line of [edgeA, edgeB]) if (validJoint(a, b, line, stub)) shapes.push({ kind: 'joint', slideA: 0, slideB: 0, joint: line, stub });
     }
+    // the way already taken by the links going to the same card: ride it as soon as this link can reach it
+    for (const used of joints.get(jointKey(a)) ?? []) {
+      if (used.peer === peerOf(link) && validJoint(a, b, used.line, stub)) shapes.push({ kind: 'joint', slideA: 0, slideB: 0, joint: used.line, stub });
+    }
     const long = Math.hypot(b.x - a.x, b.y - a.y) > LONG_LINK * unit;
     // the way it runs is settled first: keeping runs apart may only slide ports, never add a bend
     let base: OrthoShape | null = null;
     let baseCost = Infinity;
     for (const shape of shapes) {
       const count = orthoPoints(xs, ys, a, b, unit, shape);
-      const score = CARD_COST * cardCrossings(link.source, link.target, count) + LINK_COST * linkCrossings(count) + LENGTH_COST * lengthOf(count) + TURN_COST * (count - 2) + jointCost(a, shape, peerOf(link), long, false);
+      const score = CARD_COST * cardCrossings(link.source, link.target, count) + LINK_COST * linkCrossings(count, peerOf(link)) + LENGTH_COST * lengthOf(count) + TURN_COST * (count - 2) + jointCost(a, shape, peerOf(link), long, false);
       if (score < baseCost) [base, baseCost] = [shape, score];
     }
     if (!base) return;
@@ -501,7 +521,7 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
     for (const shape of family) {
       const count = orthoPoints(xs, ys, a, b, unit, shape);
       const score = CARD_COST * cardCrossings(link.source, link.target, count)
-        + LINK_COST * linkCrossings(count)
+        + LINK_COST * linkCrossings(count, peerOf(link))
         + LENGTH_COST * lengthOf(count)
         + TURN_COST * (count - 2)
         + crowd(link.source, a, shape.slideA, gap, peerOf(link))
@@ -525,10 +545,14 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
           if (from.x === naturalFrom.x && from.y === naturalFrom.y && to.x === naturalTo.x && to.y === naturalTo.y) continue;
           linkPortsOn(link.source, link.target, axes, unit, from, to, a, b);
           const penalty = sideCost(from, naturalFrom, true) + sideCost(to, naturalTo, false);
-          for (const shape of linkShapes(a, b, unit, stub)) {
+          const options = linkShapes(a, b, unit, stub);
+          for (const used of joints.get(jointKey(a)) ?? []) {
+            if (used.peer === peerOf(link) && validJoint(a, b, used.line, stub)) options.push({ kind: 'joint', slideA: 0, slideB: 0, joint: used.line, stub });
+          }
+          for (const shape of options) {
             const count = orthoPoints(xs, ys, a, b, unit, shape);
             const score = CARD_COST * cardCrossings(link.source, link.target, count)
-              + LINK_COST * linkCrossings(count)
+              + LINK_COST * linkCrossings(count, peerOf(link))
               + LENGTH_COST * lengthOf(count)
               + TURN_COST * (count - 2)
               + penalty
@@ -557,7 +581,7 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
       wire.push(xs[at], ys[at], xs[at + 1], ys[at + 1]);
       wired.add(index, xs[at], ys[at], xs[at + 1], ys[at + 1]);
     }
-    pieces.set(index, wire);
+    pieces.set(index, { wire, peer: peerOf(link) });
   });
   return chosen;
 }
