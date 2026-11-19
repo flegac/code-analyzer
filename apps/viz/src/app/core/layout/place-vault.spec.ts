@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { enclosingBall } from '../cluster/enclosing-sphere';
 import type { CodeEdge, CodeGraph, CodeNode } from '../graph/code-graph';
-import { cardReachIn, gridDiscs, orderRings, placeVault, ringAround, vaultGrid } from './place-vault';
+import { cardReachIn, gridDiscs, orderRings, placeVault, ringAround, shortenLinks, vaultGrid } from './place-vault';
 import { placeGraph } from './placement';
 import type { Disc, UntangledLink } from './untangle';
 
@@ -90,6 +90,24 @@ describe('placeVault', () => {
     const graph = vaultOf(3);
     const placement = placeGraph(graph, { systems: 'auto', depth: 1, unit: 1, gap: 3, minSize: 2, layerOf: {}, groupAttribute: 'cluster', vault: true });
     expect(placement.positions).toEqual(placeVault(graph, options).positions);
+  });
+});
+
+describe('shortenLinks', () => {
+  it('brings the linked circles nearer along their links, keeping every circle clear', () => {
+    const disc = (id: string, x: number, y: number): Disc => ({ id, radius: 6, offsets: new Map(), x, y });
+    const discs = [disc('a', 0, 0), disc('b', 100, 0), disc('c', 0, 100)];
+    const weights = new Map([
+      ['a', new Map([['b', 5]])],
+      ['b', new Map([['a', 5]])],
+      ['c', new Map<string, number>()],
+    ]);
+    shortenLinks(discs, weights, 3);
+
+    expect(Math.hypot(discs[1].x - discs[0].x, discs[1].y - discs[0].y)).toBeLessThan(100);
+    for (let i = 0; i < discs.length; i++)
+      for (let j = i + 1; j < discs.length; j++)
+        expect(Math.hypot(discs[j].x - discs[i].x, discs[j].y - discs[i].y)).toBeGreaterThanOrEqual(discs[i].radius + discs[j].radius + 3 - 1e-6);
   });
 });
 

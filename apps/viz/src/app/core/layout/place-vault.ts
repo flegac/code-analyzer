@@ -486,6 +486,47 @@ function relax(discs: Disc[], weights: ReadonlyMap<string, ReadonlyMap<string, n
 }
 
 /**
+ * Draws the linked circles nearer to one another, along the way their links lead: the move is kept only when the links
+ * are really shorter and no circle overlaps another. This is the last word on where the clusters stand, after the turns
+ * that cleared the crossings; their cards keep their places inside them.
+ */
+export function shortenLinks(discs: Disc[], weights: ReadonlyMap<string, ReadonlyMap<string, number>>, gap: number): void {
+  if (discs.length < 2 || discs.length > RELAX_LIMIT) return;
+  const before = discs.map((disc) => ({ x: disc.x, y: disc.y }));
+  const cost = (): number => {
+    let total = 0;
+    for (const [id, row] of weights) {
+      const from = discs.find((disc) => disc.id === id)!;
+      for (const [other, weight] of row) {
+        if (id >= other) continue;
+        const to = discs.find((disc) => disc.id === other)!;
+        total += weight * Math.max(0, Math.hypot(to.x - from.x, to.y - from.y) - from.radius - to.radius);
+      }
+    }
+    return total;
+  };
+  const base = cost();
+  const byId = new Map(discs.map((disc) => [disc.id, disc] as const));
+  for (let round = 0; round < 40; round++) {
+    const heat = 1 - round / 40;
+    for (const disc of discs) {
+      let [sumX, sumY, total] = [0, 0, 0];
+      for (const [id, weight] of weights.get(disc.id) ?? []) {
+        const other = byId.get(id)!;
+        sumX += other.x * weight;
+        sumY += other.y * weight;
+        total += weight;
+      }
+      if (total === 0) continue;
+      disc.x += ((sumX / total - disc.x) * 0.2 * heat);
+      disc.y += ((sumY / total - disc.y) * 0.2 * heat);
+    }
+    separate(discs, gap, 4);
+  }
+  if (!separate(discs, gap, 400) || cost() >= base - 1e-6) discs.forEach((disc, index) => ([disc.x, disc.y] = [before[index].x, before[index].y]));
+}
+
+/**
  * The tables of a Data Vault in a plane: each hub and each link at the middle of the ring of its satellites, the circle
  * around them the cluster; the clusters, and the tables in none, are circles set down without overlapping, each near
  * those it is linked to (a link between the hubs it joins). `beyond` are the links to tables laid out apart (in the
@@ -565,6 +606,9 @@ function placeInDiscs(
   untangle(discs, [...links, ...beyond], (id) => cardSize(nodes.get(id)!, unit), gap, {
     turns: cell > 0 ? Math.min(freedom.turns, QUARTER_TURNS) : freedom.turns,
   });
+  // the crossings are clear: now bring the linked clusters as close as their circles allow; a layout seen before
+  // already has that place, so a later opening keeps it instead of shortening it again and stretching the layers
+  if (!options.seed) shortenLinks(discs, weights, gap);
   if (cell > 0) gridDiscs(discs, gap, cell, (id) => cardSize(nodes.get(id)!, unit));
   // the satellites of a ring then take the places that face where their links lead, the hub or link keeping its middle
   if (freedom.order) orderRings(discs, [...links, ...beyond], (id) => cardSize(nodes.get(id)!, unit), gap);
