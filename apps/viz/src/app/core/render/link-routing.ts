@@ -269,6 +269,8 @@ const SIDE_COST = 0.5;
 const KEY_SIDE_COST = 0.5;
 /** A turn may ride another one only when they lead to the same place; less than a crossed link, so it never adds one. */
 const MERGE_BONUS = 1.5;
+/** An early join is worth the bends it takes, but only when it crosses no card and no other link. */
+const EARLY_JOIN_BONUS = 10;
 const SEPARATE_COST = 5;
 /** The four borders a card can be left or reached across. */
 const SIDES: readonly SpanSide[] = [
@@ -413,19 +415,30 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
    * A middle line close to the card crowds its border; links to the same card join it early, while links leaving the
    * same card keep their common way until late. `joining` is false while the kind of the link is settled.
    */
+  /** How much of a way already taken to the same card this shape rides, 0 to 1. */
+  const joinedShare = (port: Port, shape: OrthoShape, peer: string): number => {
+    if (shape.kind !== 'joint' || !Number.isFinite(shape.joint)) return 0;
+    const early = stub * JOINT_EARLY_REACH;
+    let best = 0;
+    for (const used of joints.get(jointKey(port)) ?? []) {
+      if (used.peer !== peer) continue;
+      const distance = Math.abs(used.line - shape.joint);
+      if (distance < early) best = Math.max(best, 1 - distance / early);
+    }
+    return best;
+  };
   const jointCost = (port: Port, shape: OrthoShape, peer: string, origin: string, long: boolean, joining: boolean): number => {
     if (shape.kind !== 'joint' || !Number.isFinite(shape.joint)) return 0;
     const reach = stub * STUB_REACH;
     const early = stub * JOINT_EARLY_REACH;
     const takenWays = joints.get(jointKey(port)) ?? [];
+    const shared = joinedShare(port, shape, peer);
+    if (joining && shared > 0) return -MERGE_BONUS * shared;
     let cost = 0;
     if (joining) {
       for (const used of takenWays) {
         const distance = Math.abs(used.line - shape.joint);
-        if (distance >= early) continue;
-        const share = 1 - distance / early;
-        if (used.peer === peer) return -MERGE_BONUS * share;
-        cost += SEPARATE_COST * share;
+        if (distance < early) cost += SEPARATE_COST * (1 - distance / early);
       }
     }
     // the middle line runs across the way out of the card, not along the side the port slid on
@@ -465,8 +478,9 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
       if (score < baseCost) [base, baseCost] = [shape, score];
     }
     if (!base) return;
-    // every candidate of the chosen kind has the same number of points: only where they turn may vary
-    const family = shapes.filter((shape) => shape.kind === base!.kind);
+    // every candidate of the chosen kind has the same number of points: only where they turn may vary. A link to a
+    // card whose way is already taken may add a bend to join it early, which a straight run can never do
+    const family = shapes.filter((shape) => shape.kind === base!.kind || (base!.kind === 'straight' && shape.kind === 'joint' && joinedShare(a, shape, peerOf(link)) > 0));
     if (base.kind === 'straight') {
       // a straight link can meet any height both sides allow: try the lines clear of the runs already placed
       const [low, high] = [Math.max(a.low, b.low), Math.min(a.high, b.high)];
@@ -483,6 +497,8 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
       for (const key of [sideKey(link.source, a), sideKey(link.target, b)]) {
         if (key === null) continue;
         for (const used of taken.get(key) ?? []) {
+          // the line the earlier link to this card uses: ride it instead of stopping beside it
+          if (used.peer === peerOf(link) && used.line >= low - 1e-9 && used.line <= high + 1e-9) lines.add(used.line);
           for (const sign of [1, -1]) {
             for (let step = 1; step <= SLIDE_TRIES; step++) {
               const line = used.line + sign * step * gap;
@@ -519,6 +535,8 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
       }
       const key = sideKey(link.target, b);
       for (const used of key === null ? [] : taken.get(key) ?? []) {
+        // the very line another link to this card uses: joining it is the shared approach
+        if (used.peer === peerOf(link) && used.line >= low - 1e-9 && used.line <= high + 1e-9) lines.add(used.line);
         for (const sign of [1, -1]) {
           const line = used.line + sign * gap;
           if (line >= low - 1e-9 && line <= high + 1e-9) lines.add(line);
@@ -530,17 +548,34 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
         family.push({ ...base, slideB: slide });
       }
     }
+    // a link to this card may already have taken a line on its border: riding that line joins the common way
+    const arrivalKey = sideKey(link.target, b);
+    const sharedArrival = (shape: OrthoShape): number => {
+      const line = alongOf(b) + shape.slideB;
+      let best = 0;
+      for (const used of arrivalKey === null ? [] : taken.get(arrivalKey) ?? []) {
+        if (used.peer !== peerOf(link)) continue;
+        const distance = Math.abs(used.line - line);
+        if (distance < gap * STUB_REACH) best = Math.max(best, 1 - distance / (gap * STUB_REACH));
+      }
+      return best;
+    };
     let [best, cost] = [null as OrthoShape | null, Infinity];
     for (const shape of family) {
       const count = orthoPoints(xs, ys, a, b, unit, shape);
-      const score = CARD_COST * cardCrossings(link.source, link.target, count)
-        + LINK_COST * linkCrossings(count, peerOf(link), originOf(link))
+      const cards = cardCrossings(link.source, link.target, count);
+      const crossings = linkCrossings(count, peerOf(link), originOf(link));
+      const joined = Math.max(joinedShare(a, shape, peerOf(link)), sharedArrival(shape));
+      const score = CARD_COST * cards
+        + LINK_COST * crossings
         + LENGTH_COST * lengthOf(count)
         + TURN_COST * (count - 2)
         + crowd(link.source, a, shape.slideA, gap, peerOf(link), originOf(link), true)
         + crowd(link.target, b, shape.slideB, gap, peerOf(link), originOf(link), false)
         + jointCost(a, shape, peerOf(link), originOf(link), long, true)
-        + (KEY_SLIDE_COST * Math.abs(shape.slideA)) / gap;
+        + (KEY_SLIDE_COST * Math.abs(shape.slideA)) / gap
+        // a common way is only allowed when it is clear: this pays for the bends of an early join
+        - (cards === 0 && crossings === 0 ? EARLY_JOIN_BONUS * joined : 0);
       if (score < cost) [best, cost] = [shape, score];
     }
     if (!best) return;
