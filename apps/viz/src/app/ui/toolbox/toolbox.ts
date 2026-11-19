@@ -5,10 +5,8 @@ import { type NavigationTool, NavigationService } from '../../services/navigatio
 import { ClusterShellService } from '../../services/cluster-shell.service';
 import { AnalysisService } from '../../services/analysis.service';
 import { LayoutService } from '../../services/layout.service';
-import { RecentProjectsService } from '../../services/recent-projects.service';
 import { TabsService } from '../../services/tabs.service';
 import { ReportService } from '../../services/report.service';
-import { SceneService } from '../../services/scene.service';
 import { Icon } from '../shell/icon';
 
 interface Tool {
@@ -76,11 +74,8 @@ const TOOLS: readonly Tool[] = [
     <button type="button" title="Problems report" [disabled]="!report.hasProject()" (click)="report.show()">
       <cv-icon name="report" />
     </button>
-    <button type="button" title="Analyse again from its source, from scratch" [disabled]="!canAnalyse()" (click)="analyse()">
+    <button type="button" title="Analyse again from its source, or draw the graph again when there is none" [disabled]="!canAnalyse()" (click)="analyse()">
       <cv-icon name="refresh" />
-    </button>
-    <button type="button" title="Refresh the graph: move the cards so the links cross less" (click)="scene.fixCrossings()">
-      <cv-icon name="layout" />
     </button>
     <span class="separator"></span>
     @for (tool of tools(); track tool.id) {
@@ -100,20 +95,15 @@ const TOOLS: readonly Tool[] = [
   `,
 })
 export class Toolbox {
-  protected readonly scene = inject(SceneService);
   protected readonly navigation = inject(NavigationService);
   protected readonly shells = inject(ClusterShellService);
   protected readonly layout = inject(LayoutService);
   private readonly analysis = inject(AnalysisService);
-  private readonly recents = inject(RecentProjectsService);
   private readonly tabs = inject(TabsService);
   protected readonly report = inject(ReportService);
   /** A plane has no axis to turn around: the pivot tool and its marker are of no use there. */
   protected readonly tools = computed(() => TOOLS.filter((tool) => !this.navigation.flat() || tool.id !== 'pivot'));
-  protected readonly canAnalyse = computed(() => {
-    const id = this.tabs.activeId();
-    return id !== null && !!this.recents.sourceOf(id) && !this.analysis.busy();
-  });
+  protected readonly canAnalyse = computed(() => this.tabs.activeId() !== null && !this.analysis.busy());
 
   protected analyse(): void {
     const id = this.tabs.activeId();

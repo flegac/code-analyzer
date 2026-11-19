@@ -92,7 +92,10 @@ export class BatchedLinkService {
     const directed: ParticleEnds[] = [];
     for (const { link, source, target } of this.drawn(shown)) {
       const flip = flipOf(link);
-      const end = { source, target, color: colorOf(link), route: this.routeOf(link), flip };
+      const color = colorOf(link);
+      // declared and inferred keys have different colours: they are different relations, like opposite ways
+      const relation = `${link.label}\u0000${link.kind ?? ''}\u0000${color}`;
+      const end = { source, target, color, route: this.routeOf(link), flip, relation };
       const batch = heavy(link) ? heavyEnds : ends;
       const drawn = batch === ends ? this.links : this.heavy;
       const index = batch.push(end) - 1;

@@ -14,6 +14,8 @@ export interface LinkEnds {
   color: string;
   /** How far aside the link is bent, out of the way of the cards (see `LinkRouter`). */
   route?: Route;
+  /** The relation the link stands for: only links of the same relation and way share a path. */
+  relation?: string;
 }
 
 /** Segments a curved link is drawn with: enough for a Bézier to read as smooth at the width of a line. */

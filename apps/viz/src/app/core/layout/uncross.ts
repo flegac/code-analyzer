@@ -1,8 +1,5 @@
 /** Reducing the links that cross when a graph is drawn in layers, such as the layers of a Data Vault. */
 
-import type { GraphNode } from '../graph/graph-node';
-import { type GraphLink, endpointId } from '../graph/graph.model';
-
 /** A card that may be moved to reduce crossings: where it stands, its size, its layer and its cluster. */
 export interface UncrossCard {
   id: string;
@@ -251,41 +248,3 @@ export function uncross(cards: UncrossCard[], links: readonly UncrossLink[], box
   return changed;
 }
 
-/**
- * Reduces the crossings of the scene as it stands, each layer being swept within the room of its box. On a grid
- * (`grid` wide, in scene units), a cluster only moves by whole steps of it, as far as the room of its layer lets it,
- * so the cards it holds stay on their lines; the step is at least as wide as the biggest card, so two cards on
- * neighbouring lines never overlap.
- */
-export function uncrossNodes(nodes: readonly GraphNode[], links: readonly GraphLink[], boxes: ReadonlyMap<string, UncrossBox>, grid = 0): boolean {
-  const cards: UncrossCard[] = [];
-  let widest = 0;
-  for (const node of nodes) {
-    const block = node.read<string>('block');
-    if (typeof block !== 'string' || !Number.isFinite(node.x + node.y)) continue;
-    const extent = node.meshes?.cardExtent?.() ?? { width: 0, height: 0 };
-    widest = Math.max(widest, extent.width, extent.height);
-    const group = node.read<string>('cluster') ?? node.id;
-    cards.push({
-      id: node.id,
-      x: node.x,
-      y: node.y,
-      width: extent.width,
-      height: extent.height,
-      block,
-      group,
-      pinned: node.fx !== undefined || node.fy !== undefined || node.fz !== undefined,
-    });
-  }
-  const wired = links.map((link) => ({ source: endpointId(link.source), target: endpointId(link.target), weight: link.count ?? 1 }));
-  const cell = grid > 0 ? Math.max(grid, widest) : 0;
-  if (!uncross(cards, wired, boxes, PASSES, cell)) return false;
-  const byId = new Map(nodes.map((node) => [node.id, node] as const));
-  for (const card of cards) {
-    const node = byId.get(card.id)!;
-    if (node.y === card.y) continue;
-    node.y = card.y;
-    node.vy = 0;
-  }
-  return true;
-}

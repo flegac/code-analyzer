@@ -256,6 +256,19 @@ describe('routeShapes', () => {
     }
   });
 
+  it('keeps the turns apart when the links are not the same relation', () => {
+    const [a, b, t] = [card('a', 0, 0, 10, 30), card('b', 0, -10, 10, 30), card('t', 60, 50, 10, 30)];
+    const shapes = routeShapes(
+      [{ source: a, target: t, relation: 'declared' }, { source: b, target: t, relation: 'inferred' }],
+      [a, b, t],
+      axes,
+      1,
+    );
+
+    expect(shapes.every((shape) => shape?.kind === 'joint')).toBe(true);
+    expect(Math.abs(shapes[0]!.joint - shapes[1]!.joint)).toBeGreaterThan(0.5);
+  });
+
   it('leaves a link that meets no card straight', () => {
     const [a, b] = [new GraphNode('a'), new GraphNode('b')];
     Object.assign(a, { x: 0, y: 0, z: 0 });

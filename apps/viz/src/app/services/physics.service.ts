@@ -1,5 +1,5 @@
 import { isFlat, withFlat } from '../core/cluster/flat-clusters';
-import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { clusterForce } from '../core/forces/cluster-force';
 import { renderTier } from '../core/render/render-tier';
@@ -107,15 +107,6 @@ export class PhysicsService {
   readonly blocks = signal<readonly ProjectBlock[]>([]);
   /** The boxes of the languages around their blocks, when they stand in silos. */
   readonly languageBoxes = signal<readonly LanguageBox[]>([]);
-
-  /** A placement improved after it was drawn: the nodes go where it now puts them, nothing else changes. */
-  private readonly refinedPlacement = effect(() => {
-    if (this.placements.refined() === 0) return;
-    untracked(() => {
-      const layout = this.config().layout;
-      if (layout === 'tables' || layout === 'vault') this.apply();
-    });
-  });
 
   /** The next layout starts from where the nodes stood when the project was last shown: it only settles them. */
   fromKeptPositions(): void {

@@ -140,11 +140,10 @@ export class MenuBar {
         { label: 'Read the data model of a database…', run: () => this.openParse('database') },
         SEPARATOR,
         {
-          label: 'Analyse again from its source',
-          disabled: !source || this.analysis.busy(),
+          label: source ? 'Analyse again from its source' : 'Draw the graph again',
+          disabled: activeTab === null || this.analysis.busy(),
           run: () => activeTab !== null && void this.analysis.reload(activeTab),
         },
-        { label: 'Refresh the graph', run: () => this.scene.refresh() },
         { label: 'Close the tab', disabled: activeTab === null, run: () => activeTab !== null && this.scene.closeTab(activeTab) },
       ],
     };

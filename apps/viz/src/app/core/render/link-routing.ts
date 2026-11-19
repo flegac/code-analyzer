@@ -23,6 +23,8 @@ export interface Route {
 export interface RoutedEnds {
   source: GraphNode;
   target: GraphNode;
+  /** What relation the link is: only links of the same kind, going the same way, may share a path. */
+  relation?: string;
 }
 
 /** Beyond this many links routing costs too much: they are drawn as straight as they can be, overlaps and all. */
@@ -367,6 +369,8 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
     if (key === null) return;
     taken.set(key, [...(taken.get(key) ?? []), { line: alongOf(port) + slide, peer }]);
   };
+  /** Links ride together only when they are the same relation and go the same way. */
+  const peerOf = (link: RoutedEnds): string => `${link.relation ?? ''}\u0000${link.target.id}`;
   /** The axis a middle line runs across, shared by all the links leaving a side of their cards the same way. */
   const jointKey = (port: Port): string => (Math.abs(port.sx) > 0.5 ? `x${Math.sign(port.sx)}` : `y${Math.sign(port.sy)}`);
   /** Middle lines already taken, with the destination of the link that took them. */
@@ -486,19 +490,19 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
         + LINK_COST * linkCrossings(count)
         + LENGTH_COST * lengthOf(count)
         + TURN_COST * (count - 2)
-        + crowd(link.source, a, shape.slideA, gap, link.target.id)
-        + crowd(link.target, b, shape.slideB, gap, link.target.id)
-        + jointCost(a, shape, link.target.id, long, true)
+        + crowd(link.source, a, shape.slideA, gap, peerOf(link))
+        + crowd(link.target, b, shape.slideB, gap, peerOf(link))
+        + jointCost(a, shape, peerOf(link), long, true)
         + (KEY_SLIDE_COST * Math.abs(shape.slideA)) / gap;
       if (score < cost) [best, cost] = [shape, score];
     }
     if (!best) return;
     chosen[index] = best;
-    record(link.source, a, best.slideA, link.target.id);
-    record(link.target, b, best.slideB, link.target.id);
+    record(link.source, a, best.slideA, peerOf(link));
+    record(link.target, b, best.slideB, peerOf(link));
     if (best.kind === 'joint' && Number.isFinite(best.joint)) {
       const key = jointKey(a);
-      joints.set(key, [...(joints.get(key) ?? []), { line: best.joint, peer: link.target.id }]);
+      joints.set(key, [...(joints.get(key) ?? []), { line: best.joint, peer: peerOf(link) }]);
     }
     const count = orthoPoints(xs, ys, a, b, unit, best);
     const wire: number[] = [];

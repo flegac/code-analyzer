@@ -39,10 +39,11 @@ export class AnalysisService {
     if (source) await this.again(source);
   }
 
-  /** Analyses a project again from where it came from, to get its latest state. */
+  /** Analyses a project again from where it came from, to get its latest state; without a source, only redraw it. */
   async reload(name: string): Promise<void> {
     const source = this.recents.sourceOf(name);
     if (source) await this.again({ ...source, name });
+    else this.scene.restart();
   }
 
   /** A code base is parsed again as it was; a database needs its password, which the dialog asks for. */
