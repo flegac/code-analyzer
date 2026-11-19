@@ -19,7 +19,7 @@ import { LegendPanel } from '../legend/legend-panel';
 import { HighlightPicker } from '../highlight/highlight-picker';
 import { ViewSettings } from '../view/view-settings';
 import { DataModelSettings } from '../view/data-model-settings';
-import { DATA_MODEL } from '../../core/graph/domain';
+import { DATABASE } from '../../core/graph/domain';
 
 /** The colour of a swatch when the view does not colour by type. */
 const NEUTRAL = '#8a94a6';
@@ -165,7 +165,7 @@ export class ConfigPanel {
 
 
   /** The views made for what the project is a graph of: code, or the data model of a database. */
-  protected readonly dataModel = computed(() => this.projects.domain() === DATA_MODEL);
+  protected readonly dataModel = computed(() => this.projects.domain() === DATABASE);
   protected readonly views = computed(() => this.layouts.entries().filter((entry) => (entry.domain ?? null) === this.projects.domain()));
   protected readonly nodeEntries = computed(() => {
     const shown = new Set(this.pipeline.shownNodeKinds());

@@ -5,7 +5,7 @@ import { graphHash, moved } from './placement-memory';
 
 const graph = (width: number): CodeGraph => ({
   schema: 'code-graph/3',
-  meta: { name: 'db', domain: 'data-model' },
+  meta: { name: 'db', domain: 'database' },
   nodes: [{ id: 'a', kind: 'table', attrs: { cardWidth: width } }, { id: 'b', kind: 'table' }],
   edges: [{ source: 'a', target: 'b', kind: 'references' }],
 });

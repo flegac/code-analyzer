@@ -53,18 +53,24 @@ const GROUPS = 'table-groups';
       <cv-slider label="Link width (px)" help="linkWidth" [min]="1" [max]="6" [step]="0.5" [value]="visual.config().links.width" (valueChange)="visual.patch({ links: { width: $event } })" />
     </section>
     <section>
-      <h4>Curves <cv-info topic="linkCurves" /></h4>
-      <cv-slider label="Tension" help="curveTension" [min]="0.05" [max]="0.7" [step]="0.05" [value]="curve().tension" (valueChange)="setCurve({ tension: $event })" />
-      <cv-slider label="Turn at the cards" help="curvePull" [min]="0" [max]="1.5" [step]="0.05" [value]="curve().pull" (valueChange)="setCurve({ pull: $event })" />
-      <cv-slider label="Detour" help="curveDetour" [min]="0" [max]="1.5" [step]="0.05" [value]="curve().detour" (valueChange)="setCurve({ detour: $event })" />
+      <h4>Link shape <cv-info topic="linkCurves" /></h4>
+      <cv-check label="Right angles" help="curveOrthogonal" [checked]="curve().orthogonal" (checkedChange)="setCurve({ orthogonal: $event })" />
+      @if (!curve().orthogonal) {
+        <cv-slider label="Tension" help="curveTension" [min]="0.05" [max]="0.7" [step]="0.05" [value]="curve().tension" (valueChange)="setCurve({ tension: $event })" />
+        <cv-slider label="Turn at the cards" help="curvePull" [min]="0" [max]="1.5" [step]="0.05" [value]="curve().pull" (valueChange)="setCurve({ pull: $event })" />
+        <cv-slider label="Detour" help="curveDetour" [min]="0" [max]="1.5" [step]="0.05" [value]="curve().detour" (valueChange)="setCurve({ detour: $event })" />
+      }
       <cv-slider label="Room around the cards" help="curveClearance" [min]="0" [max]="3" [step]="0.1" [value]="curve().clearance" (valueChange)="setCurve({ clearance: $event })" />
-      <cv-check label="S-bends (a second control point)" help="curveTwists" [checked]="curve().twists" (checkedChange)="setCurve({ twists: $event })" />
+      @if (!curve().orthogonal) {
+        <cv-check label="S-bends (a second control point)" help="curveTwists" [checked]="curve().twists" (checkedChange)="setCurve({ twists: $event })" />
+      }
     </section>
     <section>
       <h4>Groups</h4>
       <cv-slider label="Resolution" help="tableGroups" [every]="400" [min]="0.1" [max]="5" [step]="0.1" [value]="groups().resolution" (valueChange)="pipeline.setParams(groupsBlock, { resolution: $event })" />
       <cv-check label="Schemas apart" help="schemasApart" [checked]="groups().bySchema" (checkedChange)="pipeline.setParams(groupsBlock, { bySchema: $event })" />
       <cv-slider label="Room between tables" help="tableSpacing" [min]="0.5" [max]="4" [step]="0.1" [value]="physics.config().constraints.nodeSpacing" (valueChange)="physics.patch({ constraints: { nodeSpacing: $event } })" />
+      <cv-slider label="Grid step" help="grid" [min]="0" [max]="30" [step]="1" [value]="physics.config().constraints.grid" (valueChange)="physics.patch({ constraints: { grid: $event } })" />
     </section>
   `,
   styles: [

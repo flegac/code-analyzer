@@ -1,5 +1,5 @@
 name: Data model
-domain: data-model
+domain: database
 description: >-
   Tables, views and their columns, and the foreign keys between them. The schemas are the clusters, not nodes.
 nodeKinds: [table, view, column]

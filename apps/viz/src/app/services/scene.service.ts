@@ -8,6 +8,8 @@ import { type GraphModel, endpointId } from '../core/graph/graph.model';
 import { DEFAULT_CLUSTER_STATE } from '../core/cluster/cluster-state';
 import type { AppliedViews, StoredView } from '../core/layouts/stored-view';
 import { towardsReaders } from '../core/graph/read-direction';
+import { FRAME_MARGIN } from '../core/layout/place-projects';
+import { uncrossNodes } from '../core/layout/uncross';
 import { deepMerge } from '../core/util/deep-merge';
 import { DEFAULT_LIBRARIES } from '../core/pipeline/libraries';
 import { DEFAULT_PHYSICS_CONFIG, DEFAULT_VISUAL_CONFIG } from '../core/visual-config';
@@ -29,6 +31,7 @@ import { ContextMenuService } from './context-menu.service';
 import { NavigationService } from './navigation.service';
 import { PivotMarkerService } from './pivot-marker.service';
 import { PlacementStoreService } from './placement-store.service';
+import { PlacementService } from './placement.service';
 import { SelectionService } from './selection.service';
 import { ClusterFocusService } from './cluster-focus.service';
 import { BatchedLinkService } from './batched-link.service';
@@ -38,7 +41,7 @@ import { LiveService } from './live.service';
 import { PhysicsService } from './physics.service';
 import { RecentProjectsService } from './recent-projects.service';
 import { PipelineService } from './pipeline.service';
-import { DATA_MODEL } from '../core/graph/domain';
+import { DATABASE } from '../core/graph/domain';
 import { RenderService } from './render.service';
 import { type LoadedProject, ProjectService } from './project.service';
 import { type SavedTabState, TabsService } from './tabs.service';
@@ -46,7 +49,7 @@ import { ViewStoreService } from './view-store.service';
 import { VisualService } from './visual.service';
 
 /** The template of each axis (placement, filter, style) a project starts with, by what it is a graph of. */
-const defaultTemplate = (domain: string | null): string => (domain === DATA_MODEL ? 'data-model' : 'structure');
+const defaultTemplate = (domain: string | null): string => (domain === DATABASE ? 'data-model' : 'structure');
 /** How long the layout must stay still before the camera fits it. */
 const FIT_QUIET_MS = 400;
 
@@ -100,6 +103,7 @@ export class SceneService {
   private readonly navigation = inject(NavigationService);
   private readonly pivotMarker = inject(PivotMarkerService);
   private readonly placements = inject(PlacementStoreService);
+  private readonly computedPlacements = inject(PlacementService);
 
   /** Positions to restore on the next rebuild, after switching back to a tab or opening a project shown before. */
   private lastRelation: GraphModel | null = null;
@@ -115,10 +119,20 @@ export class SceneService {
   private fitTimer: ReturnType<typeof setTimeout> | null = null;
   /** False right after a project switch: nodes of the previous project must not lend their position. */
   private keepPrevious = true;
+  /** The crossing fix is applied the first time a project settles, and on every explicit refresh. */
+  private readonly fixedProjects = new Set<string>();
+  private fixOnNextSettle = false;
 
   readonly error = signal<string | null>(null);
 
   constructor() {
+    // a placement refined in the background puts the cards back where it wants: fix their crossings again
+    effect(() => {
+      this.computedPlacements.refined();
+      untracked(() => {
+        if (this.graphs.ready() && this.physics.settled()) this.fixCrossings();
+      });
+    });
     // opening clusters shows a smaller graph: fit the camera on it once it has settled
     effect(() => {
       this.focus.fitRequest();
@@ -164,6 +178,7 @@ export class SceneService {
       // a step of a graph still appearing is not the end of the layout
       if (this.graphs.revealing()) return;
       this.physics.markStopped();
+      if (this.shouldFix()) this.fixCrossings();
       this.scheduleFit();
       this.keepPositions();
     });
@@ -286,12 +301,39 @@ export class SceneService {
     if (id) void this.show(id);
   }
 
-  /** Re-applies filtering and layout on the current project. */
+  /** Re-applies filtering and layout on the current project, then fixes the crossings left by the placement. */
   refresh(): void {
     this.pipeline.commitHiddenKinds();
     const relation = this.filter.relation();
     const hierarchy = this.filter.hierarchy();
-    if (relation && hierarchy) this.rebuild(relation, hierarchy);
+    if (relation && hierarchy) {
+      this.fixOnNextSettle = true;
+      this.rebuild(relation, hierarchy);
+    }
+  }
+
+  /** Sweeps the layers of the graph for the links that cross them to cross less: a cluster moves within its box, onto its grid when there is one. */
+  fixCrossings(): void {
+    if (!this.graphs.ready()) return;
+    const unit = this.visual.layoutUnit();
+    const margin = FRAME_MARGIN * unit;
+    const boxes = new Map(
+      this.physics.blocks().map((block) => [block.id, { top: block.center.y + block.height / 2 - block.caption.band - margin, bottom: block.center.y - block.height / 2 + margin }] as const),
+    );
+    const links = this.graphs.links().filter((link) => link.label === 'relation');
+    if (uncrossNodes(this.graphs.nodes(), links, boxes, this.physics.config().constraints.grid * unit)) {
+      this.graphs.moved();
+      this.keepPositions(0);
+    }
+  }
+
+  /** True the first time a project settles, and whenever a refresh asked for the fix. */
+  private shouldFix(): boolean {
+    const id = this.tabs.serverProject() ?? 'current';
+    if (!this.fixOnNextSettle && this.fixedProjects.has(id)) return false;
+    this.fixOnNextSettle = false;
+    this.fixedProjects.add(id);
+    return true;
   }
 
   /**
@@ -310,6 +352,7 @@ export class SceneService {
   private async show(id: string, reload = false): Promise<void> {
     const tab = this.tabs.find(id);
     if (!tab) return;
+    this.fixedProjects.clear();
     if (this.tabs.activeId() === id) {
       if (!reload) return;
     } else {
@@ -335,7 +378,7 @@ export class SceneService {
     this.apply(loaded, tab.saved ?? stored, kept);
     this.syncUrl(id);
     // a data model has no files to follow
-    if (id.startsWith('local:') || this.projects.domain() === DATA_MODEL) this.live.unfollow();
+    if (id.startsWith('local:') || this.projects.domain() === DATABASE) this.live.unfollow();
     else {
       this.live.follow(id);
       this.recents.opened(id);
@@ -477,6 +520,7 @@ export class SceneService {
     this.render.simulate();
     void this.physics.landed().then(() => {
       if (this.physics.settled()) {
+        if (this.shouldFix()) this.fixCrossings();
         this.scheduleFit();
         this.keepPositions();
       }
@@ -523,24 +567,28 @@ export class SceneService {
 
   private bindKeys(): void {
     const { rotationSpeed } = this.camera;
+    // a plane is seen from the front: turning it would only hide the cards, so those keys do nothing there
+    const spatial = (turn: () => void) => (): void => {
+      if (!this.physics.flatView()) turn();
+    };
     this.keyboard
       .whileHeld({
-        z: () => this.camera.rotateX(-rotationSpeed),
-        s: () => this.camera.rotateX(rotationSpeed),
-        q: () => this.camera.rotateY(-rotationSpeed),
-        d: () => this.camera.rotateY(rotationSpeed),
-        a: () => this.camera.rotateZ(rotationSpeed),
-        e: () => this.camera.rotateZ(-rotationSpeed),
+        z: spatial(() => this.camera.rotateX(-rotationSpeed)),
+        s: spatial(() => this.camera.rotateX(rotationSpeed)),
+        q: spatial(() => this.camera.rotateY(-rotationSpeed)),
+        d: spatial(() => this.camera.rotateY(rotationSpeed)),
+        a: spatial(() => this.camera.rotateZ(rotationSpeed)),
+        e: spatial(() => this.camera.rotateZ(-rotationSpeed)),
       })
       .onPress({
-        w: () => this.camera.alignFrontToAxis('x'),
-        x: () => this.camera.alignFrontToAxis('y'),
-        c: () => this.camera.alignFrontToAxis('z'),
+        w: spatial(() => this.camera.alignFrontToAxis('x')),
+        x: spatial(() => this.camera.alignFrontToAxis('y')),
+        c: spatial(() => this.camera.alignFrontToAxis('z')),
         ' ': () => this.clusterShells.showAll(),
         arrowright: () => this.clusterShells.step(1),
         arrowleft: () => this.clusterShells.step(-1),
         backspace: () => this.focus.up(),
-        p: () => this.pivotOnSelection(),
+        p: spatial(() => this.pivotOnSelection()),
         escape: () => this.clusterShells.clear(),
         ...Object.fromEntries(ACTIVITIES.filter((activity) => activity.key).map((activity) => [activity.key, () => this.dock.toggle(activity.id)])),
         pagedown: () => this.cycleTab(1),

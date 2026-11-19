@@ -1,0 +1,17 @@
+name: Data model
+description: >-
+  The data types of the code, as the data model of a database: every struct, class or enum is a card listing its
+  fields, with the same horizontal and vertical links. A link means one type is the declared type of a field of
+  another, and only typed languages give any.
+blocks:
+  - type: type-cards
+    params: { types: [class, interface, enum], kinds: [field], operations: [] }
+  - type: settle-loose-nodes
+physics:
+  layout: tables
+  showClusters: false
+  clusterMinSize: 2
+  constraints:
+    nodeSpacing: 1
+    clusterSpacing: 2
+    showSpheres: false

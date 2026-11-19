@@ -2,16 +2,22 @@ import * as THREE from 'three';
 
 import type { GraphNode } from '../graph/graph-node';
 import { crossesBox } from '../cluster/segment-box';
+import { ORTHO_STUB, type OrthoShape, linkPorts, linkShapes, orthoPoints, type Port, validJoint } from './link-orthogonal';
 import { type CurveStyle, DEFAULT_CURVE, type ScreenAxes, linkCurve } from './link-span';
 
 export { crossesBox };
 
-/** How far aside a link is bent, and in an S, each eased towards where the last routing wants it. */
+/**
+ * How far aside a link is bent, and in an S, each eased towards where the last routing wants it, or how a right-angled
+ * link runs between its ends (see `OrthoShape`), which follows the cards as they move.
+ */
 export interface Route {
   bend: number;
   target: number;
   twist?: number;
   twistTarget?: number;
+  /** How a right-angled link runs: straight, an elbow, or round a middle line (see `linkShapes`). */
+  shape?: OrthoShape | null;
 }
 
 export interface RoutedEnds {
@@ -183,6 +189,328 @@ export function routeBends(
   return bends;
 }
 
+/** True when the two pieces cross each other, their ends all apart: touching at an end or lying along each other is not. */
+const piecesCross = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number): boolean => {
+  const orient = (px: number, py: number, qx: number, qy: number, rx: number, ry: number) => (qx - px) * (ry - py) - (qy - py) * (rx - px);
+  return orient(ax, ay, bx, by, cx, cy) * orient(ax, ay, bx, by, dx, dy) < 0 && orient(cx, cy, dx, dy, ax, ay) * orient(cx, cy, dx, dy, bx, by) < 0;
+};
+
+/** The pieces of the links routed, in cells of the screen, to tell quickly which ones a piece may cross. */
+class PieceGrid {
+  private readonly cells = new Map<string, number[]>();
+
+  constructor(private readonly cell: number) {}
+
+  private cover(left: number, bottom: number, right: number, top: number, visit: (key: string) => void): void {
+    const [x0, x1, y0, y1] = [Math.floor(left / this.cell), Math.floor(right / this.cell), Math.floor(bottom / this.cell), Math.floor(top / this.cell)];
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) visit(`${x},${y}`);
+  }
+
+  add(index: number, ax: number, ay: number, bx: number, by: number): void {
+    this.cover(Math.min(ax, bx), Math.min(ay, by), Math.max(ax, bx), Math.max(ay, by), (key) => {
+      const cell = this.cells.get(key);
+      if (cell) cell.push(index);
+      else this.cells.set(key, [index]);
+    });
+  }
+
+  near(ax: number, ay: number, bx: number, by: number, into: Set<number>): void {
+    this.cover(Math.min(ax, bx), Math.min(ay, by), Math.max(ax, bx), Math.max(ay, by), (key) => {
+      for (const index of this.cells.get(key) ?? []) into.add(index);
+    });
+  }
+}
+
+/** What a card crossed costs against a link crossed, and what length and turns cost: a card in the way is worst. */
+const CARD_COST = 12;
+const LINK_COST = 2;
+const LENGTH_COST = 0.02;
+const TURN_COST = 0.5;
+/** Room kept between the runs of links that leave or reach the same side of a card, in node radii. */
+const PARALLEL_GAP = 2.5;
+/** What two runs closer than that cost, the runs just touching costing the most. */
+const CROWD_COST = 3;
+/** What a run moving off the row of the key costs, so that the end holding the key only slides when it helps. */
+const KEY_SLIDE_COST = 0.2;
+/** How far from its own line a run is tried, at most. */
+const SLIDE_TRIES = 4;
+/** Room on the screen, in pixels, for parallel runs and for the way out of a card: they shrink with nothing. */
+const MIN_PARALLEL_PX = 18;
+const MIN_STUB_PX = 18;
+/** How evenly the place a card leaves is used, and how far a middle line is pushed from it when it is free. */
+const SPREAD_STEPS = 6;
+const STUB_REACH = 3;
+const JOINT_NEAR_COST = 2;
+/** A long link joins up with the others going to the same card early, and rides their common way from there. */
+const LONG_LINK = 20;
+const JOINT_EARLY_COST = 2;
+/** A turn may ride another one only when they lead to the same place; otherwise they are told apart. */
+const MERGE_BONUS = 6;
+const SEPARATE_COST = 5;
+
+const portA: Port = { at: new THREE.Vector3(), x: 0, y: 0, sx: 0, sy: 0, sided: false, low: 0, high: 0 };
+const portB: Port = { at: new THREE.Vector3(), x: 0, y: 0, sx: 0, sy: 0, sided: false, low: 0, high: 0 };
+
+/**
+ * How each right-angled link is to run (see `linkShapes`), with as few turns as the cards allow: the ends slid onto a
+ * common line when their sides overlap, an elbow when they do not, and otherwise the middle line that crosses the
+ * fewest cards and links. The cards are `obstacles`, seen along `axes`; `unit` is the radius of a node. `pixelScale` is
+ * how many world units a pixel of the view covers, so the room kept around links stays the same when the view zooms out.
+ * Nothing for a link that meets no card, which is drawn straight.
+ */
+export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly GraphNode[], axes: ScreenAxes, unit: number, style: CurveStyle = DEFAULT_CURVE, pixelScale = 0): (OrthoShape | null)[] {
+  const chosen: (OrthoShape | null)[] = links.map(() => null);
+  if (links.length === 0 || links.length > MAX_ROUTED) return chosen;
+  const gap = Math.max(PARALLEL_GAP * unit, MIN_PARALLEL_PX * pixelScale);
+  const stub = Math.max(ORTHO_STUB * unit, MIN_STUB_PX * pixelScale);
+
+  const boxes: Box[] = [];
+  for (const node of obstacles) {
+    const extent = node.meshes?.cardExtent?.();
+    if (!extent || !Number.isFinite(node.x + node.y + node.z)) continue;
+    point.set(node.x, node.y, node.z);
+    boxes.push({ node, x: point.dot(axes.right), y: point.dot(axes.up), halfWidth: extent.width / 2, halfHeight: extent.height / 2 });
+  }
+  if (boxes.length === 0) return chosen;
+  const sides = boxes.map((box) => 2 * Math.max(box.halfWidth, box.halfHeight)).sort((a, b) => a - b);
+  const middle = sides[Math.floor(sides.length / 2)];
+  const grid = new Grid(boxes, Math.max(middle * 2, 4 * unit));
+  const margin = style.clearance * unit;
+  const near = new Set<Box>();
+  const own = new Map(boxes.map((box) => [box.node, box] as const));
+  const inset = -0.05 * unit;
+
+  const a = portA;
+  const b = portB;
+  const xs: number[] = [];
+  const ys: number[] = [];
+  const wired = new PieceGrid(Math.max(middle * 1.5, 6 * unit));
+  const pieces = new Map<number, number[]>();
+  const neighbours = new Set<number>();
+
+  /** The cards the path crosses: any but the two it joins, and those it runs back over. */
+  const cardCrossings = (source: GraphNode, target: GraphNode, count: number): number => {
+    const crossed = new Set<Box>();
+    for (let at = 0; at + 1 < count; at++) {
+      near.clear();
+      grid.near(
+        Math.min(xs[at], xs[at + 1]) - margin,
+        Math.min(ys[at], ys[at + 1]) - margin,
+        Math.max(xs[at], xs[at + 1]) + margin,
+        Math.max(ys[at], ys[at + 1]) + margin,
+        near,
+      );
+      for (const box of near) {
+        if (box.node === source || box.node === target) continue;
+        if (crossesBox(xs[at], ys[at], xs[at + 1], ys[at + 1], box, margin)) crossed.add(box);
+      }
+    }
+    // back over the card it leaves or reaches: its ends lie on their borders
+    for (const end of [source, target]) {
+      const box = own.get(end);
+      if (!box || crossed.has(box)) continue;
+      for (let at = 0; at + 1 < count; at++) {
+        if ((end === source && at === 0) || (end === target && at === count - 2)) continue;
+        if (crossesBox(xs[at], ys[at], xs[at + 1], ys[at + 1], box, inset)) {
+          crossed.add(box);
+          break;
+        }
+      }
+    }
+    return crossed.size;
+  };
+
+  /** The pieces of the links routed before this one that the path crosses. */
+  const linkCrossings = (count: number): number => {
+    let crossings = 0;
+    for (let at = 0; at + 1 < count; at++) {
+      neighbours.clear();
+      wired.near(xs[at], ys[at], xs[at + 1], ys[at + 1], neighbours);
+      for (const index of neighbours) {
+        const wire = pieces.get(index)!;
+        for (let piece = 0; piece + 3 < wire.length; piece += 4) {
+          if (piecesCross(xs[at], ys[at], xs[at + 1], ys[at + 1], wire[piece], wire[piece + 1], wire[piece + 2], wire[piece + 3])) crossings++;
+        }
+      }
+    }
+    return crossings;
+  };
+
+  const lengthOf = (count: number): number => {
+    let length = 0;
+    for (let at = 0; at + 1 < count; at++) length += Math.hypot(xs[at + 1] - xs[at], ys[at + 1] - ys[at]);
+    return length;
+  };
+
+  /** The line a run along a side of a card stands on, after its port slid. */
+  const alongOf = (port: Port): number => (Math.abs(port.sx) > 0.5 ? port.y : port.x);
+  /** Which side of which card a run leaves or reaches: links on the same one are kept apart. */
+  const sideKey = (node: GraphNode, port: Port): string | null => (port.sided ? `${node.id}\u0000${Math.abs(port.sx) > 0.5 ? `h${Math.sign(port.sx)}` : `v${Math.sign(port.sy)}`}` : null);
+  /** Lines already taken on each side of a card, with the card at the other end of the link that took them. */
+  const taken = new Map<string, { line: number; peer: string }[]>();
+  const crowd = (node: GraphNode, port: Port, slide: number, gap: number, peer: string): number => {
+    const key = sideKey(node, port);
+    if (key === null) return 0;
+    const line = alongOf(port) + slide;
+    let cost = 0;
+    for (const used of taken.get(key) ?? []) {
+      // runs that lead to the same place may ride together; others are told apart
+      if (used.peer === peer) continue;
+      const distance = Math.abs(used.line - line);
+      // keep rewarding room well past the least gap, so a line uses all the space the card gives it
+      if (distance < gap * STUB_REACH) cost += CROWD_COST * (1 - distance / (gap * STUB_REACH));
+    }
+    return cost;
+  };
+  const record = (node: GraphNode, port: Port, slide: number, peer: string): void => {
+    const key = sideKey(node, port);
+    if (key === null) return;
+    taken.set(key, [...(taken.get(key) ?? []), { line: alongOf(port) + slide, peer }]);
+  };
+  /** The axis a middle line runs across, shared by all the links leaving a side of their cards the same way. */
+  const jointKey = (port: Port): string => (Math.abs(port.sx) > 0.5 ? `x${Math.sign(port.sx)}` : `y${Math.sign(port.sy)}`);
+  /** Middle lines already taken, with the destination of the link that took them. */
+  const joints = new Map<string, { line: number; peer: string }[]>();
+  /**
+   * A middle line close to the card crowds its border; a long one joins the other links going to the same card early.
+   * `joining` is false while the kind of the link is settled, so a merge never adds a bend of its own.
+   */
+  const jointCost = (port: Port, shape: OrthoShape, peer: string, long: boolean, joining: boolean): number => {
+    if (shape.kind !== 'joint' || !Number.isFinite(shape.joint)) return 0;
+    const reach = stub * STUB_REACH;
+    if (joining) {
+      for (const used of joints.get(jointKey(port)) ?? []) {
+        const distance = Math.abs(used.line - shape.joint);
+        if (distance >= reach) continue;
+        const share = 1 - distance / reach;
+        // the same destination: ride the way already taken. Another one: keep the turns apart
+        return used.peer === peer ? -MERGE_BONUS * share : SEPARATE_COST * share;
+      }
+    }
+    // the middle line runs across the way out of the card, not along the side the port slid on
+    const exit = Math.abs(port.sx) > 0.5 ? port.x : port.y;
+    const direction = Math.sign(Math.abs(port.sx) > 0.5 ? port.sx : port.sy) || 1;
+    const away = (shape.joint - exit) * direction;
+    return away < reach ? (long ? JOINT_EARLY_COST * (away / reach) : JOINT_NEAR_COST * (1 - away / reach)) : 0;
+  };
+
+  links.forEach((link, index) => {
+    linkPorts(link.source, link.target, axes, unit, a, b);
+    if (link.source === link.target || !a.sided || !b.sided) return;
+    const shapes = linkShapes(a, b, unit, stub);
+    // a middle line just past a card in the way goes round it with the same two bends: offer it to the router
+    for (const box of boxes) {
+      if (box.node === link.source || box.node === link.target) continue;
+      const [edgeA, edgeB] = Math.abs(a.sx) > 0.5 ? [box.x - box.halfWidth - margin - 1e-3, box.x + box.halfWidth + margin + 1e-3] : [box.y - box.halfHeight - margin - 1e-3, box.y + box.halfHeight + margin + 1e-3];
+      for (const line of [edgeA, edgeB]) if (validJoint(a, b, line, stub)) shapes.push({ kind: 'joint', slideA: 0, slideB: 0, joint: line, stub });
+    }
+    const long = Math.hypot(b.x - a.x, b.y - a.y) > LONG_LINK * unit;
+    // the way it runs is settled first: keeping runs apart may only slide ports, never add a bend
+    let base: OrthoShape | null = null;
+    let baseCost = Infinity;
+    for (const shape of shapes) {
+      const count = orthoPoints(xs, ys, a, b, unit, shape);
+      const score = CARD_COST * cardCrossings(link.source, link.target, count) + LINK_COST * linkCrossings(count) + LENGTH_COST * lengthOf(count) + TURN_COST * (count - 2) + jointCost(a, shape, link.target.id, long, false);
+      if (score < baseCost) [base, baseCost] = [shape, score];
+    }
+    if (!base) return;
+    // every candidate of the chosen kind has the same number of points: only where they turn may vary
+    const family = shapes.filter((shape) => shape.kind === base!.kind);
+    if (base.kind === 'straight') {
+      // a straight link can meet any height both sides allow: try the lines clear of the runs already placed
+      const [low, high] = [Math.max(a.low, b.low), Math.min(a.high, b.high)];
+      const own = alongOf(a) + base.slideA;
+      const lines = new Set<number>([own, low, high]);
+      // the ends of the room and the places between them: a run can take the outermost line if it is free
+      for (let step = 1; step < SPREAD_STEPS; step++) lines.add(low + ((high - low) * step) / SPREAD_STEPS);
+      // just clear of a card in the way: a straight link can slide there without gaining a bend
+      for (const box of boxes) {
+        if (box.node === link.source || box.node === link.target) continue;
+        const [edgeA, edgeB] = Math.abs(a.sx) > 0.5 ? [box.y - box.halfHeight - margin - 1e-3, box.y + box.halfHeight + margin + 1e-3] : [box.x - box.halfWidth - margin - 1e-3, box.x + box.halfWidth + margin + 1e-3];
+        for (const line of [edgeA, edgeB]) if (line >= low - 1e-9 && line <= high + 1e-9) lines.add(line);
+      }
+      for (const key of [sideKey(link.source, a), sideKey(link.target, b)]) {
+        if (key === null) continue;
+        for (const used of taken.get(key) ?? []) {
+          for (const sign of [1, -1]) {
+            for (let step = 1; step <= SLIDE_TRIES; step++) {
+              const line = used.line + sign * step * gap;
+              if (line >= low - 1e-9 && line <= high + 1e-9) lines.add(line);
+            }
+          }
+        }
+      }
+      for (const sign of [1, -1]) {
+        for (let step = 1; step <= SLIDE_TRIES; step++) {
+          const line = own + sign * step * gap;
+          if (line >= low - 1e-9 && line <= high + 1e-9) lines.add(line);
+        }
+      }
+      for (const line of lines) {
+        if (Math.abs(line - own) < 1e-9) continue;
+        family.push({ kind: 'straight', slideA: line - alongOf(a), slideB: line - alongOf(b), joint: NaN });
+      }
+    } else {
+      // the row of the key at the start matters, the row reached at the target does not: let it slide along the side
+      const [low, high] = [b.low, b.high];
+      const own = alongOf(b);
+      const lines = new Set<number>([own, low, high]);
+      for (let step = 1; step <= SLIDE_TRIES; step++) {
+        for (const sign of [1, -1]) {
+          const line = own + sign * step * gap;
+          if (line >= low - 1e-9 && line <= high + 1e-9) lines.add(line);
+        }
+      }
+      for (const box of boxes) {
+        if (box.node === link.source || box.node === link.target) continue;
+        const [edgeA, edgeB] = Math.abs(b.sx) > 0.5 ? [box.y - box.halfHeight - margin - 1e-3, box.y + box.halfHeight + margin + 1e-3] : [box.x - box.halfWidth - margin - 1e-3, box.x + box.halfWidth + margin + 1e-3];
+        for (const line of [edgeA, edgeB]) if (line >= low - 1e-9 && line <= high + 1e-9) lines.add(line);
+      }
+      const key = sideKey(link.target, b);
+      for (const used of key === null ? [] : taken.get(key) ?? []) {
+        for (const sign of [1, -1]) {
+          const line = used.line + sign * gap;
+          if (line >= low - 1e-9 && line <= high + 1e-9) lines.add(line);
+        }
+      }
+      for (const line of lines) {
+        const slide = line - own;
+        if (Math.abs(slide) < 1e-9) continue;
+        family.push({ ...base, slideB: slide });
+      }
+    }
+    let [best, cost] = [null as OrthoShape | null, Infinity];
+    for (const shape of family) {
+      const count = orthoPoints(xs, ys, a, b, unit, shape);
+      const score = CARD_COST * cardCrossings(link.source, link.target, count)
+        + LINK_COST * linkCrossings(count)
+        + LENGTH_COST * lengthOf(count)
+        + TURN_COST * (count - 2)
+        + crowd(link.source, a, shape.slideA, gap, link.target.id)
+        + crowd(link.target, b, shape.slideB, gap, link.target.id)
+        + jointCost(a, shape, link.target.id, long, true)
+        + (KEY_SLIDE_COST * Math.abs(shape.slideA)) / gap;
+      if (score < cost) [best, cost] = [shape, score];
+    }
+    if (!best) return;
+    chosen[index] = best;
+    record(link.source, a, best.slideA, link.target.id);
+    record(link.target, b, best.slideB, link.target.id);
+    if (best.kind === 'joint' && Number.isFinite(best.joint)) {
+      const key = jointKey(a);
+      joints.set(key, [...(joints.get(key) ?? []), { line: best.joint, peer: link.target.id }]);
+    }
+    const count = orthoPoints(xs, ys, a, b, unit, best);
+    const wire: number[] = [];
+    for (let at = 0; at + 1 < count; at++) {
+      wire.push(xs[at], ys[at], xs[at + 1], ys[at + 1]);
+      wired.add(index, xs[at], ys[at], xs[at + 1], ys[at + 1]);
+    }
+    pieces.set(index, wire);
+  });
+  return chosen;
+}
+
 /** True when the screen axes have turned enough for the cards to stand otherwise across the links. */
 export function axesMoved(a: ScreenAxes, b: ScreenAxes, tolerance = 0.9995): boolean {
   return a.right.dot(b.right) < tolerance || a.up.dot(b.up) < tolerance;
@@ -214,6 +542,7 @@ export class LinkRouter {
   private unit = 1;
   private style: CurveStyle = DEFAULT_CURVE;
   private signature = NaN;
+  private pixelScale = 0;
   private readonly axes: ScreenAxes = { right: new THREE.Vector3(), up: new THREE.Vector3() };
   private dirty = false;
   private last = -Infinity;
@@ -227,19 +556,31 @@ export class LinkRouter {
     this.dirty = true;
   }
 
-  update(axes: ScreenAxes, now: number): void {
+  update(axes: ScreenAxes, now: number, pixelScale = 0): void {
     const { links } = this;
     if (links.length === 0) return;
     const signature = layoutSignature(this.obstacles);
-    const changed = this.dirty || Math.abs(signature - this.signature) > 1e-6 * Math.max(1, Math.abs(signature)) || axesMoved(axes, this.axes);
+    // zooming changes how much room the runs need on the screen, so the routes are worked out again
+    const zoomed = pixelScale > 0 && Math.abs(pixelScale - this.pixelScale) > 0.05 * Math.max(pixelScale, this.pixelScale);
+    const changed = this.dirty || zoomed || Math.abs(signature - this.signature) > 1e-6 * Math.max(1, Math.abs(signature)) || axesMoved(axes, this.axes);
     if (changed && now - this.last >= ROUTE_EVERY_MS) {
-      const twists = new Float64Array(links.length);
-      const bends = routeBends(links, this.obstacles, axes, this.unit, this.style, twists);
-      links.forEach(({ route }, index) => {
-        route.target = bends[index];
-        route.twistTarget = twists[index];
-      });
+      if (this.style.orthogonal) {
+        const shapes = routeShapes(links, this.obstacles, axes, this.unit, this.style, pixelScale);
+        links.forEach(({ route }, index) => {
+          route.shape = shapes[index];
+          route.bend = route.target = route.twist = route.twistTarget = 0;
+        });
+      } else {
+        const twists = new Float64Array(links.length);
+        const bends = routeBends(links, this.obstacles, axes, this.unit, this.style, twists);
+        links.forEach(({ route }, index) => {
+          route.target = bends[index];
+          route.twistTarget = twists[index];
+          route.shape = null;
+        });
+      }
       this.signature = signature;
+      this.pixelScale = pixelScale;
       this.axes.right.copy(axes.right);
       this.axes.up.copy(axes.up);
       this.dirty = false;

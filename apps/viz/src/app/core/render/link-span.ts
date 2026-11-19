@@ -3,10 +3,6 @@ import * as THREE from 'three';
 import type { GraphNode } from '../graph/graph-node';
 import { KEY_TARGETS, type TableKey, decodeKeys, keyTowards } from '../graph/table-keys';
 import { borderDistance } from './card-border';
-import { BOX_ENTRY, type BoxEntry } from './layer-links';
-
-/** Room kept under the boxes of the layers by a link going under them to the box it reaches, in node radii. */
-export const GUTTER = 4;
 
 /** The axes of the screen: the cards face the camera, so their borders lie along them. */
 export interface ScreenAxes {
@@ -15,13 +11,14 @@ export interface ScreenAxes {
 }
 
 /**
- * How the links of a data model are curved, from the settings: how far the handles reach (`tension`, a share of the
- * distance between the ends), how much an end turns to cross the side of its card (`pull`), how far a link may be bent
- * aside out of the way of the cards (`detour`, a share of the distance between its ends, 0: never), the room kept
- * around a card (`clearance`, in node radii), and whether a link may also bend in an S (`twists`: its two handles
- * moved aside each its own way, a second control of its shape).
+ * How the links of a data model are drawn, from the settings: `orthogonal` runs them out of a card across its side and
+ * then along the horizontal and vertical lines of the screen (see `linkPolyline`); otherwise they curve as a cubic
+ * Bézier, whose handles reach `tension` of the way between the ends, turn `pull` across the side of a card, bend aside
+ * out of the way of the cards by at most `detour` (a share of the distance between the ends, 0: never), keep
+ * `clearance` around a card (in node radii) and, with `twists`, may bend in an S.
  */
 export interface CurveStyle {
+  orthogonal: boolean;
   tension: number;
   pull: number;
   detour: number;
@@ -29,7 +26,7 @@ export interface CurveStyle {
   twists: boolean;
 }
 
-export const DEFAULT_CURVE: CurveStyle = { tension: 0.3, pull: 0.35, detour: 0.6, clearance: 0.6, twists: false };
+export const DEFAULT_CURVE: CurveStyle = { orthogonal: true, tension: 0.3, pull: 0.35, detour: 0.6, clearance: 0.6, twists: false };
 
 const finite = (value: number): number => (Number.isFinite(value) ? value : 0);
 const middleOf = (node: GraphNode, into: THREE.Vector3): THREE.Vector3 => into.set(finite(node.x), finite(node.y), finite(node.z));
@@ -58,18 +55,11 @@ const back = new THREE.Vector3();
  * Where a link leaves its source and reaches its target, on the borders of what they are drawn as. A link made by a
  * key of a table starts from the row of that key, on the side of the card facing the table it leads to; any other
  * starts where the way to the middle of its target leaves its border. It ends where the way from its start to the
- * middle of its target crosses the border of the target: it aims at the middle and stops at the border. A link to the
- * box of a layer (see `BoxEntry`) ends on its bottom side, in the half facing its source.
+ * middle of its target crosses the border of the target: it aims at the middle and stops at the border.
  */
 export function linkSpan(source: GraphNode, target: GraphNode, axes: ScreenAxes, unit: number, from: THREE.Vector3, to: THREE.Vector3): void {
   middleOf(source, from);
   middleOf(target, to);
-  const entry = target.read<BoxEntry>(BOX_ENTRY);
-  if (entry) {
-    // the bottom side of the box, in the half facing the source
-    const side = Math.sign(toward.subVectors(from, to).dot(axes.right)) || 1;
-    to.addScaledVector(axes.up, -entry.box.halfHeight).addScaledVector(axes.right, (side * entry.box.halfWidth) / 2);
-  }
   const sourceExtent = source.meshes?.cardExtent?.();
   const row = sourceExtent ? keyRow(source, target) : null;
   const side = Math.sign(toward.subVectors(to, from).dot(axes.right)) || 1;
@@ -78,7 +68,6 @@ export function linkSpan(source: GraphNode, target: GraphNode, axes: ScreenAxes,
     toward.subVectors(to, from).normalize();
     from.addScaledVector(toward, reachOf(source, toward, axes, unit));
   }
-  if (entry) return;
   toward.subVectors(middleOf(target, middle), from).normalize();
   to.addScaledVector(toward, -reachOf(target, back.copy(toward).negate(), axes, unit));
 }
@@ -148,30 +137,6 @@ function pulled(way: THREE.Vector3, side: THREE.Vector3, into: THREE.Vector3, le
   }
 }
 
-const along = (point: { x: number; y: number; z: number }, axis: THREE.Vector3): number => point.x * axis.x + point.y * axis.y + point.z * axis.z;
-
-/**
- * Bends a link reaching the box of a layer (see `BoxEntry`) under the boxes of the row between its ends, its own and
- * that of its source included: it comes up into the bottom side of the box, its middle `GUTTER` under the lowest of them.
- */
-function underTheRow(entry: BoxEntry, axes: ScreenAxes, unit: number, curve: THREE.CubicBezierCurve3): void {
-  const { v0: from, v1, v2, v3: to } = curve;
-  const [a, b] = [along(from, axes.right), along(to, axes.right)];
-  const [left, right] = [Math.min(a, b), Math.max(a, b)];
-  let floor = Math.min(along(from, axes.up), along(to, axes.up));
-  for (const box of entry.row) {
-    const middle = along(box.center, axes.right);
-    if (middle + box.halfWidth >= left && middle - box.halfWidth <= right) floor = Math.min(floor, along(box.center, axes.up) - box.halfHeight);
-  }
-  floor -= GUTTER * unit;
-  // the middle of a cubic is an eighth of its ends and three eighths of each handle: both handles as low as it takes,
-  // the last one right under the end (below the lowest box, so under the end), for the link to come up into the box
-  const low = (8 * floor - along(from, axes.up) - along(to, axes.up)) / 6;
-  v2.copy(to).addScaledVector(axes.up, low - along(to, axes.up));
-  const high = along(v1, axes.up);
-  if (high > low) v1.addScaledVector(axes.up, low - high);
-}
-
 /** A link from a node to itself: out of its right side (the row of its key, on a card), back in from the top. */
 function loopOf(node: GraphNode, axes: ScreenAxes, unit: number, curve: THREE.CubicBezierCurve3): void {
   const { v0, v1, v2, v3 } = curve;
@@ -227,8 +192,6 @@ export function linkCurve(
   else endWay.copy(straight).negate();
   v1.copy(from).addScaledVector(startWay, handle);
   v2.copy(to).addScaledVector(endWay, handle);
-  const entry = target.read<BoxEntry>(BOX_ENTRY);
-  if (entry) underTheRow(entry, axes, unit, curve);
   if (bend !== 0 || twist !== 0) {
     // the middle of a cubic moves by three quarters of what both its handles move; its thirds by two ninths of what they move apart
     leftOf(straight, axes, aside);

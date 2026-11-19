@@ -77,9 +77,17 @@ export const HELP = {
     'Every finding of the audit, heaviest first, grouped by rule or by file as in the problems view of an IDE. Filter by level, nodes or links, and words; a click goes to the node. The code tells the reading (DOP data oriented, ARC structure, USE usage, DEAD dead code, DV Data Vault) and the rule.',
   ),
   tableSpacing: topic('Room between tables', 'The room kept between two tables of a group, one above the other and from one layer to the next. A table stands left of the tables it refers to.'),
+  grid: topic(
+    'Grid',
+    'The step of the grid the cards of a Data Vault are put on, in node radii (0: no grid). The cards of each layer line up in columns and rows, and each cluster moves only by whole steps of it, so that the cards keep their lines while the links are untangled. The step is never narrower than the widest card, so two cards on neighbouring lines never overlap.',
+  ),
   linkCurves: topic(
-    'Curves of the references',
-    'A reference is a curve from the row of its key to the table it refers to, leaving and reaching the cards across their sides, bent aside around the cards in its way. These settings shape it; they change the drawing only, not where the tables stand.',
+    'Shape of the references',
+    'A reference runs from the row of its key to the table it refers to, leaving and reaching the cards across their sides. Right-angled, it follows the horizontal and vertical lines of the screen; curved, it bends aside around the cards in its way. These settings shape the drawing only, not where the tables stand.',
+  ),
+  curveOrthogonal: topic(
+    'Right angles',
+    'Links leave and reach the cards straight across their sides, then run along the horizontal and vertical lines of the screen, as on a plan: a link between two cards at nearly the same height meets the second one with a short step rather than a long arc. A link goes round the cards in its way and crosses as few other links as the lines allow. Off, links are curves again.',
   ),
   curveTension: topic('Tension', 'How far the curve keeps the way it leaves and reaches a card with: low, nearly straight lines; high, wide curves.'),
   curvePull: topic('Turn at the cards', 'How much a link turns to leave or reach a card straight across its side rather than heading at once to the other end.'),

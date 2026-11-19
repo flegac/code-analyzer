@@ -1,0 +1,13 @@
+name: Data model
+description: >-
+  The colours and links of a data model: the cards are shaded by their group, and the references between them are
+  drawn as plain lines of a few pixels.
+visual:
+  types:
+    colorBy: group
+  links:
+    width: 2
+    opacity: 0.85
+    particles: 0
+    interCluster: true
+    betweenClusters: false

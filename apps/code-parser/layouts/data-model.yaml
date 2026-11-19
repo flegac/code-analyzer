@@ -1,5 +1,5 @@
 name: Data model
-domain: data-model
+domain: database
 description: >-
   The data model of a database: every table and view is a card listing its columns, keys first. A reference goes from
   the row of its key to the table it leads to; the foreign keys the database declares and those read from the names of

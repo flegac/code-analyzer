@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { CARD_ROLES } from '../../core/render/card-roles';
-import { type LegendSection, buildLegend } from '../../core/render/legend';
-import { DATA_MODEL } from '../../core/graph/domain';
+import { type LegendGradient, type LegendSection, buildLegend } from '../../core/render/legend';
+import { DATABASE } from '../../core/graph/domain';
 import { VAULT_ATTRIBUTE } from '../../core/graph/vault';
 import { ProjectService } from '../../services/project.service';
 import { ClusterShellService } from '../../services/cluster-shell.service';
@@ -44,7 +44,7 @@ import { PANEL_STYLES } from './panel-styles';
             </div>
           }
           @if (section.gradient; as gradient) {
-            <div class="gradient" [style.background]="'linear-gradient(to right, ' + gradient.from + ', ' + gradient.through + ', ' + gradient.to + ')'"></div>
+            <div class="gradient" [style.background]="gradientCss(gradient)"></div>
             <div class="scale"><span>{{ gradient.low }}</span><span>{{ gradient.high }}</span></div>
           }
           @for (note of section.notes; track note) {
@@ -92,7 +92,7 @@ export class LegendPanel {
   private readonly problems = inject(ProblemService);
   private readonly projects = inject(ProjectService);
 
-  protected readonly dataModel = computed(() => this.projects.domain() === DATA_MODEL);
+  protected readonly dataModel = computed(() => this.projects.domain() === DATABASE);
 
 
   private readonly highlighted = computed(() => {
@@ -114,7 +114,6 @@ export class LegendPanel {
       layerOf: this.physics.config().constraints.layerOf,
       nodeKinds,
       edgeKinds: new Set(links.flatMap((link) => (link.label === 'relation' && link.kind ? [link.kind] : []))),
-      clusters: this.shells.clusters().map(({ label, color }) => ({ label, color })),
       problems: this.highlighted(),
       dataModel: this.dataModel(),
       vault,
@@ -130,4 +129,9 @@ export class LegendPanel {
   protected readonly betweenClustersShown = computed(() => this.visual.config().links.betweenClusters);
   protected readonly arrows = this.shells.arrowRange;
   protected readonly sections = computed((): LegendSection[] => [this.legend().nodes, this.legend().links]);
+
+  /** The bar of a gradient: every step the clusters can take, when it has more than the two ends. */
+  protected gradientCss(gradient: LegendGradient): string {
+    return `linear-gradient(to right, ${(gradient.stops ?? [gradient.from, gradient.through, gradient.to]).join(', ')})`;
+  }
 }

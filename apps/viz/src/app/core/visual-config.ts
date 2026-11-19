@@ -57,10 +57,11 @@ export interface VisualConfig {
     /** Whether the links between two sub-projects (a call from the web app to the crate...) are drawn: they have the colour of their kind like any other. */
     crossProject: { isVisible: boolean };
     /**
-     * How the references of a data model curve (see `CurveStyle`): the tension of the handles, the turn at the ends,
-     * the most a link bends out of the way of the cards, the room kept around them, and whether it may bend in an S.
+     * How the references of a data model are drawn (see `CurveStyle`): right-angled along the horizontal and vertical
+     * lines of the screen, or curved, by the tension of the handles, the turn at the ends, the most a link bends out of
+     * the way of the cards, the room kept around them, and whether it may bend in an S.
      */
-    curve: { tension: number; pull: number; detour: number; clearance: number; twists: boolean };
+    curve: { orthogonal: boolean; tension: number; pull: number; detour: number; clearance: number; twists: boolean };
   };
   /** How the tests are drawn: whatever their kind, in this colour (shaded by kind), so that they are never taken for the code. */
   tests: { color: string };
@@ -97,13 +98,16 @@ export const DEFAULT_VISUAL_CONFIG: VisualConfig = {
     relation: { isVisible: true, color: '#ff0000' },
     hierarchy: { isVisible: true, color: '#ffffff' },
     crossProject: { isVisible: true },
-    curve: { tension: 0.3, pull: 0.35, detour: 0.6, clearance: 0.6, twists: false },
+    curve: { orthogonal: true, tension: 0.3, pull: 0.35, detour: 0.6, clearance: 0.6, twists: false },
   },
   tests: { color: '#b388ff' },
 };
 
 /** How the graph is laid out: free force simulation, or one of the hierarchical (DAG) layouts. */
 export type LayoutAlgorithm = 'force' | 'tree-down' | 'tree-up' | 'tree-right' | 'tree-left' | 'radial' | 'layers' | 'structure' | 'tables' | 'vault';
+
+/** Whether a layout puts every node in one plane: the cards of a data model, as they are or as a Data Vault. */
+export const isFlatLayout = (layout: LayoutAlgorithm): boolean => layout === 'tables' || layout === 'vault';
 
 export type DagMode = 'td' | 'bu' | 'lr' | 'rl' | 'radialout' | 'zout';
 
@@ -146,6 +150,11 @@ export interface PhysicsConfig {
     clusterSpacing: number;
     /** Room around the nodes inside a cluster, as a multiple of the tightest one. */
     nodeSpacing: number;
+    /**
+     * The step of the grid the cards of a Data Vault are put on, in node radii: each card falls on a line of it and the
+     * clusters move by whole steps, so the columns and rows of the layers line up (0: no grid).
+     */
+    grid: number;
     /** The centres of the clusters are kept in one plane (the clusters stay 3D spheres). */
     flatClusters: boolean;
     /** Clusters and project boxes set apart from `flatClusters`, by key (see `projectFlatKey`). */
@@ -181,7 +190,7 @@ export const DEFAULT_PHYSICS_CONFIG: PhysicsConfig = {
   layout: 'force',
   levelDistance: 120,
   friction: 0.25,
-  constraints: { planar: false, spherical: true, sphericalDepth: 1, systems: 'auto', showSpheres: true, sphereColors: 'white', clusterSpacing: 6, nodeSpacing: 1, flatClusters: false, flatOverrides: {}, projectBlocks: true, languageSilos: true, subAttribute: null, orient: false, layerOf: freeLayers() },
+  constraints: { planar: false, spherical: true, sphericalDepth: 1, systems: 'auto', showSpheres: true, sphereColors: 'white', clusterSpacing: 6, nodeSpacing: 1, grid: 0, flatClusters: false, flatOverrides: {}, projectBlocks: true, languageSilos: true, subAttribute: null, orient: false, layerOf: freeLayers() },
   repulsionFactor: 0.5,
   attractionFactor: 0.5,
   link: { relationStrengthFactor: 0.1 },

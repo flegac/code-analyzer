@@ -1,11 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
 import type { PanelId, ZoneId } from '../../core/dock/dock-model';
 import { DockService } from '../../services/dock.service';
 import { ACTIVITIES, type Activity } from '../../services/layout.service';
 import { Icon } from './icon';
-
-type Side = 'left' | 'right';
 
 interface Section {
   zone: ZoneId;
@@ -13,9 +11,9 @@ interface Section {
 }
 
 /**
- * The buttons of the panels along an edge, like the tool windows bar of an IDE: the panels that open on the left are at
- * the top of the left bar, those that open at the bottom at the bottom of it, those that open on the right in the right
- * bar. A button dragged to another place changes where its panel opens.
+ * The buttons of the panels along the right edge, like the tool windows bar of an IDE: the panels that open on the right
+ * at the top of the bar, those that open at the bottom at the bottom of it. A button dragged to another place changes
+ * where its panel opens.
  */
 @Component({
   selector: 'cv-activity-bar',
@@ -29,9 +27,6 @@ interface Section {
       justify-content: space-between;
       padding: 6px 4px;
       background: #1d2026;
-    }
-    :host(.left) {
-      border-right: 1px solid var(--border);
     }
     :host(.right) {
       border-left: 1px solid var(--border);
@@ -57,13 +52,9 @@ interface Section {
       color: var(--muted);
       background: none;
       border: 0;
-      border-left: 2px solid transparent;
+      border-right: 2px solid transparent;
       border-radius: 4px;
       cursor: pointer;
-    }
-    :host(.right) button {
-      border-left: 0;
-      border-right: 2px solid transparent;
     }
     button:hover {
       color: var(--text);
@@ -73,7 +64,7 @@ interface Section {
       border-color: var(--accent);
     }
   `,
-  host: { '[class]': 'side()' },
+  host: { class: 'right' },
   template: `
     @for (section of sections(); track section.zone) {
       <div class="section" [class.target]="dock.dragging()" [class.over]="over === section.zone" (dragover)="allowDrop($event, section.zone)" (dragleave)="over = null" (drop)="drop($event, section.zone)">
@@ -98,19 +89,16 @@ interface Section {
 })
 export class ActivityBar {
   protected readonly dock = inject(DockService);
-  readonly side = input.required<Side>();
 
   protected over: ZoneId | null = null;
 
   protected readonly sections = computed<Section[]>(() => {
     const homes = this.dock.state().homes;
     const buttons = (zone: ZoneId): Activity[] => ACTIVITIES.filter((activity) => homes[activity.id] === zone);
-    return this.side() === 'left'
-      ? [
-          { zone: 'left', buttons: buttons('left') },
-          { zone: 'bottom', buttons: buttons('bottom') },
-        ]
-      : [{ zone: 'right', buttons: buttons('right') }];
+    return [
+      { zone: 'right', buttons: buttons('right') },
+      { zone: 'bottom', buttons: buttons('bottom') },
+    ];
   });
 
   protected label(activity: Activity): string {

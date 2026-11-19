@@ -1,11 +1,11 @@
 import { Injectable, inject } from '@angular/core';
 import chroma from 'chroma-js';
 
-import { endpointId } from '../core/graph/graph.model';
-import type { GraphModel } from '../core/graph/graph.model';
+import { endpointId, type GraphLink, type GraphModel } from '../core/graph/graph.model';
+import type { GraphNode } from '../core/graph/graph-node';
 import type { NodeKind } from '../core/graph/code-graph';
 import { problemColor } from '../core/problems/problem-color';
-import { groupColors } from '../core/cluster/group-colors';
+import { groupFlowColors } from '../core/cluster/group-colors';
 import { colorsByValue } from '../core/render/attribute-colors';
 import { VAULT_ATTRIBUTE } from '../core/graph/vault';
 import { labelPriority, labelled } from '../core/render/label-priority';
@@ -124,6 +124,11 @@ export class NodeAttributesService {
     }
     // the tables of a Data Vault take the colour of what they are in it, unless the style says otherwise
     const by = mesh.color ?? (nodes.some((node) => node.read(VAULT_ATTRIBUTE) !== null) ? VAULT_ATTRIBUTE : null);
+    // the clusters take the colour of their place in the flow of the uses, as the labels and spheres around them do
+    if (by === 'group' || by === 'cluster') {
+      this.paintClusters(nodes, this.graphs.links(), by);
+      return;
+    }
     if (by !== null) {
       const colors = colorsByValue(nodes.map((node) => node.read(by)), by);
       nodes.forEach((node, index) => node.write('color', colors[index] ?? FALLBACK_COLOR));
@@ -133,9 +138,20 @@ export class NodeAttributesService {
 
     if (nodes.length === 0) return;
 
-    const colorByGroup = groupColors(nodes.map((node) => node.read('group')));
+    this.paintClusters(nodes, this.graphs.links(), 'group');
+  }
+
+  /** Colours the nodes after their cluster, from the flow of the uses between the clusters. */
+  private paintClusters(nodes: readonly GraphNode[], links: readonly GraphLink[], attribute: string): void {
+    const { types } = this.visual.config();
+    const colors = groupFlowColors(
+      nodes.map((node) => ({ id: node.id, group: node.read(attribute) })),
+      links
+        .filter((link) => link.label === 'relation')
+        .map((link) => ({ source: endpointId(link.source), target: endpointId(link.target), weight: link.count ?? 1 })),
+    );
     for (const node of nodes) {
-      const base = colorByGroup.get(node.read('group')) ?? FALLBACK_COLOR;
+      const base = colors.get(node.read(attribute)) ?? FALLBACK_COLOR;
       node.write('color', shadeOf(base, styleKey(node.read<NodeKind>('kind') ?? 'symbol', types.merge)));
     }
   }

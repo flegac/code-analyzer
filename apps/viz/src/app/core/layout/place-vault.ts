@@ -1,5 +1,6 @@
 import type { Point } from '../cluster/cluster-bounds';
 import { type Ball, enclosingBall } from '../cluster/enclosing-sphere';
+import { crossesBox } from '../cluster/segment-box';
 import type { CodeGraph, CodeNode } from '../graph/code-graph';
 import { VAULT_ATTRIBUTE } from '../graph/vault';
 import { cardSize, placeTables } from './place-tables';
@@ -17,6 +18,10 @@ const RELAX_LIMIT = 600;
 const TANGENT_STEPS = 24;
 /** Circles already set down, nearest the spot wanted, the next one is tried against. */
 const NEAREST = 12;
+/** The angles the cards of a circle are tried turned by, when nothing keeps them from turning. */
+const FREE_TURNS = 12;
+/** Quarter turns, which put the cards of a grid back on its lines: the circles of a Data Vault on a grid turn no other way. */
+const QUARTER_TURNS = 4;
 
 /** How far a card reaches from its middle, whatever way it is turned: the circle around it. */
 export const cardReachIn = (node: CodeNode, unit: number): number => {
@@ -75,6 +80,302 @@ function discOf(id: string, nodes: readonly CodeNode[], unit: number, places: Re
 }
 
 const overlap = (a: Disc, b: Disc, gap: number): number => a.radius + b.radius + gap - Math.hypot(a.x - b.x, a.y - b.y);
+
+/** A place on a grid, and the room a card takes around its middle. */
+interface GridPlace {
+  x: number;
+  y: number;
+  halfWidth: number;
+  halfHeight: number;
+}
+
+/** The grid line nearest `value`. */
+const lattice = (value: number, cell: number): number => Math.round(value / cell) * cell;
+
+/** True when two cards, where they stand, do not overlap. */
+const apart = (a: GridPlace, b: GridPlace): boolean =>
+  Math.abs(a.x - b.x) >= a.halfWidth + b.halfWidth - 1e-6 || Math.abs(a.y - b.y) >= a.halfHeight + b.halfHeight - 1e-6;
+
+/**
+ * The place on the grid nearest `wanted` that `clear` takes, the lines of the grid around it tried ring by ring; the
+ * place wanted itself when it is taken, and when no place near is.
+ */
+function freePlace(wanted: { x: number; y: number }, cell: number, clear: (x: number, y: number) => boolean, rings = 64): { x: number; y: number } {
+  const start = { x: lattice(wanted.x, cell), y: lattice(wanted.y, cell) };
+  if (clear(start.x, start.y)) return start;
+  for (let ring = 1; ring <= rings; ring++) {
+    const places: { x: number; y: number }[] = [];
+    for (let i = -ring; i <= ring; i++)
+      for (let j = -ring; j <= ring; j++) {
+        if (Math.max(Math.abs(i), Math.abs(j)) !== ring) continue;
+        places.push({ x: start.x + i * cell, y: start.y + j * cell });
+      }
+    places.sort((a, b) => Math.hypot(a.x - start.x, a.y - start.y) - Math.hypot(b.x - start.x, b.y - start.y) || a.x - b.x || a.y - b.y);
+    const found = places.find((place) => clear(place.x, place.y));
+    if (found) return found;
+  }
+  return start;
+}
+
+/**
+ * The step of the grid the cards of a Data Vault are put on, in scene units: the one asked for, and at least as wide as
+ * the biggest card, so that two cards on neighbouring lines never overlap. 0 when no grid is asked for.
+ */
+export function vaultGrid(nodes: readonly CodeNode[], unit: number, grid: number): number {
+  if (!(grid > 0)) return 0;
+  let widest = 0;
+  for (const node of nodes) {
+    const { width, height } = cardSize(node, unit);
+    widest = Math.max(widest, width, height);
+  }
+  return Math.max(grid, widest);
+}
+
+/**
+ * Puts the cards of each circle on the grid, and the circles themselves: the card nearest the middle (the hub or the
+ * link of a cluster) keeps it and the others take the free place nearest where they stood; the circles, grown to hold
+ * their cards, are then set down on the grid, the biggest first, each where it stands when it keeps its room. So the
+ * cards of a layer line up in columns and rows, and the clusters too, none touching.
+ */
+export function gridDiscs(discs: Disc[], gap: number, cell: number, sizeOf: (id: string) => { width: number; height: number }): void {
+  if (!(cell > 0)) return;
+  for (const disc of discs) {
+    const cards = [...disc.offsets].map(([id, at]) => {
+      const { width, height } = sizeOf(id);
+      return { id, x: lattice(at.x, cell), y: lattice(at.y, cell), halfWidth: width / 2, halfHeight: height / 2 };
+    });
+    // the card nearest the middle keeps it; the others go to the free place nearest theirs
+    cards.sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y) || b.halfWidth + b.halfHeight - (a.halfWidth + a.halfHeight) || a.id.localeCompare(b.id));
+    const placed: GridPlace[] = [];
+    for (const card of cards) {
+      const place = freePlace(card, cell, (x, y) => placed.every((other) => apart({ ...card, x, y }, other)));
+      card.x = place.x;
+      card.y = place.y;
+      placed.push(card);
+    }
+    disc.offsets = new Map(cards.map((card) => [card.id, { x: card.x, y: card.y, z: 0 }] as const));
+    // the circle grows to hold its cards where the grid put them
+    disc.radius = Math.max(0, ...cards.map((card) => Math.hypot(card.x, card.y) + Math.hypot(card.halfWidth, card.halfHeight)));
+  }
+  const settled: Disc[] = [];
+  for (const disc of [...discs].sort((a, b) => b.radius - a.radius || a.id.localeCompare(b.id))) {
+    const place = freePlace(disc, cell, (x, y) => settled.every((other) => Math.hypot(other.x - x, other.y - y) >= other.radius + disc.radius + gap - 1e-6));
+    disc.x = place.x;
+    disc.y = place.y;
+    settled.push(disc);
+  }
+}
+
+/** What a link crossing another costs, against a link as long as a card is wide, and what a link running over a card. */
+const CROSSING = 3;
+const OVER_CARD = 8;
+/** Room kept around a link running over a card, so that running along its border counts. */
+const LINK_MARGIN = 0.05;
+/** Pairs of links, and links over cards, checked over all the rings before the cards stay where they are. */
+const ORDER_WORK = 4e7;
+
+/** A card of a ring: where it stands from the middle of its cluster, and how far it reaches. */
+interface RingCard {
+  id: string;
+  /** The disc it is in; -1 for the far end of a link to a table laid out apart. */
+  disc: number;
+  ox: number;
+  oy: number;
+  halfWidth: number;
+  halfHeight: number;
+  reach: number;
+}
+
+/** A link between two cards, or to a table laid out apart, its far end well aside. */
+interface RingWire {
+  s: number;
+  t: number;
+  weight: number;
+}
+
+/**
+ * Puts the cards of each ring in the places that face where their links lead: the card nearest the middle (the hub or
+ * the link of a cluster) keeps it, the others take one another's places, the arrangement whose links cross the fewest
+ * and run over the fewest cards being kept. A place is only taken when no two cards of the ring touch, and when the
+ * circle grown to hold them keeps its room from every other circle: a cluster stays whole, its cards inside it and its
+ * circle apart from those next to it. Nothing moves between the circles, nor across a layer.
+ */
+export function orderRings(discs: Disc[], links: readonly UntangledLink[], sizeOf: (id: string) => { width: number; height: number }, gap: number): boolean {
+  if (discs.length === 0) return false;
+  const cards: RingCard[] = [];
+  const index = new Map<string, number>();
+  discs.forEach((disc, at) => {
+    for (const [id, offset] of disc.offsets) {
+      const { width, height } = sizeOf(id);
+      index.set(id, cards.length);
+      cards.push({ id, disc: at, ox: offset.x, oy: offset.y, halfWidth: width / 2, halfHeight: height / 2, reach: Math.hypot(width, height) / 2 });
+    }
+  });
+  // the far end of a link to a table laid out apart: a point well beyond the circles, on the side it leads to and at the
+  // height of the card it leaves (where the link runs out), so that a ring standing in its way is seen to be in it
+  const far = 20 * Math.max(1, ...discs.map((disc) => Math.hypot(disc.x, disc.y) + disc.radius));
+  const farEnd = (known: number, sign: number): number => {
+    const card = cards[known];
+    const y = card.disc < 0 ? card.oy : discs[card.disc].y + card.oy;
+    const id = `\u0000beyond:${known}`;
+    index.set(id, cards.length);
+    cards.push({ id, disc: -1, ox: Math.sign(sign) * far, oy: y, halfWidth: 0, halfHeight: 0, reach: 0 });
+    return cards.length - 1;
+  };
+  const wires: RingWire[] = [];
+  for (const link of links) {
+    const away = link.away ?? 0;
+    const weight = link.weight ?? 1;
+    const s = index.get(link.source);
+    const t = index.get(link.target);
+    if (s !== undefined && t !== undefined) {
+      if (s !== t) wires.push({ s, t, weight });
+    } else if (s !== undefined && away) wires.push({ s, t: farEnd(s, away), weight });
+    else if (t !== undefined && away) wires.push({ s: farEnd(t, away), t, weight });
+  }
+  if (wires.length === 0) return false;
+
+  const widths = cards.filter((card) => card.halfWidth > 0).map((card) => 2 * card.halfWidth).sort((a, b) => a - b);
+  const unit = widths.length > 0 ? Math.max(1e-9, widths[Math.floor(widths.length / 2)]) : 1;
+  const margin = LINK_MARGIN * unit;
+  const touching = cards.map(() => [] as number[]);
+  wires.forEach((wire, at) => {
+    touching[wire.s].push(at);
+    if (wire.t !== wire.s) touching[wire.t].push(at);
+  });
+  /** Where a card stands in the scene: from the middle of its circle, or where the far end of a link was put. */
+  const place = (card: RingCard): Point => (card.disc < 0 ? { x: card.ox, y: card.oy, z: 0 } : { x: discs[card.disc].x + card.ox, y: discs[card.disc].y + card.oy, z: 0 });
+  const side = (a: Point, b: Point, c: Point): number => Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+  const crosses = (a: RingWire, b: RingWire): boolean => {
+    const [a0, a1, b0, b1] = [place(cards[a.s]), place(cards[a.t]), place(cards[b.s]), place(cards[b.t])];
+    return side(a0, a1, b0) * side(a0, a1, b1) < 0 && side(b0, b1, a0) * side(b0, b1, a1) < 0;
+  };
+
+  let work = ORDER_WORK;
+  /** What the links of a ring cost, and those that cross them or run over its cards: length, crossings and cards run over. */
+  const cost = (ring: ReadonlySet<number>, touched: readonly number[]): number => {
+    let total = 0;
+    const seen = new Set(touched);
+    for (const at of touched) {
+      const wire = wires[at];
+      const [from, to] = [place(cards[wire.s]), place(cards[wire.t])];
+      total += (wire.weight * Math.hypot(to.x - from.x, to.y - from.y)) / unit;
+      for (let other = 0; other < wires.length; other++) {
+        if (other === at || (seen.has(other) && other < at)) continue;
+        if (--work < 0) return total;
+        if (crosses(wire, wires[other])) total += wire.weight * CROSSING;
+      }
+      for (let card = 0; card < cards.length; card++) {
+        if (card === wire.s || card === wire.t) continue;
+        const one = cards[card];
+        const at2 = place(one);
+        if (--work < 0) return total;
+        if (crossesBox(from.x, from.y, to.x, to.y, { x: at2.x, y: at2.y, halfWidth: one.halfWidth, halfHeight: one.halfHeight }, margin)) total += wire.weight * OVER_CARD;
+      }
+    }
+    // a link that runs over nothing of the ring itself may still run over the cards that moved
+    for (let at = 0; at < wires.length; at++) {
+      if (seen.has(at)) continue;
+      const wire = wires[at];
+      const [from, to] = [place(cards[wire.s]), place(cards[wire.t])];
+      for (const card of ring) {
+        const one = cards[card];
+        const at2 = place(one);
+        if (--work < 0) return total;
+        if (crossesBox(from.x, from.y, to.x, to.y, { x: at2.x, y: at2.y, halfWidth: one.halfWidth, halfHeight: one.halfHeight }, margin)) total += wire.weight * OVER_CARD;
+      }
+    }
+    return total;
+  };
+
+  let changed = false;
+  for (let at = 0; at < discs.length && work > 0; at++) {
+    const members = cards.map((_, card) => card).filter((card) => cards[card].disc === at);
+    if (members.length < 3) continue;
+    members.sort((a, b) => Math.hypot(cards[a].ox, cards[a].oy) - Math.hypot(cards[b].ox, cards[b].oy) || cards[a].id.localeCompare(cards[b].id));
+    // the card nearest the middle is the hub or the link of the cluster: its ring turns around it
+    const movable = members.slice(1);
+    const ring = new Set(members);
+    const touched: number[] = [];
+    wires.forEach((wire, wireAt) => {
+      if (ring.has(wire.s) || ring.has(wire.t)) touched.push(wireAt);
+    });
+    if (touched.length === 0) continue;
+
+    // where each card would stand to face the cards it leads to, away from those of its own ring
+    const centre = { x: discs[at].x, y: discs[at].y, z: 0 };
+    const aimed = movable.map((card) => {
+      let [sumX, sumY, weight] = [0, 0, 0];
+      for (const wireAt of touching[card]) {
+        const wire = wires[wireAt];
+        const other = wire.s === card ? wire.t : wire.s;
+        if (cards[other].disc === at) continue;
+        const far2 = place(cards[other]);
+        sumX += (far2.x - centre.x) * wire.weight;
+        sumY += (far2.y - centre.y) * wire.weight;
+        weight += wire.weight;
+      }
+      return weight > 0 ? Math.atan2(sumY, sumX) : Math.atan2(cards[card].oy, cards[card].ox);
+    });
+    const spots = movable.map((card) => ({ x: cards[card].ox, y: cards[card].oy }));
+    const spotAngles = spots.map((spot) => Math.atan2(spot.y, spot.x));
+    // the cards and the places in the same order round the middle: a turn of one against the others, either way
+    const cardOrder = movable.map((_, slot) => slot).sort((a, b) => aimed[a] - aimed[b] || cards[movable[a]].id.localeCompare(cards[movable[b]].id));
+    const spotOrder = spots.map((_, spot) => spot).sort((a, b) => spotAngles[a] - spotAngles[b] || a - b);
+
+    const saved = movable.map((card) => ({ x: cards[card].ox, y: cards[card].oy }));
+    /** The radius of the circle holding the ring where its cards now stand, or null when two cards touch or another circle is in the way. */
+    const fits = (): number | null => {
+      for (let i = 0; i < members.length; i++)
+        for (let j = i + 1; j < members.length; j++) {
+          const [a, b] = [cards[members[i]], cards[members[j]]];
+          if (Math.abs(a.ox - b.ox) < a.halfWidth + b.halfWidth - 1e-6 && Math.abs(a.oy - b.oy) < a.halfHeight + b.halfHeight - 1e-6) return null;
+        }
+      const radius = Math.max(0, ...members.map((card) => Math.hypot(cards[card].ox, cards[card].oy) + cards[card].reach));
+      for (let other = 0; other < discs.length; other++) {
+        if (other === at) continue;
+        if (Math.hypot(discs[other].x - centre.x, discs[other].y - centre.y) < radius + discs[other].radius + gap - 1e-6) return null;
+      }
+      return radius;
+    };
+
+    let best = { total: cost(ring, touched), radius: 0, pick: null as number[] | null };
+    const consider = (pick: readonly number[]): void => {
+      if (work < 0) return;
+      movable.forEach((card, slot) => {
+        cards[card].ox = spots[pick[slot]].x;
+        cards[card].oy = spots[pick[slot]].y;
+      });
+      const radius = fits();
+      if (radius !== null) {
+        const total = cost(ring, touched);
+        if (total < best.total - 1e-6) best = { total, radius, pick: [...pick] };
+      }
+      movable.forEach((card, slot) => {
+        cards[card].ox = saved[slot].x;
+        cards[card].oy = saved[slot].y;
+      });
+    };
+
+    for (const direction of [1, -1] as const)
+      for (let shift = 0; shift < movable.length; shift++) {
+        const pick = new Array<number>(movable.length);
+        cardOrder.forEach((slot, order) => {
+          pick[slot] = spotOrder[((direction * order + shift) % movable.length + movable.length) % movable.length];
+        });
+        consider(pick);
+      }
+    if (best.pick) {
+      movable.forEach((card, slot) => {
+        const spot = spots[best.pick![slot]];
+        discs[at].offsets.set(cards[card].id, { x: spot.x, y: spot.y, z: 0 });
+      });
+      discs[at].radius = best.radius;
+      changed = true;
+    }
+  }
+  return changed;
+}
 
 /** True when the circle, where it is, keeps its room from every circle set down. */
 const clear = (disc: Disc, placed: readonly Disc[], gap: number): boolean => placed.every((other) => overlap(disc, other, gap) <= 1e-6);
@@ -190,8 +491,8 @@ function relax(discs: Disc[], weights: ReadonlyMap<string, ReadonlyMap<string, n
  * those it is linked to (a link between the hubs it joins). `beyond` are the links to tables laid out apart (in the
  * box of another layer), on the side they stand: the cards leave them the way clear.
  */
-export function placeVault(graph: CodeGraph, options: Pick<PlacementOptions, 'unit' | 'spacing' | 'gap' | 'groupAttribute' | 'seed'>, beyond: readonly UntangledLink[] = []): Placement {
-  return placeInDiscs(graph, options, (nodes, _part, cardGap) => vaultRings(nodes, options.unit, cardGap), { turns: true }, beyond);
+export function placeVault(graph: CodeGraph, options: Pick<PlacementOptions, 'unit' | 'spacing' | 'gap' | 'groupAttribute' | 'seed' | 'grid'>, beyond: readonly UntangledLink[] = []): Placement {
+  return placeInDiscs(graph, options, (nodes, _part, cardGap) => vaultRings(nodes, options.unit, cardGap), { turns: FREE_TURNS, order: true }, beyond);
 }
 
 /**
@@ -200,17 +501,20 @@ export function placeVault(graph: CodeGraph, options: Pick<PlacementOptions, 'un
  * set down without overlapping, each near those it is linked to.
  */
 export function placeTableClusters(graph: CodeGraph, options: Pick<PlacementOptions, 'unit' | 'spacing' | 'gap' | 'groupAttribute' | 'seed'>): Placement {
-  return placeInDiscs(graph, options, (_nodes, part) => new Map(placeTables(part, options).positions), { turns: false });
+  return placeInDiscs(graph, options, (_nodes, part) => new Map(placeTables(part, options).positions), { turns: 0 });
 }
 
 /**
  * The cards of each cluster (and each card in none) placed by `arrange` around any middle, in the circle the smallest
  * holding them; the circles set down apart, without overlapping, each near those it is linked to the most, then moved,
- * mirrored or turned (as `freedom` lets them) for the links to cross the fewest cards (see `untangle`).
+ * mirrored or turned (as `freedom` lets them) for the links to cross the fewest cards (see `untangle`). On a grid, the
+ * cards and the circles are put on its lines at the end, and the circles are only turned by quarters, which keeps them
+ * there (see `gridDiscs`). A ring then has its satellites take the places that face where their links lead, the one at
+ * the middle keeping it, its circle kept apart from the others (see `orderRings`).
  */
 function placeInDiscs(
   graph: CodeGraph,
-  options: Pick<PlacementOptions, 'unit' | 'spacing' | 'gap' | 'groupAttribute' | 'seed'>,
+  options: Pick<PlacementOptions, 'unit' | 'spacing' | 'gap' | 'groupAttribute' | 'seed' | 'grid'>,
   arrange: (nodes: readonly CodeNode[], part: CodeGraph, cardGap: number) => ReadonlyMap<string, Point>,
   freedom: DiscFreedom,
   beyond: readonly UntangledLink[] = [],
@@ -220,6 +524,7 @@ function placeInDiscs(
   const cardGap = CARD_GAP * spacing * unit;
   const gap = Math.max(options.gap, cardGap);
   const attribute = options.groupAttribute ?? 'cluster';
+  const cell = vaultGrid(graph.nodes, unit, options.grid ?? 0);
 
   const members = new Map<string, CodeNode[]>();
   const discOfNode = new Map<string, string>();
@@ -257,7 +562,12 @@ function placeInDiscs(
   if (options.seed && seedDiscs(discs, options.seed) > 0) separate(discs, gap, 400);
   const nodes = new Map(graph.nodes.map((node) => [node.id, node] as const));
   const links = graph.edges.filter((edge) => edge.source !== edge.target).map((edge) => ({ source: edge.source, target: edge.target, weight: edge.count ?? 1 }));
-  untangle(discs, [...links, ...beyond], (id) => cardSize(nodes.get(id)!, unit), gap, freedom);
+  untangle(discs, [...links, ...beyond], (id) => cardSize(nodes.get(id)!, unit), gap, {
+    turns: cell > 0 ? Math.min(freedom.turns, QUARTER_TURNS) : freedom.turns,
+  });
+  if (cell > 0) gridDiscs(discs, gap, cell, (id) => cardSize(nodes.get(id)!, unit));
+  // the satellites of a ring then take the places that face where their links lead, the hub or link keeping its middle
+  if (freedom.order) orderRings(discs, [...links, ...beyond], (id) => cardSize(nodes.get(id)!, unit), gap);
 
   const positions = new Map<string, Point>();
   for (const disc of discs) for (const [id, at] of disc.offsets) positions.set(id, { x: disc.x + at.x, y: disc.y + at.y, z: 0 });

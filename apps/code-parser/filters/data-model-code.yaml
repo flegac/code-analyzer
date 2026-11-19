@@ -1,0 +1,8 @@
+name: Data model
+description: >-
+  The types of the code that hold data - structs, classes, records and enums - as cards listing their fields. The only
+  links kept are the types a field is declared with: one data type used by another. Untyped code has none of them.
+nodeKinds: [class, interface, enum, field]
+edgeKinds: [type_of]
+hierarchyLinks: false
+labels: { nodes: true, clusters: false }

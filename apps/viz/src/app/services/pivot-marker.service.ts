@@ -52,7 +52,7 @@ export class PivotMarkerService {
     const follow = () => {
       const camera = graph.camera();
       const target = (graph.controls() as { target: THREE.Vector3 }).target;
-      marker.visible = this.navigation.pivotShown();
+      marker.visible = this.navigation.pivotVisible();
       marker.position.copy(target);
       marker.scale.setScalar(camera.position.distanceTo(target) * SIZE);
       faceScreen.quaternion.copy(camera.quaternion);

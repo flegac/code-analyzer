@@ -19,7 +19,7 @@ const GAP = 1.5;
 /** Times a placement of clusters of tables is taken on and improved after it is drawn, each time it still moved. */
 const REFINE_ROUNDS = 3;
 /** Changes when the layout code works placements out otherwise: those kept before are neither taken back nor on. */
-const LAYOUT_REVISION = 2;
+const LAYOUT_REVISION = 4;
 
 /** The worker laying graphs out, none where the page cannot start one. */
 const startWorker = (): Worker | null =>
@@ -73,6 +73,7 @@ export class PlacementService {
       tree,
       tables: config.layout === 'tables',
       vault: config.layout === 'vault',
+      grid: config.constraints.grid * unit,
       projects: this.projectsOf(),
       minSize: config.clusterMinSize,
       layerOf: config.constraints.layerOf,

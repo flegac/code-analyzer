@@ -52,6 +52,7 @@ export class ActionService {
     }),
     defineAction<'node'>({
       id: 'node.rotate', kind: 'node', label: 'Rotate', glyph: '◎', hint: 'Rotate around it', compact: true,
+      available: () => !this.physics.flatView(),
       run: ({ id }) => {
         const node = this.graphs.findNode(id);
         if (node) this.camera.pivotOn(node);
@@ -92,6 +93,7 @@ export class ActionService {
     }),
     defineAction<'cluster'>({
       id: 'cluster.rotate', kind: 'cluster', label: 'Rotate', glyph: '◎', hint: 'Rotate around its middle', compact: true,
+      available: () => !this.physics.flatView(),
       run: ({ id }) => this.shells.pivotOnCluster(id),
     }),
     defineAction<'cluster'>({
@@ -162,6 +164,7 @@ export class ActionService {
     }),
     defineAction<'project'>({
       id: 'project.rotate', kind: 'project', label: 'Rotate', glyph: '◎', hint: 'Rotate around its middle', compact: true,
+      available: () => !this.physics.flatView(),
       run: ({ id }) => {
         const block = this.physics.blocks().find((candidate) => candidate.id === id);
         if (block) this.camera.pivotOn(block.center);

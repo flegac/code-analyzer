@@ -11,7 +11,13 @@ interface OrbitControlsLike {
   target: THREE.Vector3;
   update(): void;
   addEventListener(type: 'change', listener: () => void): void;
+  /** TrackballControls has these: a left drag rotates by default, a right one pans. */
+  noRotate?: boolean;
+  mouseButtons?: { LEFT: number; MIDDLE: number; RIGHT: number };
 }
+
+/** What the graph library writes under the view for the mouse controls. */
+const FLAT_NAV_HINT = 'Left-click: move, Mouse-wheel/middle-click: zoom, Right-click: move';
 
 /** Backing away stops when the whole scene would fit this many times over: far enough to see it all, not to lose it. */
 const ZOOM_OUT_MARGIN = 1.4;
@@ -51,10 +57,24 @@ export class CameraService {
         this.controls.addEventListener('change', this.keepInScreen);
       }
     });
+    // a flat view has no depth to turn around: the left button moves the view, as the right one does
+    effect(() => {
+      const flat = this.physics.flatView();
+      if (!this.graphs.ready()) return;
+      const controls = this.controls;
+      if (controls.noRotate !== undefined) controls.noRotate = flat;
+      if (controls.mouseButtons) controls.mouseButtons.LEFT = flat ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
+      const hint = this.graphs.graph.renderer().domElement.parentElement?.querySelector<HTMLElement>('.scene-nav-info');
+      if (hint) {
+        if (this.navHint === null) this.navHint = hint.textContent;
+        hint.textContent = flat ? FLAT_NAV_HINT : this.navHint;
+      }
+    });
   }
 
   private sceneRadius = 0;
   private listening = false;
+  private navHint: string | null = null;
 
   /**
    * Keeps the scene on the screen while the camera is moved: the point looked at cannot leave the scene, and the camera

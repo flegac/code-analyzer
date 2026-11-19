@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { enclosingBall } from '../cluster/enclosing-sphere';
 import type { CodeEdge, CodeGraph, CodeNode } from '../graph/code-graph';
-import { cardReachIn, placeVault, ringAround } from './place-vault';
+import { cardReachIn, gridDiscs, orderRings, placeVault, ringAround, vaultGrid } from './place-vault';
 import { placeGraph } from './placement';
+import type { Disc, UntangledLink } from './untangle';
 
 const card = (id: string, vault: string, cluster?: string, width = 10, height = 6): CodeNode => ({
   id,
@@ -29,7 +30,7 @@ function vaultOf(hubs: number): CodeGraph {
     }
     if (h % 4 === 0) nodes.push(card(`other_${h}`, 'other', undefined, 9, 9));
   }
-  return { schema: 'code-graph/3', meta: { name: 'dv', domain: 'data-model' }, nodes, edges };
+  return { schema: 'code-graph/3', meta: { name: 'dv', domain: 'database' }, nodes, edges };
 }
 
 const options = { unit: 1, spacing: 1, gap: 3, groupAttribute: 'cluster' };
@@ -96,7 +97,7 @@ describe('placeGraph, a Data Vault in layers', () => {
   const inLayer = (node: CodeNode, layer: string): CodeNode => ({ ...node, attrs: { ...node.attrs, vaultLayer: layer } });
   const graph: CodeGraph = {
     schema: 'code-graph/3',
-    meta: { name: 'dv', domain: 'data-model' },
+    meta: { name: 'dv', domain: 'database' },
     nodes: [
       inLayer(card('stg_customer', 'other'), 'Staging'),
       inLayer(card('hub_customer', 'hub', 'hub_customer'), 'Raw Vault'),
@@ -120,6 +121,70 @@ describe('placeGraph, a Data Vault in layers', () => {
     }
   });
 
+  it('aligns the tops and the bottoms of the layer boxes on one line', () => {
+    const placement = placeGraph(graph, { ...options, vault: true, systems: 'cluster', depth: 1, minSize: 2, layerOf: {} } as never);
+    const heights = new Set(placement.blocks.map((block) => block.height));
+    expect(heights.size).toBe(1);
+    const tops = new Set(placement.blocks.map((block) => block.center.y + block.height / 2));
+    const bottoms = new Set(placement.blocks.map((block) => block.center.y - block.height / 2));
+    expect(tops.size).toBe(1);
+    expect(bottoms.size).toBe(1);
+  });
+
+  it('puts the cards of each layer on one grid, the same step for every layer', () => {
+    const many: CodeGraph = {
+      ...graph,
+      nodes: [
+        inLayer(card('stg_a', 'other'), 'Staging'),
+        inLayer(card('stg_b', 'other'), 'Staging'),
+        inLayer(card('hub_a', 'hub', 'hub_a'), 'Raw Vault'),
+        inLayer(card('sat_a', 'satellite', 'hub_a'), 'Raw Vault'),
+        inLayer(card('bv_a', 'other'), 'Business Vault'),
+        inLayer(card('bv_b', 'other'), 'Business Vault'),
+        inLayer(card('im_a', 'other'), 'Information Mart'),
+        inLayer(card('im_b', 'other'), 'Information Mart'),
+      ],
+      edges: [reference('sat_a', 'hub_a')],
+    };
+    const placement = placeGraph(many, { ...options, vault: true, systems: 'cluster', depth: 1, minSize: 2, layerOf: {}, grid: 5 } as never);
+    // the widest card is 10 wide, so the step asked for (5) is widened to keep two cards from overlapping
+    const cell = 10;
+    const byLayer = new Map<string, CodeNode[]>();
+    for (const node of many.nodes) {
+      const layer = String(node.attrs?.['vaultLayer']);
+      byLayer.set(layer, [...(byLayer.get(layer) ?? []), node]);
+    }
+    for (const nodes of byLayer.values()) {
+      const phase = placement.positionOf(nodes[0].id)!;
+      for (const node of nodes.slice(1)) {
+        const at = placement.positionOf(node.id)!;
+        for (const axis of ['x', 'y'] as const) {
+          const steps = (at[axis] - phase[axis]) / cell;
+          expect(Math.abs(steps - Math.round(steps))).toBeLessThan(1e-6);
+        }
+      }
+    }
+  });
+
+  it('puts the annexes in a band under the layers of the flow, across the whole row', () => {
+    const withAnnex: CodeGraph = {
+      ...graph,
+      nodes: [...graph.nodes, inLayer(card('map_customer', 'other'), 'Other')],
+    };
+    const placement = placeGraph(withAnnex, { ...options, vault: true, systems: 'cluster', depth: 1, minSize: 2, layerOf: {} } as never);
+    const [annex, ...flow] = ['Other', ...placement.blocks.filter((block) => block.id !== 'Other').map((block) => block.id)].map(
+      (id) => placement.blocks.find((block) => block.id === id)!,
+    );
+    const left = Math.min(...flow.map((block) => block.center.x - block.width / 2));
+    const right = Math.max(...flow.map((block) => block.center.x + block.width / 2));
+    expect(annex.center.y + annex.height / 2).toBeLessThan(Math.min(...flow.map((block) => block.center.y - block.height / 2)));
+    expect(annex.center.x - annex.width / 2).toBeCloseTo(left);
+    expect(annex.center.x + annex.width / 2).toBeCloseTo(right);
+    const at = placement.positionOf('map_customer')!;
+    expect(Math.abs(at.x - annex.center.x)).toBeLessThan(annex.width / 2);
+    expect(Math.abs(at.y - annex.center.y)).toBeLessThan(annex.height / 2);
+  });
+
   it('stays as it is when taken on from itself, opening after opening: the layers do not stretch', () => {
     const layered = { ...options, vault: true, systems: 'cluster', depth: 1, minSize: 2, layerOf: {} } as never;
     const width = (positions: ReadonlyMap<string, { x: number }>) => Math.max(...[...positions.values()].map((at) => at.x)) - Math.min(...[...positions.values()].map((at) => at.x));
@@ -136,7 +201,11 @@ describe('placeGraph, a Data Vault in layers', () => {
     let placement = placeGraph(big, layered);
     const first = width(placement.positions);
     for (let opening = 0; opening < 5; opening++) placement = placeGraph(big, { ...(layered as object), seed: placement.positions } as never);
-    expect(width(placement.positions)).toBeLessThanOrEqual(first * 1.01);
+    // bringing the layers against one another may use some of the room they have spare, once, and no more afterwards
+    const settled = width(placement.positions);
+    expect(settled).toBeLessThanOrEqual(first * 1.02);
+    for (let opening = 0; opening < 3; opening++) placement = placeGraph(big, { ...(layered as object), seed: placement.positions } as never);
+    expect(width(placement.positions)).toBeCloseTo(settled, 6);
   });
 });
 
@@ -144,7 +213,7 @@ describe('placeGraph, the tables of a data model in clusters', () => {
   const table = (id: string, cluster?: string): CodeNode => ({ id, kind: 'table', name: id, attrs: { cardWidth: 10, cardHeight: 6, ...(cluster ? { cluster } : {}) } });
   const graph: CodeGraph = {
     schema: 'code-graph/3',
-    meta: { name: 'db', domain: 'data-model' },
+    meta: { name: 'db', domain: 'database' },
     nodes: [table('orders', 'sales'), table('customers', 'sales'), table('lines', 'sales'), table('stock', 'stock'), table('items', 'stock'), table('log')],
     edges: [reference('orders', 'customers'), reference('lines', 'orders'), reference('stock', 'items'), reference('lines', 'items')],
   };
@@ -182,5 +251,155 @@ describe('placeVault, taken on from an earlier placement', () => {
     const again = placeVault(graph, { ...options, seed });
     expect(again.positions.size).toBe(first.positions.size);
     expect([...again.positions.values()].every((at) => Number.isFinite(at.x + at.y))).toBe(true);
+  });
+});
+
+describe('vaultGrid', () => {
+  it('is off when no grid is asked for', () => {
+    expect(vaultGrid(vaultOf(3).nodes, 1, 0)).toBe(0);
+  });
+
+  it('is never narrower than the biggest card, so two cards on neighbouring lines never overlap', () => {
+    const nodes = vaultOf(9).nodes;
+    const widest = Math.max(...nodes.map((node) => Math.max(Number(node.attrs?.['cardWidth']), Number(node.attrs?.['cardHeight']))));
+    expect(vaultGrid(nodes, 1, 2)).toBe(widest);
+    expect(vaultGrid(nodes, 1, widest + 5)).toBe(widest + 5);
+  });
+});
+
+describe('gridDiscs', () => {
+  const size = { width: 4, height: 4 };
+  const place = (id: string, x: number, y: number, radius: number, offsets: [string, number, number][]): Disc => ({
+    id,
+    radius,
+    offsets: new Map(offsets.map(([member, ox, oy]) => [member, { x: ox, y: oy, z: 0 }] as const)),
+    x,
+    y,
+  });
+
+  it('puts the cards and the circles on the lines of the grid, and keeps the circles apart', () => {
+    const cell = 6;
+    const discs = [
+      place('a', 1.5, -2.5, 3, [
+        ['a0', 0, 0],
+        ['a1', 3, -2],
+        ['a2', -2, 3],
+      ]),
+      place('b', -4, 3.3, 2, [['b0', 1.1, -0.7]]),
+      place('c', 40, 40, 2, [['c0', 0, 0]]),
+    ];
+    gridDiscs(discs, 2, cell, () => size);
+    const onLines = (value: number) => expect(Math.abs(value / cell - Math.round(value / cell))).toBeLessThan(1e-9);
+    for (const disc of discs) {
+      onLines(disc.x);
+      onLines(disc.y);
+      for (const at of disc.offsets.values()) {
+        onLines(at.x);
+        onLines(at.y);
+      }
+    }
+    for (let i = 0; i < discs.length; i++)
+      for (let j = i + 1; j < discs.length; j++) {
+        const [a, b] = [discs[i], discs[j]];
+        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(a.radius + b.radius + 2 - 1e-6);
+      }
+  });
+
+  it('puts no card of a circle on another', () => {
+    const disc = place('a', 0, 0, 3, [
+      ['a0', 0, 0],
+      ['a1', 0.4, 0.2],
+      ['a2', -0.3, 0.1],
+      ['a3', 0.1, -0.4],
+    ]);
+    gridDiscs([disc], 1, 5, () => size);
+    const cards = [...disc.offsets.values()];
+    for (let i = 0; i < cards.length; i++)
+      for (let j = i + 1; j < cards.length; j++) {
+        const [a, b] = [cards[i], cards[j]];
+        expect(Math.abs(a.x - b.x) >= size.width || Math.abs(a.y - b.y) >= size.height).toBe(true);
+      }
+  });
+});
+
+describe('orderRings', () => {
+  const size = { width: 2, height: 2 };
+  const sizeOf = (id: string) => (id.startsWith('big') ? { width: 6, height: 6 } : size);
+  const place = (id: string, x: number, y: number, radius: number, offsets: [string, number, number][]): Disc => ({
+    id,
+    radius,
+    offsets: new Map(offsets.map(([member, ox, oy]) => [member, { x: ox, y: oy, z: 0 }] as const)),
+    x,
+    y,
+  });
+  const link = (source: string, target: string): UntangledLink => ({ source, target });
+  const ringOf = () => place('g', 0, 0, 6, [['hub', 0, 0], ['s1', -4, 0], ['s2', 4, 0]]);
+  const apart = (): [Disc, Disc] => [place('l', -40, 20, 2, [['l0', 0, 0]]), place('r', 40, 20, 2, [['r0', 0, 0]])];
+
+  it('turns the satellites of a ring to the places that face where their links lead, the hub keeping the middle', () => {
+    const ring = ringOf();
+    const [left, right] = apart();
+    expect(orderRings([ring, left, right], [link('s1', 'r0'), link('s2', 'l0')], () => size, 1)).toBe(true);
+
+    expect(ring.offsets.get('hub')).toEqual({ x: 0, y: 0, z: 0 });
+    // each satellite now stands on the side of the table it leads to
+    expect(ring.offsets.get('s1')!.x).toBeGreaterThan(0);
+    expect(ring.offsets.get('s2')!.x).toBeLessThan(0);
+  });
+
+  it('leaves the ring as it is when its links cross nothing more', () => {
+    const ring = ringOf();
+    const [left, right] = apart();
+    expect(orderRings([ring, left, right], [link('s1', 'l0'), link('s2', 'r0')], () => size, 1)).toBe(false);
+    expect(ring.offsets.get('s1')).toEqual({ x: -4, y: 0, z: 0 });
+  });
+
+  it('keeps a card where it is when the place it would take would grow its circle into another', () => {
+    // a big card at an inner place, a small one beyond it: swapping them is best for the links, but the circle would grow
+    const ring = place('g', 0, 0, 10, [['hub', 0, 0], ['big', -4, 0], ['small', 5, 0]]);
+    const near = place('n', 11.1, 0, 1.5, [['n0', 0, 0]]);
+    const [left, right] = apart();
+
+    expect(orderRings([ring, near, left, right], [link('big', 'r0'), link('small', 'l0')], sizeOf, 1)).toBe(false);
+    expect(ring.offsets.get('big')).toEqual({ x: -4, y: 0, z: 0 });
+  });
+
+  it('keeps the cards of a ring on the lines of the grid', () => {
+    const ring = place('g', 0, 0, 12, [['hub', 0, 0], ['s1', -6, 0], ['s2', 6, 0]]);
+    const [left, right] = apart();
+    expect(orderRings([ring, left, right], [link('s1', 'r0'), link('s2', 'l0')], () => size, 1)).toBe(true);
+    for (const at of ring.offsets.values()) {
+      expect(Math.abs(at.x / 6 - Math.round(at.x / 6))).toBeLessThan(1e-9);
+      expect(Math.abs(at.y / 6 - Math.round(at.y / 6))).toBeLessThan(1e-9);
+    }
+  });
+});
+
+describe('placeVault on a grid', () => {
+  it('puts every card of every cluster on the lines of the grid, and keeps the circles apart', () => {
+    const graph = vaultOf(9);
+    const cell = vaultGrid(graph.nodes, 1, 6);
+    const { positions } = placeVault(graph, { ...options, grid: 6 });
+    for (const at of positions.values()) {
+      expect(Math.abs(at.x / cell - Math.round(at.x / cell))).toBeLessThan(1e-9);
+      expect(Math.abs(at.y / cell - Math.round(at.y / cell))).toBeLessThan(1e-9);
+    }
+    const balls = circles(graph, positions);
+    for (let i = 0; i < balls.length; i++)
+      for (let j = i + 1; j < balls.length; j++) {
+        const [a, b] = [balls[i], balls[j]];
+        expect(Math.hypot(a.center.x - b.center.x, a.center.y - b.center.y)).toBeGreaterThanOrEqual(a.radius + b.radius);
+      }
+  });
+
+  it('puts the cards on the lines when a grid is asked for, and anywhere without one', () => {
+    const graph = vaultOf(9);
+    const cell = vaultGrid(graph.nodes, 1, 6);
+    const free = placeVault(graph, options);
+    const onGrid = placeVault(graph, { ...options, grid: 6 });
+    const offLines = (positions: ReadonlyMap<string, { x: number; y: number; z: number }>) =>
+      [...positions.values()].filter((at) => Math.abs(at.x / cell - Math.round(at.x / cell)) > 1e-9).length;
+    expect(offLines(free.positions)).toBeGreaterThan(0);
+    expect(offLines(onGrid.positions)).toBe(0);
   });
 });

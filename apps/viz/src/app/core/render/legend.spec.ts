@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_VISUAL_CONFIG } from '../visual-config';
+import { FLOW_COLORS, FLOW_STOPS } from '../cluster/group-colors';
 import { type LegendInput, buildLegend } from './legend';
 
 const input = (overrides: Partial<LegendInput> = {}): LegendInput => ({
@@ -8,7 +9,6 @@ const input = (overrides: Partial<LegendInput> = {}): LegendInput => ({
   layerOf: {},
   nodeKinds: new Set(['class', 'method', 'field']),
   edgeKinds: new Set(['calls', 'reads', 'contains']),
-  clusters: [],
   ...overrides,
 });
 
@@ -20,15 +20,40 @@ describe('buildLegend', () => {
     expect(nodes.swatches).toEqual([]);
   });
 
-  it('gives the colour of each cluster when the nodes take it, the first ones only', () => {
+  it('reads the colour of the clusters as a flow, from the sources to the sinks, the central and external apart', () => {
     const visual = { ...DEFAULT_VISUAL_CONFIG, types: { ...DEFAULT_VISUAL_CONFIG.types, colorBy: 'group' as const } };
-    const clusters = Array.from({ length: 11 }, (_, index) => ({ label: `c${index}`, color: '#123456' }));
 
-    const { nodes } = buildLegend(input({ visual, clusters }));
+    const { nodes } = buildLegend(input({ visual }));
 
-    expect(nodes.title).toBe('Colour: cluster');
-    expect(nodes.swatches).toHaveLength(9);
-    expect(nodes.swatches[8].label).toBe('3 more');
+    expect(nodes.title).toBe('Colour: cluster in the flow of uses');
+    expect(nodes.gradient).toEqual({
+      from: FLOW_COLORS.source,
+      through: FLOW_COLORS.through,
+      to: FLOW_COLORS.sink,
+      stops: FLOW_STOPS,
+      low: 'source (uses others)',
+      high: 'sink (used by others)',
+    });
+    expect(nodes.swatches.map((swatch) => swatch.color)).toEqual([FLOW_COLORS.central, FLOW_COLORS.external]);
+  });
+
+  it('reads the colour of the choices of the group the same way', () => {
+    const visual = { ...DEFAULT_VISUAL_CONFIG, mesh: { ...DEFAULT_VISUAL_CONFIG.mesh, color: 'group' } };
+
+    const { nodes } = buildLegend(input({ visual }));
+
+    expect(nodes.gradient).not.toBeNull();
+    expect(nodes.swatches.map((swatch) => swatch.color)).toEqual([FLOW_COLORS.central, FLOW_COLORS.external]);
+  });
+
+  it('reads the colour of the groups of tables as a flow of references', () => {
+    const visual = { ...DEFAULT_VISUAL_CONFIG, types: { ...DEFAULT_VISUAL_CONFIG.types, colorBy: 'group' as const } };
+
+    const { nodes } = buildLegend(input({ visual, dataModel: true }));
+
+    expect(nodes.title).toBe('Colour: group of tables in the flow of references');
+    expect(nodes.gradient).not.toBeNull();
+    expect(nodes.swatches.map((swatch) => swatch.color)).toEqual([FLOW_COLORS.central, FLOW_COLORS.external]);
   });
 
   it('describes a gradient when the colour follows a number, and the size', () => {
@@ -39,15 +64,6 @@ describe('buildLegend', () => {
     expect(nodes.gradient).not.toBeNull();
     expect(nodes.title).toBe('Colour: number of users');
     expect(nodes.notes).toEqual(['Size: number of uses']);
-  });
-
-  it('gives one colour per cluster when the colour follows the group, not a gradient', () => {
-    const visual = { ...DEFAULT_VISUAL_CONFIG, mesh: { ...DEFAULT_VISUAL_CONFIG.mesh, color: 'group' } };
-
-    const { nodes } = buildLegend(input({ visual, clusters: [{ label: 'mesh', color: '#111111' }] }));
-
-    expect(nodes.gradient).toBeNull();
-    expect(nodes.swatches.map((swatch) => swatch.label)).toEqual(['mesh']);
   });
 
   it('says what the thickness of the links is', () => {

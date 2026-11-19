@@ -189,7 +189,7 @@ pub struct DocumentSummary {
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
-    /// The kind of project the document is made for (`data-model`), `None` for code.
+    /// The kind of project the document is made for (`database`), `None` for code.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub domain: Option<String>,
 }

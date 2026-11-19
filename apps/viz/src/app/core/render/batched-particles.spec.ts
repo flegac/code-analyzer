@@ -26,4 +26,19 @@ describe('BatchedParticles', () => {
     particles.set([], 2);
     expect(particles.object.visible).toBe(false);
   });
+
+  it('runs the dots the other way, from the target back to the source, when asked', () => {
+    const particles = new BatchedParticles();
+    particles.set([{ source: node(0), target: node(100), color: '#ffffff', reverse: true }], 1);
+
+    particles.update(0);
+    const firstX = particles.object.geometry.getAttribute('position').array[0] as number;
+    // the dot starts at the target, where the arrowhead is
+    expect(firstX).toBeCloseTo(100, 3);
+    particles.update(500);
+    const laterX = particles.object.geometry.getAttribute('position').array[0] as number;
+    // and climbs back up towards the source
+    expect(laterX).toBeLessThan(firstX);
+    expect(laterX).toBeGreaterThan(0);
+  });
 });

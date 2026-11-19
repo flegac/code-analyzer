@@ -2,7 +2,7 @@ import { Injectable, computed, inject, linkedSignal } from '@angular/core';
 
 import { defaultSelection } from '../core/graph/code-graph';
 import { GraphFilter } from '../core/graph/graph-filter';
-import { DATA_MODEL } from '../core/graph/domain';
+import { DATABASE } from '../core/graph/domain';
 import { GraphModel } from '../core/graph/graph.model';
 import type { Project } from '../core/graph/project';
 import { PipelineService } from './pipeline.service';
@@ -33,7 +33,7 @@ export class FilterService {
   readonly hierarchy = computed(() => {
     const relation = this.relation();
     if (!relation) return null;
-    if (this.projects.domain() === DATA_MODEL) return new GraphModel('hierarchy', Object.fromEntries(relation.nodes.map((id) => [id, []])));
+    if (this.projects.domain() === DATABASE) return new GraphModel('hierarchy', Object.fromEntries(relation.nodes.map((id) => [id, []])));
     return GraphModel.hierarchy(relation);
   });
 

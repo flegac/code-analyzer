@@ -11,7 +11,7 @@ import { subLabels } from '../core/render/sub-label-list';
 import { SUBSTANTIAL, type ClusterLink, clusterLinks, showsDetail, substantialLinks } from '../core/cluster/cluster-links';
 import { NAME_SEPARATOR, cardReach } from '../core/graph/data-class';
 import type { GraphNode } from '../core/graph/graph-node';
-import { groupColors } from '../core/cluster/group-colors';
+import { groupFlowColors } from '../core/cluster/group-colors';
 import { endpointId, type GraphLink } from '../core/graph/graph.model';
 import type { ProjectBlock } from '../core/cluster/project-block';
 import { holdEachOther, holdEachOtherBy } from '../core/cluster/enclosure';
@@ -471,7 +471,15 @@ export class ClusterShellService {
         return project === null ? [] : [[node.id, project] as const];
       }));
       this.updateMembership();
-      this.colors = groupColors(nodes.map((node) => node.read('group')));
+      // the same colours as the nodes: the flow of the uses between the clusters, the central and the external apart
+      const all = this.graphs.nodes();
+      this.colors = groupFlowColors(
+        all.map((node) => ({ id: node.id, group: node.read('group') })),
+        this.graphs
+          .links()
+          .filter((link) => link.label === 'relation')
+          .map((link) => ({ source: endpointId(link.source), target: endpointId(link.target), weight: link.count ?? 1 })),
+      );
     }
 
     const isolation = this.injector.get(IsolationService);
@@ -481,6 +489,8 @@ export class ClusterShellService {
     const screen = this.graphs.graph.renderer().domElement;
     const focused = this.selected() !== null || this.focus.scope().length > 0;
     const boundaries = showClusters && this.physics.config().constraints.showSpheres;
+    // a vault tells the direction with its arrows: no moving dots, even between its spheres
+    const particles = this.physics.config().layout === 'vault' ? 0 : this.visual.config().links.particles;
     const reference = this.nameReference();
     const namedByItself = this.namedByItsCard(camera, screen.clientHeight);
     shells.update(drawn, this.colors, this.selected(), this.checked(), {
@@ -499,16 +509,16 @@ export class ClusterShellService {
     if (showClusters && this.visual.config().links.betweenClusters) linkMeshes.update(
         plainWhenHolding(this.arrows.between(this.view()), holdEachOther).filter((pair) => !isolation.active || ((drawnByKey.get(pair.from)?.members.some((id) => isolation.touches([id])) ?? false) || (drawnByKey.get(pair.to)?.members.some((id) => isolation.touches([id])) ?? false))),
         drawnByKey,
-        this.checked(), this.visual.config().links.particles, this.problems.judgesDirections());
+        this.checked(), particles, this.problems.judgesDirections());
     else linkMeshes.clear();
     if (showClusters && this.visual.config().links.betweenClusters) {
       const { links, balls } = this.arrows.nested();
-      nestedMeshes.update(plainWhenHolding(this.arrows.visible(links, balls, camera, screen.clientHeight, this.byKey), this.arrows.nestedHold()).filter((link) => isolation.keepsCluster(link.from) && isolation.keepsCluster(link.to)), balls, new Set(), this.visual.config().links.particles, this.problems.judgesDirections());
+      nestedMeshes.update(plainWhenHolding(this.arrows.visible(links, balls, camera, screen.clientHeight, this.byKey), this.arrows.nestedHold()).filter((link) => isolation.keepsCluster(link.from) && isolation.keepsCluster(link.to)), balls, new Set(), particles, this.problems.judgesDirections());
     } else nestedMeshes.clear();
 
     const blocks = this.physics.blocks();
     if (showClusters && this.visual.config().links.betweenClusters && blocks.length > 0) {
-      projectMeshes.update(this.arrows.betweenProjects(this.view()).filter(() => !isolation.active), this.arrows.blockBalls(blocks), new Set(), this.visual.config().links.particles, this.problems.judgesDirections());
+      projectMeshes.update(this.arrows.betweenProjects(this.view()).filter(() => !isolation.active), this.arrows.blockBalls(blocks), new Set(), particles, this.problems.judgesDirections());
     } else projectMeshes.clear();
     linkMeshes.advance(now);
     nestedMeshes.advance(now);

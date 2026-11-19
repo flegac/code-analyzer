@@ -1,0 +1,281 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+
+import { crossesBox } from '../cluster/segment-box';
+import { GraphNode } from '../graph/graph-node';
+import { MAX_ORTHO_POINTS, ORTHO_STUB, type Port, jointCandidates, linkPolyline, linkPorts, linkShapes, orthoPoints } from './link-orthogonal';
+import { routeShapes } from './link-routing';
+
+const axes = { right: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0) };
+
+const card = (id: string, x: number, y = 0, width = 10, height = 6): GraphNode => {
+  const node = new GraphNode(id);
+  Object.assign(node, { x, y, z: 0 });
+  node.write('radius', 1);
+  node.meshes = { setLabelVisible() {}, labelSize: () => null, recolor() {}, resize() {}, cardExtent: () => ({ width, height }) };
+  return node;
+};
+
+const port = (): Port => ({ at: new THREE.Vector3(), x: 0, y: 0, sx: 0, sy: 0, sided: false, low: 0, high: 0 });
+
+const portsOf = (source: GraphNode, target: GraphNode): [Port, Port] => {
+  const [a, b] = [port(), port()];
+  linkPorts(source, target, axes, 1, a, b);
+  return [a, b];
+};
+
+const pointsOf = (source: GraphNode, target: GraphNode, index = 0): { xs: number[]; ys: number[]; count: number } => {
+  const [a, b] = portsOf(source, target);
+  const xs: number[] = [];
+  const ys: number[] = [];
+  return { xs, ys, count: orthoPoints(xs, ys, a, b, 1, linkShapes(a, b, 1)[index]) };
+};
+
+const bends = ({ count }: { count: number }): number => count - 2;
+
+const allRightAngled = ({ xs, ys, count }: { xs: number[]; ys: number[]; count: number }): boolean => {
+  for (let at = 0; at + 1 < count; at++) if (Math.abs(xs[at] - xs[at + 1]) > 1e-9 && Math.abs(ys[at] - ys[at + 1]) > 1e-9) return false;
+  return true;
+};
+
+describe('linkPorts', () => {
+  it('meets the side of each card that faces the other, and knows how far it may slide along it', () => {
+    const [from, to] = portsOf(card('a', 0), card('b', 60, 2));
+
+    expect(from.x).toBeCloseTo(5);
+    expect(from.sx).toBe(1);
+    expect(to.x).toBeCloseTo(55);
+    expect(to.sx).toBe(-1);
+    expect(from.sided && to.sided).toBe(true);
+    // a card 6 high keeps its ports clear of the corners
+    expect(from.low).toBeGreaterThan(-3);
+    expect(from.high).toBeLessThan(3);
+  });
+});
+
+describe('linkShapes', () => {
+  it('lines the ends up on a common height, sliding the target rather than the row of the key', () => {
+    const [source, target] = [card('a', 0, 2), card('b', 60, 0)];
+    const [a, b] = portsOf(source, target);
+    const [straight] = linkShapes(a, b, 1);
+    const path = pointsOf(source, target);
+
+    expect(straight.kind).toBe('straight');
+    expect(straight.slideA).toBeCloseTo(0);
+    expect(Math.abs(straight.slideB)).toBeGreaterThan(0.5);
+    expect(bends(path)).toBe(0);
+    expect(path.ys[0]).toBeCloseTo(path.ys[path.count - 1]);
+  });
+
+  it('bends once, across the side of the card it leaves, when the ends face different ways', () => {
+    const [source, target] = [card('a', 0, 0, 10, 10), card('b', 60, 10, 40, 4)];
+    const [a, b] = portsOf(source, target);
+    const shapes = linkShapes(a, b, 1);
+    const path = pointsOf(source, target);
+
+    expect(a.sx).toBe(1);
+    expect(b.sy).toBe(-1);
+    expect(shapes[0].kind).toBe('elbow');
+    expect(allRightAngled(path)).toBe(true);
+    expect(bends(path)).toBe(1);
+    // it leaves to the right and comes in from below
+    expect(path.xs[1]).toBeGreaterThan(path.xs[0]);
+    expect(path.ys[path.count - 2]).toBeLessThan(path.ys[path.count - 1]);
+  });
+
+  it('offers a middle line, with a stub from each card, when the sides do not overlap', () => {
+    const [source, target] = [card('a', 0, 0, 10, 30), card('b', 60, 40, 10, 30)];
+    const [a, b] = portsOf(source, target);
+    const shapes = linkShapes(a, b, 1);
+    const [low, high] = [Math.max(a.low, b.low), Math.min(a.high, b.high)];
+
+    expect(low).toBeGreaterThan(high);
+    expect(shapes.some((shape) => shape.kind === 'joint')).toBe(true);
+    expect(shapes.every((shape) => shape.kind !== 'straight')).toBe(true);
+  });
+});
+
+describe('orthoPoints', () => {
+  it('runs along horizontal and vertical lines only, out of the side it leaves and into the side it reaches', () => {
+    const [source, target] = [card('a', 0, 0, 10, 30), card('b', 60, 40, 10, 30)];
+    const path = pointsOf(source, target);
+
+    expect(allRightAngled(path)).toBe(true);
+    expect(path.xs[1]).toBeGreaterThan(path.xs[0]);
+    expect(path.xs[path.count - 2]).toBeLessThan(path.xs[path.count - 1]);
+  });
+});
+
+describe('jointCandidates', () => {
+  it('keeps a stub from each card it joins, so the middle line never runs along a side', () => {
+    const [a, b] = portsOf(card('a', 0), card('b', 60, 0));
+    for (const joint of jointCandidates(a, b, 1)) {
+      expect(joint - a.x).toBeGreaterThanOrEqual(ORTHO_STUB - 1e-9);
+      expect(b.x - joint).toBeGreaterThanOrEqual(ORTHO_STUB - 1e-9);
+    }
+  });
+
+  it('pushes the way out of a card further when the view leaves room for it', () => {
+    const [a, b] = portsOf(card('a', 0), card('b', 60, 0));
+    const near = jointCandidates(a, b, 1);
+    const far = jointCandidates(a, b, 1, 6);
+    expect(Math.min(...far.map((joint) => joint - a.x))).toBeGreaterThan(5.9);
+    expect(Math.min(...near.map((joint) => joint - a.x))).toBeLessThan(2);
+    for (const shape of linkShapes(a, b, 1, 6)) expect(shape.stub === undefined || shape.stub === 6).toBe(true);
+  });
+});
+
+describe('linkPolyline', () => {
+  const points = () => Array.from({ length: MAX_ORTHO_POINTS }, () => new THREE.Vector3());
+
+  it('ends exactly on the border of the card it reaches, wherever along its side it slid', () => {
+    const [source, target] = [card('a', 0, 2), card('b', 60, 0)];
+    const [a, b] = portsOf(source, target);
+    const shape = linkShapes(a, b, 1)[0];
+    const into = points();
+    const count = linkPolyline(into, source, target, axes, 1, shape);
+
+    expect(into[0].x).toBeCloseTo(5);
+    expect(into[count - 1].x).toBeCloseTo(55);
+    expect(into[count - 1].y).toBeCloseTo(b.y + shape.slideB);
+  });
+
+  it('turns the corners as arcs, keeping the last piece straight across the side', () => {
+    const [source, target] = [card('a', 0, 0, 10, 30), card('b', 60, 40, 10, 30)];
+    const [a, b] = portsOf(source, target);
+    const into = points();
+    const count = linkPolyline(into, source, target, axes, 1, linkShapes(a, b, 1)[0]);
+    const square = pointsOf(source, target);
+
+    expect(count).toBeGreaterThan(square.count);
+    // a corner cut as an arc is not a right angle any more
+    expect(allRightAngled({ xs: into.map((one) => one.x), ys: into.map((one) => one.y), count })).toBe(false);
+    // but it still leaves and reaches across the sides
+    expect(into[1].x).toBeGreaterThan(into[0].x);
+    expect(Math.abs(into[count - 1].y - into[count - 2].y)).toBeLessThan(1e-9);
+    expect(into[count - 1].x).toBeGreaterThan(into[count - 2].x);
+  });
+});
+
+describe('routeShapes', () => {
+  it('draws a straight line between two cards on a common height, with no bend at all', () => {
+    const [source, target] = [card('a', 0, 2), card('b', 120, 0)];
+    const [shape] = routeShapes([{ source, target }], [source, target], axes, 1);
+
+    expect(shape?.kind).toBe('straight');
+  });
+
+  it('keeps the middle line clear of a card in the way', () => {
+    const [source, target, between] = [card('a', 0, 40), card('b', 120, 0), card('c', 10, 20, 10, 6)];
+    const [shape] = routeShapes([{ source, target }], [source, target, between], axes, 1);
+    const [a, b] = portsOf(source, target);
+    const path = { xs: [] as number[], ys: [] as number[], count: 0 };
+    path.count = orthoPoints(path.xs, path.ys, a, b, 1, shape!);
+
+    expect(allRightAngled(path)).toBe(true);
+    for (let at = 0; at + 1 < path.count; at++) {
+      expect(crossesBox(path.xs[at], path.ys[at], path.xs[at + 1], path.ys[at + 1], { x: 10, y: 20, halfWidth: 5, halfHeight: 3 }, 0)).toBe(false);
+    }
+  });
+
+  it('spreads runs that leave the same side of a card onto parallel lines, without adding a bend', () => {
+    const [source, above, below] = [card('s', 0, 0, 10, 20), card('up', 60, 1.5, 2, 2), card('down', 60, -1.5, 2, 2)];
+    const links = [{ source, target: above }, { source, target: below }];
+    const shapes = routeShapes(links, [source, above, below], axes, 1);
+
+    expect(shapes.map((shape) => shape?.kind)).toEqual(['straight', 'straight']);
+    // the first link keeps the row it would have had on its own; the second slides to a clear line
+    const lines = links.map((link, at) => portsOf(link.source, link.target)[0].y + shapes[at]!.slideA);
+    expect(Math.abs(lines[0] - lines[1])).toBeGreaterThanOrEqual(2.5 - 1e-6);
+    for (const link of links) {
+      const [a, b] = portsOf(link.source, link.target);
+      const [xs, ys] = [[], []] as [number[], number[]];
+      const at = links.indexOf(link);
+      expect(orthoPoints(xs, ys, a, b, 1, shapes[at]!)).toBe(2);
+    }
+  });
+
+  it('uses more of the room between runs when the view is far out', () => {
+    const [source, above, below] = [card('s', 0, 0, 10, 200), card('up', 60, 1.5, 2, 200), card('down', 60, -1.5, 2, 200)];
+    const links = [{ source, target: above }, { source, target: below }];
+    const spread = (pixelScale: number): number => {
+      const shapes = routeShapes(links, [source, above, below], axes, 1, undefined, pixelScale);
+      expect(shapes.every((shape) => shape?.kind === 'straight')).toBe(true);
+      const lines = links.map((link, at) => portsOf(link.source, link.target)[0].y + shapes[at]!.slideA);
+      return Math.abs(lines[0] - lines[1]);
+    };
+    // the whole side is used, and the room asked for on the screen is kept when there is space for it
+    expect(spread(0)).toBeGreaterThan(2.5);
+    expect(spread(5)).toBeGreaterThanOrEqual(60 - 1e-6);
+  });
+
+  it('keeps the same simple shape when the cards leave no room to move the runs apart', () => {
+    const [source, above, below] = [card('s', 0, 0, 10, 4), card('up', 60, 1.5, 2, 2), card('down', 60, -1.5, 2, 2)];
+    const shapes = routeShapes([{ source, target: above }, { source, target: below }], [source, above, below], axes, 1, undefined, 5);
+
+    expect(shapes.map((shape) => shape?.kind)).toEqual(['straight', 'straight']);
+    expect(shapes.every((shape) => shape !== null)).toBe(true);
+  });
+
+  it('joins the turns of long links going to the same card, and keeps the others apart', () => {
+    const [a, b, c] = [card('a', 0, 0, 10, 30), card('b', 0, -10, 10, 30), card('c', 0, 20, 10, 30)];
+    const [t, other] = [card('t', 60, 50, 10, 30), card('u', 60, -50, 10, 30)];
+    const shapes = routeShapes([{ source: a, target: t }, { source: b, target: t }, { source: c, target: other }], [a, b, c, t, other], axes, 1);
+
+    expect(shapes.every((shape) => shape?.kind === 'joint')).toBe(true);
+    // the two long links to the same card take the same early way out; the one going elsewhere turns apart
+    expect(Math.abs(shapes[0]!.joint - shapes[1]!.joint)).toBeLessThan(1e-6);
+    expect(Math.abs(shapes[2]!.joint - shapes[0]!.joint)).toBeGreaterThan(0.5);
+  });
+
+  it('turns past a wide card rather than crossing it, with no extra bend', () => {
+    const [source, target, wide] = [card('a', 0, 0, 10, 6), card('b', 120, 60, 10, 6), card('wide', 52.5, 30, 95, 20)];
+    const [shape] = routeShapes([{ source, target }], [source, target, wide], axes, 1);
+    expect(shape?.kind).toBe('joint');
+    const [a, b] = portsOf(source, target);
+    const path = { xs: [] as number[], ys: [] as number[], count: 0 };
+    path.count = orthoPoints(path.xs, path.ys, a, b, 1, shape!);
+    expect(bends(path)).toBe(2);
+    for (let at = 0; at + 1 < path.count; at++) {
+      expect(crossesBox(path.xs[at], path.ys[at], path.xs[at + 1], path.ys[at + 1], { x: 52.5, y: 30, halfWidth: 47.5, halfHeight: 10 }, 0)).toBe(false);
+    }
+  });
+
+  it('slides the arrival along the target side to clear a card, keeping the row of the key at the start', () => {
+    const [source, target, beside] = [card('a', 0, 0, 10, 6), card('b', 120, 60, 10, 30), card('c', 105, 58, 6, 6)];
+    const [shape] = routeShapes([{ source, target }], [source, target, beside], axes, 1);
+    expect(shape?.kind).toBe('joint');
+    expect(shape!.slideA).toBe(0);
+    expect(Math.abs(shape!.slideB)).toBeGreaterThan(1);
+    const [a, b] = portsOf(source, target);
+    const path = { xs: [] as number[], ys: [] as number[], count: 0 };
+    path.count = orthoPoints(path.xs, path.ys, a, b, 1, shape!);
+    expect(bends(path)).toBe(2);
+    for (let at = 0; at + 1 < path.count; at++) {
+      expect(crossesBox(path.xs[at], path.ys[at], path.xs[at + 1], path.ys[at + 1], { x: 105, y: 58, halfWidth: 3, halfHeight: 3 }, 0)).toBe(false);
+    }
+  });
+
+  it('leaves a link that meets no card straight', () => {
+    const [a, b] = [new GraphNode('a'), new GraphNode('b')];
+    Object.assign(a, { x: 0, y: 0, z: 0 });
+    Object.assign(b, { x: 20, y: 10, z: 0 });
+    a.write('radius', 1);
+    b.write('radius', 1);
+
+    expect(routeShapes([{ source: a, target: b }], [a, b], axes, 1)).toEqual([null]);
+  });
+
+  it('leaves a link between two plain nodes straight, even among the cards of a model', () => {
+    const [a, b] = [new GraphNode('a'), new GraphNode('b')];
+    Object.assign(a, { x: -60, y: 0, z: 0 });
+    Object.assign(b, { x: 60, y: 0, z: 0 });
+    a.write('radius', 1);
+    b.write('radius', 1);
+    const shapes = routeShapes([{ source: a, target: b }], [a, b, card('c', 0, 40)], axes, 1);
+
+    const into = Array.from({ length: MAX_ORTHO_POINTS }, () => new THREE.Vector3());
+    expect(shapes).toEqual([null]);
+    expect(linkPolyline(into, a, b, axes, 1, shapes[0])).toBe(2);
+  });
+});

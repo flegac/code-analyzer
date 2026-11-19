@@ -12,9 +12,10 @@ import { addTests } from './place-tests';
 import { placeTreeGraph } from './place-tree';
 import { middles, placeWhole } from './place-whole';
 import { Placement, PlacementOptions } from './placement';
-import { cardsExtent, placeTables } from './place-tables';
-import { placeTableClusters, placeVault, vaultExtent } from './place-vault';
+import { cardSize, cardsExtent, placeTables } from './place-tables';
+import { placeTableClusters, placeVault, vaultExtent, vaultGrid } from './place-vault';
 import type { UntangledLink } from './untangle';
+import { uncross } from './uncross';
 import { VAULT_LAYER_ATTRIBUTE, layerRank } from '../graph/vault';
 import type { BlockArrangement } from '../projects/project-arrange';
 
@@ -58,6 +59,8 @@ export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): 
   // the groups of tables of a data model are spheres, not boxes
   if (options.tables && !options.vault) return placeTableClusters(graph, options);
   const vault = options.vault === true;
+  // every layer of a vault takes the same grid step, wide enough for the widest card of them all, so the layers line up alike
+  const vaultCell = vault ? vaultGrid(graph.nodes, options.unit, options.grid ?? 0) : 0;
   // the tables of a data model are cards in a plane, framed tight
   const cards = options.tables === true || vault;
   const projectOf = vault
@@ -76,7 +79,7 @@ export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): 
     const nodes = graph.nodes.filter((node) => projectOf.get(node.id) === project);
     const ids = new Set(nodes.map((node) => node.id));
     const part: CodeGraph = { ...graph, nodes, edges: graph.edges.filter((edge) => ids.has(edge.source) && ids.has(edge.target)) };
-    const partOptions = { ...options, flat: isFlat(options.flatOverrides, projectFlatKey(project), options.flat ?? false) };
+    const partOptions = { ...options, ...(vault ? { grid: vaultCell } : {}), flat: isFlat(options.flatOverrides, projectFlatKey(project), options.flat ?? false) };
     // the layers stand in a row: a link to another layer leaves its box on the side of that layer
     const beyond = (): UntangledLink[] => {
       const rank = projects.indexOf(project);
@@ -98,7 +101,8 @@ export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): 
     const margin = FRAME_MARGIN * options.unit + (cards ? 0 : FRAME_GROWTH * Math.max(max.x - min.x, max.y - min.y));
     return { project, nodes, placement, min, max, margin };
   });
-  const biggest = Math.max(...measured.map(({ min, max, margin }) => Math.max(max.x - min.x, max.y - min.y) + 2 * margin));
+  // the layers of a Data Vault all take the height of the tallest one: only their widths say how wide a small one must be
+  const biggest = Math.max(...measured.map(({ min, max, margin }) => (vault ? max.x - min.x : Math.max(max.x - min.x, max.y - min.y)) + 2 * margin));
   // a small project keeps a share of the biggest one's room, and its name is as big as theirs
   const floor = MIN_BLOCK_SHARE * biggest;
   const parts = measured.map((part) => {
@@ -119,9 +123,24 @@ export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): 
     height: content.height + caption.band,
   });
   const sizes: BlockSize[] = parts.map((part) => ({ id: part.project, ...sizeOf(part) }));
+  // the layers of the data flow stand side by side, every box as tall as the tallest one so their edges line up; the
+  // annexes (`Other`: mappings and the like) stand under them all, as a band across the whole row
+  const annex = vault ? (sizes.some((size) => size.id === 'Other') ? 'Other' : null) : null;
+  const flown = annex === null ? sizes : sizes.filter((size) => size.id !== annex);
+  const rowHeight = vault ? Math.max(0, ...flown.map((size) => size.height)) : null;
   const frame = 2 * FRAME_MARGIN * options.unit;
   const meanSide = sizes.reduce((sum, size) => sum + Math.max(size.width, size.height), 0) / sizes.length;
   const gap = Math.max(frame, BLOCK_GAP_SHARE * meanSide);
+  const rowWidth = flown.reduce((sum, size) => sum + size.width, 0) + gap * Math.max(0, flown.length - 1);
+  const frameSize = new Map(
+    parts.map((part) => {
+      const size = sizeOf(part);
+      if (rowHeight === null) return [part.project, size] as const;
+      if (part.project === annex) return [part.project, { width: Math.max(size.width, rowWidth), height: size.height }] as const;
+      return [part.project, { width: size.width, height: rowHeight }] as const;
+    }),
+  );
+  const frameSizes: BlockSize[] = parts.map((part) => ({ id: part.project, ...frameSize.get(part.project)! }));
   const languageOf = new Map(parts.map((part) => [part.project, part.languages[0] ?? ''] as const));
   const partOf = new Map(parts.map((part) => [part.project, part] as const));
   // where a node stands from the middle of its block, caption band included
@@ -131,7 +150,7 @@ export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): 
     return part && at ? { x: at.x - (part.min.x + part.max.x) / 2, y: at.y - (part.min.y + part.max.y) / 2 - part.caption.band / 2, z: 0 } : undefined;
   };
   const { arrangement, languageBoxes } = vault
-    ? { arrangement: inRow(sizes, gap), languageBoxes: [] }
+    ? { arrangement: vaultRows(frameSizes, gap, annex), languageBoxes: [] }
     : arrangeParts({ graph, projectOf, sizes, languageOf, silos: options.languageSilos === true && !cards, inBlock, gap, boxGap: Math.max(LANGUAGE_GAP_FACTOR * frame, 2 * gap), unit: options.unit });
   const cleared = arrangement.centers;
 
@@ -148,10 +167,10 @@ export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): 
       languages,
       layer: arrangement.layers.get(project) ?? 0,
       center: target,
-      ...sizeOf(part),
+      ...frameSize.get(project)!,
       caption,
       // a plane of cards keeps no depth: the spheres of its clusters reach before and behind it as far as across
-      depth: cards ? Math.max(sizeOf(part).width, sizeOf(part).height) : max.z - min.z + 2 * margin,
+      depth: cards ? Math.max(frameSize.get(project)!.width, frameSize.get(project)!.height) : max.z - min.z + 2 * margin,
       nodeCount: nodes.length,
     };
   });
@@ -169,6 +188,26 @@ export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): 
   const solarClusters = parts.flatMap(({ project, placement }) => placement.solarClusters.map((cluster) => ({ ...cluster, center: shifted(cluster.center, offsets.get(project)!) })));
   const positions = new Map<string, Point>();
   for (const { project, placement } of parts) for (const [id, at] of placement.positions) positions.set(id, shifted(at, offsets.get(project)!));
+  // the cards of the layers are set against one another: a link that leaves a layer aims at the card it leads to in the
+  // other layer, so the clusters of each layer are swept to the height of what they are linked to
+  if (vault) {
+    // the cards may use the room a layer has spare, but not the margin kept around them: the box does not grow from
+    // one opening to the next
+    const margin = FRAME_MARGIN * options.unit;
+    const boxes = new Map(
+      blocks.map((block) => [block.id, { top: block.center.y + block.height / 2 - block.caption.band - margin, bottom: block.center.y - block.height / 2 + margin }] as const),
+    );
+    const cards = graph.nodes.flatMap((node) => {
+      const at = positions.get(node.id);
+      const block = projectOf.get(node.id);
+      if (!at || !block) return [];
+      const { width, height } = cardSize(node, options.unit);
+      const cluster = node.attrs?.['cluster'];
+      return [{ id: node.id, x: at.x, y: at.y, width, height, block, group: typeof cluster === 'string' ? cluster : node.id }];
+    });
+    const links = graph.edges.map((edge) => ({ source: edge.source, target: edge.target, weight: edge.count ?? 1 }));
+    if (uncross(cards, links, boxes, undefined, vaultCell)) for (const card of cards) positions.get(card.id)!.y = card.y;
+  }
   // a folder no block lays out is drawn at the middle of what it holds, between the blocks when they are several
   const centres = middles(positions);
 
@@ -191,8 +230,12 @@ export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): 
     blockOf: (id) => projectOf.get(id) ?? folders.get(id),
     positionOf: (id, closed = false) => {
       const found = owner(id);
-      const at = found?.placement.positionOf(id, closed);
-      return at && found ? shifted(at, found.offset) : centres.get(id);
+      if (!found) return centres.get(id);
+      // a card the layers were swept to set against one another stands where the sweep put it, its block's offset included
+      const swept = closed ? undefined : positions.get(id);
+      if (swept) return swept;
+      const at = found.placement.positionOf(id, closed);
+      return at && shifted(at, found.offset);
     },
   };
 }
@@ -208,6 +251,20 @@ export function inRow(sizes: readonly BlockSize[], gap: number): BlockArrangemen
     left += size.width + gap;
   }
   return { layers: new Map(sizes.map((size, index) => [size.id, index] as const)), centers, slack: new Map(sizes.map((size) => [size.id, (tallest - size.height) / 2] as const)) };
+}
+
+/** The layers of the flow side by side, their middles on one line; the annexes in a band under them all, across the row. */
+export function vaultRows(sizes: readonly BlockSize[], gap: number, annex: string | null): BlockArrangement {
+  const flown = annex === null ? sizes : sizes.filter((size) => size.id !== annex);
+  const row = inRow(flown, gap);
+  const other = annex === null ? undefined : sizes.find((size) => size.id === annex);
+  if (!other) return row;
+  const tallest = Math.max(0, ...flown.map((size) => size.height));
+  const centers = new Map(row.centers);
+  centers.set(other.id, { x: 0, y: -tallest / 2 - gap - other.height / 2, z: 0 });
+  const layers = new Map(row.layers);
+  layers.set(other.id, flown.length);
+  return { layers, centers, slack: new Map(sizes.map((size) => [size.id, 0] as const)) };
 }
 
 /** The cluster of each node, by the attribute naming it, when the tables of a data model stand in boxes. */

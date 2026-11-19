@@ -188,7 +188,7 @@ panels open on the left from the menus, each also on a key (`(`, `é`, `"`, `'`,
    ticked), the particles, the summary arrows between clusters (the main lines between clusters, on by default) and the links between clusters drawn one by one (off by default)
    (thickness between the weakest and the strongest drawn, *Arrow threshold* to keep only the strongest), and the settings
    of the view (spacing, most nodes, 2D, colouring by design problems, cluster boundaries) are in their own small *View* panel at the bottom left. The legend says what the result
-   stands for: the colour of each cluster or the gradient of a metric, sizes, links, layers and boundaries. Links are
+   stands for: the place of each cluster in the flow of uses (sources in blue, sinks in amber, the central and the external apart) or the gradient of a metric, sizes, links, layers and boundaries. Links are
    directed, from the code that uses to what it uses (a call: caller to callee; a read or a write: operation to data),
    and the particles run that way. Both fold away with their arrow.
    Hovering a node gives a short card (name, kind, where it is, how it is used, its worst design problem); selecting it

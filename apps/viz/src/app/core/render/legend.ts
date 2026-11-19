@@ -1,5 +1,6 @@
 import type { NodeKind } from '../graph/code-graph';
 import type { VisualConfig } from '../visual-config';
+import { FLOW_COLORS, FLOW_STOPS } from '../cluster/group-colors';
 import { FLOW, HEAT, VAULT_COLORS } from './attribute-colors';
 import { PROBLEM_GRADIENT } from '../problems/problem-color';
 import { REFERENCE_COLORS, edgeColor } from './edge-colors';
@@ -15,6 +16,8 @@ export interface LegendGradient {
   from: string;
   through: string;
   to: string;
+  /** The steps between, when the gradient has more than three: the very colours the clusters take along it. */
+  stops?: readonly string[];
   low: string;
   high: string;
 }
@@ -40,8 +43,6 @@ export interface LegendInput {
   /** Kinds of the nodes, and of the links, in the graph shown. */
   nodeKinds: ReadonlySet<string>;
   edgeKinds: ReadonlySet<string>;
-  /** The clusters, when the nodes take the colour of theirs. */
-  clusters: readonly { label: string; color: string }[];
   /** The highlight the colours show, none when they do not: what it is, what its ends mean, and whether links follow. */
   problems?: { name: string; low: string; high: string; description: string; links: boolean } | null;
   /** The graph is the data model of a database: tables in spheres, references between them. */
@@ -77,10 +78,8 @@ export const EDGE_LABELS: Record<string, string> = {
   against: 'Use against the usual way',
 };
 
-const MAX_CLUSTERS = 8;
-
 /** Attributes whose values are names, not numbers: the colour is one per value, not a gradient. */
-const CATEGORICAL = new Set(['group', 'cluster', 'kind', 'project', 'hub', 'problem', 'library']);
+const CATEGORICAL = new Set(['kind', 'project', 'hub', 'problem', 'library']);
 
 const metricLabel = (metric: string): string => METRIC_LABELS[metric] ?? metric;
 
@@ -104,23 +103,40 @@ function dataVaultLegend(): Legend {
   const swatches = Object.entries(labels).map(([kind, label]): LegendSwatch => ({ label, color: VAULT_COLORS[kind], shape: 'square' }));
   return {
     nodes: { title: 'Colour: part of the Data Vault', swatches, gradient: null, notes: ['Told apart by the prefixes of the names of the tables'] },
-    links: REFERENCES,
+    links: { ...REFERENCES, notes: ['The arrow goes from the table that knows to the one known: right to left across the layers, and from a link or a hub to its satellites'] },
     layers: ['Each hub and each link amid its satellites: a sphere, the cluster', 'The clusters stand apart, each near those it refers to', 'Other tables: alone, in no cluster'],
   };
 }
 
-function dataModelLegend({ clusters, visual, vault }: LegendInput): Legend {
+function dataModelLegend({ visual, vault }: LegendInput): Legend {
   if (visual.mesh.color === 'vault' || (vault && visual.mesh.color === null)) return dataVaultLegend();
-  const swatches = clusters.slice(0, MAX_CLUSTERS).map(({ label, color }): LegendSwatch => ({ label, color, shape: 'square' }));
-  if (clusters.length > MAX_CLUSTERS) swatches.push({ label: `${clusters.length - MAX_CLUSTERS} more`, color: '#6b7a99', shape: 'square' });
   return {
-    nodes: { title: 'Colour: group of tables', swatches, gradient: null, notes: ['Each group stands in a sphere, named after its most referenced table'] },
+    nodes: flowSection('Colour: group of tables in the flow of references', 'group', 'square', 'refers to others', 'referred to by others', [
+      'Each group stands in a sphere, named after its most referenced table',
+      'Without a reference between groups, each keeps a colour of its own',
+    ]),
     links: REFERENCES,
     layers: ['A table stands left of the tables it refers to', 'Tables bound to no other: in rows at the bottom of their sphere'],
   };
 }
 
-function nodesSection({ visual, clusters, problems }: LegendInput): LegendSection {
+/**
+ * What the colour of a cluster says: its place in the flow of uses, from the sources to the sinks, and whether it is
+ * linked to many other clusters both ways, or to one at most.
+ */
+function flowSection(title: string, noun: string, shape: NodeShape, low: string, high: string, notes: string[]): LegendSection {
+  return {
+    title,
+    swatches: [
+      { label: `Central ${noun} (linked both ways to many)`, color: FLOW_COLORS.central, shape },
+      { label: `External ${noun} (linked to one other at most)`, color: FLOW_COLORS.external, shape },
+    ],
+    gradient: { from: FLOW_COLORS.source, through: FLOW_COLORS.through, to: FLOW_COLORS.sink, stops: FLOW_STOPS, low, high },
+    notes,
+  };
+}
+
+function nodesSection({ visual, problems }: LegendInput): LegendSection {
   if (problems) {
     const links = problems.links ? ['Links between clusters: green when they go the way most uses between the two clusters go, red against it, and wider the rarer the uses that go against it; the others take the colour of their own weight'] : [];
     return { title: `Highlight: ${problems.name}`, swatches: [], gradient: { ...PROBLEM_GRADIENT, low: problems.low, high: problems.high }, notes: [problems.description, 'Grey: the highlight says nothing of that node', ...links] };
@@ -141,9 +157,11 @@ function nodesSection({ visual, clusters, problems }: LegendInput): LegendSectio
     };
   }
   if (byCluster) {
-    const swatches = clusters.slice(0, MAX_CLUSTERS).map(({ label, color }): LegendSwatch => ({ label, color, shape: 'sphere' }));
-    if (clusters.length > MAX_CLUSTERS) swatches.push({ label: `${clusters.length - MAX_CLUSTERS} more`, color: '#6b7a99', shape: 'sphere' });
-    return { title: 'Colour: cluster', swatches, gradient: null, notes: ['Tone: kind (data lighter, operations darker)', ...notes] };
+    return flowSection('Colour: cluster in the flow of uses', 'cluster', 'sphere', 'source (uses others)', 'sink (used by others)', [
+      'Tone: kind (data lighter, operations darker)',
+      'Without a link between clusters, each keeps a colour of its own',
+      ...notes,
+    ]);
   }
 
   return { title: 'Colour and shape: type', swatches: [], gradient: null, notes: ['One colour and one shape per kind (see Show)', ...notes] };

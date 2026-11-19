@@ -14,7 +14,7 @@ const column = (table: string, name: string, attrs: CodeNode['attrs'] = {}, sche
   attrs: { type: 'integer', nullable: false, ...attrs },
 });
 const reference = (from: string, to: string): CodeEdge => ({ source: from, target: to, kind: 'references' });
-const graphOf = (nodes: CodeNode[], edges: CodeEdge[]): CodeGraph => ({ schema: 'code-graph/3', meta: { name: 'shop', domain: 'data-model' }, nodes, edges });
+const graphOf = (nodes: CodeNode[], edges: CodeEdge[]): CodeGraph => ({ schema: 'code-graph/3', meta: { name: 'shop', domain: 'database' }, nodes, edges });
 
 const shop = graphOf(
   [

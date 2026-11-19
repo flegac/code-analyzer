@@ -1,4 +1,4 @@
-import { DATA_MODEL } from '../graph/domain';
+import { DATABASE } from '../graph/domain';
 import type { LensId } from '../problems/report';
 
 export type MetricId = 'lines' | 'dependencies' | 'dependents' | 'test-reach';
@@ -106,7 +106,7 @@ export const HIGHLIGHTS: readonly Highlight[] = [
     low: 'by the method',
     high: 'against it',
     measure: audit('data-vault'),
-    domain: DATA_MODEL,
+    domain: DATABASE,
   },
   {
     id: 'vault-parents',
@@ -116,7 +116,7 @@ export const HIGHLIGHTS: readonly Highlight[] = [
     low: 'one parent',
     high: 'several or none',
     measure: audit('data-vault', ['DV001', 'DV002', 'DV008']),
-    domain: DATA_MODEL,
+    domain: DATABASE,
   },
   {
     id: 'vault-links',
@@ -126,7 +126,7 @@ export const HIGHLIGHTS: readonly Highlight[] = [
     low: 'by the method',
     high: 'against it',
     measure: audit('data-vault', ['DV003', 'DV004', 'DV005', 'DV006', 'DV009', 'DV011']),
-    domain: DATA_MODEL,
+    domain: DATABASE,
   },
   {
     id: 'vault-history',
@@ -136,7 +136,7 @@ export const HIGHLIGHTS: readonly Highlight[] = [
     low: 'keeps history',
     high: 'overwrites',
     measure: audit('data-vault', ['DV007']),
-    domain: DATA_MODEL,
+    domain: DATABASE,
   },
   {
     id: 'vault-layers',
@@ -146,7 +146,7 @@ export const HIGHLIGHTS: readonly Highlight[] = [
     low: 'with the flow',
     high: 'against it',
     measure: audit('data-vault', ['DV010']),
-    domain: DATA_MODEL,
+    domain: DATABASE,
   },
   {
     id: 'size',

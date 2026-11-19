@@ -9,6 +9,8 @@ export interface ParticleEnds {
   targetRadius?: number;
   /** The way the link is drawn, from border to border: the dots follow it rather than the straight line between the middles. */
   along?: (t: number, into: THREE.Vector3) => THREE.Vector3;
+  /** The dots run the other way, from the target back to the source: up a reference, against its arrowhead. */
+  reverse?: boolean;
 }
 
 const MAX_POINTS = 8000;
@@ -18,7 +20,7 @@ const PARTICLE_PX = 4;
 
 const finite = (value: number): number => (Number.isFinite(value) ? value : 0);
 
-/** Dots running from the user to the used along every link, drawn as one set of points in a single call. */
+/** Dots running along every link, the way it is drawn, or up it when `reverse`; drawn as one set of points in a single call. */
 export class BatchedParticles {
   readonly object: THREE.Points;
   private readonly material: THREE.PointsMaterial;
@@ -64,11 +66,13 @@ export class BatchedParticles {
     const { positions, ends, perLink } = this;
     if (perLink === 0) return;
     const turn = (now % FULL_TURN_MS) / FULL_TURN_MS;
-    ends.forEach(({ source, target, sourceRadius = 0, targetRadius = 0, along }, index) => {
+    ends.forEach(({ source, target, sourceRadius = 0, targetRadius = 0, along, reverse = false }, index) => {
+      const phase = (index * 0.618034) % 1;
+      /** Where a dot stands along the link, `progress` being 0 at its start and 1 at its end. */
+      const way = (progress: number): number => (reverse ? 1 - progress : progress);
       if (along) {
-        const phase = (index * 0.618034) % 1;
         for (let dot = 0; dot < perLink; dot++) {
-          along((turn + phase + dot / perLink) % 1, this.spot);
+          along(way((turn + phase + dot / perLink) % 1), this.spot);
           positions.set([this.spot.x, this.spot.y, this.spot.z], (index * perLink + dot) * 3);
         }
         return;
@@ -82,9 +86,8 @@ export class BatchedParticles {
       const length = Math.hypot(dx, dy, dz) || 1;
       const from = Math.min(0.45, sourceRadius / length);
       const span = Math.max(0, 1 - from - Math.min(0.45, targetRadius / length));
-      const phase = (index * 0.618034) % 1;
       for (let dot = 0; dot < perLink; dot++) {
-        const progress = from + span * ((turn + phase + dot / perLink) % 1);
+        const progress = way(from + span * ((turn + phase + dot / perLink) % 1));
         const at = (index * perLink + dot) * 3;
         positions[at] = sx + dx * progress;
         positions[at + 1] = sy + dy * progress;

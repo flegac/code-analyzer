@@ -3,9 +3,10 @@ import { Injectable, effect, inject, untracked } from '@angular/core';
 import type { ClusterStrategy } from '../core/cluster/cluster-strategy';
 import type { GraphNode } from '../core/graph/graph-node';
 import { type GraphLink, type GraphModel, endpointId, linkKey } from '../core/graph/graph.model';
+import { flipsVaultArrow } from '../core/graph/vault-direction';
 import { type RenderStep, physicsSteps, visualSteps } from '../core/render/config-diff';
 import { NodeMeshModel } from '../core/render/node-mesh';
-import type { PhysicsConfig, VisualConfig } from '../core/visual-config';
+import { type PhysicsConfig, type VisualConfig, isFlatLayout } from '../core/visual-config';
 import { BatchedLinkService } from './batched-link.service';
 import { CameraService } from './camera.service';
 import { ClusterService } from './cluster.service';
@@ -22,10 +23,8 @@ import { HighlightService } from './highlight.service';
 import { PipelineService } from './pipeline.service';
 import { ProblemService } from './problem.service';
 import { problemColor } from '../core/problems/problem-color';
-import { DATA_MODEL } from '../core/graph/domain';
+import { DATABASE } from '../core/graph/domain';
 import { ProjectService } from './project.service';
-import { layerTargets } from '../core/render/layer-links';
-import { VAULT_LAYER_ATTRIBUTE } from '../core/graph/vault';
 
 const asNode = (node: object) => node as GraphNode;
 const asLink = (link: object) => link as GraphLink;
@@ -105,10 +104,6 @@ export class RenderService {
     effect(() => {
       this.graphs.highlighted();
       untracked(() => this.request(new Set<RenderStep>(['colors'])));
-    });    // the boxes of the layers, which the links between far layers stop at, come with the placement
-    effect(() => {
-      this.physics.blocks();
-      untracked(() => this.request(new Set<RenderStep>(['links'])));
     });
   }
 
@@ -250,7 +245,10 @@ export class RenderService {
   private styleGraph(): void {
     const { links } = this.visual.config();
     // the references of a data model start from the rows of their keys, which only the batched lines know
-    const dataModel = this.projects.domain() === DATA_MODEL;
+    // the data model view draws cards and their links in a plane, for a database and for the data types of code alike
+    const dataModel = this.projects.domain() === DATABASE || isFlatLayout(this.physics.config().layout);
+    // a Data Vault shows what each table knows: the arrows tell it, moving dots would only muddy the picture
+    const vault = dataModel && this.physics.config().layout === 'vault';
     const batched = this.tier().batchedLinks || dataModel;
     const hidden = this.pipeline.hiddenEdgeKinds();
     const isShown = (link: GraphLink) =>
@@ -262,6 +260,12 @@ export class RenderService {
       !this.isolation.hidesLink(link);
     const inError = batched ? this.linksInError(this.graphs.links().filter(isShown)) : new Set<string>();
     const isInError = (link: GraphLink) => inError.has(linkKey(endpointId(link.source), endpointId(link.target)));
+    // a vault relation is read from the table that knows to the one known, which is not always the way its key is drawn
+    const flipOf = (link: GraphLink): boolean => {
+      const source = this.graphs.findNode(endpointId(link.source));
+      const target = this.graphs.findNode(endpointId(link.target));
+      return source !== undefined && target !== undefined && flipsVaultArrow(source, target);
+    };
     // a data model is not simulated: a link drawn alone would stay where it was first put, so those in error stay batched, thicker
     const drawnAlone = (link: GraphLink) => !batched || (!dataModel && isInError(link));
     this.graphs.graph
@@ -276,9 +280,6 @@ export class RenderService {
       .linkColor((link) => this.linkColor(asLink(link)))
       .linkVisibility((link) => drawnAlone(asLink(link)) && isShown(asLink(link)))
       .linkOpacity(links.opacity);
-    // between the layers of a Data Vault, a link to a layer that is not next to its own stops at the box of that layer
-    const blocks = this.physics.blocks();
-    this.batchedLinks.endAt(dataModel && this.physics.config().layout === 'vault' && blocks.length > 1 ? layerTargets(blocks, (node) => node.read<string>(VAULT_LAYER_ATTRIBUTE)) : null);
     this.batchedLinks.mark(
       this.graphs.links().filter(isShown),
       (link) => this.linkColor(link),
@@ -287,12 +288,13 @@ export class RenderService {
       // the references of a data model bend from the side of a card to the side of another; plain nodes stay straight
       dataModel,
       links.curve,
-      isInError,
+      flipOf,
     );
     if (batched) {
       const width = dataModel ? links.width : HAIRLINE_PX;
-      const style = { opacity: links.opacity, particles: links.particles, width, unit: this.visual.expectedRadius(), curved: dataModel, heavyWidth: Math.max(width, 1) * HEAVY_FACTOR, curve: links.curve };
-      this.batchedLinks.show(this.graphs.links().filter((link) => isShown(link) && !drawnAlone(link)), (link) => this.linkColor(link), style, isInError);
+      // a reference is read back up, from the table referred to to the row of the key: the dots go against the arrowhead
+      const style = { opacity: links.opacity, particles: vault ? 0 : links.particles, width, unit: this.visual.expectedRadius(), curved: dataModel, heavyWidth: Math.max(width, 1) * HEAVY_FACTOR, curve: links.curve, reverseParticles: dataModel };
+      this.batchedLinks.show(this.graphs.links().filter((link) => isShown(link) && !drawnAlone(link)), (link) => this.linkColor(link), style, isInError, flipOf);
     }
     else this.batchedLinks.clear();
   }

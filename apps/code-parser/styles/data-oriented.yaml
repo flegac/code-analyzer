@@ -1,7 +1,9 @@
 name: Data oriented
 description: >-
   Two looks only, data (fields, variables, constants) and operations (functions, methods), so that the clusters of
-  each stand out; clusters keep a colour of their own. Nodes grow and links thicken with the number of uses.
+  each stand out. A cluster takes a shade of the flow of uses between clusters, blue where it uses others and amber
+  where it is used by others, the very connected ones and the isolated ones apart. Nodes grow and links thicken with
+  the number of uses.
 visual:
   mesh: { size: uses }
   types:

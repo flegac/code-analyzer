@@ -1,6 +1,6 @@
 //! Data models read from a live database: the schemas, tables and views, their columns and keys, and the graph of the
 //! relations they make. Nothing here knows about source code: a data model is a project of its own kind, told apart by
-//! the `data-model` domain of its graph.
+//! the `database` domain of its graph.
 
 mod graph;
 mod infer;

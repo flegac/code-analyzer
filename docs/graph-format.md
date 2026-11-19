@@ -78,7 +78,7 @@ Node kinds and their role in the data-oriented reading:
 | `method` | **transformation** | function owned by a type |
 | `symbol` | unknown | imported name whose definition was not found (usually external) |
 
-A graph whose `meta.domain` is `data-model` is the data model of a database, not code, and has kinds of its own:
+A graph whose `meta.domain` is `database` is the data model of a database, not code, and has kinds of its own:
 `schema` (container), `table` and `view` (containers, `attrs.relation`: `table`, `view`, `materialized view`, `foreign
 table`; `attrs.comment`, `attrs.rows` when the engine keeps them), `column` (data: `attrs.type`, `nullable`,
 `position`, and `primaryKey`, `foreignKey`, `unique`, `default`, `comment` when they apply). Ids are

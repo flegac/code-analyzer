@@ -7,7 +7,7 @@ const table = (name: string): CodeNode => ({ id: `db::public.${name}`, kind: 'ta
 const reference = (source: string, target: string, count = 1): CodeEdge => ({ source: `db::public.${source}`, target: `db::public.${target}`, kind: 'references', count });
 const graphOf = (nodes: CodeNode[], edges: CodeEdge[]): CodeGraph => ({
   schema: 'code-graph/3',
-  meta: { name: 'db', domain: 'data-model' },
+  meta: { name: 'db', domain: 'database' },
   nodes: [{ id: 'db::public', kind: 'schema', name: 'public' }, ...nodes],
   edges,
 });
@@ -86,7 +86,7 @@ describe('markDataVault, in layers', () => {
   const inSchema = (schema: string, name: string): CodeNode => ({ id: `db::${schema}.${name}`, kind: 'table', name, parent: `db::${schema}` });
   const graph: CodeGraph = {
     schema: 'code-graph/3',
-    meta: { name: 'db', domain: 'data-model' },
+    meta: { name: 'db', domain: 'database' },
     nodes: [
       { id: 'db::raw_vault', kind: 'schema', name: 'raw_vault' },
       { id: 'db::business_vault', kind: 'schema', name: 'business_vault' },

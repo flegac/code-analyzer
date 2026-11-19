@@ -11,10 +11,12 @@ export interface Disc {
   y: number;
 }
 
-/** What may be done to the cards of a circle, besides moving it: turn them round its middle, mirror them top to bottom. */
+/** What may be done to the cards of a circle, besides moving it: turn them round its middle, mirror them top to bottom, and take one another's places. */
 export interface DiscFreedom {
-  /** The cards may be turned round the middle (a hub amid its satellites), not only mirrored. */
-  turns: boolean;
+  /** The angles the cards are tried turned by, besides mirrors (0: mirrors only; 4 quarter turns keep a grid). */
+  turns: number;
+  /** Whether the cards of a ring may take one another's places, the card nearest the middle keeping it (see `orderRings`). */
+  order?: boolean;
 }
 
 /** A reference, from the card of a table to the card of the table it leads to. */
@@ -41,8 +43,6 @@ const ROUNDS = 6;
 const TANGENT_STEPS = 24;
 /** Circles nearest each one linked to, against which a circle is tried. */
 const NEAREST = 6;
-/** Turns tried for a circle that may be turned. */
-const TURNS = 12;
 /** Beyond this much work (pieces of links checked) the circles stay where they are. */
 const BUDGET = 4e7;
 
@@ -214,7 +214,7 @@ export function untangle(
         const before = localCost([disc]);
 
         // its cards turned or mirrored where it stands
-        const turns = cardsOf[disc].length < 2 ? 0 : freedom.turns ? TURNS : 1;
+        const turns = cardsOf[disc].length < 2 ? 0 : Math.max(1, freedom.turns);
         let best = { cost: before, apply: () => {} };
         const saved = cardsOf[disc].map((card) => [cards[card].ox, cards[card].oy] as const);
         const restore = () => cardsOf[disc].forEach((card, at) => ([cards[card].ox, cards[card].oy] = saved[at]));

@@ -14,7 +14,7 @@ const MAX_BYTES: usize = 256 * 1024;
 
 /// The revision of the shipped files, kept in the folder: bumped when they change, so that a folder made by an older
 /// program takes the new ones. Raise it with any change to the layouts, filters or styles shipped.
-pub const SEED_REVISION: u32 = 26;
+pub const SEED_REVISION: u32 = 29;
 
 /// The file of a folder telling the revision of the shipped files it holds.
 const REVISION_FILE: &str = ".seeds";
@@ -52,6 +52,10 @@ pub const LAYOUT_SEEDS: &[Seed] = &[
         "data-vault",
         include_str!("../../../layouts/data-vault.yaml"),
     ),
+    (
+        "data-model-code",
+        include_str!("../../../layouts/data-model-code.yaml"),
+    ),
 ];
 
 /// The filters a fresh installation starts with: the same readings.
@@ -66,6 +70,10 @@ pub const FILTER_SEEDS: &[Seed] = &[
         "data-model",
         include_str!("../../../filters/data-model.yaml"),
     ),
+    (
+        "data-model-code",
+        include_str!("../../../filters/data-model-code.yaml"),
+    ),
 ];
 
 /// The styles a fresh installation starts with: the same readings.
@@ -79,6 +87,10 @@ pub const PROFILE_SEEDS: &[Seed] = &[
     (
         "data-model",
         include_str!("../../../styles/data-model.yaml"),
+    ),
+    (
+        "data-model-code",
+        include_str!("../../../styles/data-model-code.yaml"),
     ),
 ];
 

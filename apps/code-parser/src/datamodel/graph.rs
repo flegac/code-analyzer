@@ -11,7 +11,7 @@ use crate::graph::{
 };
 
 /// The domain of the graph of a data model, in its `meta`.
-pub const DOMAIN: &str = "data-model";
+pub const DOMAIN: &str = "database";
 
 /// A name made fit for the ids, which cut at dots, colons and slashes.
 fn token(name: &str) -> String {

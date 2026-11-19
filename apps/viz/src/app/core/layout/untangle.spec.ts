@@ -19,7 +19,7 @@ describe('untangle', () => {
   it('moves a table out of the way of a link between two others, the circles kept apart', () => {
     // a reference from a to b runs straight over c
     const discs = [single('a', 0, 0), single('c', 20, 0), single('b', 40, 0)];
-    untangle(discs, [{ source: 'a', target: 'b' }], sizeOf, 2, { turns: false });
+    untangle(discs, [{ source: 'a', target: 'b' }], sizeOf, 2, { turns: 0 });
 
     const [a, b, c] = ['a', 'b', 'c'].map((card) => at(discs, card));
     expect(crossesBox(a.x + 4, a.y, b.x, b.y, { x: c.x, y: c.y, halfWidth: 4, halfHeight: 2 }, 0)).toBe(false);
@@ -37,7 +37,7 @@ describe('untangle', () => {
       x: 0,
       y: 0,
     };
-    untangle([cluster], [{ source: 'sat', target: 'hub' }], sizeOf, 2, { turns: true });
+    untangle([cluster], [{ source: 'sat', target: 'hub' }], sizeOf, 2, { turns: 12 });
 
     const [sat, hub] = ['sat', 'hub'].map((card) => at([cluster], card));
     expect(Math.abs(sat.x - hub.x)).toBeGreaterThanOrEqual(size.width);
@@ -46,7 +46,7 @@ describe('untangle', () => {
 
   it('does not draw a table towards the layer apart it refers to when its way there is clear: the layout does not stretch', () => {
     const discs = [single('a', 0, 0), single('b', 0, 30), single('c', 30, 15)];
-    untangle(discs, [{ source: 'a', target: 'elsewhere', away: 1 }, { source: 'b', target: 'c' }], sizeOf, 2, { turns: false });
+    untangle(discs, [{ source: 'a', target: 'elsewhere', away: 1 }, { source: 'b', target: 'c' }], sizeOf, 2, { turns: 0 });
     const a = at(discs, 'a');
     expect([a.x, a.y]).toEqual([0, 0]);
   });
@@ -63,7 +63,7 @@ describe('untangle', () => {
       x: 0,
       y: 0,
     };
-    untangle([cluster], [{ source: 'sat', target: 'hub' }, { source: 'hub', target: 'elsewhere', away: 1 }], sizeOf, 2, { turns: true });
+    untangle([cluster], [{ source: 'sat', target: 'hub' }, { source: 'hub', target: 'elsewhere', away: 1 }], sizeOf, 2, { turns: 12 });
 
     const [sat, hub] = ['sat', 'hub'].map((card) => at([cluster], card));
     expect(crossesBox(hub.x, hub.y, 1000, hub.y, { x: sat.x, y: sat.y, halfWidth: 4, halfHeight: 2 }, 0)).toBe(false);

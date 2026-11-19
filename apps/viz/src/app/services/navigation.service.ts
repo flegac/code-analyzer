@@ -1,9 +1,10 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import * as THREE from 'three';
 
 import { type Rect, type View, type Viewport, orbited, panShift, pointUnder, zoomedOnRect } from '../core/camera/navigation';
 import { CameraService } from './camera.service';
 import { GraphService } from './graph.service';
+import { PhysicsService } from './physics.service';
 
 export type NavigationTool = 'select' | 'orbit' | 'pan' | 'zoomBox' | 'pivot';
 
@@ -28,13 +29,19 @@ interface Controls {
 export class NavigationService {
   private readonly graphs = inject(GraphService);
   private readonly camera = inject(CameraService);
+  private readonly physics = inject(PhysicsService);
 
+  /** A flat view is seen from the front: it has no axis to turn around, and the left button moves it. */
+  readonly flat = this.physics.flatView;
   readonly tool = signal<NavigationTool>('select');
   readonly pivotShown = signal(true);
+  /** The pivot is only meaningful where the camera can turn around it. */
+  readonly pivotVisible = computed(() => !this.flat() && this.pivotShown());
   /** The rectangle being drawn, in pixels of the view. */
   readonly rectangle = signal<Rect | null>(null);
 
   choose(tool: NavigationTool): void {
+    if (this.flat() && (tool === 'orbit' || tool === 'pivot')) tool = 'pan';
     this.tool.set(this.tool() === tool ? 'select' : tool);
   }
 
@@ -65,8 +72,11 @@ export class NavigationService {
 
     const move = (event: PointerEvent) => {
       const here = local(event);
-      if (tool === 'orbit') this.orbit(here.x - last.x, here.y - last.y);
-      else if (tool === 'pan') this.pan(here.x - last.x, here.y - last.y, area);
+      if (tool === 'orbit') {
+        // in a plane there is nothing to orbit: dragging turns the view by moving it
+        if (this.flat()) this.pan(here.x - last.x, here.y - last.y, area);
+        else this.orbit(here.x - last.x, here.y - last.y);
+      } else if (tool === 'pan') this.pan(here.x - last.x, here.y - last.y, area);
       else if (tool === 'zoomBox') this.rectangle.set({ x0: origin.x, y0: origin.y, x1: here.x, y1: here.y });
       last = here;
     };
@@ -128,6 +138,7 @@ export class NavigationService {
   }
 
   private placePivot(x: number, y: number, area: DOMRect): void {
+    if (this.flat()) return;
     const picked = this.nodeNear(x, y) ?? pointUnder(this.viewOf(), this.viewportOf(area), x, y);
     this.camera.pivotOn(picked);
   }

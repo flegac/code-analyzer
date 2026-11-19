@@ -10,7 +10,7 @@ describe('groupTables', () => {
   it('makes no cluster of a single table', () => {
     const graph: CodeGraph = {
       schema: 'code-graph/3',
-      meta: { name: 'db', domain: 'data-model' },
+      meta: { name: 'db', domain: 'database' },
       nodes: [{ id: 'db::public', kind: 'schema', name: 'public' }, ...['orders', 'customers', 'lines', 'log'].map(table)],
       edges: [reference('orders', 'customers'), reference('lines', 'orders')],
     };

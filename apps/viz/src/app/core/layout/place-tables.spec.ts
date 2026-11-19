@@ -6,7 +6,7 @@ import { cardsExtent, placeTables } from './place-tables';
 
 const card = (id: string, cluster: string): CodeNode => ({ id, kind: 'table', name: id, attrs: { cluster, cardWidth: 8, cardHeight: 4 } });
 const reference = (source: string, target: string): CodeEdge => ({ source, target, kind: 'references' });
-const graphOf = (nodes: CodeNode[], edges: CodeEdge[]): CodeGraph => ({ schema: 'code-graph/3', meta: { name: 'db', domain: 'data-model' }, nodes, edges });
+const graphOf = (nodes: CodeNode[], edges: CodeEdge[]): CodeGraph => ({ schema: 'code-graph/3', meta: { name: 'db', domain: 'database' }, nodes, edges });
 
 const shop = graphOf(
   [card('orders', 'sales'), card('customer', 'sales'), card('line', 'sales'), card('setting', 'sales'), card('stock', 'goods'), card('product', 'goods')],
