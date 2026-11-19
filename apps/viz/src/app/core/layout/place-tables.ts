@@ -57,7 +57,8 @@ export function placeTables(graph: CodeGraph, options: Pick<PlacementOptions, 'u
   const { unit } = options;
   const spacing = options.spacing ?? 1;
   const ids = new Set(graph.nodes.map((node) => node.id));
-  const edges = graph.edges.filter((edge) => edge.kind === 'references' && edge.source !== edge.target && ids.has(edge.source) && ids.has(edge.target));
+  // a foreign key or a field typed with another type: the data model of a database and the data types of code alike
+  const edges = graph.edges.filter((edge) => (edge.kind === 'references' || edge.kind === 'type_of') && edge.source !== edge.target && ids.has(edge.source) && ids.has(edge.target));
   const bound = new Set(edges.flatMap((edge) => [edge.source, edge.target]));
 
   const layered = new dagre.graphlib.Graph();

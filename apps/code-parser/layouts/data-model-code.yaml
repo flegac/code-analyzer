@@ -15,3 +15,5 @@ physics:
     nodeSpacing: 1
     clusterSpacing: 2
     showSpheres: false
+    projectBlocks: true
+    languageSilos: true

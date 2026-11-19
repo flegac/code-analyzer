@@ -17,7 +17,7 @@ File › *Read the data model of a database…* (or the *Database* tab of *Open 
 a PostgreSQL, MySQL/MariaDB or SQLite database, and a password apart: its tables, views, columns and foreign keys become a
 project of its own kind (`meta.domain: database`). Such a project is offered the views made for it only (the
 `domain: database` layouts, filters and styles, *Data model* by default). The *Data model* view is also available for
-code projects, where it shows the data types and the links between them; its own presets are `data-model-code`. The
+code projects, where it shows the data types and the links between them, each language in its own box; its own presets are `data-model-code`. The
 blocks of the data model live in `src/app/core/pipeline/datamodel` (`table-cards`: every table a card listing its
 columns, keys first, and which of them leads to which table; `table-groups`: the tables the keys bind tightly in one
 cluster per schema, named after the most referenced). The `tables` placement (`src/app/core/layout/place-tables.ts`,

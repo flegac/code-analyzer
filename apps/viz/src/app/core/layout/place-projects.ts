@@ -56,8 +56,10 @@ export const shifted = (at: Point, by: Point): Point => ({ x: at.x + by.x, y: at
  * flows through them.
  */
 export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): Placement {
-  // the groups of tables of a data model are spheres, not boxes
-  if (options.tables && !options.vault) return placeTableClusters(graph, options);
+  // the groups of tables of a database are spheres, not boxes; the types of code keep the boxes of their languages
+  const dataTables = options.tables === true && options.vault !== true;
+  const codeProjects = dataTables && projectsOfNodes(graph, (options.projects ?? []).map(([name]) => name)).size >= 2;
+  if (dataTables && !codeProjects) return placeTableClusters(graph, options);
   const vault = options.vault === true;
   // every layer of a vault takes the same grid step, wide enough for the widest card of them all, so the layers line up alike
   const vaultCell = vault ? vaultGrid(graph.nodes, options.unit, options.grid ?? 0) : 0;
@@ -65,11 +67,13 @@ export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): 
   const cards = options.tables === true || vault;
   const projectOf = vault
     ? groupsOfNodes(graph, VAULT_LAYER_ATTRIBUTE)
-    : options.tables
-      ? groupsOfNodes(graph, options.groupAttribute)
-      : options.projectBlocks === false
-        ? new Map<string, string>()
-        : projectsOfNodes(graph, (options.projects ?? []).map(([name]) => name));
+    : codeProjects
+      ? projectsOfNodes(graph, (options.projects ?? []).map(([name]) => name))
+      : options.tables
+        ? groupsOfNodes(graph, options.groupAttribute)
+        : options.projectBlocks === false
+          ? new Map<string, string>()
+          : projectsOfNodes(graph, (options.projects ?? []).map(([name]) => name));
   const known = new Map(cards ? [] : (options.projects ?? []));
   const projects = projectOf.size === 0 ? [] : [...new Set([...projectOf.values(), ...known.keys()])].sort(vault ? (a, b) => layerRank(a) - layerRank(b) || a.localeCompare(b) : undefined);
   const inner = vault ? placeVault : options.tables ? placeTables : options.tree ? placeTreeGraph : placeWhole;
@@ -113,8 +117,11 @@ export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): 
     const languages = shownLanguages.length > 0 ? shownLanguages : [...(known.get(project) ?? [])];
     // a project the view shows nothing of is folded: its title, over an empty box
     const content = nodes.length === 0 ? { width: 0, height: 0 } : { width: Math.max(max.x - min.x + 2 * margin, floor), height: Math.max(max.y - min.y + 2 * margin, floor) };
-    // in silos the box of the language says it: the title of a project does not
-    const caption = layoutCaption(captionPieces(label, nodes.length), content, options.unit, biggest);
+    // in silos the box of the language says it: the title of a project does not. Cards can cover a huge area, but
+    // their captions stay the size of a node like everywhere else, instead of growing with the whole box
+    const caption = codeProjects
+      ? layoutCaption(captionPieces(label, nodes.length), { width: 20 * options.unit, height: 20 * options.unit }, options.unit)
+      : layoutCaption(captionPieces(label, nodes.length), content, options.unit, biggest);
     return { ...part, label, languages, caption, content };
   });
 
@@ -151,7 +158,7 @@ export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): 
   };
   const { arrangement, languageBoxes } = vault
     ? { arrangement: vaultRows(frameSizes, gap, annex), languageBoxes: [] }
-    : arrangeParts({ graph, projectOf, sizes, languageOf, silos: options.languageSilos === true && !cards, inBlock, gap, boxGap: Math.max(LANGUAGE_GAP_FACTOR * frame, 2 * gap), unit: options.unit });
+    : arrangeParts({ graph, projectOf, sizes, languageOf, silos: options.languageSilos === true && (!cards || codeProjects), inBlock, gap, boxGap: Math.max(LANGUAGE_GAP_FACTOR * frame, 2 * gap), unit: options.unit });
   const cleared = arrangement.centers;
 
   const offsets = new Map<string, Point>();

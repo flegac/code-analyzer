@@ -191,6 +191,32 @@ describe('placement of several sub-projects', () => {
     }
   });
 
+  it('puts the data types of code in a box per language, laid out inside each one', () => {
+    const type = (id: string, project: string, file: string): CodeNode => ({
+      id,
+      kind: 'class',
+      loc: { file, line: 1 },
+      attrs: { project, cardWidth: 4, cardHeight: 8 },
+    });
+    const graph = graphOf(
+      [type('r1', 'app · Rust', 'src/r1.rs'), type('r2', 'app · Rust', 'src/r2.rs'), type('t1', 'app · TypeScript', 'src/t1.ts'), type('t2', 'app · TypeScript', 'src/t2.ts')],
+      [
+        { source: 'r2', target: 'r1', kind: 'type_of' },
+        { source: 't2', target: 't1', kind: 'type_of' },
+      ],
+    );
+    const placement = placeGraph(graph, { ...options, tables: true, languageSilos: true });
+
+    expect(placement.blocks).toHaveLength(2);
+    expect(placement.languageBoxes.map((box) => box.language).sort()).toEqual(['Rust', 'TypeScript']);
+    for (const node of graph.nodes) {
+      const block = placement.blocks.find((candidate) => candidate.id === node.attrs?.['project'])!;
+      const at = placement.positionOf(node.id)!;
+      expect(Math.abs(at.x - block.center.x)).toBeLessThanOrEqual(block.width / 2);
+      expect(Math.abs(at.y - block.center.y)).toBeLessThanOrEqual(block.height / 2);
+    }
+  });
+
   it('lays the graph out as a whole when told not to, or when it has a single project', () => {
     expect(placeGraph(graph, { ...options, projectBlocks: false }).blocks).toEqual([]);
     expect(placeGraph({ ...graph, nodes: graph.nodes.filter((n) => n.attrs?.['project'] === 'api') }, options).blocks).toEqual([]);
