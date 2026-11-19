@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 
 import type { GraphNode } from '../graph/graph-node';
-import { type ScreenAxes, linkSpan, outwardAt } from './link-span';
+import { type ScreenAxes, type SpanSide, linkSpan, linkSpanOn, outwardAt } from './link-span';
 
 /**
  * Where a link meets what it joins, in the axes of the screen: the point, the side of a card it stands on, and the
@@ -35,6 +35,9 @@ export interface OrthoShape {
   joint: number;
   /** How far a mixed joint keeps its stub out of the card, when the view is far out. */
   stub?: number;
+  /** The borders chosen to leave and reach the cards, when the natural ones crossed a card. */
+  fromSide?: SpanSide;
+  toSide?: SpanSide;
 }
 
 /** Room a link runs straight out of a card before it turns, in node radii. */
@@ -54,6 +57,13 @@ const horizontal = (port: Port): boolean => Math.abs(port.sx) > 0.5;
 /** Where a link leaves its source and reaches its target, and the side of the card each point stands on. */
 export function linkPorts(source: GraphNode, target: GraphNode, axes: ScreenAxes, unit: number, a: Port, b: Port): void {
   linkSpan(source, target, axes, unit, a.at, b.at);
+  sideOf(a, source, axes, unit);
+  sideOf(b, target, axes, unit);
+}
+
+/** The two ports when the link is to leave and reach chosen sides of the cards. */
+export function linkPortsOn(source: GraphNode, target: GraphNode, axes: ScreenAxes, unit: number, sourceSide: SpanSide, targetSide: SpanSide, a: Port, b: Port): void {
+  linkSpanOn(source, target, axes, unit, a.at, b.at, sourceSide, targetSide);
   sideOf(a, source, axes, unit);
   sideOf(b, target, axes, unit);
 }
@@ -206,7 +216,8 @@ function roundPath(xs: number[], ys: number[], count: number, radius: number): n
 export function linkPolyline(into: THREE.Vector3[], source: GraphNode, target: GraphNode, axes: ScreenAxes, unit: number, shape: OrthoShape | null | undefined): number {
   const a = portA;
   const b = portB;
-  linkPorts(source, target, axes, unit, a, b);
+  if (shape?.fromSide && shape?.toSide) linkPortsOn(source, target, axes, unit, shape.fromSide, shape.toSide, a, b);
+  else linkPorts(source, target, axes, unit, a, b);
   const straight: OrthoShape = { kind: 'straight', slideA: 0, slideB: 0, joint: NaN };
   const count = orthoPoints(xs, ys, a, b, unit, shape ?? straight);
   const rounded = roundPath(xs, ys, count, CORNER_RADIUS * unit);

@@ -2,8 +2,8 @@ import * as THREE from 'three';
 
 import type { GraphNode } from '../graph/graph-node';
 import { crossesBox } from '../cluster/segment-box';
-import { ORTHO_STUB, type OrthoShape, linkPorts, linkShapes, orthoPoints, type Port, validJoint } from './link-orthogonal';
-import { type CurveStyle, DEFAULT_CURVE, type ScreenAxes, linkCurve } from './link-span';
+import { ORTHO_STUB, type OrthoShape, linkPorts, linkPortsOn, linkShapes, orthoPoints, type Port, validJoint } from './link-orthogonal';
+import { type CurveStyle, DEFAULT_CURVE, type ScreenAxes, type SpanSide, linkCurve } from './link-span';
 
 export { crossesBox };
 
@@ -246,9 +246,20 @@ const JOINT_NEAR_COST = 2;
 /** A long link joins up with the others going to the same card early, and rides their common way from there. */
 const LONG_LINK = 20;
 const JOINT_EARLY_COST = 2;
+/** What it costs to leave or reach a card by a side other than the one facing the other card. */
+const SIDE_COST = 1.5;
+/** Leaving by the top or bottom loses the row of the key: a little more than a change of left/right. */
+const KEY_SIDE_COST = 1;
 /** A turn may ride another one only when they lead to the same place; otherwise they are told apart. */
 const MERGE_BONUS = 6;
 const SEPARATE_COST = 5;
+/** The four borders a card can be left or reached across. */
+const SIDES: readonly SpanSide[] = [
+  { x: 1, y: 0 },
+  { x: -1, y: 0 },
+  { x: 0, y: 1 },
+  { x: 0, y: -1 },
+];
 
 const portA: Port = { at: new THREE.Vector3(), x: 0, y: 0, sx: 0, sy: 0, sided: false, low: 0, high: 0 };
 const portB: Port = { at: new THREE.Vector3(), x: 0, y: 0, sx: 0, sy: 0, sided: false, low: 0, high: 0 };
@@ -401,6 +412,8 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
   links.forEach((link, index) => {
     linkPorts(link.source, link.target, axes, unit, a, b);
     if (link.source === link.target || !a.sided || !b.sided) return;
+    const naturalFrom: SpanSide = { x: Math.sign(a.sx), y: Math.sign(a.sy) };
+    const naturalTo: SpanSide = { x: Math.sign(b.sx), y: Math.sign(b.sy) };
     const shapes = linkShapes(a, b, unit, stub);
     // a middle line just past a card in the way goes round it with the same two bends: offer it to the router
     for (const box of boxes) {
@@ -414,7 +427,7 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
     let baseCost = Infinity;
     for (const shape of shapes) {
       const count = orthoPoints(xs, ys, a, b, unit, shape);
-      const score = CARD_COST * cardCrossings(link.source, link.target, count) + LINK_COST * linkCrossings(count) + LENGTH_COST * lengthOf(count) + TURN_COST * (count - 2) + jointCost(a, shape, link.target.id, long, false);
+      const score = CARD_COST * cardCrossings(link.source, link.target, count) + LINK_COST * linkCrossings(count) + LENGTH_COST * lengthOf(count) + TURN_COST * (count - 2) + jointCost(a, shape, peerOf(link), long, false);
       if (score < baseCost) [base, baseCost] = [shape, score];
     }
     if (!base) return;
@@ -497,6 +510,39 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
       if (score < cost) [best, cost] = [shape, score];
     }
     if (!best) return;
+
+    // a card in the way is worse than a bent link: try the other borders before accepting that crossing
+    if (cardCrossings(link.source, link.target, orthoPoints(xs, ys, a, b, unit, best)) > 0) {
+      let otherCost = cost;
+      let otherSides: { from: SpanSide; to: SpanSide } | null = null;
+      const sideCost = (side: SpanSide, natural: SpanSide, source: boolean): number => {
+        const away = side.x !== natural.x || side.y !== natural.y ? SIDE_COST : 0;
+        return away + (source && side.x === 0 ? KEY_SIDE_COST : 0);
+      };
+      for (const from of SIDES) {
+        for (const to of SIDES) {
+          if (from.x === naturalFrom.x && from.y === naturalFrom.y && to.x === naturalTo.x && to.y === naturalTo.y) continue;
+          linkPortsOn(link.source, link.target, axes, unit, from, to, a, b);
+          const penalty = sideCost(from, naturalFrom, true) + sideCost(to, naturalTo, false);
+          for (const shape of linkShapes(a, b, unit, stub)) {
+            const count = orthoPoints(xs, ys, a, b, unit, shape);
+            const score = CARD_COST * cardCrossings(link.source, link.target, count)
+              + LINK_COST * linkCrossings(count)
+              + LENGTH_COST * lengthOf(count)
+              + TURN_COST * (count - 2)
+              + penalty
+              + jointCost(a, shape, peerOf(link), long, true);
+            if (score < otherCost) {
+              otherCost = score;
+              best = { ...shape, fromSide: from, toSide: to };
+              otherSides = { from, to };
+            }
+          }
+        }
+      }
+      linkPortsOn(link.source, link.target, axes, unit, otherSides?.from ?? naturalFrom, otherSides?.to ?? naturalTo, a, b);
+    }
+
     chosen[index] = best;
     record(link.source, a, best.slideA, peerOf(link));
     record(link.target, b, best.slideB, peerOf(link));

@@ -45,7 +45,32 @@ const keyOf = (source: GraphNode, target: GraphNode): TableKey | undefined => ke
 const rowOf = (node: GraphNode, column: string | undefined): number | null => (column === undefined ? null : (node.meshes?.rowOffset?.(column) ?? null));
 
 /** How far above the middle of the card of `source` the row of the key leading to `target` stands, if it lists one. */
-const keyRow = (source: GraphNode, target: GraphNode): number | null => rowOf(source, keyOf(source, target)?.columns[0]);
+export const keyRow = (source: GraphNode, target: GraphNode): number | null => rowOf(source, keyOf(source, target)?.columns[0]);
+
+/** An outward side of a card in the axes of the screen: one of the two components is ±1, the other 0. */
+export interface SpanSide {
+  x: number;
+  y: number;
+}
+
+/**
+ * Puts the ends on chosen sides of the two cards. The start keeps the row of its key when it leaves across a vertical
+ * side; the end may reach any side, since where it arrives on a card does not matter.
+ */
+export function linkSpanOn(source: GraphNode, target: GraphNode, axes: ScreenAxes, unit: number, from: THREE.Vector3, to: THREE.Vector3, sourceSide: SpanSide, targetSide: SpanSide): void {
+  const sourceExtent = source.meshes?.cardExtent?.();
+  const targetExtent = target.meshes?.cardExtent?.();
+  if (!sourceExtent || !targetExtent || sourceExtent.width <= 0 || sourceExtent.height <= 0 || targetExtent.width <= 0 || targetExtent.height <= 0) {
+    linkSpan(source, target, axes, unit, from, to);
+    return;
+  }
+  middleOf(source, from);
+  if (sourceSide.x !== 0) from.addScaledVector(axes.right, (sourceSide.x * sourceExtent.width) / 2).addScaledVector(axes.up, keyRow(source, target) ?? 0);
+  else from.addScaledVector(axes.up, (sourceSide.y * sourceExtent.height) / 2);
+  middleOf(target, to);
+  if (targetSide.x !== 0) to.addScaledVector(axes.right, (targetSide.x * targetExtent.width) / 2);
+  else to.addScaledVector(axes.up, (targetSide.y * targetExtent.height) / 2);
+}
 
 const toward = new THREE.Vector3();
 const middle = new THREE.Vector3();

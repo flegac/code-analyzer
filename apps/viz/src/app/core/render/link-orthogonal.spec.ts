@@ -218,7 +218,7 @@ describe('routeShapes', () => {
   });
 
   it('joins the turns of long links going to the same card, and keeps the others apart', () => {
-    const [a, b, c] = [card('a', 0, 0, 10, 30), card('b', 0, -10, 10, 30), card('c', 0, 20, 10, 30)];
+    const [a, b, c] = [card('a', 0, 0, 10, 30), card('b', 0, -40, 10, 30), card('c', 0, 40, 10, 30)];
     const [t, other] = [card('t', 60, 50, 10, 30), card('u', 60, -50, 10, 30)];
     const shapes = routeShapes([{ source: a, target: t }, { source: b, target: t }, { source: c, target: other }], [a, b, c, t, other], axes, 1);
 
@@ -257,7 +257,7 @@ describe('routeShapes', () => {
   });
 
   it('keeps the turns apart when the links are not the same relation', () => {
-    const [a, b, t] = [card('a', 0, 0, 10, 30), card('b', 0, -10, 10, 30), card('t', 60, 50, 10, 30)];
+    const [a, b, t] = [card('a', 0, 0, 10, 30), card('b', 0, -40, 10, 30), card('t', 60, 50, 10, 30)];
     const shapes = routeShapes(
       [{ source: a, target: t, relation: 'declared' }, { source: b, target: t, relation: 'inferred' }],
       [a, b, t],
@@ -267,6 +267,19 @@ describe('routeShapes', () => {
 
     expect(shapes.every((shape) => shape?.kind === 'joint')).toBe(true);
     expect(Math.abs(shapes[0]!.joint - shapes[1]!.joint)).toBeGreaterThan(0.5);
+  });
+
+  it('leaves by another side rather than cross a card, even when a straight run is possible', () => {
+    const [source, target, between] = [card('a', 0, 0, 10, 6), card('b', 120, 0, 10, 6), card('c', 60, 0, 10, 6)];
+    const [shape] = routeShapes([{ source, target }], [source, target, between], axes, 1);
+
+    expect(shape?.kind).not.toBe('straight');
+    expect(shape?.fromSide).toBeDefined();
+    const into = Array.from({ length: MAX_ORTHO_POINTS }, () => new THREE.Vector3());
+    const count = linkPolyline(into, source, target, axes, 1, shape);
+    for (let at = 0; at + 1 < count; at++) {
+      expect(crossesBox(into[at].x, into[at].y, into[at + 1].x, into[at + 1].y, { x: 60, y: 0, halfWidth: 5, halfHeight: 3 }, 0)).toBe(false);
+    }
   });
 
   it('leaves a link that meets no card straight', () => {
