@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { crossesBox } from '../cluster/segment-box';
 import { GraphNode } from '../graph/graph-node';
+import { KEY_TARGETS, encodeKeys } from '../graph/table-keys';
 import { MAX_ORTHO_POINTS, ORTHO_STUB, type Port, jointCandidates, linkPolyline, linkPorts, linkShapes, orthoPoints } from './link-orthogonal';
 import { routeShapes } from './link-routing';
 
@@ -178,21 +179,20 @@ describe('routeShapes', () => {
     }
   });
 
-  it('spreads runs that leave the same side of a card onto parallel lines, without adding a bend', () => {
-    const [source, above, below] = [card('s', 0, 0, 10, 20), card('up', 60, 1.5, 2, 2), card('down', 60, -1.5, 2, 2)];
+  it('keeps the departure of links from one card and parts their ways late', () => {
+    const [source, above, below] = [card('s', 0, 0, 10, 6), card('up', 60, 40, 10, 30), card('down', 60, -40, 10, 30)];
+    source.meshes = { ...source.meshes!, rowOffset: () => 0 };
+    source.write(KEY_TARGETS, encodeKeys([
+      { target: 'up', columns: ['s/up_id'], inferred: true },
+      { target: 'down', columns: ['s/down_id'], inferred: true },
+    ]));
     const links = [{ source, target: above }, { source, target: below }];
     const shapes = routeShapes(links, [source, above, below], axes, 1);
 
-    expect(shapes.map((shape) => shape?.kind)).toEqual(['straight', 'straight']);
-    // the first link keeps the row it would have had on its own; the second slides to a clear line
-    const lines = links.map((link, at) => portsOf(link.source, link.target)[0].y + shapes[at]!.slideA);
-    expect(Math.abs(lines[0] - lines[1])).toBeGreaterThanOrEqual(2.5 - 1e-6);
-    for (const link of links) {
-      const [a, b] = portsOf(link.source, link.target);
-      const [xs, ys] = [[], []] as [number[], number[]];
-      const at = links.indexOf(link);
-      expect(orthoPoints(xs, ys, a, b, 1, shapes[at]!)).toBe(2);
-    }
+    expect(shapes.map((shape) => shape?.kind)).toEqual(['joint', 'joint']);
+    expect(shapes[0]!.slideA).toBe(shapes[1]!.slideA);
+    const exit = portsOf(source, above)[0].x;
+    expect(Math.abs(shapes[1]!.joint - exit)).toBeGreaterThan(Math.abs(shapes[0]!.joint - exit));
   });
 
   it('uses more of the room between runs when the view is far out', () => {
