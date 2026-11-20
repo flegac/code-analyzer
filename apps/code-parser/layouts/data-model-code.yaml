@@ -1,8 +1,8 @@
 name: Data model
 description: >-
   The data types of the code, as the data model of a database: every struct, class or enum is a card listing its
-  fields, with the same orthogonal links. A link means one type is the declared type of a field of another, and only
-  typed languages give any. The types stand in space, each language in its own box; tick "Clusters in a plane (2D)"
+  fields. A link means one type is the declared type of a field of another, and only typed languages give any. The
+  types stand in space, laid out only by those links, each language in its own box; tick "Clusters in a plane (2D)"
   to lay them out in a plane instead.
 blocks:
   - type: type-cards
@@ -20,4 +20,4 @@ physics:
     languageSilos: true
     spherical: true
     sphericalDepth: 3
-    systems: auto
+    systems: whole
