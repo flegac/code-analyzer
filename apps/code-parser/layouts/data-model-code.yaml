@@ -11,7 +11,7 @@ blocks:
 physics:
   layout: force
   showClusters: false
-  clusterMinSize: 2
+  clusterMinSize: 12
   constraints:
     nodeSpacing: 1
     clusterSpacing: 2

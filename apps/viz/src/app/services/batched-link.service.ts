@@ -53,7 +53,7 @@ export class BatchedLinkService {
     let frame = requestAnimationFrame(function run(now) {
       renderer.getSize(viewport);
       router.update(screenAxes(camera, scratch, axes), now);
-      links.update(screenAxes(camera, scratch, axes), { width: viewport.x, height: viewport.y });
+      links.update(axes, { width: viewport.x, height: viewport.y });
       heavy.update(axes, { width: viewport.x, height: viewport.y });
       particles.update(now);
       markers.update(camera, viewport.y);

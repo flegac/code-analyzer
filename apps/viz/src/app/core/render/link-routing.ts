@@ -308,6 +308,12 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
   const near = new Set<Box>();
   const own = new Map(boxes.map((box) => [box.node, box] as const));
   const inset = -0.05 * unit;
+  /** Only the cards near a corridor can need a line that clears them: no scan of every card per link. */
+  const boxesNear = (ax: number, ay: number, bx: number, by: number, pad: number): Box[] => {
+    near.clear();
+    grid.near(Math.min(ax, bx) - pad, Math.min(ay, by) - pad, Math.max(ax, bx) + pad, Math.max(ay, by) + pad, near);
+    return [...near];
+  };
 
   const a = portA;
   const b = portB;
@@ -455,7 +461,7 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
     const naturalTo: SpanSide = { x: Math.sign(b.sx), y: Math.sign(b.sy) };
     const shapes = linkShapes(a, b, unit, stub);
     // a middle line just past a card in the way goes round it with the same two bends: offer it to the router
-    for (const box of boxes) {
+    for (const box of boxesNear(a.x, a.y, b.x, b.y, stub * 2 + margin)) {
       if (box.node === link.source || box.node === link.target) continue;
       const [edgeA, edgeB] = Math.abs(a.sx) > 0.5 ? [box.x - box.halfWidth - margin - 1e-3, box.x + box.halfWidth + margin + 1e-3] : [box.y - box.halfHeight - margin - 1e-3, box.y + box.halfHeight + margin + 1e-3];
       for (const line of [edgeA, edgeB]) if (validJoint(a, b, line, stub)) shapes.push({ kind: 'joint', slideA: 0, slideB: 0, joint: line, stub });
@@ -485,7 +491,7 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
       // the ends of the room and the places between them: a run can take the outermost line if it is free
       for (let step = 1; step < SPREAD_STEPS; step++) lines.add(low + ((high - low) * step) / SPREAD_STEPS);
       // just clear of a card in the way: a straight link can slide there without gaining a bend
-      for (const box of boxes) {
+      for (const box of (Math.abs(a.sx) > 0.5 ? boxesNear(a.x, low, a.x, high, margin) : boxesNear(low, a.y, high, a.y, margin))) {
         if (box.node === link.source || box.node === link.target) continue;
         const [edgeA, edgeB] = Math.abs(a.sx) > 0.5 ? [box.y - box.halfHeight - margin - 1e-3, box.y + box.halfHeight + margin + 1e-3] : [box.x - box.halfWidth - margin - 1e-3, box.x + box.halfWidth + margin + 1e-3];
         for (const line of [edgeA, edgeB]) if (line >= low - 1e-9 && line <= high + 1e-9) lines.add(line);
@@ -524,7 +530,7 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
           if (line >= low - 1e-9 && line <= high + 1e-9) lines.add(line);
         }
       }
-      for (const box of boxes) {
+      for (const box of (Math.abs(b.sx) > 0.5 ? boxesNear(b.x, low, b.x, high, margin) : boxesNear(low, b.y, high, b.y, margin))) {
         if (box.node === link.source || box.node === link.target) continue;
         const [edgeA, edgeB] = Math.abs(b.sx) > 0.5 ? [box.y - box.halfHeight - margin - 1e-3, box.y + box.halfHeight + margin + 1e-3] : [box.x - box.halfWidth - margin - 1e-3, box.x + box.halfWidth + margin + 1e-3];
         for (const line of [edgeA, edgeB]) if (line >= low - 1e-9 && line <= high + 1e-9) lines.add(line);
