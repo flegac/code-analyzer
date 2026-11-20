@@ -5,4 +5,4 @@ description: >-
 nodeKinds: [class, interface, enum, field]
 edgeKinds: [type_of]
 hierarchyLinks: false
-labels: { nodes: true, clusters: false }
+labels: { nodes: true, clusters: true }
