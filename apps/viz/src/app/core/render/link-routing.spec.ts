@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { GraphNode } from '../graph/graph-node';
 import { KEY_TARGETS, encodeKeys } from '../graph/table-keys';
-import { crossesBox, routeBends } from './link-routing';
+import { crossesBox, LinkRouter, type Route, routeBends } from './link-routing';
 import { DEFAULT_CURVE, linkCurve } from './link-span';
 
 const axes = { right: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0) };
@@ -71,6 +71,22 @@ describe('routeBends', () => {
       return curve.getPoint(0.5);
     });
     expect(Math.sign(curves[0].y)).toBe(-Math.sign(curves[1].y));
+  });
+});
+
+describe('LinkRouter', () => {
+  it('keeps the orthogonal shapes while the view turns', () => {
+    const [source, target] = [card('a', 0, 0, 10, 6), card('b', 80, 0, 10, 6)];
+    const route: Route = { bend: 0, target: 0 };
+    const router = new LinkRouter();
+    router.set([{ source, target, route }], [source, target], 1, { ...DEFAULT_CURVE, orthogonal: true });
+    router.update(axes, 0);
+    const shape = route.shape;
+    expect(shape).toBeDefined();
+
+    const turned = { right: new THREE.Vector3(0, 0, 1), up: new THREE.Vector3(0, 1, 0) };
+    router.update(turned, 1000);
+    expect(route.shape).toBe(shape);
   });
 });
 

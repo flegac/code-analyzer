@@ -684,7 +684,10 @@ export class LinkRouter {
     const { links } = this;
     if (links.length === 0) return;
     const signature = layoutSignature(this.obstacles);
-    const changed = this.dirty || Math.abs(signature - this.signature) > 1e-6 * Math.max(1, Math.abs(signature)) || axesMoved(axes, this.axes);
+    // right-angled links keep the way they were routed while the view turns: recomputing them on every rotation makes
+    // the whole drawing jump, and is the main cost of orbiting a data model laid out in space
+    const turned = !this.style.orthogonal && axesMoved(axes, this.axes);
+    const changed = this.dirty || Math.abs(signature - this.signature) > 1e-6 * Math.max(1, Math.abs(signature)) || turned;
     if (changed && now - this.last >= ROUTE_EVERY_MS) {
       if (this.style.orthogonal) {
         const shapes = routeShapes(links, this.obstacles, axes, this.unit, this.style);
