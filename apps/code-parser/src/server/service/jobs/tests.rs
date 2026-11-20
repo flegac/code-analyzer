@@ -39,7 +39,7 @@ fn jobs_with(workspace: &Path, git: Arc<dyn GitFetcher>) -> Jobs {
     let projects = Arc::new(FileProjects::new(workspace.join("projects")));
     let library = Library::new(projects.clone(), projects);
     let live = Live::new(library.clone());
-    Jobs::new(library, workspace.to_path_buf(), live, git)
+    Jobs::new(library, workspace.to_path_buf(), live, git, Config::default())
 }
 
 fn jobs_in(workspace: &Path) -> Jobs {

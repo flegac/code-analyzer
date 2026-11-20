@@ -55,6 +55,9 @@ struct Cli {
     /// Folder holding the code bases to parse, where the file explorer opens (default: next to the working directory)
     #[arg(long)]
     workspace: Option<PathBuf>,
+    /// YAML file holding the prefixes and the layer words used to read a Data Vault; written with the defaults when missing
+    #[arg(long, default_value = "data/vault.yaml")]
+    vault_config: PathBuf,
     /// Host name the server is reached under besides the local ones, e.g. behind a proxy (repeatable, or comma separated)
     #[arg(long = "allow-host", value_delimiter = ',')]
     allowed_hosts: Vec<String>,
@@ -85,6 +88,7 @@ async fn main() -> Result<()> {
             .map(std::path::absolute)
             .transpose()
             .context("resolving the workspace")?,
+        vault_config: std::path::absolute(&cli.vault_config).context("resolving the vault configuration")?,
         allowed_hosts: cli.allowed_hosts,
     };
 

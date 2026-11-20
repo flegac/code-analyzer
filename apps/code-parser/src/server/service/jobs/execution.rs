@@ -95,7 +95,7 @@ impl Jobs {
         let declared = keys(&model);
         datamodel::infer_references(&mut model);
         let inferred = keys(&model) - declared;
-        let graph = datamodel::to_graph(&model, name, &address);
+        let graph = datamodel::to_graph_with(&model, name, &address, &self.vault);
         let target = self.library.save_graph(name, &graph)?;
         self.library.save_source(
             name,

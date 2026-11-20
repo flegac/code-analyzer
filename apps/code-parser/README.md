@@ -117,6 +117,13 @@ so that the viewer offers each kind of project its own views. A project is named
 database (`localhost-5432-shop`), a SQLite one after its file. The address is kept without its password (in
 `project.json`, as `database`): reading the model again asks for the password, and a data model has no live session.
 
+Each table is also given its part in a Data Vault and its layer, as `vault`, `vaultLayer` and `vaultConfidence`
+attributes (`src/graph/vault.rs`), from the name of its schema and the prefix of its name; the viewer keeps what the
+parser wrote. The prefixes and layer words are configurable in `data/vault.yaml` (or `--vault-config <file>`), written
+with the shipped defaults when missing; `vault.example.yaml` documents them. Restart the server after changing it,
+then read the data model again for the attributes to change. The viewer's `data-vault` layout keeps its own patterns
+only for graphs made by an older parser.
+
 The tests reading real servers run when `TEST_POSTGRES_URI` and `TEST_MYSQL_URI` name a database they may create
 tables in (dropped at the end), e.g. `TEST_POSTGRES_URI=postgres://postgres:pw@localhost/test cargo test --features server datamodel`.
 

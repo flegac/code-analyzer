@@ -31,6 +31,7 @@ fn workspace() -> Workspace {
         plugins_dir: root.join("plugins"),
         repo_root: root.clone(),
         workspace: None,
+        vault_config: root.join("vault.yaml"),
         allowed_hosts: Vec::new(),
     })
     .unwrap();

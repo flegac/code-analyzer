@@ -7,7 +7,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use super::{DataModel, RelationKind, Table};
 use crate::graph::{
     AttrValue, CodeGraph, Confidence, EdgeKind, FORMAT_REVISION, Generator, GraphBuilder, Meta,
-    Node, NodeKind, Origin, View, rfc3339_utc, vault::classify,
+    Node, NodeKind, Origin, View, rfc3339_utc,
+    vault::{Config, classify_with},
 };
 
 /// The domain of the graph of a data model, in its `meta`.
@@ -54,8 +55,13 @@ fn node(
     }
 }
 
-/// The graph of `model`, named `name`, read from `address` (without its password).
+/// The graph of `model`, named `name`, read from `address` (without its password), with the shipped vault patterns.
 pub fn to_graph(model: &DataModel, name: &str, address: &str) -> CodeGraph {
+    to_graph_with(model, name, address, &Config::default())
+}
+
+/// The same, with the vault patterns chosen by the server.
+pub fn to_graph_with(model: &DataModel, name: &str, address: &str, config: &Config) -> CodeGraph {
     let mut builder = GraphBuilder::default();
     for table in &model.tables {
         let schema = schema_id(&table.schema);
@@ -68,7 +74,7 @@ pub fn to_graph(model: &DataModel, name: &str, address: &str) -> CodeGraph {
                 BTreeMap::new(),
             ));
         }
-        add_table(&mut builder, table);
+        add_table(&mut builder, table, config);
         builder.add_edge(
             &schema,
             &table_id(&table.schema, &table.name),
@@ -130,9 +136,9 @@ pub fn to_graph(model: &DataModel, name: &str, address: &str) -> CodeGraph {
     graph
 }
 
-fn add_table(builder: &mut GraphBuilder, table: &Table) {
+fn add_table(builder: &mut GraphBuilder, table: &Table, config: &Config) {
     let id = table_id(&table.schema, &table.name);
-    let (kind, _stem, layer, source) = classify(&table.schema, &table.name);
+    let (kind, _stem, layer, source) = classify_with(config, &table.schema, &table.name);
     let mut attrs = BTreeMap::from([
         ("relation".to_owned(), text(table.kind.label())),
         ("vault".to_owned(), text(kind.as_str())),
@@ -274,6 +280,34 @@ mod tests {
                 .count(),
             1
         );
+    }
+
+    #[test]
+    fn uses_the_vault_patterns_it_is_given() {
+        let mut config = Config::default();
+        config.prefixes.hub = vec!["entity_".into()];
+        config.layers.raw_vault = vec!["rv".into()];
+        let model = DataModel {
+            engine: Engine::Postgres,
+            tables: vec![
+                Table::new("rv", "entity_customer", RelationKind::Table),
+                Table::new("public", "hub_customer", RelationKind::Table),
+            ],
+        };
+
+        let graph = to_graph_with(&model, "shop", "postgres://shop@db/shop", &config);
+        let attrs = |name: &str| {
+            &graph
+                .nodes
+                .iter()
+                .find(|node| node.name == name)
+                .unwrap()
+                .attrs
+        };
+        assert_eq!(attrs("entity_customer").get("vault"), Some(&text("hub")));
+        assert_eq!(attrs("entity_customer").get("vaultLayer"), Some(&text("Raw Vault")));
+        // the shipped prefix is no longer used when the server chose another one
+        assert_eq!(attrs("hub_customer").get("vault"), Some(&text("other")));
     }
 
     #[test]

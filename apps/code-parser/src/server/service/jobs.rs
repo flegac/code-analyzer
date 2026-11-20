@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use super::library::Library;
 use super::live::Live;
 use crate::datamodel::{self, DatabaseUri};
+use crate::graph::vault::Config;
 use crate::lang::Lang;
 use crate::server::model::{MAX_SIZE_BYTES, ProjectSource, is_valid_name};
 use crate::server::port::GitFetcher;
@@ -145,16 +146,19 @@ pub struct Jobs {
     repo_root: PathBuf,
     live: Live,
     git: Arc<dyn GitFetcher>,
+    /// The vault patterns the server read at start-up, used when importing a database.
+    vault: Config,
 }
 
 impl Jobs {
-    pub fn new(library: Library, repo_root: PathBuf, live: Live, git: Arc<dyn GitFetcher>) -> Self {
+    pub fn new(library: Library, repo_root: PathBuf, live: Live, git: Arc<dyn GitFetcher>, vault: Config) -> Self {
         Self {
             state: Arc::default(),
             library,
             repo_root,
             live,
             git,
+            vault,
         }
     }
 

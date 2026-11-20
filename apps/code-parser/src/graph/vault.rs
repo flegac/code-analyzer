@@ -4,6 +4,8 @@
 
 use std::collections::BTreeMap;
 
+use serde::{Deserialize, Serialize};
+
 use super::AttrValue;
 
 /// What a table is in a Data Vault. A point-in-time or a bridge table is a structure of the business vault built on
@@ -60,18 +62,171 @@ pub const PREFIXES: &[(Kind, &[&str])] = &[
     ),
 ];
 
+/// The kinds in the order their prefixes are tried, `Other` never having one.
+pub const KINDS: &[Kind] = &[Kind::Hub, Kind::Link, Kind::Pit, Kind::Bridge, Kind::Satellite];
+
+/// The layers in the order the data flows through them; `Other` is never named by a pattern.
+pub const LAYER_ORDER: &[Layer] = &[
+    Layer::Landing,
+    Layer::Staging,
+    Layer::RawVault,
+    Layer::BusinessVault,
+    Layer::Mart,
+    Layer::Reference,
+];
+
+/// The patterns a server uses to tell the parts and the layers of a Data Vault apart. The viewer keeps what the parser
+/// writes, so this is the one place to change how a data model is read.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct Config {
+    pub prefixes: Prefixes,
+    pub layers: Layers,
+}
+
+/// The prefixes of the names of each kind of table, lower case.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct Prefixes {
+    pub hub: Vec<String>,
+    pub link: Vec<String>,
+    pub pit: Vec<String>,
+    pub bridge: Vec<String>,
+    pub satellite: Vec<String>,
+}
+
+impl Prefixes {
+    pub fn of(&self, kind: Kind) -> &[String] {
+        match kind {
+            Kind::Hub => &self.hub,
+            Kind::Link => &self.link,
+            Kind::Pit => &self.pit,
+            Kind::Bridge => &self.bridge,
+            Kind::Satellite => &self.satellite,
+            Kind::Other => &[],
+        }
+    }
+}
+
+/// The words naming the schema or the prefix of the table of each layer, lower case.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct Layers {
+    pub landing: Vec<String>,
+    pub staging: Vec<String>,
+    pub raw_vault: Vec<String>,
+    pub business_vault: Vec<String>,
+    pub mart: Vec<String>,
+    pub reference: Vec<String>,
+}
+
+impl Layers {
+    pub fn of(&self, layer: Layer) -> &[String] {
+        match layer {
+            Layer::Landing => &self.landing,
+            Layer::Staging => &self.staging,
+            Layer::RawVault => &self.raw_vault,
+            Layer::BusinessVault => &self.business_vault,
+            Layer::Mart => &self.mart,
+            Layer::Reference => &self.reference,
+            Layer::Other => &[],
+        }
+    }
+}
+
+fn words(pairs: &[(Layer, &[&str])], layer: Layer) -> Vec<String> {
+    pairs
+        .iter()
+        .find(|(candidate, _)| *candidate == layer)
+        .map(|(_, words)| words.iter().map(|word| (*word).to_owned()).collect())
+        .unwrap_or_default()
+}
+
+fn prefixes_of(kind: Kind) -> Vec<String> {
+    PREFIXES
+        .iter()
+        .find(|(candidate, _)| *candidate == kind)
+        .map(|(_, words)| words.iter().map(|word| (*word).to_owned()).collect())
+        .unwrap_or_default()
+}
+
+impl Default for Prefixes {
+    fn default() -> Self {
+        Self {
+            hub: prefixes_of(Kind::Hub),
+            link: prefixes_of(Kind::Link),
+            pit: prefixes_of(Kind::Pit),
+            bridge: prefixes_of(Kind::Bridge),
+            satellite: prefixes_of(Kind::Satellite),
+        }
+    }
+}
+
+impl Default for Layers {
+    fn default() -> Self {
+        Self {
+            landing: words(LAYERS, Layer::Landing),
+            staging: words(LAYERS, Layer::Staging),
+            raw_vault: words(LAYERS, Layer::RawVault),
+            business_vault: words(LAYERS, Layer::BusinessVault),
+            mart: words(LAYERS, Layer::Mart),
+            reference: words(LAYERS, Layer::Reference),
+        }
+    }
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            prefixes: Prefixes::default(),
+            layers: Layers::default(),
+        }
+    }
+}
+
+/// Reads the patterns from `path`, writing the shipped defaults there when the file does not exist yet.
+#[cfg(feature = "server")]
+pub fn load(path: &std::path::Path) -> anyhow::Result<Config> {
+    if !path.exists() {
+        let config = Config::default();
+        if let Some(folder) = path.parent() {
+            std::fs::create_dir_all(folder)?;
+        }
+        std::fs::write(path, serde_yaml_ng::to_string(&config)?)?;
+        return Ok(config);
+    }
+    Ok(serde_yaml_ng::from_str(&std::fs::read_to_string(path)?)?)
+}
+
 /// What a table is by the prefix of its name (the longest that matches wins), and its name without it.
 pub fn kind_of(name: &str) -> (Kind, String) {
+    kind_in(
+        PREFIXES
+            .iter()
+            .flat_map(|(kind, words)| words.iter().map(move |word| (*kind, *word))),
+        name,
+    )
+}
+
+/// The same with the prefixes chosen by the server.
+pub fn kind_of_with(config: &Config, name: &str) -> (Kind, String) {
+    kind_in(
+        KINDS
+            .iter()
+            .flat_map(|kind| config.prefixes.of(*kind).iter().map(|word| (*kind, word.as_str()))),
+        name,
+    )
+}
+
+fn kind_in<'a>(entries: impl Iterator<Item = (Kind, &'a str)>, name: &str) -> (Kind, String) {
     let lower = name.to_lowercase();
-    let mut best: Option<(Kind, &str)> = None;
-    for (kind, prefixes) in PREFIXES {
-        for prefix in *prefixes {
-            if lower.starts_with(prefix)
-                && lower.len() > prefix.len()
-                && best.is_none_or(|(_, known)| prefix.len() > known.len())
-            {
-                best = Some((*kind, prefix));
-            }
+    let mut best: Option<(Kind, &'a str)> = None;
+    for (kind, prefix) in entries {
+        if lower.starts_with(prefix)
+            && lower.len() > prefix.len()
+            && best.is_none_or(|(_, known)| prefix.len() > known.len())
+        {
+            best = Some((kind, prefix));
         }
     }
     match best {
@@ -194,30 +349,53 @@ impl Confidence {
 /// What a table is, what layer it stands in, and where the layer came from. The schema wins over the name, and a vault
 /// table with neither is raw (or business when it is a point-in-time or a bridge, which belong to the business vault).
 pub fn classify(schema: &str, name: &str) -> (Kind, String, Layer, Confidence) {
-    let (kind, stem) = kind_of(name);
-    let (layer, confidence) = layer_for(schema, name, kind);
+    classify_with(&Config::default(), schema, name)
+}
+
+/// The same with the kind prefixes and the layer words chosen by the server.
+pub fn classify_with(config: &Config, schema: &str, name: &str) -> (Kind, String, Layer, Confidence) {
+    let (kind, stem) = kind_of_with(config, name);
+    let (layer, confidence) = layer_in(
+        LAYER_ORDER
+            .iter()
+            .flat_map(|layer| config.layers.of(*layer).iter().map(|word| (*layer, word.as_str()))),
+        schema,
+        name,
+        kind,
+    );
     (kind, stem, layer, confidence)
 }
 
-/// The layer of a table whose kind is already known.
-fn layer_for(schema: &str, name: &str, kind: Kind) -> (Layer, Confidence) {
+/// The layer by name only, for graphs that do not carry the parser's attributes.
+pub fn layer_of(schema: &str, name: &str, kind: Kind) -> Layer {
+    layer_in(
+        LAYERS
+            .iter()
+            .flat_map(|(layer, words)| words.iter().map(move |word| (*layer, *word))),
+        schema,
+        name,
+        kind,
+    )
+    .0
+}
+
+/// The layer of a table whose kind is already known, read from the given words.
+fn layer_in<'a>(entries: impl Iterator<Item = (Layer, &'a str)>, schema: &str, name: &str, kind: Kind) -> (Layer, Confidence) {
     let (schema, lower) = (schema.to_lowercase(), name.to_lowercase());
     let mut by_schema: Option<(Layer, usize)> = None;
     let mut by_name: Option<(Layer, usize)> = None;
-    for (layer, words) in LAYERS {
-        for word in *words {
-            if word.ends_with('_') {
-                if lower.starts_with(word)
-                    && lower.len() > word.len()
-                    && by_name.is_none_or(|(_, length)| word.len() > length)
-                {
-                    by_name = Some((*layer, word.len()));
-                }
-            } else {
-                let length = if schema.is_empty() { 0 } else { schema_match(&schema, word) };
-                if length > 0 && by_schema.is_none_or(|(_, known)| length > known) {
-                    by_schema = Some((*layer, length));
-                }
+    for (layer, word) in entries {
+        if word.ends_with('_') {
+            if lower.starts_with(word)
+                && lower.len() > word.len()
+                && by_name.is_none_or(|(_, length)| word.len() > length)
+            {
+                by_name = Some((layer, word.len()));
+            }
+        } else {
+            let length = if schema.is_empty() { 0 } else { schema_match(&schema, word) };
+            if length > 0 && by_schema.is_none_or(|(_, known)| length > known) {
+                by_schema = Some((layer, length));
             }
         }
     }
@@ -235,11 +413,6 @@ fn layer_for(schema: &str, name: &str, kind: Kind) -> (Layer, Confidence) {
             Confidence::Default,
         )
     }
-}
-
-/// The layer by name only, for graphs that do not carry the parser's attributes.
-pub fn layer_of(schema: &str, name: &str, kind: Kind) -> Layer {
-    layer_for(schema, name, kind).0
 }
 
 #[cfg(test)]
@@ -261,6 +434,36 @@ mod tests {
         assert_eq!(kind, Kind::Pit);
         assert_eq!(layer, Layer::RawVault);
         assert_eq!(confidence, Confidence::Schema);
+    }
+
+    #[test]
+    fn reads_prefixes_and_layers_from_a_configuration() {
+        let mut config = Config::default();
+        config.prefixes.link = vec!["rel_".into()];
+        config.layers.business_vault = vec!["gold".into(), "rel_".into()];
+
+        let (kind, stem, layer, confidence) = classify_with(&config, "public", "rel_customer_order");
+        assert_eq!(kind, Kind::Link);
+        assert_eq!(stem, "customer_order");
+        assert_eq!(layer, Layer::BusinessVault);
+        assert_eq!(confidence, Confidence::Name);
+        // the shipped prefixes are no longer used once the configuration replaces them
+        assert_eq!(kind_of_with(&config, "link_order").0, Kind::Other);
+    }
+
+    #[cfg(feature = "server")]
+    #[test]
+    fn the_shipped_example_is_the_default_configuration() {
+        let example = include_str!("../../vault.example.yaml");
+        assert_eq!(serde_yaml_ng::from_str::<Config>(example).unwrap(), Config::default());
+    }
+
+    #[cfg(feature = "server")]
+    #[test]
+    fn the_default_configuration_round_trips_through_yaml() {
+        let yaml = serde_yaml_ng::to_string(&Config::default()).unwrap();
+        assert!(yaml.contains("businessVault:"), "{yaml}");
+        assert_eq!(serde_yaml_ng::from_str::<Config>(&yaml).unwrap(), Config::default());
     }
 
     #[test]

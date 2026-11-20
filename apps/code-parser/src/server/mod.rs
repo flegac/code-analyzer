@@ -26,6 +26,7 @@ use self::adapter::{
 use self::api::{Catalogues, HostPolicy, Router, Services};
 use self::port::{Catalogue, DocumentStore, PluginStore, ProjectFiles};
 use self::service::{Explorer, Jobs, Library, Live, Plugins, ProjectService, Refresher};
+use crate::graph::vault::load as load_vault;
 
 /// Where the metadata of the projects (the catalogue) is kept.
 #[derive(Debug, Clone)]
@@ -54,6 +55,8 @@ pub struct Settings {
     pub repo_root: PathBuf,
     /// The folder holding the code bases, where the file explorer opens; next to `repo_root` when none.
     pub workspace: Option<PathBuf>,
+    /// The YAML file of the prefixes and layer words used to read a Data Vault.
+    pub vault_config: PathBuf,
     /// Host names the server is deployed under, which requests and pages may use besides the local ones.
     pub allowed_hosts: Vec<String>,
 }
@@ -82,9 +85,11 @@ pub fn router(settings: Settings) -> Result<Router, model::ProjectError> {
     let git: Arc<dyn port::GitFetcher> = Arc::new(GitCli::new());
     let live = Live::with_git(library.clone(), Arc::clone(&git));
     let refresher = Refresher::new(library.clone(), live.clone());
+    let vault = load_vault(&settings.vault_config)
+        .unwrap_or_else(|error| panic!("the vault configuration cannot be read: {error}"));
     let services = Services {
         projects: ProjectService::new(library.clone(), files, refresher, live.clone()),
-        jobs: Jobs::new(library, settings.repo_root.clone(), live.clone(), git),
+        jobs: Jobs::new(library, settings.repo_root.clone(), live.clone(), git, vault),
         live,
         explorer: match settings.workspace {
             Some(workspace) => Explorer::in_workspace(workspace),

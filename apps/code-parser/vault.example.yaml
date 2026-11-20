@@ -1,0 +1,21 @@
+# How the parser reads a Data Vault when it imports a database.
+# Copy this file to data/vault.yaml, or let the server write the defaults there at start-up.
+# Words are lower case. For a kind, the longest prefix of the table name that matches wins.
+# For a layer, a word equal to the schema or delimited by "_" in it names the layer (the longest wins);
+# a word ending with "_" is a prefix of the table name. If neither matches, a hub, link or satellite is
+# raw, a point-in-time or a bridge table is business, and any other table is in Other.
+
+prefixes:
+  hub: [hub_, h_]
+  link: [link_, lnk_, l_]
+  pit: [pit_]
+  bridge: [brg_, bridge_]
+  satellite: [sat_, s_, lsat_, msat_, esat_, ma_sat_]
+
+layers:
+  landing: [landing, land, ldg, lnd, ingest, ingestion, ldg_, lnd_]
+  staging: [staging, stage, stg, psa, stg_, stage_]
+  rawVault: [raw_vault, rawvault, rv, rdv, dv, vault, data_vault, datavault, rv_]
+  businessVault: [business_vault, businessvault, bv, bdv, bv_, pit_, brg_, bridge_]
+  mart: [information_mart, infomart, mart, marts, datamart, data_mart, im, dm, presentation, mart_, im_, dim_, fact_, fct_]
+  reference: [reference, ref, reference_data, ref_]
