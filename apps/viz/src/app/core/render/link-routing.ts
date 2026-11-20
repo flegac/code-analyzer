@@ -253,9 +253,9 @@ const SLIDE_TRIES = 4;
 const SPREAD_STEPS = 6;
 const STUB_REACH = 3;
 const JOINT_NEAR_COST = 2;
-/** A long link joins up with the others going to the same card early, and rides their common way from there. */
+/** A long link keeps its first turn away from the card, unless it joins a way already taken. */
 const LONG_LINK = 20;
-const JOINT_EARLY_COST = 2;
+const JOINT_FAR_COST = 2;
 /** How far from the card the early way out is still preferred, in stubs. */
 const JOINT_EARLY_REACH = 8;
 /** Links leaving the same card stay together: their ways part late, not at the border. */
@@ -442,8 +442,7 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
     const exit = Math.abs(port.sx) > 0.5 ? port.x : port.y;
     const direction = Math.sign(Math.abs(port.sx) > 0.5 ? port.sx : port.sy) || 1;
     const away = Math.max(0, (shape.joint - exit) * direction);
-    if (long) cost += JOINT_EARLY_COST * (Math.min(away, early) / early);
-    else if (away < reach) cost += JOINT_NEAR_COST * (1 - away / reach);
+    cost += long ? JOINT_FAR_COST * (1 - Math.min(away, early) / early) : away < reach ? JOINT_NEAR_COST * (1 - away / reach) : 0;
     // companions from the same card share the first run: split as far from it as the cards allow
     if (joining && takenWays.some((used) => used.origin === origin)) cost -= JOINT_LATE_COST * (Math.min(away, early) / early);
     return cost;

@@ -121,7 +121,7 @@ describe('jointCandidates', () => {
     const near = jointCandidates(a, b, 1);
     const far = jointCandidates(a, b, 1, 6);
     expect(Math.min(...far.map((joint) => joint - a.x))).toBeGreaterThan(5.9);
-    expect(Math.min(...near.map((joint) => joint - a.x))).toBeLessThan(2);
+    expect(Math.min(...near.map((joint) => joint - a.x))).toBeLessThan(4);
     for (const shape of linkShapes(a, b, 1, 6)) expect(shape.stub === undefined || shape.stub === 6).toBe(true);
   });
 });
@@ -221,6 +221,15 @@ describe('routeShapes', () => {
     // the two long links to the same card take the same early way out; the one going elsewhere turns apart
     expect(Math.abs(shapes[0]!.joint - shapes[1]!.joint)).toBeLessThan(1e-6);
     expect(Math.abs(shapes[2]!.joint - shapes[0]!.joint)).toBeGreaterThan(0.5);
+  });
+
+  it('keeps the first turn well clear of the card it leaves', () => {
+    const [source, target] = [card('a', 0, 0, 10, 30), card('b', 60, 60, 10, 30)];
+    const [shape] = routeShapes([{ source, target }], [source, target], axes, 1);
+    const exit = portsOf(source, target)[0].x;
+
+    expect(shape?.kind).toBe('joint');
+    expect(shape!.joint - exit).toBeGreaterThan(10);
   });
 
   it('turns past a wide card rather than crossing it, with no extra bend', () => {

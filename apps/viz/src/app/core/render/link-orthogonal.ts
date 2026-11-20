@@ -40,8 +40,8 @@ export interface OrthoShape {
   toSide?: SpanSide;
 }
 
-/** Room a link runs straight out of a card before it turns, in node radii. */
-export const ORTHO_STUB = 1.2;
+/** Room a link runs straight out of a card before it turns, in node radii: the first bend stays clear of the card. */
+export const ORTHO_STUB = 3;
 /** How far a corner turns as a curve, in node radii. */
 export const CORNER_RADIUS = 1.6;
 /** Share of the side of a card that a port keeps clear of the corners. */
