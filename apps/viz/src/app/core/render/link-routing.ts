@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 import type { GraphNode } from '../graph/graph-node';
 import { crossesBox } from '../cluster/segment-box';
-import { ORTHO_STUB, type OrthoShape, linkPorts, linkPortsOn, linkShapes, orthoPoints, type Port, validJoint } from './link-orthogonal';
+import { MAX_ORTHO_POINTS, ORTHO_STUB, type OrthoShape, linkPolyline, linkPorts, linkPortsOn, linkShapes, orthoPoints, type Port, validJoint } from './link-orthogonal';
 import { type CurveStyle, DEFAULT_CURVE, type ScreenAxes, type SpanSide, linkCurve } from './link-span';
 
 export { crossesBox };
@@ -18,6 +18,8 @@ export interface Route {
   twistTarget?: number;
   /** How a right-angled link runs: straight, an elbow, or round a middle line (see `linkShapes`). */
   shape?: OrthoShape | null;
+  /** The points of a right-angled link in the scene, as last routed: kept while the view turns, until the cards move. */
+  points?: THREE.Vector3[];
 }
 
 export interface RoutedEnds {
@@ -658,6 +660,8 @@ export function layoutSignature(nodes: readonly GraphNode[]): number {
 const ROUTE_EVERY_MS = 150;
 /** Share of the way to its new bend a link goes each frame: it moves aside smoothly rather than jumping. */
 const EASE = 0.2;
+/** Scratch for lifting a freshly routed link into the scene; the result is kept on its route. */
+const routed: THREE.Vector3[] = Array.from({ length: MAX_ORTHO_POINTS }, () => new THREE.Vector3());
 
 /**
  * Keeps the links out of the way of the cards: routes them again (see `routeBends`) when the cards move, change size or
@@ -693,9 +697,12 @@ export class LinkRouter {
     if (changed && now - this.last >= ROUTE_EVERY_MS) {
       if (this.style.orthogonal) {
         const shapes = routeShapes(links, this.obstacles, axes, this.unit, this.style);
-        links.forEach(({ route }, index) => {
+        links.forEach(({ source, target, route }, index) => {
           route.shape = shapes[index];
           route.bend = route.target = route.twist = route.twistTarget = 0;
+          // hold the way in the scene: a view turned later keeps these very points, so the arrows do not move
+          const count = linkPolyline(routed, source, target, axes, this.unit, route.shape);
+          route.points = routed.slice(0, count).map((point) => point.clone());
         });
       } else {
         const twists = new Float64Array(links.length);

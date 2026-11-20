@@ -93,8 +93,14 @@ export class LinkMarkers {
 
     links.forEach(({ source, target, route, flip }, index) => {
       let count = 0;
-      if (rightAngled && source !== target) count = linkPolyline(points, source, target, axes, unit, route?.shape);
-      else {
+      if (rightAngled && source !== target) {
+        const routed = route?.points;
+        if (routed?.length) {
+          // the way was routed for an older view: keep its arrows on it instead of moving them with the new axes
+          count = Math.min(routed.length, points.length);
+          for (let at = 0; at < count; at++) points[at].copy(routed[at]);
+        } else count = linkPolyline(points, source, target, axes, unit, route?.shape);
+      } else {
         linkCurve(source, target, axes, unit, curve, this.curved, route?.bend ?? 0, route?.twist ?? 0, this.style);
         points[0].copy(curve.v0);
         points[1].copy(curve.v3);

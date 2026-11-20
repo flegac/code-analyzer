@@ -88,6 +88,20 @@ describe('LinkRouter', () => {
     router.update(turned, 1000);
     expect(route.shape).toBe(shape);
   });
+
+  it('keeps the routed points in the scene while the view turns', () => {
+    const [source, target] = [card('a', 0, 0, 10, 30), card('b', 80, 60, 10, 30)];
+    const route: Route = { bend: 0, target: 0 };
+    const router = new LinkRouter();
+    router.set([{ source, target, route }], [source, target], 1, { ...DEFAULT_CURVE, orthogonal: true });
+    router.update(axes, 0);
+    const points = route.points?.map((point) => point.clone());
+    expect(points?.length).toBeGreaterThan(2);
+
+    const turned = { right: new THREE.Vector3(0, 0, 1), up: new THREE.Vector3(0, 1, 0) };
+    router.update(turned, 1000);
+    expect(route.points).toEqual(points);
+  });
 });
 
 describe('a link and the card it leaves', () => {

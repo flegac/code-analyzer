@@ -82,10 +82,16 @@ export class BatchedLinks {
     ends.forEach(({ source, target, route }, index) => {
       let at = index * segments * 6;
       if (this.curved && this.style.orthogonal) {
-        const count = Math.min(linkPolyline(points, source, target, axes, this.unit, route?.shape), segments + 1);
-        const last = points[count - 1];
+        // the router keeps the routed points in the scene: keep drawing them while the view turns, rather than
+        // rebuilding the way from axes that have changed since the link was routed
+        const routed = route?.points;
+        const count = routed?.length
+          ? Math.min(routed.length, segments + 1)
+          : Math.min(linkPolyline(points, source, target, axes, this.unit, route?.shape), segments + 1);
+        const drawn = routed?.length ? routed : points;
+        const last = drawn[count - 1];
         for (let step = 0; step + 1 < count; step++) {
-          const [from, to] = [points[step], points[step + 1]];
+          const [from, to] = [drawn[step], drawn[step + 1]];
           positions.set([from.x, from.y, from.z, to.x, to.y, to.z], at);
           at += 6;
         }
