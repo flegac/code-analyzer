@@ -38,7 +38,9 @@ import { PANEL_STYLES } from '../legend/panel-styles';
       <cv-check label="Languages in silos" help="languageSilos" [checked]="constraints().languageSilos" (checkedChange)="physics.patch({ constraints: { languageSilos: $event } })" />
       <cv-check label="Sub-projects as blocks" help="projectBlocks" [checked]="constraints().projectBlocks" (checkedChange)="physics.patch({ constraints: { projectBlocks: $event } })" />
       <cv-check label="One block per language" help="splitLanguages" [checked]="pipeline.splitLanguages()" (checkedChange)="pipeline.splitLanguages.set($event)" />
-      <cv-check label="Clusters in a plane (2D)" help="flatClusters" [checked]="constraints().flatClusters" (checkedChange)="physics.patch({ constraints: { flatClusters: $event } })" />
+      @if (!physics.flatView()) {
+        <cv-check label="Clusters in a plane (2D)" help="flatClusters" [checked]="constraints().flatClusters" (checkedChange)="physics.patch({ constraints: { flatClusters: $event } })" />
+      }
       <label class="field">
         <span class="field-label">Sphere colours</span>
         <select title="How the cluster spheres are coloured" (change)="physics.patch({ constraints: { sphereColors: $any($event.target).value } })">
