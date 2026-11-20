@@ -7,7 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use super::{DataModel, RelationKind, Table};
 use crate::graph::{
     AttrValue, CodeGraph, Confidence, EdgeKind, FORMAT_REVISION, Generator, GraphBuilder, Meta,
-    Node, NodeKind, Origin, View, rfc3339_utc,
+    Node, NodeKind, Origin, View, rfc3339_utc, vault::classify,
 };
 
 /// The domain of the graph of a data model, in its `meta`.
@@ -132,7 +132,13 @@ pub fn to_graph(model: &DataModel, name: &str, address: &str) -> CodeGraph {
 
 fn add_table(builder: &mut GraphBuilder, table: &Table) {
     let id = table_id(&table.schema, &table.name);
-    let mut attrs = BTreeMap::from([("relation".to_owned(), text(table.kind.label()))]);
+    let (kind, _stem, layer, source) = classify(&table.schema, &table.name);
+    let mut attrs = BTreeMap::from([
+        ("relation".to_owned(), text(table.kind.label())),
+        ("vault".to_owned(), text(kind.as_str())),
+        ("vaultLayer".to_owned(), text(layer.as_str())),
+        ("vaultConfidence".to_owned(), text(source.as_str())),
+    ]);
     if let Some(comment) = &table.comment {
         attrs.insert("comment".into(), text(comment));
     }
@@ -268,5 +274,37 @@ mod tests {
                 .count(),
             1
         );
+    }
+
+    #[test]
+    fn writes_what_each_table_is_and_where_it_stands() {
+        let model = DataModel {
+            engine: Engine::Postgres,
+            tables: vec![
+                Table::new("rv", "hub_customer", RelationKind::Table),
+                Table::new("public", "pit_customer", RelationKind::Table),
+                Table::new("public", "calendar", RelationKind::Table),
+            ],
+        };
+
+        let graph = to_graph(&model, "shop", "postgres://shop@db/shop");
+        let attrs = |name: &str| {
+            &graph
+                .nodes
+                .iter()
+                .find(|node| node.name == name)
+                .unwrap()
+                .attrs
+        };
+
+        assert_eq!(attrs("hub_customer").get("vault"), Some(&text("hub")));
+        assert_eq!(attrs("hub_customer").get("vaultLayer"), Some(&text("Raw Vault")));
+        assert_eq!(attrs("hub_customer").get("vaultConfidence"), Some(&text("schema")));
+        assert_eq!(attrs("pit_customer").get("vault"), Some(&text("pit")));
+        assert_eq!(attrs("pit_customer").get("vaultLayer"), Some(&text("Business Vault")));
+        assert_eq!(attrs("pit_customer").get("vaultConfidence"), Some(&text("name")));
+        assert_eq!(attrs("calendar").get("vault"), Some(&text("other")));
+        assert_eq!(attrs("calendar").get("vaultLayer"), Some(&text("Other")));
+        assert_eq!(attrs("calendar").get("vaultConfidence"), Some(&text("default")));
     }
 }

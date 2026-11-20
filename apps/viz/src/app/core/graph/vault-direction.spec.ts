@@ -40,6 +40,12 @@ describe('flipsVaultArrow', () => {
     expect(flipped('other', 'Other', 'other', 'Raw Vault')).toBe(true);
   });
 
+  it('points a point-in-time or a bridge table towards the satellites it builds on', () => {
+    expect(flipped('pit', 'Business Vault', 'satellite', 'Business Vault')).toBe(false);
+    expect(flipped('satellite', 'Business Vault', 'bridge', 'Business Vault')).toBe(true);
+    expect(flipped('pit', 'Business Vault', 'hub', 'Raw Vault')).toBe(false);
+  });
+
   it('leaves the tables that are no part of a vault alone', () => {
     expect(flipped(null, null, null, null)).toBe(false);
     expect(flipped('other', 'Other', 'other', 'Other')).toBe(false);

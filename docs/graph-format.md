@@ -81,9 +81,11 @@ Node kinds and their role in the data-oriented reading:
 A graph whose `meta.domain` is `database` is the data model of a database, not code, and has kinds of its own:
 `schema` (container), `table` and `view` (containers, `attrs.relation`: `table`, `view`, `materialized view`, `foreign
 table`; `attrs.comment`, `attrs.rows` when the engine keeps them), `column` (data: `attrs.type`, `nullable`,
-`position`, and `primaryKey`, `foreignKey`, `unique`, `default`, `comment` when they apply). Ids are
-`schema::table/column`; `meta.languages` holds the engine (`postgres`, `mysql`, `sqlite`) and `meta.root` its
-address without the password.
+`position`, and `primaryKey`, `foreignKey`, `unique`, `default`, `comment` when they apply). Tables and views also carry
+`attrs.vault` (`hub`, `link`, `pit`, `bridge`, `satellite`, `other`), `attrs.vaultLayer` (`Landing`, `Staging`, `Raw
+Vault`, `Business Vault`, `Information Mart`, `Reference`, `Other`) and `attrs.vaultConfidence` (`schema`, `name`,
+`default`): where the part in a Data Vault and its layer came from. Ids are `schema::table/column`; `meta.languages`
+holds the engine (`postgres`, `mysql`, `sqlite`) and `meta.root` its address without the password.
 
 External nodes (modules imported from a library, their symbols) carry `attrs.library` (the library: `numpy`,
 `@angular/core`, `serde`, `std`) and `attrs.libraryKind` (`standard` for the language's standard library: `os`, `node:fs`,

@@ -8,6 +8,7 @@ use super::{involved, listed};
 use crate::audit::context::Context;
 use crate::audit::engine::{Findings, FnRule, Rule};
 use crate::audit::report::AppliesTo;
+use crate::graph::vault::{Kind, Layer, kind_of, layer_of};
 use crate::graph::{AttrValue, Confidence, EdgeKind, NodeKind};
 
 /// Names given in a sentence.
@@ -156,188 +157,6 @@ pub fn rules() -> Vec<Box<dyn Rule>> {
         .collect()
 }
 
-/// What a table is in a Data Vault, by the prefix of its name.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Kind {
-    Hub,
-    Link,
-    Satellite,
-    Other,
-}
-
-const PREFIXES: &[(Kind, &[&str])] = &[
-    (Kind::Hub, &["hub_", "h_"]),
-    (Kind::Link, &["link_", "lnk_", "l_"]),
-    (
-        Kind::Satellite,
-        &["sat_", "s_", "lsat_", "msat_", "esat_", "ma_sat_"],
-    ),
-];
-
-/// What a table is by the prefix of its name (the longest that matches wins), and its name without it.
-pub(crate) fn kind_of(name: &str) -> (Kind, String) {
-    let lower = name.to_lowercase();
-    let mut best: Option<(Kind, &str)> = None;
-    for (kind, prefixes) in PREFIXES {
-        for prefix in *prefixes {
-            if lower.starts_with(prefix)
-                && lower.len() > prefix.len()
-                && best.is_none_or(|(_, known)| prefix.len() > known.len())
-            {
-                best = Some((*kind, prefix));
-            }
-        }
-    }
-    match best {
-        Some((kind, prefix)) => (kind, lower[prefix.len()..].to_owned()),
-        None => (Kind::Other, lower),
-    }
-}
-
-/// The layer of the architecture a table stands in, in the order the data flows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum Layer {
-    Landing,
-    Staging,
-    RawVault,
-    BusinessVault,
-    Mart,
-    Reference,
-    Other,
-}
-
-impl Layer {
-    fn label(self) -> &'static str {
-        match self {
-            Self::Landing => "landing",
-            Self::Staging => "staging",
-            Self::RawVault => "raw vault",
-            Self::BusinessVault => "business vault",
-            Self::Mart => "information mart",
-            Self::Reference => "reference",
-            Self::Other => "other",
-        }
-    }
-}
-
-/// The words naming the schema of each layer, and the prefixes (ending with `_`) of the names of its tables: as the viewer
-/// tells them (`vaultLayerOf`).
-const LAYERS: &[(Layer, &[&str])] = &[
-    (
-        Layer::Landing,
-        &[
-            "landing",
-            "land",
-            "ldg",
-            "lnd",
-            "ingest",
-            "ingestion",
-            "ldg_",
-            "lnd_",
-        ],
-    ),
-    (
-        Layer::Staging,
-        &["staging", "stage", "stg", "psa", "stg_", "stage_"],
-    ),
-    (
-        Layer::RawVault,
-        &[
-            "raw_vault",
-            "rawvault",
-            "rv",
-            "rdv",
-            "dv",
-            "vault",
-            "data_vault",
-            "datavault",
-            "rv_",
-        ],
-    ),
-    (
-        Layer::BusinessVault,
-        &[
-            "business_vault",
-            "businessvault",
-            "bv",
-            "bdv",
-            "bv_",
-            "pit_",
-            "brg_",
-            "bridge_",
-        ],
-    ),
-    (
-        Layer::Mart,
-        &[
-            "information_mart",
-            "infomart",
-            "mart",
-            "marts",
-            "datamart",
-            "data_mart",
-            "im",
-            "dm",
-            "presentation",
-            "mart_",
-            "im_",
-            "dim_",
-            "fact_",
-            "fct_",
-        ],
-    ),
-    (
-        Layer::Reference,
-        &["reference", "ref", "reference_data", "ref_"],
-    ),
-];
-
-/// How well `schema` is named by `word`: the length of the word when it is the name or one of its parts cut by `_`.
-fn schema_match(schema: &str, word: &str) -> usize {
-    let named = schema == word
-        || schema.starts_with(&format!("{word}_"))
-        || schema.ends_with(&format!("_{word}"))
-        || schema.contains(&format!("_{word}_"));
-    if named { word.len() } else { 0 }
-}
-
-/// The layer a table stands in: the one its schema is named after (the longest word wins), else the one the prefix of its
-/// name tells, else the raw vault for a hub, a link or a satellite.
-pub(crate) fn layer_of(schema: &str, name: &str, kind: Kind) -> Layer {
-    let (schema, name) = (schema.to_lowercase(), name.to_lowercase());
-    let mut by_schema: Option<(Layer, usize)> = None;
-    let mut by_name: Option<(Layer, usize)> = None;
-    for (layer, words) in LAYERS {
-        for word in *words {
-            if word.ends_with('_') {
-                if name.starts_with(word)
-                    && name.len() > word.len()
-                    && by_name.is_none_or(|(_, length)| word.len() > length)
-                {
-                    by_name = Some((*layer, word.len()));
-                }
-            } else {
-                let length = if schema.is_empty() {
-                    0
-                } else {
-                    schema_match(&schema, word)
-                };
-                if length > 0 && by_schema.is_none_or(|(_, known)| length > known) {
-                    by_schema = Some((*layer, length));
-                }
-            }
-        }
-    }
-    by_schema
-        .or(by_name)
-        .map(|(layer, _)| layer)
-        .unwrap_or(if kind == Kind::Other {
-            Layer::Other
-        } else {
-            Layer::RawVault
-        })
-}
-
 /// A reference of a table to another, by one of its columns.
 #[derive(Debug, Clone)]
 struct Reference {
@@ -379,7 +198,10 @@ impl<'c, 'g> Vault<'c, 'g> {
                     || data.id.split("::").next().unwrap_or_default().to_owned(),
                     |parent| context.node(parent).name.clone(),
                 );
-            let (kind, stem) = kind_of(&data.name);
+            // a data model parsed by the server says what each table is: read that, and only guess for an older graph
+            let (guessed, stem) = kind_of(&data.name);
+            let kind = Kind::from_attr(&data.attrs).unwrap_or(guessed);
+            let layer = Layer::from_attr(&data.attrs).unwrap_or_else(|| layer_of(&schema, &data.name, kind));
             let columns = context
                 .members(node)
                 .iter()
@@ -391,7 +213,7 @@ impl<'c, 'g> Vault<'c, 'g> {
                 node,
                 kind,
                 stem,
-                layer: layer_of(&schema, &data.name, kind),
+                layer,
                 columns,
                 references: Vec::new(),
             });

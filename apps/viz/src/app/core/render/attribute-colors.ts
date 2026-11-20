@@ -10,7 +10,7 @@ export const FLOW = ['#4f8cff', '#2ec4b6', '#ffd166'];
 const PALETTES: Readonly<Record<string, readonly string[]>> = { stage: FLOW };
 
 /** The colours of a Data Vault, as it is usually drawn: hubs blue, links red, satellites yellow, the rest grey. */
-export const VAULT_COLORS: Readonly<Record<string, string>> = { hub: '#4f8cff', link: '#ff5c7a', satellite: '#ffd166', other: '#7f8c9a' };
+export const VAULT_COLORS: Readonly<Record<string, string>> = { hub: '#4f8cff', link: '#ff5c7a', pit: '#a78bfa', bridge: '#f59e0b', satellite: '#ffd166', other: '#7f8c9a' };
 
 /** Attributes whose values each have a colour of their own, the same whatever the graph. */
 const FIXED: Readonly<Record<string, Readonly<Record<string, string>>>> = { vault: VAULT_COLORS };

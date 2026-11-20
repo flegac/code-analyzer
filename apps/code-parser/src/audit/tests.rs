@@ -661,3 +661,40 @@ fn a_vault_tells_what_goes_against_the_method() {
     // a satellite with a load date and a parent key that is not unique keeps history
     assert!(!has("DV007", "rv::sat_mixed"), "{found:?}");
 }
+
+#[test]
+fn the_audit_reads_what_the_parser_wrote_on_a_table() {
+    let mut graph = vault(
+        &[
+            ("rv", "hub_customer", &["customer_hk!", "customer_id", "load_dts"]),
+            ("rv", "hub_order", &["order_hk!", "order_id", "load_dts"]),
+            ("public", "customer_details", &["customer_hk", "order_hk", "load_dts"]),
+        ],
+        &[
+            (
+                "public::customer_details/customer_hk",
+                "rv::hub_customer/customer_hk",
+            ),
+            (
+                "public::customer_details/order_hk",
+                "rv::hub_order/order_hk",
+            ),
+        ],
+    );
+    // the name says nothing: the attributes the parser wrote say it is a satellite of the raw vault
+    let node = graph
+        .nodes
+        .iter_mut()
+        .find(|node| node.name == "customer_details")
+        .unwrap();
+    node.attrs
+        .insert("vault".into(), AttrValue::Text("satellite".into()));
+    node.attrs
+        .insert("vaultLayer".into(), AttrValue::Text("Raw Vault".into()));
+
+    let found = vault_findings(&graph);
+    assert!(
+        found.contains(&("DV001".to_owned(), "public::customer_details".to_owned())),
+        "{found:?}"
+    );
+}

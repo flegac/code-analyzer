@@ -99,11 +99,18 @@ const REFERENCES: LegendSection = {
 
 /** A Data Vault: the tables by what they are in it, a cluster per hub and per link with its satellites. */
 function dataVaultLegend(): Legend {
-  const labels: Record<string, string> = { hub: 'Hub (business keys)', link: 'Link (between hubs)', satellite: 'Satellite (history of a hub or a link)', other: 'Other table' };
+  const labels: Record<string, string> = {
+    hub: 'Hub (business keys)',
+    link: 'Link (between hubs)',
+    pit: 'Point-in-time table (a snapshot of satellites)',
+    bridge: 'Bridge table (a many-to-many of satellites)',
+    satellite: 'Satellite (history of a hub or a link)',
+    other: 'Other table',
+  };
   const swatches = Object.entries(labels).map(([kind, label]): LegendSwatch => ({ label, color: VAULT_COLORS[kind], shape: 'square' }));
   return {
-    nodes: { title: 'Colour: part of the Data Vault', swatches, gradient: null, notes: ['Told apart by the prefixes of the names of the tables'] },
-    links: { ...REFERENCES, notes: ['The arrow goes from the table that knows to the one known: right to left across the layers, and from a link or a hub to its satellites'] },
+    nodes: { title: 'Colour: part of the Data Vault', swatches, gradient: null, notes: ['Told by the parser from the schemas and the names of the tables'] },
+    links: { ...REFERENCES, notes: ['The arrow goes from the table that knows to the one known: right to left across the layers, from a link or a hub to its satellites, and from a point-in-time or a bridge to the satellites it builds on'] },
     layers: ['Each hub and each link amid its satellites: a sphere, the cluster', 'The clusters stand apart, each near those it refers to', 'Other tables: alone, in no cluster'],
   };
 }

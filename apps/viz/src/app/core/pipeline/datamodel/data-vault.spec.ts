@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { CodeEdge, CodeGraph, CodeNode } from '../../graph/code-graph';
-import { markDataVault, prefixList, vaultKindOf, vaultLayerOf } from './data-vault';
+import { DEFAULT_PREFIXES, markDataVault, prefixList, vaultKindOf, vaultLayerOf } from './data-vault';
 
 const table = (name: string): CodeNode => ({ id: `db::public.${name}`, kind: 'table', name, parent: 'db::public' });
 const reference = (source: string, target: string, count = 1): CodeEdge => ({ source: `db::public.${source}`, target: `db::public.${target}`, kind: 'references', count });
@@ -18,12 +18,15 @@ describe('vaultKindOf', () => {
     expect(vaultKindOf('link_order_customer').kind).toBe('link');
     expect(vaultKindOf('sat_customer_details')).toEqual({ kind: 'satellite', stem: 'customer_details' });
     expect(vaultKindOf('lsat_order_customer').kind).toBe('satellite');
+    expect(vaultKindOf('pit_customer')).toEqual({ kind: 'pit', stem: 'customer' });
+    expect(vaultKindOf('bridge_customer_order').kind).toBe('bridge');
+    expect(vaultKindOf('brg_customer_order').kind).toBe('bridge');
     expect(vaultKindOf('orders').kind).toBe('other');
     expect(vaultKindOf('hub_').kind).toBe('other');
   });
 
   it('takes the prefixes it is given', () => {
-    expect(vaultKindOf('x_customer', { hub: prefixList(' X_ ,'), link: [], satellite: [] }).kind).toBe('hub');
+    expect(vaultKindOf('x_customer', { ...DEFAULT_PREFIXES, hub: prefixList(' X_ ,') }).kind).toBe('hub');
   });
 });
 
@@ -42,7 +45,7 @@ describe('markDataVault', () => {
   const attrs = (name: string) => graph.nodes.find((node) => node.name === name)!.attrs ?? {};
 
   it('counts the hubs, the links, the satellites and the other tables', () => {
-    expect(counts).toEqual({ hub: 2, link: 1, satellite: 4, other: 1 });
+    expect(counts).toEqual({ hub: 2, link: 1, pit: 0, bridge: 0, satellite: 4, other: 1 });
     expect(clusters).toBe(3);
   });
 
@@ -75,7 +78,9 @@ describe('vaultLayerOf', () => {
   });
 
   it('falls back on the prefix of the name of the table, then on what it is in the vault', () => {
+    expect(vaultLayerOf('public', 'pit_customer', 'pit')).toBe('Business Vault');
     expect(vaultLayerOf('public', 'pit_customer', 'other')).toBe('Business Vault');
+    expect(vaultLayerOf('public', 'a_business_bridge', 'bridge')).toBe('Business Vault');
     expect(vaultLayerOf('public', 'dim_customer', 'other')).toBe('Information Mart');
     expect(vaultLayerOf('public', 'hub_customer', 'hub')).toBe('Raw Vault');
     expect(vaultLayerOf('control', 'delivery', 'other')).toBe('Other');
@@ -115,5 +120,25 @@ describe('markDataVault, in layers', () => {
     const score = marked.nodes.find((node) => node.name === 'sat_customer_score')!;
     expect(score.attrs?.['vaultLayer']).toBeUndefined();
     expect(score.attrs?.['cluster']).toBe('hub_customer');
+  });
+
+  it('keeps what the parser wrote on a table, even when its name says otherwise', () => {
+    const parsed: CodeGraph = {
+      ...graph,
+      nodes: graph.nodes.map((node) =>
+        node.name === 'sat_customer_score'
+          ? { ...node, attrs: { vault: 'pit', vaultLayer: 'Business Vault', vaultConfidence: 'schema' } }
+          : node,
+      ),
+    };
+    const { graph: marked, counts } = markDataVault(parsed);
+    const pit = marked.nodes.find((node) => node.name === 'sat_customer_score')!;
+    expect(pit.attrs?.['vault']).toBe('pit');
+    expect(pit.attrs?.['stereotype']).toBe('pit');
+    expect(pit.attrs?.['vaultLayer']).toBe('Business Vault');
+    expect(pit.attrs?.['vaultConfidence']).toBe('schema');
+    expect(pit.attrs?.['cluster']).toBeUndefined();
+    expect(counts.pit).toBe(1);
+    expect(counts.satellite).toBe(1);
   });
 });

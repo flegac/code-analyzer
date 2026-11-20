@@ -5,7 +5,7 @@ import { type VaultKind, VAULT_ATTRIBUTE, VAULT_LAYER_ATTRIBUTE, layerRank } fro
  * How a table stands in a vault relation: a link knows the hubs it joins, a hub knows its satellites and a link also
  * knows its own satellites. The arrow goes from the one that knows to the one known.
  */
-const KNOWS: Record<VaultKind, number> = { link: 0, hub: 1, satellite: 2, other: 3 };
+const KNOWS: Record<VaultKind, number> = { link: 0, pit: 0.5, bridge: 0.5, hub: 1, satellite: 2, other: 3 };
 
 /**
  * Whether the arrowhead of a reference belongs at the end it leaves (the row of its key) rather than at the table it

@@ -9,6 +9,7 @@ mod kinds;
 
 pub use self::builder::*;
 pub use self::kinds::*;
+pub mod vault;
 
 pub const SCHEMA: &str = "code-graph/3";
 
