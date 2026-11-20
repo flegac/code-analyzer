@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { crossesBox } from '../cluster/segment-box';
 import { GraphNode } from '../graph/graph-node';
 import { KEY_TARGETS, encodeKeys } from '../graph/table-keys';
-import { MAX_ORTHO_POINTS, ORTHO_STUB, type OrthoShape, type Port, jointCandidates, linkPolyline, linkPorts, linkShapes, orthoPoints, validJoint } from './link-orthogonal';
+import { MAX_ORTHO_POINTS, ORTHO_STUB, type OrthoShape, type Port, followPolyline, jointCandidates, linkPolyline, linkPorts, linkShapes, orthoPoints, validJoint } from './link-orthogonal';
 import { routeShapes } from './link-routing';
 
 const axes = { right: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0) };
@@ -176,6 +176,19 @@ describe('linkPolyline', () => {
     expect(into[1].x).toBeGreaterThan(into[0].x);
     expect(Math.abs(into[count - 1].y - into[count - 2].y)).toBeLessThan(1e-9);
     expect(into[count - 1].x).toBeGreaterThan(into[count - 2].x);
+  });
+});
+
+describe('followPolyline', () => {
+  it('keeps the bends of a routed way but puts its ends back on the cards', () => {
+    const routed = [new THREE.Vector3(0, 0, 0), new THREE.Vector3(50, 30, 0), new THREE.Vector3(100, 0, 0)];
+    const fresh = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(101, 0, 0)];
+    const into = Array.from({ length: MAX_ORTHO_POINTS }, () => new THREE.Vector3());
+
+    expect(followPolyline(fresh, fresh.length, routed, into)).toBe(3);
+    expect(into[0].x).toBe(1);
+    expect(into[1].x).toBe(50);
+    expect(into[2].x).toBe(101);
   });
 });
 

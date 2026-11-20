@@ -238,6 +238,20 @@ export function linkPolyline(into: THREE.Vector3[], source: GraphNode, target: G
   return rounded;
 }
 
+/**
+ * Takes a way routed earlier and puts its two ends back on the cards as they stand now: the view may have turned since
+ * it was routed, but an arrow must still land on the card it points to. The bends between the ends stay where they were.
+ */
+export function followPolyline(fresh: readonly THREE.Vector3[], freshCount: number, routed: readonly THREE.Vector3[], into: THREE.Vector3[]): number {
+  const count = Math.min(routed.length, into.length);
+  for (let at = 0; at < count; at++) into[at].copy(routed[at]);
+  if (count > 0 && freshCount > 0) {
+    into[0].copy(fresh[0]);
+    into[count - 1].copy(fresh[freshCount - 1]);
+  }
+  return count;
+}
+
 const portA: Port = { at: new THREE.Vector3(), x: 0, y: 0, sx: 0, sy: 0, sided: false, low: 0, high: 0 };
 const portB: Port = { at: new THREE.Vector3(), x: 0, y: 0, sx: 0, sy: 0, sided: false, low: 0, high: 0 };
 const xs: number[] = [];

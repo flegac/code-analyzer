@@ -4,7 +4,7 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 
 import type { GraphNode } from '../graph/graph-node';
-import { MAX_ORTHO_POINTS, linkPolyline } from './link-orthogonal';
+import { MAX_ORTHO_POINTS, followPolyline, linkPolyline } from './link-orthogonal';
 import type { Route } from './link-routing';
 import { type CurveStyle, DEFAULT_CURVE, type ScreenAxes, linkCurve } from './link-span';
 
@@ -42,6 +42,8 @@ export class BatchedLinks {
   private readonly point = new THREE.Vector3();
   /** The points of a right-angled link, corners and all: `MAX_ORTHO_POINTS` of them. */
   private readonly points = Array.from({ length: MAX_ORTHO_POINTS }, () => new THREE.Vector3());
+  /** The same way with its ends brought back to the cards after the view turned. */
+  private readonly held = Array.from({ length: MAX_ORTHO_POINTS }, () => new THREE.Vector3());
 
   constructor() {
     this.material = new LineMaterial({ vertexColors: true, transparent: true, opacity: 1, depthWrite: false, linewidth: 1.5, worldUnits: false });
@@ -77,18 +79,16 @@ export class BatchedLinks {
 
   /** Moves the segments to where their ends are now, seen along `axes`; the pixels of the view keep their width. */
   update(axes: ScreenAxes, viewport?: { width: number; height: number }): void {
-    const { positions, ends, curve, point, segments, points } = this;
+    const { positions, ends, curve, point, segments, points, held } = this;
     if (viewport) this.material.resolution.set(viewport.width, viewport.height);
     ends.forEach(({ source, target, route }, index) => {
       let at = index * segments * 6;
       if (this.curved && this.style.orthogonal) {
-        // the router keeps the routed points in the scene: keep drawing them while the view turns, rather than
-        // rebuilding the way from axes that have changed since the link was routed
+        // keep the bends the router found, but bring the ends back to the cards: the view may have turned since
+        const fresh = linkPolyline(points, source, target, axes, this.unit, route?.shape);
         const routed = route?.points;
-        const count = routed?.length
-          ? Math.min(routed.length, segments + 1)
-          : Math.min(linkPolyline(points, source, target, axes, this.unit, route?.shape), segments + 1);
-        const drawn = routed?.length ? routed : points;
+        const count = Math.min(routed?.length ? followPolyline(points, fresh, routed, held) : fresh, segments + 1);
+        const drawn = routed?.length ? held : points;
         const last = drawn[count - 1];
         for (let step = 0; step + 1 < count; step++) {
           const [from, to] = [drawn[step], drawn[step + 1]];

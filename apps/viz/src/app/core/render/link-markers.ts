@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 import type { GraphNode } from '../graph/graph-node';
-import { MAX_ORTHO_POINTS, linkPolyline } from './link-orthogonal';
+import { MAX_ORTHO_POINTS, followPolyline, linkPolyline } from './link-orthogonal';
 import type { Route } from './link-routing';
 import { type CurveStyle, DEFAULT_CURVE, type ScreenAxes, headingOf, linkCurve } from './link-span';
 
@@ -43,6 +43,7 @@ export class LinkMarkers {
   private style: CurveStyle = DEFAULT_CURVE;
   private readonly curve = new THREE.CubicBezierCurve3(new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3());
   private readonly points = Array.from({ length: MAX_ORTHO_POINTS }, () => new THREE.Vector3());
+  private readonly held = Array.from({ length: MAX_ORTHO_POINTS }, () => new THREE.Vector3());
   private readonly matrix = new THREE.Matrix4();
   private readonly rotation = new THREE.Quaternion();
   private readonly axes: ScreenAxes = { right: new THREE.Vector3(), up: new THREE.Vector3() };
@@ -84,7 +85,7 @@ export class LinkMarkers {
 
   /** Puts the markers where the ends of the links are now, seen from `camera` on a view `height` pixels high. */
   update(camera: THREE.Camera, height = 0): void {
-    const { links, unit, matrix, rotation, curve, direction, spot, scale, points } = this;
+    const { links, unit, matrix, rotation, curve, direction, spot, scale, points, held } = this;
     if (links.length === 0) return;
     const axes = screenAxes(camera, matrix, this.axes);
     const rightAngled = this.curved && this.style.orthogonal;
@@ -94,12 +95,13 @@ export class LinkMarkers {
     links.forEach(({ source, target, route, flip }, index) => {
       let count = 0;
       if (rightAngled && source !== target) {
+        // keep the bends from the routing, but put the arrow back on the card: the view may have turned since
+        const fresh = linkPolyline(points, source, target, axes, unit, route?.shape);
         const routed = route?.points;
         if (routed?.length) {
-          // the way was routed for an older view: keep its arrows on it instead of moving them with the new axes
-          count = Math.min(routed.length, points.length);
-          for (let at = 0; at < count; at++) points[at].copy(routed[at]);
-        } else count = linkPolyline(points, source, target, axes, unit, route?.shape);
+          count = Math.min(followPolyline(points, fresh, routed, held), points.length);
+          for (let at = 0; at < count; at++) points[at].copy(held[at]);
+        } else count = fresh;
       } else {
         linkCurve(source, target, axes, unit, curve, this.curved, route?.bend ?? 0, route?.twist ?? 0, this.style);
         points[0].copy(curve.v0);
