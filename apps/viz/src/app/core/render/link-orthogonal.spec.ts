@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { crossesBox } from '../cluster/segment-box';
 import { GraphNode } from '../graph/graph-node';
 import { KEY_TARGETS, encodeKeys } from '../graph/table-keys';
-import { MAX_ORTHO_POINTS, ORTHO_STUB, type Port, jointCandidates, linkPolyline, linkPorts, linkShapes, orthoPoints } from './link-orthogonal';
+import { MAX_ORTHO_POINTS, ORTHO_STUB, type OrthoShape, type Port, jointCandidates, linkPolyline, linkPorts, linkShapes, orthoPoints, validJoint } from './link-orthogonal';
 import { routeShapes } from './link-routing';
 
 const axes = { right: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0) };
@@ -105,6 +105,18 @@ describe('orthoPoints', () => {
     expect(path.xs[1]).toBeGreaterThan(path.xs[0]);
     expect(path.xs[path.count - 2]).toBeLessThan(path.xs[path.count - 1]);
   });
+
+  it('keeps a turn from an older view between the cards it joins, without rerouting', () => {
+    const [source, target] = [card('a', 0, 0, 10, 30), card('b', 120, 60, 10, 30)];
+    const [a, b] = portsOf(source, target);
+    const stale: OrthoShape = { kind: 'joint', slideA: 0, slideB: 0, joint: 1000, stub: ORTHO_STUB };
+    const path = { xs: [] as number[], ys: [] as number[], count: 0 };
+    path.count = orthoPoints(path.xs, path.ys, a, b, 1, stale);
+
+    expect(Math.max(...path.xs)).toBeLessThanOrEqual(b.x + ORTHO_STUB + 1e-9);
+    expect(Math.min(...path.xs)).toBeGreaterThanOrEqual(a.x - ORTHO_STUB - 1e-9);
+    expect(allRightAngled(path)).toBe(true);
+  });
 });
 
 describe('jointCandidates', () => {
@@ -123,6 +135,15 @@ describe('jointCandidates', () => {
     expect(Math.min(...far.map((joint) => joint - a.x))).toBeGreaterThan(5.9);
     expect(Math.min(...near.map((joint) => joint - a.x))).toBeLessThan(4);
     for (const shape of linkShapes(a, b, 1, 6)) expect(shape.stub === undefined || shape.stub === 6).toBe(true);
+  });
+
+  it('refuses a middle line beyond the card the link reaches', () => {
+    const [a, b] = portsOf(card('a', 0, 0, 10, 6), card('b', 30, 120, 10, 4));
+    // the source leaves from the top while the target is reached from below: only the source side limits the line
+    expect(a.sy).toBe(1);
+    expect(b.sy).toBe(-1);
+    expect(validJoint(a, b, b.y + 40, ORTHO_STUB)).toBe(false);
+    expect(validJoint(a, b, (a.y + b.y) / 2, ORTHO_STUB)).toBe(true);
   });
 });
 
@@ -252,6 +273,19 @@ describe('routeShapes', () => {
     expect(bends(path)).toBe(2);
     for (let at = 0; at + 1 < path.count; at++) {
       expect(crossesBox(path.xs[at], path.ys[at], path.xs[at + 1], path.ys[at + 1], { x: 52.5, y: 30, halfWidth: 47.5, halfHeight: 10 }, 0)).toBe(false);
+    }
+  });
+
+  it('never runs a link past the cards it joins, even around one wider than their span', () => {
+    const [source, target, wide] = [card('a', 0, 0, 10, 6), card('b', 120, 60, 10, 6), card('wide', 60, 30, 200, 4)];
+    const [shape] = routeShapes([{ source, target }], [source, target, wide], axes, 1);
+    const into = Array.from({ length: MAX_ORTHO_POINTS }, () => new THREE.Vector3());
+    const count = linkPolyline(into, source, target, axes, 1, shape);
+
+    // the wide card reaches x=160, well past the target at x=120: the link must not go there to come back
+    for (let at = 0; at < count; at++) {
+      expect(into[at].x).toBeGreaterThanOrEqual(-5 - ORTHO_STUB - 1e-9);
+      expect(into[at].x).toBeLessThanOrEqual(125 + ORTHO_STUB + 1e-9);
     }
   });
 

@@ -140,6 +140,12 @@ export function orthoPoints(xs: number[], ys: number[], a: Port, b: Port, unit: 
   const by = b.y + (horizontal(b) ? shape.slideB : 0);
   const out = horizontal(a);
   const reaches = horizontal(b);
+  // a shape routed before the view turned still holds a line from the old screen axes: keep that turn between the
+  // cards as they stand now, so the link cannot leave their envelope to come back (routing itself does not rerun)
+  const stub = shape.stub ?? unit * ORTHO_STUB;
+  const exit = out ? a.x : a.y;
+  const far = out ? b.x : b.y;
+  const joint = Number.isFinite(shape.joint) ? Math.max(Math.min(exit, far) - stub, Math.min(Math.max(exit, far) + stub, shape.joint)) : shape.joint;
   if (shape.kind === 'straight') {
     xs.push(bx);
     ys.push(by);
@@ -153,19 +159,19 @@ export function orthoPoints(xs: number[], ys: number[], a: Port, b: Port, unit: 
       ys.push(by, by);
     }
   } else if (out && reaches) {
-    xs.push(shape.joint, shape.joint, bx);
+    xs.push(joint, joint, bx);
     ys.push(ay, by, by);
   } else if (!out && !reaches) {
     xs.push(ax, bx, bx);
-    ys.push(shape.joint, shape.joint, by);
+    ys.push(joint, joint, by);
   } else if (out) {
-    const deep = by + Math.sign(b.sy) * (shape.stub ?? unit * ORTHO_STUB);
-    xs.push(shape.joint, shape.joint, bx, bx);
+    const deep = by + Math.sign(b.sy) * stub;
+    xs.push(joint, joint, bx, bx);
     ys.push(ay, deep, deep, by);
   } else {
-    const deep = bx + Math.sign(b.sx) * (shape.stub ?? unit * ORTHO_STUB);
+    const deep = bx + Math.sign(b.sx) * stub;
     xs.push(ax, deep, deep, bx);
-    ys.push(shape.joint, shape.joint, by, by);
+    ys.push(joint, joint, by, by);
   }
   return compact(xs, ys);
 }
@@ -239,7 +245,8 @@ const ys: number[] = [];
 
 /**
  * Where the middle line of a right-angled link may run along the axis it leaves its card on: past the stub of each
- * card it joins, never across either of them. Tried nearest first; the router keeps the one that crosses the fewest.
+ * card it joins, never across either of them or beyond the span they enclose. Tried nearest first; the router keeps
+ * the one that crosses the fewest.
  */
 export function jointCandidates(a: Port, b: Port, unit: number, reach = ORTHO_STUB * unit): number[] {
   if (!a.sided || !b.sided) return [];
@@ -264,7 +271,11 @@ export function jointCandidates(a: Port, b: Port, unit: number, reach = ORTHO_ST
   return values;
 }
 
-/** Whether a middle line can be used: clear of the stubs of both cards it joins, on the way out of the source. */
+/**
+ * Whether a middle line can be used: clear of the stubs of both cards it joins, on the way out of the source, and
+ * within the span of the two cards. A line beyond the card the link reaches makes it leave the drawing and come back,
+ * which is how an arrow ends up far outside the cards it joins.
+ */
 export function validJoint(a: Port, b: Port, value: number, stub: number): boolean {
   if (!a.sided || !b.sided || !Number.isFinite(value)) return false;
   const out = horizontal(a);
@@ -272,8 +283,10 @@ export function validJoint(a: Port, b: Port, value: number, stub: number): boole
   const exit = out ? a.x : a.y;
   const direction = Math.sign(out ? a.sx : a.sy) || 1;
   if ((value - exit) * direction < stub - 1e-9) return false;
+  const far = out ? b.x : b.y;
+  const last = direction > 0 ? Math.max(exit, far) + stub : Math.min(exit, far) - stub;
+  if ((last - value) * direction < -1e-9) return false;
   if (out === reaches) {
-    const far = out ? b.x : b.y;
     const beside = out ? b.sx : b.sy;
     if ((value - far) * Math.sign(beside) < stub - 1e-9) return false;
   }
