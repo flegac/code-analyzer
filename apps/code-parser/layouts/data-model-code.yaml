@@ -9,7 +9,6 @@ blocks:
     params: { types: [class, interface, enum], kinds: [field], operations: [] }
   - type: components
     params: { links: type_of, singletons: false }
-  - type: settle-loose-nodes
 cluster:
   groupBy: attribute
   attribute: cluster
