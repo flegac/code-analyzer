@@ -195,23 +195,18 @@ describe('routeShapes', () => {
     expect(Math.abs(shapes[1]!.joint - exit)).toBeGreaterThan(Math.abs(shapes[0]!.joint - exit));
   });
 
-  it('uses more of the room between runs when the view is far out', () => {
+  it('uses the room the cards leave between their runs', () => {
     const [source, above, below] = [card('s', 0, 0, 10, 200), card('up', 60, 1.5, 2, 200), card('down', 60, -1.5, 2, 200)];
     const links = [{ source, target: above }, { source, target: below }];
-    const spread = (pixelScale: number): number => {
-      const shapes = routeShapes(links, [source, above, below], axes, 1, undefined, pixelScale);
-      expect(shapes.every((shape) => shape?.kind === 'straight')).toBe(true);
-      const lines = links.map((link, at) => portsOf(link.source, link.target)[0].y + shapes[at]!.slideA);
-      return Math.abs(lines[0] - lines[1]);
-    };
-    // the whole side is used, and the room asked for on the screen is kept when there is space for it
-    expect(spread(0)).toBeGreaterThan(2.5);
-    expect(spread(5)).toBeGreaterThanOrEqual(60 - 1e-6);
+    const shapes = routeShapes(links, [source, above, below], axes, 1);
+    expect(shapes.every((shape) => shape?.kind === 'straight')).toBe(true);
+    const lines = links.map((link, at) => portsOf(link.source, link.target)[0].y + shapes[at]!.slideA);
+    expect(Math.abs(lines[0] - lines[1])).toBeGreaterThan(2.5);
   });
 
   it('keeps the same simple shape when the cards leave no room to move the runs apart', () => {
     const [source, above, below] = [card('s', 0, 0, 10, 4), card('up', 60, 1.5, 2, 2), card('down', 60, -1.5, 2, 2)];
-    const shapes = routeShapes([{ source, target: above }, { source, target: below }], [source, above, below], axes, 1, undefined, 5);
+    const shapes = routeShapes([{ source, target: above }, { source, target: below }], [source, above, below], axes, 1);
 
     expect(shapes.map((shape) => shape?.kind)).toEqual(['straight', 'straight']);
     expect(shapes.every((shape) => shape !== null)).toBe(true);

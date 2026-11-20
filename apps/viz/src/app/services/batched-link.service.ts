@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { BatchedLinks, type LinkEnds } from '../core/render/batched-links';
 import { BatchedParticles, type ParticleEnds } from '../core/render/batched-particles';
 import type { CurveStyle, ScreenAxes } from '../core/render/link-span';
-import { LinkMarkers, screenAxes, worldPerPixel } from '../core/render/link-markers';
+import { LinkMarkers, screenAxes } from '../core/render/link-markers';
 import { LinkRouter, type Route } from '../core/render/link-routing';
 import type { GraphNode } from '../core/graph/graph-node';
 import { GraphService } from './graph.service';
@@ -44,7 +44,6 @@ export class BatchedLinkService {
     this.markers = markers;
     scene.add(links.object, heavy.object, particles.object, markers.object);
     const camera = this.graphs.graph.camera();
-    const controls = this.graphs.graph.controls() as { target: THREE.Vector3 };
     const renderer = this.graphs.graph.renderer();
     const scratch = new THREE.Matrix4();
     const axes: ScreenAxes = { right: new THREE.Vector3(), up: new THREE.Vector3() };
@@ -53,9 +52,7 @@ export class BatchedLinkService {
     // the cards face the camera: where a link meets them changes as the view turns
     let frame = requestAnimationFrame(function run(now) {
       renderer.getSize(viewport);
-      // how far a pixel reaches in the scene: the room kept beside links must not shrink when the view zooms out
-      const pixelScale = worldPerPixel(camera, controls.target, viewport.y);
-      router.update(screenAxes(camera, scratch, axes), now, pixelScale);
+      router.update(screenAxes(camera, scratch, axes), now);
       links.update(screenAxes(camera, scratch, axes), { width: viewport.x, height: viewport.y });
       heavy.update(axes, { width: viewport.x, height: viewport.y });
       particles.update(now);

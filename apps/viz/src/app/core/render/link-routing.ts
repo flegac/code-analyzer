@@ -249,9 +249,6 @@ const RIDE_BONUS = 1;
 const KEY_SLIDE_COST = 0.2;
 /** How far from its own line a run is tried, at most. */
 const SLIDE_TRIES = 4;
-/** Room on the screen, in pixels, for parallel runs and for the way out of a card: they shrink with nothing. */
-const MIN_PARALLEL_PX = 18;
-const MIN_STUB_PX = 18;
 /** How evenly the place a card leaves is used, and how far a middle line is pushed from it when it is free. */
 const SPREAD_STEPS = 6;
 const STUB_REACH = 3;
@@ -286,15 +283,15 @@ const portB: Port = { at: new THREE.Vector3(), x: 0, y: 0, sx: 0, sy: 0, sided: 
 /**
  * How each right-angled link is to run (see `linkShapes`), with as few turns as the cards allow: the ends slid onto a
  * common line when their sides overlap, an elbow when they do not, and otherwise the middle line that crosses the
- * fewest cards and links. The cards are `obstacles`, seen along `axes`; `unit` is the radius of a node. `pixelScale` is
- * how many world units a pixel of the view covers, so the room kept around links stays the same when the view zooms out.
+ * fewest cards and links. The cards are `obstacles`, seen along `axes`; `unit` is the radius of a node. The room kept
+ * around links is in scene units, so zooming only changes how big the drawing looks, never the way it is routed.
  * Nothing for a link that meets no card, which is drawn straight.
  */
-export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly GraphNode[], axes: ScreenAxes, unit: number, style: CurveStyle = DEFAULT_CURVE, pixelScale = 0): (OrthoShape | null)[] {
+export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly GraphNode[], axes: ScreenAxes, unit: number, style: CurveStyle = DEFAULT_CURVE): (OrthoShape | null)[] {
   const chosen: (OrthoShape | null)[] = links.map(() => null);
   if (links.length === 0 || links.length > MAX_ROUTED) return chosen;
-  const gap = Math.max(PARALLEL_GAP * unit, MIN_PARALLEL_PX * pixelScale);
-  const stub = Math.max(ORTHO_STUB * unit, MIN_STUB_PX * pixelScale);
+  const gap = PARALLEL_GAP * unit;
+  const stub = ORTHO_STUB * unit;
 
   const boxes: Box[] = [];
   for (const node of obstacles) {
@@ -665,7 +662,6 @@ export class LinkRouter {
   private unit = 1;
   private style: CurveStyle = DEFAULT_CURVE;
   private signature = NaN;
-  private pixelScale = 0;
   private readonly axes: ScreenAxes = { right: new THREE.Vector3(), up: new THREE.Vector3() };
   private dirty = false;
   private last = -Infinity;
@@ -679,16 +675,14 @@ export class LinkRouter {
     this.dirty = true;
   }
 
-  update(axes: ScreenAxes, now: number, pixelScale = 0): void {
+  update(axes: ScreenAxes, now: number): void {
     const { links } = this;
     if (links.length === 0) return;
     const signature = layoutSignature(this.obstacles);
-    // zooming changes how much room the runs need on the screen, so the routes are worked out again
-    const zoomed = pixelScale > 0 && Math.abs(pixelScale - this.pixelScale) > 0.05 * Math.max(pixelScale, this.pixelScale);
-    const changed = this.dirty || zoomed || Math.abs(signature - this.signature) > 1e-6 * Math.max(1, Math.abs(signature)) || axesMoved(axes, this.axes);
+    const changed = this.dirty || Math.abs(signature - this.signature) > 1e-6 * Math.max(1, Math.abs(signature)) || axesMoved(axes, this.axes);
     if (changed && now - this.last >= ROUTE_EVERY_MS) {
       if (this.style.orthogonal) {
-        const shapes = routeShapes(links, this.obstacles, axes, this.unit, this.style, pixelScale);
+        const shapes = routeShapes(links, this.obstacles, axes, this.unit, this.style);
         links.forEach(({ route }, index) => {
           route.shape = shapes[index];
           route.bend = route.target = route.twist = route.twistTarget = 0;
@@ -703,7 +697,6 @@ export class LinkRouter {
         });
       }
       this.signature = signature;
-      this.pixelScale = pixelScale;
       this.axes.right.copy(axes.right);
       this.axes.up.copy(axes.up);
       this.dirty = false;
