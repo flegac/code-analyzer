@@ -248,8 +248,10 @@ export class RenderService {
   private styleGraph(): void {
     const { links } = this.visual.config();
     // the references of a data model start from the rows of their keys, which only the batched lines know
-    // the data model view draws cards and orthogonal links, in a plane for a database, in space for code
-    const dataModel = this.projects.domain() === DATABASE || isFlatLayout(this.physics.config().layout) || this.layouts.applied() === 'data-model-code';
+    // a database data model, or a flat view, draws cards and orthogonal links. The code data model in space draws
+    // its links straight like the other views of code; its 2D option keeps the orthogonal drawing.
+    const flat = this.physics.config().constraints.flatClusters;
+    const dataModel = this.projects.domain() === DATABASE || isFlatLayout(this.physics.config().layout) || (this.layouts.applied() === 'data-model-code' && flat);
     // a Data Vault shows what each table knows: the arrows tell it, moving dots would only muddy the picture
     const vault = dataModel && this.physics.config().layout === 'vault';
     const batched = this.tier().batchedLinks || dataModel;

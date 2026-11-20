@@ -66,5 +66,8 @@ const behaviour = (config: PhysicsConfig) => ({
 });
 
 export function physicsSteps(previous: PhysicsConfig, next: PhysicsConfig): Set<RenderStep> {
-  return same(behaviour(previous), behaviour(next)) ? new Set() : new Set<RenderStep>(['physics']);
+  const steps = same(behaviour(previous), behaviour(next)) ? new Set<RenderStep>() : new Set<RenderStep>(['physics']);
+  // a flat view draws its links across the cards, a spatial one draws them straight
+  if (previous.constraints.flatClusters !== next.constraints.flatClusters) steps.add('links');
+  return steps;
 }
