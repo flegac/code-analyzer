@@ -249,17 +249,15 @@ const RIDE_BONUS = 1;
 const KEY_SLIDE_COST = 0.2;
 /** How far from its own line a run is tried, at most. */
 const SLIDE_TRIES = 4;
-/** How evenly the place a card leaves is used, and how far a middle line is pushed from it when it is free. */
+/** How evenly the place a card leaves is used. */
 const SPREAD_STEPS = 6;
 const STUB_REACH = 3;
-const JOINT_NEAR_COST = 2;
-/** A long link keeps its first turn away from the card, unless it joins a way already taken. */
-const LONG_LINK = 20;
-const JOINT_FAR_COST = 2;
+/** A middle line far from the middle of the way bends the link away from its straight course: that costs. */
+const JOINT_ALIGN_COST = 4;
 /** How far from the card the early way out is still preferred, in stubs. */
 const JOINT_EARLY_REACH = 8;
 /** Links leaving the same card stay together: their ways part late, not at the border. */
-const JOINT_LATE_COST = 4;
+const JOINT_LATE_COST = 1;
 /** What it costs to leave or reach a card by a side other than the one facing the other card. */
 const SIDE_COST = 0.5;
 /** Leaving by the top or bottom loses the row of the key: a little more than a change of left/right. */
@@ -292,6 +290,8 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
   if (links.length === 0 || links.length > MAX_ROUTED) return chosen;
   const gap = PARALLEL_GAP * unit;
   const stub = ORTHO_STUB * unit;
+  // the coordinate of the other card on the axis the middle lines run across, for the link being routed
+  let jointFar = 0;
 
   const boxes: Box[] = [];
   for (const node of obstacles) {
@@ -430,9 +430,8 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
     }
     return best;
   };
-  const jointCost = (port: Port, shape: OrthoShape, peer: string, origin: string, long: boolean, joining: boolean): number => {
+  const jointCost = (port: Port, shape: OrthoShape, peer: string, origin: string, joining: boolean): number => {
     if (shape.kind !== 'joint' || !Number.isFinite(shape.joint)) return 0;
-    const reach = stub * STUB_REACH;
     const early = stub * JOINT_EARLY_REACH;
     const takenWays = joints.get(jointKey(port)) ?? [];
     const shared = joinedShare(port, shape, peer);
@@ -448,7 +447,10 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
     const exit = Math.abs(port.sx) > 0.5 ? port.x : port.y;
     const direction = Math.sign(Math.abs(port.sx) > 0.5 ? port.sx : port.sy) || 1;
     const away = Math.max(0, (shape.joint - exit) * direction);
-    cost += long ? JOINT_FAR_COST * (1 - Math.min(away, early) / early) : away < reach ? JOINT_NEAR_COST * (1 - away / reach) : 0;
+    // prefer the middle of the way: a turn near an end makes the link bow away from its straight course
+    const middle = (exit + jointFar) / 2;
+    const span = Math.max(unit, Math.abs(jointFar - exit));
+    cost += JOINT_ALIGN_COST * Math.min(1, Math.abs(shape.joint - middle) / span);
     // companions from the same card share the first run: split as far from it as the cards allow
     if (joining && takenWays.some((used) => used.origin === origin)) cost -= JOINT_LATE_COST * (Math.min(away, early) / early);
     return cost;
@@ -457,6 +459,7 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
   links.forEach((link, index) => {
     linkPorts(link.source, link.target, axes, unit, a, b);
     if (link.source === link.target || !a.sided || !b.sided) return;
+    jointFar = Math.abs(a.sx) > 0.5 ? b.x : b.y;
     const naturalFrom: SpanSide = { x: Math.sign(a.sx), y: Math.sign(a.sy) };
     const naturalTo: SpanSide = { x: Math.sign(b.sx), y: Math.sign(b.sy) };
     const shapes = linkShapes(a, b, unit, stub);
@@ -470,13 +473,12 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
     for (const used of joints.get(jointKey(a)) ?? []) {
       if ((used.peer === peerOf(link) || used.origin === originOf(link)) && validJoint(a, b, used.line, stub)) shapes.push({ kind: 'joint', slideA: 0, slideB: 0, joint: used.line, stub });
     }
-    const long = Math.hypot(b.x - a.x, b.y - a.y) > LONG_LINK * unit;
     // the way it runs is settled first: keeping runs apart may only slide ports, never add a bend
     let base: OrthoShape | null = null;
     let baseCost = Infinity;
     for (const shape of shapes) {
       const count = orthoPoints(xs, ys, a, b, unit, shape);
-      const score = CARD_COST * cardCrossings(link.source, link.target, count) + LINK_COST * linkCrossings(count, peerOf(link), originOf(link)) + LENGTH_COST * lengthOf(count) + TURN_COST * (count - 2) + jointCost(a, shape, peerOf(link), originOf(link), long, false);
+      const score = CARD_COST * cardCrossings(link.source, link.target, count) + LINK_COST * linkCrossings(count, peerOf(link), originOf(link)) + LENGTH_COST * lengthOf(count) + TURN_COST * (count - 2) + jointCost(a, shape, peerOf(link), originOf(link), false);
       if (score < baseCost) [base, baseCost] = [shape, score];
     }
     if (!base) return;
@@ -574,7 +576,7 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
         + TURN_COST * (count - 2)
         + crowd(link.source, a, shape.slideA, gap, peerOf(link), originOf(link), true)
         + crowd(link.target, b, shape.slideB, gap, peerOf(link), originOf(link), false)
-        + jointCost(a, shape, peerOf(link), originOf(link), long, true)
+        + jointCost(a, shape, peerOf(link), originOf(link), true)
         + (KEY_SLIDE_COST * Math.abs(shape.slideA)) / gap
         // a common way is only allowed when it is clear: this pays for the bends of an early join
         - (cards === 0 && crossings === 0 ? EARLY_JOIN_BONUS * joined : 0);
@@ -606,7 +608,7 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
               + LENGTH_COST * lengthOf(count)
               + TURN_COST * (count - 2)
               + penalty
-              + jointCost(a, shape, peerOf(link), originOf(link), long, true);
+              + jointCost(a, shape, peerOf(link), originOf(link), true);
             if (score < otherCost) {
               otherCost = score;
               best = { ...shape, fromSide: from, toSide: to };

@@ -232,6 +232,16 @@ describe('routeShapes', () => {
     expect(shape!.joint - exit).toBeGreaterThan(10);
   });
 
+  it('keeps the middle line near the middle of the way, not against an end', () => {
+    const [source, target] = [card('a', 0, 0, 10, 30), card('b', 120, 60, 10, 30)];
+    const [shape] = routeShapes([{ source, target }], [source, target], axes, 1);
+    const [exit, far] = portsOf(source, target).map((port) => port.x);
+
+    expect(shape?.kind).toBe('joint');
+    expect(shape!.joint).toBeGreaterThan(exit + (far - exit) * 0.25);
+    expect(shape!.joint).toBeLessThan(exit + (far - exit) * 0.75);
+  });
+
   it('turns past a wide card rather than crossing it, with no extra bend', () => {
     const [source, target, wide] = [card('a', 0, 0, 10, 6), card('b', 120, 60, 10, 6), card('wide', 52.5, 30, 95, 20)];
     const [shape] = routeShapes([{ source, target }], [source, target, wide], axes, 1);
