@@ -1,14 +1,15 @@
 name: Data model
 description: >-
   The data types of the code, as the data model of a database: every struct, class or enum is a card listing its
-  fields, with the same horizontal and vertical links. A link means one type is the declared type of a field of
-  another, and only typed languages give any.
+  fields, with the same orthogonal links. A link means one type is the declared type of a field of another, and only
+  typed languages give any. The types stand in space, each language in its own box; tick "Clusters in a plane (2D)"
+  to lay them out in a plane instead.
 blocks:
   - type: type-cards
     params: { types: [class, interface, enum], kinds: [field], operations: [] }
   - type: settle-loose-nodes
 physics:
-  layout: tables
+  layout: force
   showClusters: false
   clusterMinSize: 2
   constraints:
@@ -17,3 +18,6 @@ physics:
     showSpheres: false
     projectBlocks: true
     languageSilos: true
+    spherical: true
+    sphericalDepth: 3
+    systems: auto

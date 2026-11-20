@@ -25,6 +25,7 @@ import { ProblemService } from './problem.service';
 import { problemColor } from '../core/problems/problem-color';
 import { DATABASE } from '../core/graph/domain';
 import { ProjectService } from './project.service';
+import { LayoutCatalogService } from './layout-catalog.service';
 
 const asNode = (node: object) => node as GraphNode;
 const asLink = (link: object) => link as GraphLink;
@@ -74,6 +75,7 @@ export class RenderService {
   private readonly directions = inject(LinkDirectionService);
   private readonly isolation = inject(IsolationService);
   private readonly projects = inject(ProjectService);
+  private readonly layouts = inject(LayoutCatalogService);
 
   private snapshot: Snapshot | null = null;
   private pending = new Set<RenderStep>();
@@ -92,6 +94,7 @@ export class RenderService {
     effect(() => {
       this.clusterShells.linkRevision();
       this.isolation.view();
+      this.layouts.applied();
       untracked(() => this.request(new Set<RenderStep>(['links'])));
     });
     effect(() => {
@@ -245,8 +248,8 @@ export class RenderService {
   private styleGraph(): void {
     const { links } = this.visual.config();
     // the references of a data model start from the rows of their keys, which only the batched lines know
-    // the data model view draws cards and their links in a plane, for a database and for the data types of code alike
-    const dataModel = this.projects.domain() === DATABASE || isFlatLayout(this.physics.config().layout);
+    // the data model view draws cards and orthogonal links, in a plane for a database, in space for code
+    const dataModel = this.projects.domain() === DATABASE || isFlatLayout(this.physics.config().layout) || this.layouts.applied() === 'data-model-code';
     // a Data Vault shows what each table knows: the arrows tell it, moving dots would only muddy the picture
     const vault = dataModel && this.physics.config().layout === 'vault';
     const batched = this.tier().batchedLinks || dataModel;
