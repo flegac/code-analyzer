@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Digest, DigestFinding } from './digest';
 import { toMarkdown } from './markdown';
+import { toPrompt } from './prompt';
 import { DEFAULT_REPORT_FILTER, buildReport, combined, filterFindings } from './report-model';
 
 const node = (id: string): DigestFinding['subject'] => ({ kind: 'node', id });
@@ -114,5 +115,29 @@ describe('toMarkdown', () => {
 
   it('says what the filter left out', () => {
     expect(toMarkdown(buildReport(digest, { ...DEFAULT_REPORT_FILTER, text: 'zzz' }))).toContain('**Findings shown**: 0 of 4');
+  });
+});
+
+describe('toPrompt', () => {
+  const text = toPrompt(buildReport(digest, DEFAULT_REPORT_FILTER));
+
+  it('asks for a minimal fix and lists the findings under their rule with the fix to apply', () => {
+    expect(text.startsWith('Fix the design problems of demo (revision abc).')).toBe(true);
+    expect(text).toContain('## ARC001 — Import cycle (3 findings)');
+    expect(text).toContain('Fix: Cut the loop.');
+    expect(text).toContain('- 0.90 critical: a.m · src/a.py:1-30 — a message');
+    expect(text).toContain('with b.m (writes defs)');
+  });
+
+  it('leaves out the rankings, the glossary and the long explanations of the report', () => {
+    expect(text).not.toContain('## Glossary');
+    expect(text).not.toContain('## Top nodes');
+    expect(text).not.toContain('**Why**:');
+    expect(text.length).toBeLessThan(toMarkdown(buildReport(digest, DEFAULT_REPORT_FILTER)).length / 2);
+  });
+
+  it('says when a rule has more findings than the prompt lists', () => {
+    const cut = toPrompt(buildReport(digest, { ...DEFAULT_REPORT_FILTER, perRule: 1 }));
+    expect(cut).toContain('… and 1 more');
   });
 });

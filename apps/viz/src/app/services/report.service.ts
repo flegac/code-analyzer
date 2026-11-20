@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 
 import type { Digest } from '../core/report/digest';
 import { toMarkdown } from '../core/report/markdown';
+import { toPrompt } from '../core/report/prompt';
 import { DEFAULT_REPORT_FILTER, type ReportFilter, buildReport } from '../core/report/report-model';
 import { ApiService } from './api.service';
 import { ProjectService } from './project.service';
@@ -39,6 +40,11 @@ export class ReportService {
   readonly markdown = computed(() => {
     const model = this.model();
     return model ? toMarkdown(model) : '';
+  });
+  /** The problems alone, as a short prompt to paste into an agent. */
+  readonly prompt = computed(() => {
+    const model = this.model();
+    return model ? toPrompt(model) : '';
   });
   /** Whether the filter differs from the default: what the button shows. */
   readonly filtered = computed(() => {

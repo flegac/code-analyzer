@@ -164,6 +164,9 @@ type Mode = 'preview' | 'markdown';
           }
           <span class="figures">{{ figures() }}</span>
           <button type="button" title="Save as a .md file" [disabled]="report.markdown() === ''" (click)="download()">Download</button>
+          <button type="button" [class.done]="promptCopied()" title="Copy a short prompt listing the problems only" [disabled]="report.prompt() === ''" (click)="copyPrompt()">
+            {{ promptCopied() ? 'Copied ✓' : 'LLM' }}
+          </button>
           <button type="button" class="primary" [class.done]="copied()" title="Copy the report as markdown, to paste into a prompt" [disabled]="report.markdown() === ''" (click)="copy()">
             {{ copied() ? 'Copied ✓' : 'Copy' }}
           </button>
@@ -241,6 +244,7 @@ export class ReportDialog {
   protected readonly mode = signal<Mode>('preview');
   protected readonly filtering = signal(false);
   protected readonly copied = signal(false);
+  protected readonly promptCopied = signal(false);
 
   protected readonly figures = computed(() => {
     const model = this.report.model();
@@ -274,6 +278,12 @@ export class ReportDialog {
     await navigator.clipboard.writeText(this.report.markdown());
     this.copied.set(true);
     setTimeout(() => this.copied.set(false), COPIED_MS);
+  }
+
+  protected async copyPrompt(): Promise<void> {
+    await navigator.clipboard.writeText(this.report.prompt());
+    this.promptCopied.set(true);
+    setTimeout(() => this.promptCopied.set(false), COPIED_MS);
   }
 
   protected download(): void {
