@@ -7,6 +7,8 @@ export const VAULT_KINDS = ['hub', 'link', 'pit', 'bridge', 'satellite'] as cons
 export const VAULT_ATTRIBUTE = 'vault';
 /** The attribute telling the layer of the Data Vault architecture a table stands in (one of `VAULT_LAYERS`). */
 export const VAULT_LAYER_ATTRIBUTE = 'vaultLayer';
+/** The hub or link a satellite describes, even when it stands in another layer and is in no cluster of its own. */
+export const VAULT_ANCHOR_ATTRIBUTE = 'vaultAnchor';
 /** Where the parser read the layer from: the schema, the name of the table, or the kind of vault table. */
 export const VAULT_CONFIDENCE_ATTRIBUTE = 'vaultConfidence';
 export type VaultConfidence = 'schema' | 'name' | 'default';

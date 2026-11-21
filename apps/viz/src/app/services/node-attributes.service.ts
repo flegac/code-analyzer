@@ -7,7 +7,7 @@ import type { NodeKind } from '../core/graph/code-graph';
 import { problemColor } from '../core/problems/problem-color';
 import { groupFlowColors } from '../core/cluster/group-colors';
 import { VAULT_COLORS, colorsByValue, satelliteColor } from '../core/render/attribute-colors';
-import { VAULT_ATTRIBUTE } from '../core/graph/vault';
+import { VAULT_ANCHOR_ATTRIBUTE, VAULT_ATTRIBUTE } from '../core/graph/vault';
 import { labelPriority, labelled } from '../core/render/label-priority';
 import { renderTier } from '../core/render/render-tier';
 import { shadeOf, styleKey, styleOf } from '../core/render/node-style';
@@ -148,15 +148,23 @@ export class NodeAttributesService {
   /** The hub or the link a satellite belongs to gives it its colour, a little lighter than its anchor's. */
   private paintVault(nodes: readonly GraphNode[]): void {
     const anchors = new Map<string, string>();
+    const byId = new Map<string, string>();
     for (const node of nodes) {
       const kind = node.read<string>(VAULT_ATTRIBUTE);
+      if (kind !== 'hub' && kind !== 'link') continue;
+      const color = node.read<string>('color') ?? VAULT_COLORS[kind] ?? FALLBACK_COLOR;
+      byId.set(node.id, color);
       const cluster = node.read<string>('cluster');
-      if (cluster !== null && (kind === 'hub' || kind === 'link')) anchors.set(cluster, VAULT_COLORS[kind] ?? FALLBACK_COLOR);
+      if (cluster !== null) anchors.set(cluster, VAULT_COLORS[kind] ?? FALLBACK_COLOR);
     }
     for (const node of nodes) {
       const kind = node.read<string>(VAULT_ATTRIBUTE);
       if (kind === null) continue;
-      const base = kind === 'satellite' ? (anchors.get(node.read<string>('cluster') ?? '') ?? VAULT_COLORS.hub) : (VAULT_COLORS[kind] ?? FALLBACK_COLOR);
+      // a satellite follows what it describes, even across layers, where it has no cluster of its own
+      const anchorId = node.read<string>(VAULT_ANCHOR_ATTRIBUTE);
+      const base = kind === 'satellite'
+        ? (anchorId === null ? (anchors.get(node.read<string>('cluster') ?? '') ?? VAULT_COLORS.hub) : (byId.get(anchorId) ?? VAULT_COLORS.hub))
+        : (VAULT_COLORS[kind] ?? FALLBACK_COLOR);
       node.write('color', kind === 'satellite' ? satelliteColor(base) : base);
     }
   }

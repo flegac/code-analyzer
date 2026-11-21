@@ -112,6 +112,8 @@ describe('markDataVault, in layers', () => {
     expect(attrs('sat_customer_score')['vaultLayer']).toBe('Business Vault');
     expect(attrs('sat_customer')['cluster']).toBe('hub_customer');
     expect(attrs('sat_customer_score')['cluster']).toBeUndefined();
+    // no cluster across layers, but the satellite still knows the hub whose colour it takes
+    expect(attrs('sat_customer_score')['vaultAnchor']).toBe('db::raw_vault.hub_customer');
     expect(layers).toEqual({ 'Raw Vault': 2, 'Business Vault': 1 });
   });
 

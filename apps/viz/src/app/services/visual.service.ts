@@ -5,7 +5,7 @@ import type { GraphNode } from '../core/graph/graph-node';
 import { type GraphLink, endpointId } from '../core/graph/graph.model';
 import { REFERENCE_COLORS, edgeColor } from '../core/render/edge-colors';
 import { VAULT_COLORS } from '../core/render/attribute-colors';
-import { VAULT_ATTRIBUTE } from '../core/graph/vault';
+import { VAULT_ATTRIBUTE, VAULT_LAYER_ATTRIBUTE } from '../core/graph/vault';
 import { KEY_TARGETS, decodeKeys, keyTowards } from '../core/graph/table-keys';
 import { isReached } from '../core/render/node-appearance';
 import { styleOf } from '../core/render/node-style';
@@ -126,6 +126,11 @@ export class VisualService {
       const to = target?.read<string>(VAULT_ATTRIBUTE);
       // a satellite's link to its hub or its link takes the colour of what it describes
       if (from === 'satellite' && (to === 'hub' || to === 'link')) return target?.read<string>('color') ?? VAULT_COLORS[to];
+      // a mart card borrows the colour of the cluster or card it hangs off
+      if (source?.read<string>(VAULT_LAYER_ATTRIBUTE) === 'Information Mart') {
+        const color = target?.read<string>('color');
+        if (color) return color;
+      }
       return this.referenceColor(link);
     }
     const typed = link.kind ? edgeColor(link.kind) : undefined;

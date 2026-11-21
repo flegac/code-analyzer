@@ -173,7 +173,11 @@ export class ClusterShellService {
     const [from, to] = [this.membership.get(source.id), this.membership.get(target.id)];
     const [start, end] = [from === undefined ? undefined : this.clusterEnds.get(from), to === undefined ? undefined : this.clusterEnds.get(to)];
     const crossesLayer = source.read<string>(VAULT_LAYER_ATTRIBUTE) !== target.read<string>(VAULT_LAYER_ATTRIBUTE);
-    if (from === to || (!crossesLayer && !(start && end))) return { source, target };
+    const anchor = (node: GraphNode): boolean => ['hub', 'link'].includes(node.read<string>(VAULT_ATTRIBUTE) ?? '');
+    if (from === to) return { source, target };
+    // any link touching a hub or a link stops at its frame; a cross-layer link stops at every frame it can reach
+    if (!start && !end) return { source, target };
+    if (!crossesLayer && !anchor(source) && !anchor(target) && !(start && end)) return { source, target };
     return { source: start?.node ?? source, target: end?.node ?? target };
   }
 
@@ -552,7 +556,8 @@ export class ClusterShellService {
         fitInRooms(
           snapToLayout(
             clusterBounds(nodes, {
-              minSize: clusterMinSize,
+              // every hub and link is a cluster of its own in the vault, even with no satellite around it
+              minSize: this.framed() ? 1 : clusterMinSize,
               spheresOf: this.cutBySpheres() ? (node) => this.physics.systemOf(node) : undefined,
               extentOf: this.extentOf,
               // the clusters of cards in a plane (data model, Data Vault) are rectangles round their cards

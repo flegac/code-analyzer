@@ -1,6 +1,6 @@
 import type { CodeGraph, CodeNode } from '../../graph/code-graph';
 import { isRelation } from '../../graph/domain';
-import { VAULT_ATTRIBUTE, VAULT_CONFIDENCE_ATTRIBUTE, VAULT_KINDS, VAULT_LAYER_ATTRIBUTE, VAULT_LAYERS, type VaultKind, type VaultLayer } from '../../graph/vault';
+import { VAULT_ANCHOR_ATTRIBUTE, VAULT_ATTRIBUTE, VAULT_CONFIDENCE_ATTRIBUTE, VAULT_KINDS, VAULT_LAYER_ATTRIBUTE, VAULT_LAYERS, type VaultKind, type VaultLayer } from '../../graph/vault';
 import type { BlockDefinition, BlockOutput, Params } from '../block';
 
 /** The prefixes of the names of each kind of table, lower case. */
@@ -179,6 +179,7 @@ export function markDataVault(graph: CodeGraph, prefixes: VaultPrefixes = DEFAUL
     if (kind === undefined) return node;
     counts[kind] += 1;
     const cluster = clusterOf.get(node.id);
+    const anchor = kind === 'satellite' ? anchorOf(node) : undefined;
     const layer = layerOf.get(node.id);
     if (layer) layerCounts[layer] = (layerCounts[layer] ?? 0) + 1;
     // a table that is no part of the vault keeps what it is (table, view) on its card
@@ -193,6 +194,7 @@ export function markDataVault(graph: CodeGraph, prefixes: VaultPrefixes = DEFAUL
         stereotype,
         ...(layer === undefined ? {} : { [VAULT_LAYER_ATTRIBUTE]: layer, ...(confidence === undefined ? {} : { [VAULT_CONFIDENCE_ATTRIBUTE]: confidence }) }),
         ...(cluster === undefined ? {} : { cluster, clusterName: cluster }),
+        ...(anchor === undefined ? {} : { [VAULT_ANCHOR_ATTRIBUTE]: anchor }),
       },
     };
   });
