@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 import { GraphNode } from '../graph/graph-node';
 import { KEY_TARGETS, encodeKeys } from '../graph/table-keys';
-import { crossesBox, LinkRouter, type Route, routeBends } from './link-routing';
+import { linkPolyline } from './link-orthogonal';
+import { crossesBox, LinkRouter, type Route, routeBends, routeShapes } from './link-routing';
 import { DEFAULT_CURVE, linkCurve } from './link-span';
 
 const axes = { right: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0) };
@@ -71,6 +72,24 @@ describe('routeBends', () => {
       return curve.getPoint(0.5);
     });
     expect(Math.sign(curves[0].y)).toBe(-Math.sign(curves[1].y));
+  });
+});
+
+describe('opposite links on one card', () => {
+  it('do not end and start at the same point of its border', () => {
+    const [middle, left, right] = [card('x', 0, 0), card('a', -100, 100), card('b', 100, 100)];
+    const links = [
+      { source: left, target: middle, relation: 'r' },
+      { source: middle, target: right, relation: 'r' },
+    ];
+    const shapes = routeShapes(links as never, [middle, left, right], axes, 1);
+    const points = Array.from({ length: 16 }, () => new THREE.Vector3());
+    const inCount = linkPolyline(points, left, middle, axes, 1, shapes[0]);
+    const atEnd = { ...points[inCount - 1] };
+    linkPolyline(points, middle, right, axes, 1, shapes[1]);
+    const atStart = { ...points[0] };
+
+    expect(Math.hypot(atEnd.x - atStart.x, atEnd.y - atStart.y)).toBeGreaterThan(1);
   });
 });
 
