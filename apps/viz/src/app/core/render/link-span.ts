@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 import type { GraphNode } from '../graph/graph-node';
 import { KEY_TARGETS, type TableKey, decodeKeys, keyTowards } from '../graph/table-keys';
+import { VAULT_ATTRIBUTE } from '../graph/vault';
 import { borderDistance } from './card-border';
 
 /** The axes of the screen: the cards face the camera, so their borders lie along them. */
@@ -47,6 +48,18 @@ const rowOf = (node: GraphNode, column: string | undefined): number | null => (c
 /** How far above the middle of the card of `source` the row of the key leading to `target` stands, if it lists one. */
 export const keyRow = (source: GraphNode, target: GraphNode): number | null => rowOf(source, keyOf(source, target)?.columns[0]);
 
+/**
+ * The row a link leaves from: a Data Vault satellite goes straight to its hub or link, across the side facing it.
+ * The key it holds names that table, but putting its start on a vertical side makes an aligned pair turn right and
+ * come back, which is not what a satellite link means.
+ */
+const startRow = (source: GraphNode, target: GraphNode): number | null => {
+  const kind = source.read<string>(VAULT_ATTRIBUTE);
+  const to = target.read<string>(VAULT_ATTRIBUTE);
+  if (kind === 'satellite' && (to === 'hub' || to === 'link')) return null;
+  return keyRow(source, target);
+};
+
 /** An outward side of a card in the axes of the screen: one of the two components is ±1, the other 0. */
 export interface SpanSide {
   x: number;
@@ -65,7 +78,7 @@ export function linkSpanOn(source: GraphNode, target: GraphNode, axes: ScreenAxe
     return;
   }
   middleOf(source, from);
-  if (sourceSide.x !== 0) from.addScaledVector(axes.right, (sourceSide.x * sourceExtent.width) / 2).addScaledVector(axes.up, keyRow(source, target) ?? 0);
+  if (sourceSide.x !== 0) from.addScaledVector(axes.right, (sourceSide.x * sourceExtent.width) / 2).addScaledVector(axes.up, startRow(source, target) ?? 0);
   else from.addScaledVector(axes.up, (sourceSide.y * sourceExtent.height) / 2);
   middleOf(target, to);
   if (targetSide.x !== 0) to.addScaledVector(axes.right, (targetSide.x * targetExtent.width) / 2);
@@ -86,7 +99,7 @@ export function linkSpan(source: GraphNode, target: GraphNode, axes: ScreenAxes,
   middleOf(source, from);
   middleOf(target, to);
   const sourceExtent = source.meshes?.cardExtent?.();
-  const row = sourceExtent ? keyRow(source, target) : null;
+  const row = sourceExtent ? startRow(source, target) : null;
   const side = Math.sign(toward.subVectors(to, from).dot(axes.right)) || 1;
   if (row !== null && sourceExtent) from.addScaledVector(axes.up, row).addScaledVector(axes.right, (side * sourceExtent.width) / 2);
   else {

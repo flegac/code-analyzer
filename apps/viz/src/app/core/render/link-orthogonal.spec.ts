@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { crossesBox } from '../cluster/segment-box';
 import { GraphNode } from '../graph/graph-node';
 import { KEY_TARGETS, encodeKeys } from '../graph/table-keys';
+import { VAULT_ATTRIBUTE } from '../graph/vault';
 import { ClusterEnd } from './cluster-ends';
 import { MAX_ORTHO_POINTS, ORTHO_STUB, type OrthoShape, type Port, followPolyline, jointCandidates, linkPolyline, linkPorts, linkPortsOn, linkShapes, orthoPoints, validJoint } from './link-orthogonal';
 import { routeShapes } from './link-routing';
@@ -402,5 +403,24 @@ describe('routeShapes', () => {
     const [shape] = routeShapes([{ source: inside, target: outside }], [inside, outside, end.node], axes, 1);
 
     expect(shape?.kind).toBe('straight');
+  });
+
+  it('draws a vault satellite straight to the hub it describes, even though it holds its key', () => {
+    const sat = card('sat', 0, 20, 10, 6);
+    sat.write(VAULT_ATTRIBUTE, 'satellite');
+    sat.write(KEY_TARGETS, encodeKeys([{ target: 'hub', columns: ['sat/hub_id'], inferred: true }]));
+    sat.meshes = { ...sat.meshes!, rowOffset: () => 2 };
+    const hub = card('hub', 0, 0, 10, 6);
+    hub.write(VAULT_ATTRIBUTE, 'hub');
+
+    const [shape] = routeShapes([{ source: sat, target: hub }], [sat, hub], axes, 1);
+    const into = Array.from({ length: MAX_ORTHO_POINTS }, () => new THREE.Vector3());
+    const count = linkPolyline(into, sat, hub, axes, 1, shape);
+
+    expect(shape?.kind).toBe('straight');
+    expect(count).toBe(2);
+    expect(into[0].x).toBeCloseTo(0);
+    expect(into[0].y).toBeLessThan(20);
+    expect(into[1].y).toBeGreaterThan(0);
   });
 });
