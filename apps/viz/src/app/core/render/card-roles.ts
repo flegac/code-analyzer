@@ -1,3 +1,5 @@
+import { VAULT_COLORS } from './attribute-colors';
+
 export interface CardRole {
   color: string;
   meaning: string;
@@ -14,6 +16,12 @@ export const CARD_ROLES: Readonly<Record<string, CardRole>> = {
   internal: { color: '#7f8c9a', meaning: 'What stays inside a cluster' },
   part: { color: '#2ecc71', meaning: 'Fields of a type used together' },
   unused: { color: '#ff6b6b', meaning: 'Used by nobody' },
+  // the vault is also a role of a card: its header, a tint of its body and its border carry the same colour
+  hub: { color: VAULT_COLORS.hub, meaning: 'Hub: the business keys', outlined: true },
+  link: { color: VAULT_COLORS.link, meaning: 'Link: between hubs', outlined: true },
+  pit: { color: VAULT_COLORS.pit, meaning: 'Point-in-time table: a snapshot of satellites' },
+  bridge: { color: VAULT_COLORS.bridge, meaning: 'Bridge table: a many-to-many of satellites' },
+  satellite: { color: VAULT_COLORS.satellite, meaning: 'Satellite: the history of a hub or a link' },
 };
 
 /** The colour of a card's role, when the role has one. */

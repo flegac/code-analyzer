@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
+import { VAULT_COLORS } from '../../core/render/attribute-colors';
 import { CARD_ROLES } from '../../core/render/card-roles';
 import { type LegendGradient, type LegendSection, buildLegend } from '../../core/render/legend';
 import { DATABASE } from '../../core/graph/domain';
@@ -123,7 +124,8 @@ export class LegendPanel {
   /** The kinds of card the view holds, each with its colour. */
   protected readonly cards = computed(() => {
     const present = new Set(this.graphs.nodes().map((node) => node.read<string>('stereotype')));
-    return Object.entries(CARD_ROLES).filter(([role]) => present.has(role)).map(([, { color, meaning }]) => ({ color, label: meaning }));
+    // the vault kinds already have their own section above: do not name them twice
+    return Object.entries(CARD_ROLES).filter(([role]) => present.has(role) && !(role in VAULT_COLORS)).map(([, { color, meaning }]) => ({ color, label: meaning }));
   });
 
   protected readonly betweenClustersShown = computed(() => this.visual.config().links.betweenClusters);
