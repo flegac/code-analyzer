@@ -36,7 +36,7 @@ import { PhysicsService } from './physics.service';
 import { IsolationService } from './isolation.service';
 import { ProblemService } from './problem.service';
 import { VisualService } from './visual.service';
-import { VAULT_ATTRIBUTE } from '../core/graph/vault';
+import { VAULT_ATTRIBUTE, VAULT_LAYER_ATTRIBUTE } from '../core/graph/vault';
 
 /** Room left around a cluster that is brought into view. */
 const FIT_PADDING = 1.15;
@@ -150,14 +150,17 @@ export class ClusterShellService {
   private readonly clusterEnds = new Map<string, ClusterEnd>();
 
   /**
-   * Where a link is drawn between: in a Data Vault, a link between two clusters (by convention, between the hub or
-   * the link at their heads) stops at the borders of their frames, not at the cards; any other link, at its cards.
+   * Where a link is drawn between: in a Data Vault, a link between two clusters stops at the borders of their frames,
+   * not at the cards. A link changing layer follows the same rule: the end inside a cluster stops at its frame, even
+   * when the other end is a table outside every cluster.
    */
   endsOf(source: GraphNode, target: GraphNode): LinkEnds {
     if (!this.framed()) return { source, target };
     const [from, to] = [this.membership.get(source.id), this.membership.get(target.id)];
     const [start, end] = [from === undefined ? undefined : this.clusterEnds.get(from), to === undefined ? undefined : this.clusterEnds.get(to)];
-    return from !== to && start && end ? { source: start.node, target: end.node } : { source, target };
+    const crossesLayer = source.read<string>(VAULT_LAYER_ATTRIBUTE) !== target.read<string>(VAULT_LAYER_ATTRIBUTE);
+    if (from === to || (!crossesLayer && !(start && end))) return { source, target };
+    return { source: start?.node ?? source, target: end?.node ?? target };
   }
 
   /** The frames, as what the links must go round: a link with an end inside one is not crossing it (see `ClusterEnd`). */
