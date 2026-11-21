@@ -124,6 +124,8 @@ export class VisualService {
       const target = this.graphs.findNode(endpointId(link.target));
       const from = source?.read<string>(VAULT_ATTRIBUTE);
       const to = target?.read<string>(VAULT_ATTRIBUTE);
+      // a link between vault tables takes the colour of the link it leaves, even when it reaches a hub
+      if (from === 'link' && to === 'hub') return source?.read<string>('color') ?? VAULT_COLORS.link;
       // a satellite's link to its hub or its link takes the colour of what it describes
       if (from === 'satellite' && (to === 'hub' || to === 'link')) return target?.read<string>('color') ?? VAULT_COLORS[to];
       // a mart card borrows the colour of the cluster or card it hangs off
