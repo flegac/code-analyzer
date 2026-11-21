@@ -233,7 +233,7 @@ export class RenderService {
   /** The colour of a link: that of its weight while the design problems are shown, else its own. */
   private linkColor(link: GraphLink): string {
     if (this.isSelected(link)) return SELECTED_LINK_COLOR;
-    if (!this.problems.coloursLinks() || link.label !== 'relation') return this.visual.linkColor(link);
+    if (!this.problems.coloursLinks() || link.label !== 'relation') return this.visual.linkColor(link, this.physics.config().layout === 'vault');
     return problemColor(this.problemWeight(link));
   }
 
@@ -297,11 +297,11 @@ export class RenderService {
       .linkColor((link) => this.linkColor(asLink(link)))
       .linkVisibility((link) => drawnAlone(asLink(link)) && isShown(asLink(link)))
       .linkOpacity(links.opacity);
-    // in a Data Vault a link to another cluster stops at the border of its frame, not at the card of its hub or link
-    const framed = vault && this.physics.config().showClusters;
-    this.batchedLinks.endsAt(framed ? (source, target) => this.clusterShells.endsOf(source, target) : null);
-    // the frames are in the way of the links that go from one cluster to another: the links go round them
-    this.batchedLinks.routeAround(framed ? this.clusterShells.frameObstacles() : []);
+    // in a flat view a link to another cluster stops at its border, not at the card inside it
+    const clustered = this.physics.config().showClusters && (vault || this.physics.config().layout === 'tables');
+    this.batchedLinks.endsAt(clustered ? (source, target) => this.clusterShells.endsOf(source, target) : null);
+    // the clusters are in the way of the links that go from one to another: the links go round them
+    this.batchedLinks.routeAround(clustered ? this.clusterShells.frameObstacles() : []);
     this.batchedLinks.mark(
       this.graphs.links().filter(isShown),
       (link) => this.linkColor(link),

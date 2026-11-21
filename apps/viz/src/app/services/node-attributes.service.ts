@@ -17,6 +17,7 @@ import type { NodeMetrics } from '../core/metrics/node-metrics';
 import { ClusterService } from './cluster.service';
 import { FilterService } from './filter.service';
 import { GraphService } from './graph.service';
+import { PhysicsService } from './physics.service';
 import { ProblemService } from './problem.service';
 import { VisualService } from './visual.service';
 
@@ -34,6 +35,7 @@ export class NodeAttributesService {
   private readonly clusters = inject(ClusterService);
   private readonly filter = inject(FilterService);
   private readonly problems = inject(ProblemService);
+  private readonly physics = inject(PhysicsService);
 
   updateMetrics(relation: GraphModel | null = this.filter.relation()): void {
     if (!relation) return;
@@ -123,7 +125,8 @@ export class NodeAttributesService {
       if (types.colorBy === 'type' || mesh.color !== null) node.write('color', style.color);
     }
     // the tables of a Data Vault take the colour of what they are in it, unless the style says otherwise
-    const by = mesh.color ?? (nodes.some((node) => node.read(VAULT_ATTRIBUTE) !== null) ? VAULT_ATTRIBUTE : null);
+    const vaultView = this.physics.config().layout === 'vault' && nodes.some((node) => node.read(VAULT_ATTRIBUTE) !== null);
+    const by = mesh.color ?? (vaultView ? VAULT_ATTRIBUTE : null);
     // the clusters take the colour of their place in the flow of the uses, as the labels and spheres around them do
     if (by === 'group' || by === 'cluster') {
       this.paintClusters(nodes, this.graphs.links(), by);

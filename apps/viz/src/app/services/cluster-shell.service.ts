@@ -98,7 +98,9 @@ export class ClusterShellService {
   private drawFrames(clusters: readonly ClusterBounds[]): void {
     const frames = this.frames;
     if (!frames) return;
-    const wanted = this.framed() ? clusters.filter((cluster) => cluster.half) : [];
+    const boxed = this.boxed() && this.physics.config().showClusters;
+    const ended = boxed ? clusters.filter((cluster) => cluster.half) : [];
+    const wanted = this.framed() ? ended : [];
     const unit = this.visual.expectedRadius();
     const [band, line] = [CLUSTER_BAND * unit, CLUSTER_LINE * unit];
     const blocks = wanted.map((cluster): ProjectBlock => {
@@ -119,16 +121,20 @@ export class ClusterShellService {
         nodeCount: cluster.size,
       };
     });
-    const look = blocks.map((block) => [block.id, block.label, block.color ?? '', block.center.x.toFixed(1), block.center.y.toFixed(1), block.width.toFixed(1), block.height.toFixed(1)].join('|')).join(';');
+    const shapeOf = (key: string, center: { x: number; y: number }, width: number, height: number): string => [key, center.x.toFixed(1), center.y.toFixed(1), width.toFixed(1), height.toFixed(1)].join('|');
+    const look = this.framed()
+      ? blocks.map((block) => [block.id, block.label, block.color ?? '', shapeOf(block.id, block.center, block.width, block.height)].join('|')).join(';')
+      : ended.map((cluster) => shapeOf(cluster.key, cluster.center, 2 * cluster.half!.x, 2 * cluster.half!.y)).join(';');
     if (look === this.framesLook) return;
     this.framesLook = look;
-    // the links stop at the frames: they are drawn again where the frames now stand
-    const alive = new Set(blocks.map((block) => block.id));
+    // the links stop at the borders of every drawn cluster, framed or not
+    const alive = new Set(ended.map((cluster) => cluster.key));
     for (const key of [...this.clusterEnds.keys()]) if (!alive.has(key)) this.clusterEnds.delete(key);
-    for (const block of blocks) {
-      const end = this.clusterEnds.get(block.id) ?? new ClusterEnd(block.id);
-      end.place(block.center, block.width, block.height);
-      this.clusterEnds.set(block.id, end);
+    for (const cluster of ended) {
+      const half = cluster.half!;
+      const end = this.clusterEnds.get(cluster.key) ?? new ClusterEnd(cluster.key);
+      end.place(cluster.center, 2 * half.x, 2 * half.y);
+      this.clusterEnds.set(cluster.key, end);
     }
     this.linkRevision.update((revision) => revision + 1);
     if (blocks.length === 0) frames.clear();
@@ -169,21 +175,21 @@ export class ClusterShellService {
    * when the other end is a table outside every cluster.
    */
   endsOf(source: GraphNode, target: GraphNode): LinkEnds {
-    if (!this.framed()) return { source, target };
+    if (!this.boxed() || !this.physics.config().showClusters) return { source, target };
     const [from, to] = [this.membership.get(source.id), this.membership.get(target.id)];
     const [start, end] = [from === undefined ? undefined : this.clusterEnds.get(from), to === undefined ? undefined : this.clusterEnds.get(to)];
+    if (from === to || (!start && !end)) return { source, target };
+    if (!this.framed()) return start && end ? { source: start.node, target: end.node } : { source, target };
     const crossesLayer = source.read<string>(VAULT_LAYER_ATTRIBUTE) !== target.read<string>(VAULT_LAYER_ATTRIBUTE);
     const anchor = (node: GraphNode): boolean => ['hub', 'link'].includes(node.read<string>(VAULT_ATTRIBUTE) ?? '');
-    if (from === to) return { source, target };
     // any link touching a hub or a link stops at its frame; a cross-layer link stops at every frame it can reach
-    if (!start && !end) return { source, target };
     if (!crossesLayer && !anchor(source) && !anchor(target) && !(start && end)) return { source, target };
     return { source: start?.node ?? source, target: end?.node ?? target };
   }
 
   /** The frames, as what the links must go round: a link with an end inside one is not crossing it (see `ClusterEnd`). */
   frameObstacles(): readonly GraphNode[] {
-    return this.framed() ? [...this.clusterEnds.values()].map((end) => end.node) : [];
+    return [...this.clusterEnds.values()].map((end) => end.node);
   }
 
   /** The frames of the clusters of a Data Vault, titled with their hub or link, and what they were last drawn for. */
