@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 
 import type { GraphLink } from '../core/graph/graph.model';
-import { endpointId } from '../core/graph/graph.model';
+import { endpointId, linkId } from '../core/graph/graph.model';
 import * as THREE from 'three';
 
 import { BatchedLinks, type LinkEnds } from '../core/render/batched-links';
@@ -10,6 +10,7 @@ import type { CurveStyle, ScreenAxes } from '../core/render/link-span';
 import { LinkMarkers, screenAxes } from '../core/render/link-markers';
 import { LinkRouter, type Route } from '../core/render/link-routing';
 import type { GraphNode } from '../core/graph/graph-node';
+import type { EndsAt } from '../core/render/cluster-ends';
 import { GraphService } from './graph.service';
 
 /** Draws the links of a big graph as thin lines, and the dots running along them, each in one call. */
@@ -22,6 +23,9 @@ export class BatchedLinkService {
   private particles: BatchedParticles | null = null;
   private markers: LinkMarkers | null = null;
   private readonly router = new LinkRouter();
+  private endsOf: EndsAt | null = null;
+  /** What the links must also go round, besides the nodes: the frames of the clusters of a Data Vault. */
+  private around: readonly GraphNode[] = [];
   /** The bend of each link, shared by its line, its dots and its markers. */
   private routes = new WeakMap<GraphLink, Route>();
 
@@ -92,7 +96,7 @@ export class BatchedLinkService {
       const color = colorOf(link);
       // declared and inferred keys have different colours: they are different relations, like opposite ways
       const relation = `${link.label}\u0000${link.kind ?? ''}\u0000${color}`;
-      const end = { source, target, color, route: this.routeOf(link), flip, relation };
+      const end = { source, target, color, route: this.routeOf(link), flip, relation, id: linkId(link) };
       const batch = heavy(link) ? heavyEnds : ends;
       const drawn = batch === ends ? this.links : this.heavy;
       const index = batch.push(end) - 1;
@@ -110,8 +114,26 @@ export class BatchedLinkService {
       route.bend = route.target = route.twist = route.twistTarget = 0;
       route.shape = null;
     }
-    this.router.set(curved ? all : [], curved ? this.graphs.nodes() : [], style.unit, style.curve);
+    this.router.set(curved ? all : [], curved ? [...this.graphs.nodes(), ...this.around] : [], style.unit, style.curve);
     this.particles?.set(directed, style.particles);
+  }
+
+  /** Sets what the links must also go round, besides the nodes (the frames of a Data Vault's clusters). Applies from the next drawing. */
+  routeAround(nodes: readonly GraphNode[]): void {
+    this.around = nodes;
+  }
+
+  /** How near the pointer must be to a line, in pixels, to pick it. */
+  private static readonly PICK_REACH = 6;
+
+  /** The link drawn nearest the pointer (`ndc`, in the coordinates of the view), if one is near enough: its id (see `linkId`). */
+  pickAt(ndc: { x: number; y: number }): string | null {
+    const renderer = this.graphs.graph.renderer();
+    const viewport = renderer.getSize(new THREE.Vector2());
+    const camera = this.graphs.graph.camera();
+    const found = [this.links, this.heavy].map((lines) => lines?.pick(ndc, camera, { width: viewport.x, height: viewport.y }, BatchedLinkService.PICK_REACH) ?? null);
+    const best = found.reduce((nearest, hit) => (hit && (!nearest || hit.distance < nearest.distance) ? hit : nearest), null as { id: string; distance: number } | null);
+    return best?.id ?? null;
   }
 
   /** Marks the start (a disc) and the end (an arrowhead) of `shown`, on the border of the nodes or cards they join. */
@@ -120,13 +142,19 @@ export class BatchedLinkService {
     this.markers?.set(marked, unit, opacity, curved, curve);
   }
 
-  /** The links as they are drawn, between the nodes they join. */
+  /** Sets where the links end when not at the nodes they join (the frame of a cluster, in a Data Vault); null: at those nodes. Applies from the next drawing. */
+  endsAt(endsAt: EndsAt | null): void {
+    this.endsOf = endsAt;
+  }
+
+  /** The links as they are drawn, between the nodes they join, or what stands for them (see `endsAt`). */
   private drawn(shown: readonly GraphLink[]): { link: GraphLink; source: GraphNode; target: GraphNode }[] {
     const drawn: { link: GraphLink; source: GraphNode; target: GraphNode }[] = [];
     for (const link of shown) {
       const source = this.graphs.findNode(endpointId(link.source));
       const target = this.graphs.findNode(endpointId(link.target));
-      if (source && target) drawn.push({ link, source, target });
+      if (!source || !target) continue;
+      drawn.push({ link, ...(this.endsOf?.(source, target) ?? { source, target }) });
     }
     return drawn;
   }

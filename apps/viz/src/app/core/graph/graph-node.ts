@@ -10,6 +10,8 @@ export interface NodeMeshes {
   resize(radius: number): void;
   /** Size in the scene of the card the node is drawn as; absent for a plain node. */
   cardExtent?(): { width: number; height: number } | null;
+  /** True for the border of a cluster: a link inside it is not crossing it, the frame holds the cards it joins. */
+  isFrame?: boolean;
   /** How far above the middle of the card the row listing `member` stands, in the scene; null when no row lists it. */
   rowOffset?(member: string): number | null;
   /** The id of the member (field, operation) listed in the card under the ray, if the node is a card. */

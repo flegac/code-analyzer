@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { GraphNode } from '../graph/graph-node';
-import { clusterBounds, clusterLabel, fitInRooms, clusterTitle, shortName, smallestHit } from './cluster-bounds';
+import { clusterBounds, clusterLabel, fitInRooms, clusterTitle, footprintOf, shortName, smallestHit } from './cluster-bounds';
 
 const node = (id: string, group: string | number | null, x: number, y = 0, z = 0, radius = 0): GraphNode => {
   const result = new GraphNode(id);
@@ -134,5 +134,58 @@ describe('fitInRooms', () => {
     expect(fitInRooms([sphere(0, 8)], [room])[0].radius).toBe(8);
     expect(fitInRooms([sphere(50, 30)], [room])[0].radius).toBe(30);
     expect(fitInRooms([sphere(0, 30)], [])[0].radius).toBe(30);
+  });
+});
+
+describe('clusterBounds as rectangles', () => {
+  it('holds cards in a rectangle, with a margin, when every node of the cluster is a card', () => {
+    const nodes = [node('a', 'g', 0, 0), node('b', 'g', 30, 10), node('c', 'g', 10, -10), node('d', 'g', 20, 0)];
+    const bounds = clusterBounds(nodes, { minSize: 2, boxOf: () => ({ width: 10, height: 6 }), boxMargin: 1 });
+    expect(bounds).toHaveLength(1);
+    expect(bounds[0].half).toEqual({ x: 21, y: 14 });
+    expect(bounds[0].center).toMatchObject({ x: 15, y: 0 });
+    expect(bounds[0].radius).toBeCloseTo(Math.hypot(21, 14));
+  });
+
+  it('stays a sphere when a node of the cluster is no card', () => {
+    const nodes = [node('a', 'g', 0), node('b', 'g', 10), node('c', 'g', 20)];
+    const bounds = clusterBounds(nodes, { minSize: 2, boxOf: (n) => (n.id === 'a' ? null : { width: 4, height: 4 }) });
+    expect(bounds[0].half).toBeUndefined();
+  });
+});
+
+describe('footprintOf', () => {
+  it('takes the card as drawn, else the size the layout gave, else a square round the node', () => {
+    const drawn = node('a', 'g', 0);
+    drawn.meshes = { setLabelVisible() {}, labelSize: () => null, recolor() {}, resize() {}, cardExtent: () => ({ width: 7, height: 5 }) };
+    expect(footprintOf(drawn, 2)).toEqual({ width: 7, height: 5 });
+
+    const planned = node('b', 'g', 0);
+    planned.write('cardWidth', 10);
+    planned.write('cardHeight', 6);
+    expect(footprintOf(planned, 2)).toEqual({ width: 20, height: 12 });
+
+    expect(footprintOf(node('c', 'g', 0, 0, 0, 3), 2)).toEqual({ width: 6, height: 6 });
+  });
+
+  it('keeps a cluster a rectangle when one of its nodes is no card', () => {
+    const nodes = [node('a', 'g', 0), node('b', 'g', 30), node('c', 'g', 60)];
+    nodes[0].write('cardWidth', 10);
+    nodes[0].write('cardHeight', 6);
+    const bounds = clusterBounds(nodes, { minSize: 2, boxOf: (n) => footprintOf(n, 1) });
+    expect(bounds[0].half).toBeDefined();
+  });
+});
+
+describe('the band over a rectangle', () => {
+  it('stands over the cards: the rectangle grows upwards only, its middle going up with it', () => {
+    const nodes = [node('a', 'g', 0, 0), node('b', 'g', 30, 10), node('c', 'g', 10, -10), node('d', 'g', 20, 0)];
+    const plain = clusterBounds(nodes, { minSize: 2, boxOf: () => ({ width: 10, height: 6 }), boxMargin: 1 })[0];
+    const titled = clusterBounds(nodes, { minSize: 2, boxOf: () => ({ width: 10, height: 6 }), boxMargin: 1, boxAbove: 4 })[0];
+    expect(titled.half).toEqual({ x: plain.half!.x, y: plain.half!.y + 2 });
+    expect(titled.center.y).toBeCloseTo(plain.center.y + 2);
+    // the top is 4 higher, the bottom where it was
+    expect(titled.center.y + titled.half!.y).toBeCloseTo(plain.center.y + plain.half!.y + 4);
+    expect(titled.center.y - titled.half!.y).toBeCloseTo(plain.center.y - plain.half!.y);
   });
 });

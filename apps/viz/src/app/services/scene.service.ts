@@ -4,7 +4,7 @@ import { DOCUMENT } from '@angular/common';
 import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 
 import { GraphNode } from '../core/graph/graph-node';
-import { type GraphModel, endpointId } from '../core/graph/graph.model';
+import { type GraphModel, type GraphLink, endpointId, linkId } from '../core/graph/graph.model';
 import { DEFAULT_CLUSTER_STATE } from '../core/cluster/cluster-state';
 import type { AppliedViews, StoredView } from '../core/layouts/stored-view';
 import { towardsReaders } from '../core/graph/read-direction';
@@ -62,6 +62,8 @@ const storedView = (stored: unknown): SavedTabState | undefined => {
     visual: deepMerge(DEFAULT_VISUAL_CONFIG, view.visual),
     physics: deepMerge(DEFAULT_PHYSICS_CONFIG, view.physics),
     applied: view.applied,
+    // a view written before the tests could be left out: the data model of code leaves them out
+    hideTests: view.hideTests ?? view.applied?.filter === 'data-model-code',
   };
 };
 
@@ -174,12 +176,18 @@ export class SceneService {
       // the names of the clusters are over the nodes: a click on one is meant for it
       if (this.clusterShells.pickName(pointerOf(event))) return;
       this.clusterShells.clear();
+      this.graphs.selectedLink.set(null);
       const clicked = asNode(node);
       this.camera.focusOn(clicked);
       const pointer = pointerOf(event);
       const ray = new THREE.Raycaster();
       ray.setFromCamera(new THREE.Vector2(pointer.x, pointer.y), graph.camera());
       this.graphs.select(clicked, clicked.meshes?.pick?.(ray) ?? null);
+    });
+    // links drawn one by one (a small graph) are picked by the graph itself
+    graph.onLinkClick((link) => {
+      this.graphs.select(null);
+      this.graphs.selectedLink.set(linkId(link as GraphLink));
     });
     graph.onNodeRightClick((node, event) => this.menus.open(event, { kind: 'node', id: asNode(node).id }));
     graph.onBackgroundRightClick((event) => {
@@ -194,6 +202,14 @@ export class SceneService {
       const pointer = pointerOf(event);
       if (this.clusterShells.pickName(pointer)) return;
       if (this.projectFrames.pickCaption(pointer)) return;
+      // a line of the batched links: the link nearest the pointer is the one selected, a click elsewhere lets it go
+      const link = this.batchedLinks.pickAt(pointer);
+      this.graphs.selectedLink.set(link);
+      if (link !== null) {
+        this.graphs.select(null);
+        this.graphs.selectedLink.set(link);
+        return;
+      }
       if (!this.clusterShells.pick(pointer, event.ctrlKey || event.metaKey)) this.clusterShells.clear();
     });
 

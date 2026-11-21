@@ -16,6 +16,8 @@ export interface FilterDocument {
   edgeKinds: string[];
   /** Whether the links of the hierarchy (what contains what) are drawn. */
   hierarchyLinks?: boolean;
+  /** Whether the tests (what the parser marked as such) are left out of the view. */
+  hideTests?: boolean;
   /** Which labels are written: those of the nodes, those of the clusters. */
   labels?: { nodes?: boolean; clusters?: boolean };
   /** Further filter blocks, replacing the other filters of the view. */
@@ -30,6 +32,7 @@ export interface FilterLabels {
 export interface AppliedFilter {
   blocks: Block[];
   hierarchyLinks: boolean;
+  hideTests: boolean;
   labels: FilterLabels;
 }
 
@@ -59,6 +62,7 @@ export function applyFilter(filter: FilterDocument, current: readonly Block[], k
   return {
     blocks: withKinds(withKinds(withExtra, 'node-kinds', nodes), 'edge-kinds', edges),
     hierarchyLinks: filter.hierarchyLinks ?? false,
+    hideTests: filter.hideTests ?? false,
     labels: { nodes: filter.labels?.nodes ?? true, clusters: filter.labels?.clusters ?? true },
   };
 }
@@ -66,6 +70,7 @@ export function applyFilter(filter: FilterDocument, current: readonly Block[], k
 export interface FilterState {
   blocks: readonly Block[];
   hierarchyLinks: boolean;
+  hideTests?: boolean;
   labels: FilterLabels;
 }
 
@@ -78,6 +83,7 @@ export function captureFilter(name: string, description: string | undefined, sta
     nodeKinds: [...keptKinds(state.blocks, 'node-kinds', kinds.nodes)],
     edgeKinds: [...keptKinds(state.blocks, 'edge-kinds', kinds.edges)],
     hierarchyLinks: state.hierarchyLinks,
+    ...(state.hideTests ? { hideTests: true } : {}),
     labels: state.labels,
     ...(extra.length > 0 ? { blocks: extra } : {}),
   };

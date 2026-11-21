@@ -17,7 +17,7 @@ import { VisualService } from './visual.service';
 /** Room between two spheres, in node radii. */
 const GAP = 1.5;
 /** Changes when the layout code works placements out otherwise: those kept before are neither taken back nor on. */
-const LAYOUT_REVISION = 5;
+const LAYOUT_REVISION = 9;
 
 /** The worker laying graphs out, none where the page cannot start one. */
 const startWorker = (): Worker | null =>

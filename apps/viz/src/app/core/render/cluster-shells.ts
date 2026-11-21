@@ -29,6 +29,8 @@ const NAME_RENDER_ORDER = 1100;
 
 export interface ShellMode {
   spheres: boolean;
+  /** The clusters are drawn as frames with their title in a band (see `ProjectFrames`): the faint box stays only to be clicked, and no name floats over them. */
+  framed?: boolean;
   sphereColors: SphereColors;
   names: boolean;
   /** The camera and the size of the view in pixels, to keep the names from overlapping on the screen. */
@@ -57,6 +59,8 @@ export class ClusterShells {
   readonly group = new THREE.Group();
 
   private readonly geometry = new THREE.SphereGeometry(1, 32, 16);
+  /** A rectangle of side 1 facing the camera: the clusters of cards in a plane are drawn as boxes of it. */
+  private readonly plane = new THREE.PlaneGeometry(1, 1);
   private readonly meshes = new Map<string, THREE.Mesh>();
   private readonly subMeshes = new Map<string, THREE.Mesh>();
   private readonly names = new Map<string, THREE.Sprite>();
@@ -88,12 +92,18 @@ export class ClusterShells {
       const mesh = this.meshes.get(cluster.key) ?? this.create(cluster.key);
       mesh.visible = mode.spheres;
       mesh.position.set(cluster.center.x, cluster.center.y, cluster.center.z);
-      mesh.scale.setScalar(cluster.radius);
+      if (cluster.half) {
+        mesh.geometry = this.plane;
+        mesh.scale.set(2 * cluster.half.x, 2 * cluster.half.y, 1);
+      } else {
+        mesh.geometry = this.geometry;
+        mesh.scale.setScalar(cluster.radius);
+      }
       const material = mesh.material as THREE.MeshBasicMaterial;
       material.color.set(sphereColor(mode.sphereColors, 1, colors.get(cluster.group)));
-      material.opacity = cluster.key === selected ? SELECTED_OPACITY : IDLE_OPACITY;
+      material.opacity = mode.framed ? 0 : cluster.key === selected ? SELECTED_OPACITY : IDLE_OPACITY;
 
-      const showName = mode.names && named.has(cluster.key) && !(mode.namedByItself?.(cluster) ?? false);
+      const showName = !mode.framed && mode.names && named.has(cluster.key) && !(mode.namedByItself?.(cluster) ?? false);
       const sprite = showName ? this.nameOf(cluster, sphereColor(mode.sphereColors === 'levels' ? 'levels' : 'clusters', 1, colors.get(cluster.group)), checked.has(cluster.key)) : this.names.get(cluster.key);
       if (sprite) {
         sprite.visible = showName;
@@ -215,6 +225,7 @@ export class ClusterShells {
   dispose(): void {
     this.clear();
     this.geometry.dispose();
+    this.plane.dispose();
   }
 
   private create(key: string): THREE.Mesh {

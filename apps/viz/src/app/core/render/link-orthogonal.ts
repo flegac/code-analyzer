@@ -33,6 +33,8 @@ export interface OrthoShape {
   slideB: number;
   /** Where the middle line of a joint runs, along the axis the link leaves its card on. */
   joint: number;
+  /** How far past the two ends the middle line may run: a link that goes round a card in its way needs more room. */
+  reach?: number;
   /** How far a mixed joint keeps its stub out of the card, when the view is far out. */
   stub?: number;
   /** The borders chosen to leave and reach the cards, when the natural ones crossed a card. */
@@ -145,7 +147,9 @@ export function orthoPoints(xs: number[], ys: number[], a: Port, b: Port, unit: 
   const stub = shape.stub ?? unit * ORTHO_STUB;
   const exit = out ? a.x : a.y;
   const far = out ? b.x : b.y;
-  const joint = Number.isFinite(shape.joint) ? Math.max(Math.min(exit, far) - stub, Math.min(Math.max(exit, far) + stub, shape.joint)) : shape.joint;
+  // a link routed round a card in its way keeps the room it took, so that the middle line still clears it
+  const room = stub + (shape.reach ?? 0);
+  const joint = Number.isFinite(shape.joint) ? Math.max(Math.min(exit, far) - room, Math.min(Math.max(exit, far) + room, shape.joint)) : shape.joint;
   if (shape.kind === 'straight') {
     xs.push(bx);
     ys.push(by);

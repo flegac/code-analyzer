@@ -18,6 +18,18 @@ fn words(name: &str) -> Vec<String> {
         .collect()
 }
 
+/// The prefixes of the names of the satellites of a Data Vault (`sat_customer`, `lsat_order`...).
+const SATELLITE_PREFIXES: &[&str] = &["sat_", "lsat_", "msat_", "esat_", "ma_sat_"];
+
+/// Whether a table is named as a satellite of a Data Vault: it belongs to a hub or a link, so it refers to that one
+/// through the key they share, and nothing ever refers to it, not even another satellite.
+fn is_satellite(table: &Table) -> bool {
+    let name = table.name.to_ascii_lowercase();
+    SATELLITE_PREFIXES
+        .iter()
+        .any(|prefix| name.starts_with(prefix) && name.len() > prefix.len())
+}
+
 /// What a key names, `position_hk` → `[position]`; empty for `id`.
 fn stem(key: &str) -> Vec<String> {
     words(key)
@@ -89,8 +101,46 @@ fn fit(table: &Table, column: &Column, key: &Key<'_>) -> Option<f64> {
     let score = likeness(&key.table.name, &named);
     // the identifier of a table refers to nothing, unless it is the very key of another table (a satellite of a
     // link): that key belongs to the table whose name it is made of
-    let own_key = keys(table).iter().any(|own| own.name == column.name);
+    // (the key of a satellite is that of its hub or link, whatever its name says of it)
+    let own_key = !is_satellite(table) && keys(table).iter().any(|own| own.name == column.name);
     (!own_key || (name == key_name && likeness(&table.name, &named) < score)).then_some(score)
+}
+
+/// Of the tables a column fits equally well, the one the key comes from: a key that is also the key of a table that
+/// refers to it (the `game_hk` of `sat_game`, which refers to `hub_game`) is not where a third table's `game_hk`
+/// leads, but the table that key started from. With none left, or several, the column refers to nothing.
+fn origin(model: &DataModel, tied: &[(usize, usize)]) -> Vec<(usize, usize)> {
+    if tied.len() < 2 {
+        return tied.to_vec();
+    }
+    // whether the key of a table is already told to come from another table: declared on it, or read from its name
+    let refers = |target: usize, position: usize, other: usize, other_position: usize| -> bool {
+        let (table, other_table) = (&model.tables[target], &model.tables[other]);
+        let column = &table.columns[position];
+        let declared = table.foreign_keys.iter().any(|key| {
+            key.columns == [column.name.clone()]
+                && key.target_table == other_table.name
+                && key.target_schema == other_table.schema
+        });
+        declared
+            || fit(
+                table,
+                column,
+                &Key {
+                    table: other_table,
+                    column: &other_table.columns[other_position],
+                },
+            )
+            .is_some()
+    };
+    tied.iter()
+        .copied()
+        .filter(|&(target, position)| {
+            !tied
+                .iter()
+                .any(|&(other, other_position)| other != target && refers(target, position, other, other_position))
+        })
+        .collect()
 }
 
 /// Adds the foreign keys the names of the columns tell, for the columns of tables that have none declared on them.
@@ -99,7 +149,7 @@ pub fn infer_references(model: &mut DataModel) {
         .tables
         .iter()
         .enumerate()
-        .filter(|(_, table)| table.kind != RelationKind::View)
+        .filter(|(_, table)| table.kind != RelationKind::View && !is_satellite(table))
         .flat_map(|(at, table)| {
             keys(table).into_iter().map(move |column| {
                 (
@@ -125,8 +175,8 @@ pub fn infer_references(model: &mut DataModel) {
             .iter()
             .filter(|column| !declared.contains(&&column.name))
         {
-            let mut best: Option<(f64, usize, usize)> = None;
-            let mut tied = false;
+            let mut top = f64::NEG_INFINITY;
+            let mut best: Vec<(usize, usize)> = Vec::new();
             for &(target, position) in &candidates {
                 let key = Key {
                     table: &model.tables[target],
@@ -135,16 +185,14 @@ pub fn infer_references(model: &mut DataModel) {
                 let Some(score) = fit(table, column, &key) else {
                     continue;
                 };
-                match best {
-                    Some((top, ..)) if (score - top).abs() < f64::EPSILON => tied = true,
-                    Some((top, ..)) if score < top => {}
-                    _ => {
-                        best = Some((score, target, position));
-                        tied = false;
-                    }
+                if (score - top).abs() < f64::EPSILON {
+                    best.push((target, position));
+                } else if score > top {
+                    top = score;
+                    best = vec![(target, position)];
                 }
             }
-            if let (Some((_, target, position)), false) = (best, tied) {
+            if let [(target, position)] = origin(model, &best)[..] {
                 found.push((at, column.name.clone(), target, position));
             }
         }
@@ -206,6 +254,100 @@ mod tests {
             .collect();
         found.sort();
         found
+    }
+
+    #[test]
+    fn a_satellite_refers_to_a_hub_or_a_link_and_is_never_referred_to() {
+        // nothing is declared: the two satellites of the game hold its key, `sat_game` as a unique key, and neither
+        // leads to the other
+        let mut model = DataModel {
+            engine: Engine::Postgres,
+            tables: vec![
+                table(
+                    "hub_game",
+                    &[("game_hk", "bytea"), ("game_id", "text")],
+                    &[],
+                    &["game_hk", "game_id"],
+                ),
+                table(
+                    "sat_game",
+                    &[("game_hk", "bytea"), ("white", "text")],
+                    &[],
+                    &["game_hk"],
+                ),
+                table(
+                    "sat_game_tech",
+                    &[("game_hk", "bytea"), ("batch_id", "text")],
+                    &[],
+                    &[],
+                ),
+                table(
+                    "lsat_game_player",
+                    &[("game_player_hk", "bytea"), ("game_hk", "bytea")],
+                    &[],
+                    &[],
+                ),
+            ],
+        };
+
+        infer_references(&mut model);
+
+        assert_eq!(
+            references(&model),
+            [
+                "lsat_game_player.game_hk -> hub_game.game_hk",
+                "sat_game.game_hk -> hub_game.game_hk",
+                "sat_game_tech.game_hk -> hub_game.game_hk"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_satellite_of_a_satellite_key_goes_to_the_hub_the_key_comes_from() {
+        // `sat_game` has the key of `hub_game` (declared as its foreign key), so the `game_hk` of `sat_game_tech` fits both
+        // equally well by name: it leads to the hub, not to nothing
+        let mut sat_game = table(
+            "sat_game",
+            &[("game_hk", "bytea"), ("white", "text")],
+            &[],
+            &["game_hk"],
+        );
+        sat_game.foreign_keys.push(ForeignKey {
+            inferred: false,
+            name: None,
+            columns: vec!["game_hk".into()],
+            target_schema: "raw_vault".into(),
+            target_table: "hub_game".into(),
+            target_columns: vec!["game_hk".into()],
+        });
+        let mut model = DataModel {
+            engine: Engine::Postgres,
+            tables: vec![
+                table(
+                    "hub_game",
+                    &[("game_hk", "bytea"), ("game_id", "text")],
+                    &[],
+                    &["game_hk", "game_id"],
+                ),
+                sat_game,
+                table(
+                    "sat_game_tech",
+                    &[("game_hk", "bytea"), ("batch_id", "text")],
+                    &[],
+                    &[],
+                ),
+            ],
+        };
+
+        infer_references(&mut model);
+
+        assert_eq!(
+            references(&model),
+            [
+                "sat_game.game_hk -> hub_game.game_hk",
+                "sat_game_tech.game_hk -> hub_game.game_hk"
+            ]
+        );
     }
 
     #[test]

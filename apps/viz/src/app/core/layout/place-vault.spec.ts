@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { enclosingBall } from '../cluster/enclosing-sphere';
 import type { CodeEdge, CodeGraph, CodeNode } from '../graph/code-graph';
-import { cardReachIn, gridDiscs, orderRings, placeVault, ringAround, shortenLinks, vaultGrid } from './place-vault';
+import { cardReachIn, gridDiscs, orderRings, placeTableClusters, placeVault, ringAround, shortenLinks, spreadOnGrid, vaultExtent, vaultGrid } from './place-vault';
+import { CLUSTER_BAND, CLUSTER_BOX_MARGIN, cardsExtent } from './place-tables';
 import { placeGraph } from './placement';
 import type { Disc, UntangledLink } from './untangle';
 
@@ -419,5 +420,83 @@ describe('placeVault on a grid', () => {
       [...positions.values()].filter((at) => Math.abs(at.x / cell - Math.round(at.x / cell)) > 1e-9).length;
     expect(offLines(free.positions)).toBeGreaterThan(0);
     expect(offLines(onGrid.positions)).toBe(0);
+  });
+});
+
+describe('spreadOnGrid', () => {
+  const at = (x: number, y: number) => ({ x, y, halfWidth: 5, halfHeight: 3 });
+
+  it('keeps a ring as it is when each card already has a place of its own', () => {
+    const places = spreadOnGrid([at(0, 0), at(20, 0), at(-20, 0)], 20, 2);
+    expect(places).toEqual([{ x: 0, y: 0 }, { x: 20, y: 0 }, { x: -20, y: 0 }]);
+  });
+
+  it('spreads cards that would share a place, leaving places empty rather than moving a card aside', () => {
+    const places = spreadOnGrid([at(0, 0), at(6, 0), at(0, 7)], 10, 1)!;
+    expect(places).not.toBeNull();
+    expect(new Set(places.map((place) => `${place.x},${place.y}`)).size).toBe(3);
+    // the order round the middle is kept: the second card stays to the right of the first, the third above it
+    expect(places[1].x).toBeGreaterThan(places[0].x);
+    expect(places[2].y).toBeGreaterThan(places[0].y);
+  });
+});
+
+describe('the rectangles round the clusters', () => {
+  /** The rectangle the viewer draws round a cluster: its cards and the margin round them. */
+  const boxes = (graph: CodeGraph, positions: ReadonlyMap<string, { x: number; y: number; z: number }>) => {
+    const groups = new Map<string, CodeNode[]>();
+    for (const node of graph.nodes) {
+      const key = node.attrs?.['cluster'];
+      if (typeof key === 'string') groups.set(key, [...(groups.get(key) ?? []), node]);
+    }
+    return [...groups].map(([key, nodes]) => {
+      const { min, max } = cardsExtent(nodes, positions, 1);
+      return { key, minX: min.x - CLUSTER_BOX_MARGIN, maxX: max.x + CLUSTER_BOX_MARGIN, minY: min.y - CLUSTER_BOX_MARGIN, maxY: max.y + CLUSTER_BOX_MARGIN };
+    });
+  };
+  const disjoint = (graph: CodeGraph, positions: ReadonlyMap<string, { x: number; y: number; z: number }>): void => {
+    const all = boxes(graph, positions);
+    for (let i = 0; i < all.length; i++)
+      for (let j = i + 1; j < all.length; j++) {
+        const [a, b] = [all[i], all[j]];
+        expect(a.maxX < b.minX || b.maxX < a.minX || a.maxY < b.minY || b.maxY < a.minY, `${a.key} / ${b.key}`).toBe(true);
+      }
+  };
+
+  it('do not overlap in a Data Vault', () => {
+    for (const hubs of [4, 9, 16]) {
+      const graph = vaultOf(hubs);
+      disjoint(graph, placeVault(graph, options).positions);
+    }
+  });
+
+  it('do not overlap in the data model of a database', () => {
+    const graph = vaultOf(12);
+    disjoint(graph, placeTableClusters(graph, options).positions);
+  });
+});
+
+describe('the frames of the clusters of a Data Vault, with the band of their title', () => {
+  it('keep clear of one another, the band over the cards included, and inside the extent of the layer', () => {
+    const graph = vaultOf(12);
+    const { positions } = placeVault(graph, options);
+    const band = CLUSTER_BAND;
+    const frames = new Map<string, { minX: number; maxX: number; minY: number; maxY: number }>();
+    for (const node of graph.nodes) {
+      const key = node.attrs?.['cluster'];
+      if (typeof key !== 'string') continue;
+      const at = positions.get(node.id)!;
+      const [w, h] = [Number(node.attrs?.['cardWidth']), Number(node.attrs?.['cardHeight'])];
+      const frame = frames.get(key) ?? { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
+      frames.set(key, { minX: Math.min(frame.minX, at.x - w / 2), maxX: Math.max(frame.maxX, at.x + w / 2), minY: Math.min(frame.minY, at.y - h / 2), maxY: Math.max(frame.maxY, at.y + h / 2) });
+    }
+    const all = [...frames].map(([key, f]) => ({ key, minX: f.minX - CLUSTER_BOX_MARGIN, maxX: f.maxX + CLUSTER_BOX_MARGIN, minY: f.minY - CLUSTER_BOX_MARGIN, maxY: f.maxY + CLUSTER_BOX_MARGIN + band }));
+    for (let i = 0; i < all.length; i++)
+      for (let j = i + 1; j < all.length; j++) {
+        const [a, b] = [all[i], all[j]];
+        expect(a.maxX < b.minX || b.maxX < a.minX || a.maxY < b.minY || b.maxY < a.minY, `${a.key} / ${b.key}`).toBe(true);
+      }
+    const extent = vaultExtent(graph.nodes, positions, 1, 'cluster');
+    for (const frame of all) expect(frame.maxY).toBeLessThanOrEqual(extent.max.y + 1e-6);
   });
 });

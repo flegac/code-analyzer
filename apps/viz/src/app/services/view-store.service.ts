@@ -42,6 +42,7 @@ export class ViewStoreService {
         cluster: this.clusters.state(),
         visual: this.visual.config(),
         physics: this.physics.config(),
+        hideTests: this.pipeline.hideTests(),
         applied: { layout: this.layouts.applied(), filter: this.filters.applied(), style: this.styles.applied() },
       };
       if (!this.armed() || id === null || id.startsWith('local:')) return;

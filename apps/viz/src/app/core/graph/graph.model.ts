@@ -77,3 +77,6 @@ export class GraphModel {
     return new GraphModel('hierarchy', adjacency);
   }
 }
+
+/** What tells a link apart from the others between the same two nodes: its ends and its kind. */
+export const linkId = (link: Pick<GraphLink, 'source' | 'target' | 'kind'>): string => `${linkKey(endpointId(link.source), endpointId(link.target))}\u0000${link.kind ?? ''}`;

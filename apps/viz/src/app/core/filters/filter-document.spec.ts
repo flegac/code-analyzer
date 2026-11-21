@@ -42,3 +42,16 @@ describe('captureFilter', () => {
     expect(applyFilter(captured, [], kinds)).toMatchObject({ hierarchyLinks: true, labels: { nodes: false, clusters: true } });
   });
 });
+
+describe('hiding the tests', () => {
+  const kinds = { nodes: ['class'], edges: ['type_of'] };
+  const filter = { name: 'Data model', nodeKinds: ['class'], edgeKinds: ['type_of'] };
+
+  it('is on only when the filter asks for it, and a filter captured keeps it', () => {
+    expect(applyFilter(filter, [], kinds).hideTests).toBe(false);
+    expect(applyFilter({ ...filter, hideTests: true }, [], kinds).hideTests).toBe(true);
+    const state = { blocks: applyFilter(filter, [], kinds).blocks, hierarchyLinks: false, hideTests: true, labels: { nodes: true, clusters: true } };
+    expect(captureFilter('Mine', undefined, state, kinds).hideTests).toBe(true);
+    expect(captureFilter('Mine', undefined, { ...state, hideTests: false }, kinds).hideTests).toBeUndefined();
+  });
+});

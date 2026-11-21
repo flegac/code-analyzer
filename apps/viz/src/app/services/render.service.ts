@@ -2,7 +2,7 @@ import { Injectable, effect, inject, untracked } from '@angular/core';
 
 import type { ClusterStrategy } from '../core/cluster/cluster-strategy';
 import type { GraphNode } from '../core/graph/graph-node';
-import { type GraphLink, type GraphModel, endpointId, linkKey } from '../core/graph/graph.model';
+import { type GraphLink, type GraphModel, endpointId, linkId, linkKey } from '../core/graph/graph.model';
 import { flipsVaultArrow } from '../core/graph/vault-direction';
 import { type RenderStep, physicsSteps, visualSteps } from '../core/render/config-diff';
 import { NodeMeshModel } from '../core/render/node-mesh';
@@ -57,6 +57,8 @@ const MAX_LINKS_IN_ERROR = 400;
 const HAIRLINE_PX = 1;
 /** How much thicker a link in error is drawn among batched lines. */
 const HEAVY_FACTOR = 2.5;
+/** The colour of the link selected. */
+const SELECTED_LINK_COLOR = '#ffd54a';
 
 @Injectable({ providedIn: 'root' })
 export class RenderService {
@@ -103,6 +105,10 @@ export class RenderService {
       this.problems.report();
       this.directions.revision();
       untracked(() => this.request(new Set<RenderStep>(['colors', 'links'])));
+    });
+    effect(() => {
+      this.graphs.selectedLink();
+      untracked(() => this.request(new Set<RenderStep>(['links'])));
     });
     effect(() => {
       this.graphs.highlighted();
@@ -218,8 +224,15 @@ export class RenderService {
     return this.directions.weight(source, target) ?? this.problems.linkWeight(source, target);
   }
 
+  /** Whether the link is the one selected. */
+  private isSelected(link: GraphLink): boolean {
+    const selected = this.graphs.selectedLink();
+    return selected !== null && linkId(link) === selected;
+  }
+
   /** The colour of a link: that of its weight while the design problems are shown, else its own. */
   private linkColor(link: GraphLink): string {
+    if (this.isSelected(link)) return SELECTED_LINK_COLOR;
     if (!this.problems.coloursLinks() || link.label !== 'relation') return this.visual.linkColor(link);
     return problemColor(this.problemWeight(link));
   }
@@ -238,6 +251,7 @@ export class RenderService {
   /** A link in error is thicker the heavier it is. */
   private linkWidth(link: GraphLink): number {
     const base = this.visual.linkWidth(link);
+    if (this.isSelected(link)) return Math.max(base, 1) * HEAVY_FACTOR;
     if (!this.problems.coloursLinks() || link.label !== 'relation') return base;
     const factor = this.highlight.metric() || !this.problems.judgesWays() ? null : this.directions.widthFactor(endpointId(link.source), endpointId(link.target));
     if (factor !== null) return factor > 1 ? Math.max(base, 1) * factor : base;
@@ -283,6 +297,11 @@ export class RenderService {
       .linkColor((link) => this.linkColor(asLink(link)))
       .linkVisibility((link) => drawnAlone(asLink(link)) && isShown(asLink(link)))
       .linkOpacity(links.opacity);
+    // in a Data Vault a link to another cluster stops at the border of its frame, not at the card of its hub or link
+    const framed = vault && this.physics.config().showClusters;
+    this.batchedLinks.endsAt(framed ? (source, target) => this.clusterShells.endsOf(source, target) : null);
+    // the frames are in the way of the links that go from one cluster to another: the links go round them
+    this.batchedLinks.routeAround(framed ? this.clusterShells.frameObstacles() : []);
     this.batchedLinks.mark(
       this.graphs.links().filter(isShown),
       (link) => this.linkColor(link),
@@ -297,7 +316,7 @@ export class RenderService {
       const width = dataModel ? links.width : HAIRLINE_PX;
       // a reference is read back up, from the table referred to to the row of the key: the dots go against the arrowhead
       const style = { opacity: links.opacity, particles: vault ? 0 : links.particles, width, unit: this.visual.expectedRadius(), curved: dataModel, heavyWidth: Math.max(width, 1) * HEAVY_FACTOR, curve: links.curve, reverseParticles: dataModel };
-      this.batchedLinks.show(this.graphs.links().filter((link) => isShown(link) && !drawnAlone(link)), (link) => this.linkColor(link), style, isInError, flipOf);
+      this.batchedLinks.show(this.graphs.links().filter((link) => isShown(link) && !drawnAlone(link)), (link) => this.linkColor(link), style, (link) => isInError(link) || this.isSelected(link), flipOf);
     }
     else this.batchedLinks.clear();
   }

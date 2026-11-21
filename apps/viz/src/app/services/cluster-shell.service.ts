@@ -2,8 +2,12 @@ import { ROLE_EDGE_KINDS } from '../core/graph/code-graph';
 import { Injectable, Injector, effect, inject, signal, untracked } from '@angular/core';
 import * as THREE from 'three';
 
-import { type ClusterBounds, clusterBounds, clusterLabel, fitInRooms, isAnonymous } from '../core/cluster/cluster-bounds';
+import { type ClusterBounds, clusterBounds, clusterLabel, clusterTitle, fitInRooms, footprintOf, isAnonymous } from '../core/cluster/cluster-bounds';
 import { snapToLayout } from '../core/cluster/layout-bubbles';
+import { CLUSTER_BAND, CLUSTER_BOX_MARGIN, CLUSTER_LINE } from '../core/layout/place-tables';
+import { isFlatLayout } from '../core/visual-config';
+import { ProjectFrames } from '../core/render/project-frames';
+import { ClusterEnd, type LinkEnds } from '../core/render/cluster-ends';
 import { DrawnSpheres } from '../core/projects/drawn-spheres';
 import { ClusterNamer } from '../core/cluster/cluster-namer';
 import { boxAround, enclosing } from '../core/cluster/framing';
@@ -72,6 +76,56 @@ export class ClusterShellService {
   private readonly grouping = inject(ClusterService);
   private readonly visual = inject(VisualService);
   private readonly injector = inject(Injector);
+  /** Whether the clusters are drawn as titled frames, like the project blocks: those of a Data Vault, titled with their hub or link. */
+  private framed(): boolean {
+    return this.physics.config().layout === 'vault' && this.physics.config().showClusters;
+  }
+
+  /** Draws (again, only when something moved or was renamed) the frames of the clusters, or removes them. */
+  private drawFrames(clusters: readonly ClusterBounds[]): void {
+    const frames = this.frames;
+    if (!frames) return;
+    const wanted = this.framed() ? clusters.filter((cluster) => cluster.half) : [];
+    const unit = this.visual.expectedRadius();
+    const [band, line] = [CLUSTER_BAND * unit, CLUSTER_LINE * unit];
+    const blocks = wanted.map((cluster): ProjectBlock => {
+      const half = cluster.half!;
+      const title = clusterTitle(cluster);
+      return {
+        id: cluster.key,
+        label: title,
+        languages: [],
+        layer: 0,
+        // the cards, their margin and the band of the title over them: what the bounds of the cluster are
+        center: cluster.center,
+        width: 2 * half.x,
+        height: 2 * half.y,
+        caption: { lines: [title], lineHeight: line, band, width: 2 * half.x },
+        depth: 0,
+        nodeCount: cluster.size,
+      };
+    });
+    const look = blocks.map((block) => [block.id, block.label, block.center.x.toFixed(1), block.center.y.toFixed(1), block.width.toFixed(1), block.height.toFixed(1)].join('|')).join(';');
+    if (look === this.framesLook) return;
+    this.framesLook = look;
+    // the links stop at the frames: they are drawn again where the frames now stand
+    const alive = new Set(blocks.map((block) => block.id));
+    for (const key of [...this.clusterEnds.keys()]) if (!alive.has(key)) this.clusterEnds.delete(key);
+    for (const block of blocks) {
+      const end = this.clusterEnds.get(block.id) ?? new ClusterEnd(block.id);
+      end.place(block.center, block.width, block.height);
+      this.clusterEnds.set(block.id, end);
+    }
+    this.linkRevision.update((revision) => revision + 1);
+    if (blocks.length === 0) frames.clear();
+    else frames.show(blocks);
+  }
+
+  /** Whether the clusters are drawn as rectangles: the cards of a data model or of a Data Vault in a plane. */
+  private boxed(): boolean {
+    return isFlatLayout(this.physics.config().layout);
+  }
+
   /** A card reaches half its diagonal from its place, a point its radius: the spheres hold the cards whole. */
   private readonly extentOf = (node: GraphNode): number => {
     const card = cardReach(node);
@@ -92,6 +146,28 @@ export class ClusterShellService {
   readonly linkRevision = signal(0);
 
   private shells: ClusterShells | null = null;
+  /** What a link to another cluster stops at, in a Data Vault: the frame of that cluster, by the key of the cluster. */
+  private readonly clusterEnds = new Map<string, ClusterEnd>();
+
+  /**
+   * Where a link is drawn between: in a Data Vault, a link between two clusters (by convention, between the hub or
+   * the link at their heads) stops at the borders of their frames, not at the cards; any other link, at its cards.
+   */
+  endsOf(source: GraphNode, target: GraphNode): LinkEnds {
+    if (!this.framed()) return { source, target };
+    const [from, to] = [this.membership.get(source.id), this.membership.get(target.id)];
+    const [start, end] = [from === undefined ? undefined : this.clusterEnds.get(from), to === undefined ? undefined : this.clusterEnds.get(to)];
+    return from !== to && start && end ? { source: start.node, target: end.node } : { source, target };
+  }
+
+  /** The frames, as what the links must go round: a link with an end inside one is not crossing it (see `ClusterEnd`). */
+  frameObstacles(): readonly GraphNode[] {
+    return this.framed() ? [...this.clusterEnds.values()].map((end) => end.node) : [];
+  }
+
+  /** The frames of the clusters of a Data Vault, titled with their hub or link, and what they were last drawn for. */
+  private frames: ProjectFrames | null = null;
+  private framesLook = '';
   private linkMeshes: ClusterLinkMeshes | null = null;
   private subLabels: SubClusterLabels | null = null;
   private subs: { solar: unknown; frontier: unknown; list: readonly SubLabel[] } = { solar: null, frontier: null, list: [] };
@@ -124,6 +200,8 @@ export class ClusterShellService {
   /** Adds the shells to the scene and starts following them; returns a function undoing it. */
   start(): () => void {
     const shells = new ClusterShells();
+    const frames = new ProjectFrames();
+    this.frames = frames;
     const linkMeshes = new ClusterLinkMeshes();
     const nestedMeshes = new ClusterLinkMeshes(true);
     const projectMeshes = new ClusterLinkMeshes();
@@ -132,7 +210,7 @@ export class ClusterShellService {
     this.shells = shells;
     this.linkMeshes = linkMeshes;
     const graph = this.graphs.graph;
-    graph.scene().add(shells.group, linkMeshes.group, nestedMeshes.group, projectMeshes.group, subLabels.group);
+    graph.scene().add(shells.group, frames.group, linkMeshes.group, nestedMeshes.group, projectMeshes.group, subLabels.group);
 
     let frame = requestAnimationFrame(function loop() {
       tick();
@@ -144,8 +222,11 @@ export class ClusterShellService {
     return () => {
       cancelAnimationFrame(frame);
       clearInterval(listTimer);
-      graph.scene().remove(shells.group, linkMeshes.group, nestedMeshes.group, projectMeshes.group, subLabels.group);
+      graph.scene().remove(shells.group, frames.group, linkMeshes.group, nestedMeshes.group, projectMeshes.group, subLabels.group);
       shells.dispose();
+      frames.clear();
+      this.frames = null;
+      this.framesLook = '';
       projectMeshes.dispose();
       linkMeshes.dispose();
       nestedMeshes.dispose();
@@ -457,6 +538,8 @@ export class ClusterShellService {
               minSize: clusterMinSize,
               spheresOf: this.cutBySpheres() ? (node) => this.physics.systemOf(node) : undefined,
               extentOf: this.extentOf,
+              // the clusters of cards in a plane (data model, Data Vault) are rectangles round their cards
+              ...(this.boxed() ? { boxOf: (node: GraphNode) => footprintOf(node, this.visual.expectedRadius()), boxMargin: CLUSTER_BOX_MARGIN * this.visual.expectedRadius(), boxAbove: this.framed() ? CLUSTER_BAND * this.visual.expectedRadius() : 0 } : {}),
             }),
             this.drawn.of(this.physics.solarClusters(), nodes, (node) => this.physics.systemOf(node), this.extentOf, now),
             (id) => this.drawn.clusterOf(id),
@@ -498,10 +581,12 @@ export class ClusterShellService {
       spheres: boundaries,
       sphereColors: this.physics.config().constraints.sphereColors,
       names: showClusterNames,
+      framed: this.framed(),
       view: { camera, width: Math.max(1, screen.clientWidth), height: Math.max(1, screen.clientHeight) },
       focused,
       reference,
     });
+    this.drawFrames(drawn);
     const subs = this.subLabelsOf().filter((sub) => isolation.keepsCluster(sub.id));
     shells.showSubBubbles(boundaries ? subs : [], this.physics.config().constraints.sphereColors);
     if (showClusterNames) this.subLabels?.update(subs, { camera, width: Math.max(1, screen.clientWidth), height: Math.max(1, screen.clientHeight), focused, reference }, this.checked());

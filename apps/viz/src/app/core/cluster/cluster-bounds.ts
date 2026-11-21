@@ -21,6 +21,8 @@ export interface ClusterBounds {
   members: string[];
   center: Point;
   radius: number;
+  /** For a cluster of cards drawn as a rectangle in their plane rather than a sphere: its half sides (the radius then holds its corners). */
+  half?: { x: number; y: number };
   /** A name made of the words that dominate the cluster, for the groups that only have a number. */
   name?: string;
   /** The sub-project the cluster is in, when its group is found in several: a cluster never spans two projects. */
@@ -38,12 +40,20 @@ export interface ClusterOptions {
   spheresOf?: (node: GraphNode) => { center: Point; radii: readonly number[] } | undefined;
   /** How far a node reaches from its place: its radius, unless it is drawn bigger (a card). */
   extentOf?: (node: GraphNode) => number;
+  /**
+   * The size of the card a node is drawn as, in the scene. When every node of a cluster is a card, the cluster is a
+   * rectangle in their plane holding them, `boxMargin` clear of them, rather than a sphere.
+   */
+  boxOf?: (node: GraphNode) => { width: number; height: number } | null;
+  boxMargin?: number;
+  /** Room the rectangle also takes over the cards (the band of a title): it stands over them, the cards keep their places. */
+  boxAbove?: number;
 }
 
 const radiusOf = (node: GraphNode): number => node.read<number>('radius') ?? 0;
 
 /** The clusters of at least `minSize` positioned nodes; nodes without a cluster belong to none. */
-export function clusterBounds(nodes: readonly GraphNode[], { minSize = DEFAULT_MIN_SIZE, spheresOf, extentOf = radiusOf }: ClusterOptions = {}): ClusterBounds[] {
+export function clusterBounds(nodes: readonly GraphNode[], { minSize = DEFAULT_MIN_SIZE, spheresOf, extentOf = radiusOf, boxOf, boxMargin = 0, boxAbove = 0 }: ClusterOptions = {}): ClusterBounds[] {
   // a group found in several sub-projects (the nodes linked to nothing, a folder name) is one cluster in each, never one around them all
   const projectsOf = new Map<ClusterKey, Set<string>>();
   for (const node of nodes) {
@@ -68,10 +78,39 @@ export function clusterBounds(nodes: readonly GraphNode[], { minSize = DEFAULT_M
   const bounds: ClusterBounds[] = [];
   for (const [key, { group, layer, project, members }] of groups) {
     if (members.filter((member) => member.id !== String(group)).length < minSize) continue;
+    const boxes = boxOf ? members.map((node) => boxOf(node)) : [];
+    if (boxOf && boxes.length > 0 && boxes.every((box) => box !== null)) {
+      let [minX, minY, maxX, maxY, z] = [Infinity, Infinity, -Infinity, -Infinity, 0];
+      members.forEach((node, index) => {
+        const box = boxes[index]!;
+        minX = Math.min(minX, node.x - box.width / 2);
+        maxX = Math.max(maxX, node.x + box.width / 2);
+        minY = Math.min(minY, node.y - box.height / 2);
+        maxY = Math.max(maxY, node.y + box.height / 2);
+        z += node.z / members.length;
+      });
+      const half = { x: (maxX - minX) / 2 + boxMargin, y: (maxY - minY) / 2 + boxMargin + boxAbove / 2 };
+      bounds.push({ key, group, layer, size: members.length, members: members.map((member) => member.id), center: { x: (minX + maxX) / 2, y: (minY + maxY) / 2 + boxAbove / 2, z }, radius: Math.hypot(half.x, half.y), half, ...(project === undefined ? {} : { project }) });
+      continue;
+    }
     const { center, radius } = enclosingBall(members.map((node) => ({ center: { x: node.x, y: node.y, z: node.z }, radius: extentOf(node) })));
     bounds.push({ key, group, layer, size: members.length, members: members.map((member) => member.id), center, radius, ...(project === undefined ? {} : { project }) });
   }
   return bounds;
+}
+
+/**
+ * The room a node takes in the plane of a data model, for the rectangle round its cluster: the card as drawn when there
+ * is one, else the size the layout gave it (`cardWidth` and `cardHeight`, times `unit`), else a square round the node.
+ * Never null, so that one node without a card (not drawn yet, or no card at all) does not turn the whole cluster into a sphere.
+ */
+export function footprintOf(node: GraphNode, unit: number): { width: number; height: number } {
+  const drawn = node.meshes?.cardExtent?.();
+  if (drawn && drawn.width > 0 && drawn.height > 0) return drawn;
+  const [width, height] = [node.read<number>('cardWidth'), node.read<number>('cardHeight')];
+  if (width !== null && height !== null && width > 0 && height > 0) return { width: width * unit, height: height * unit };
+  const side = 2 * (node.read<number>('radius') ?? unit);
+  return { width: side, height: side };
 }
 
 /** A box a sphere must stay in, such as a project block. */

@@ -18,4 +18,6 @@ export interface StoredView {
   visual: VisualConfig;
   physics: PhysicsConfig;
   applied?: AppliedViews;
+  /** Whether the tests are left out of the view. */
+  hideTests?: boolean;
 }

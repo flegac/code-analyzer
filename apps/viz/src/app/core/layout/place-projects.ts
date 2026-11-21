@@ -59,8 +59,8 @@ export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): 
   // the groups of tables of a database are spheres, not boxes; the types of code keep the boxes of their languages
   const dataTables = options.tables === true && options.vault !== true;
   const codeProjects = dataTables && projectsOfNodes(graph, (options.projects ?? []).map(([name]) => name)).size >= 2;
-  if (dataTables && (!codeProjects || options.clustersApart)) {
-    // one region for all the clusters: project blocks would stretch it into a wide strip
+  if (dataTables && !codeProjects) {
+    // a single project: its clusters packed in one region; several (the languages of a code base) keep a block each, below
     return options.clustersApart && options.groupAttribute ? placeClusterGrid(graph, options) : placeTableClusters(graph, options);
   }
   const vault = options.vault === true;
@@ -109,9 +109,7 @@ export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): 
     const { min, max } = nodes.length === 0 ? { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } } : vault
           ? vaultExtent(nodes, placement.positions, options.unit, options.groupAttribute)
           : options.tables
-            ? apart
-              ? vaultExtent(nodes, placement.positions, options.unit, options.groupAttribute)
-              : cardsExtent(nodes, placement.positions, options.unit)
+            ? cardsExtent(nodes, placement.positions, options.unit)
             : extentOf(placement);
     // the spheres seen in perspective reach past the plane of the frame: the room grows with the block
     const margin = FRAME_MARGIN * options.unit + (cards ? 0 : FRAME_GROWTH * Math.max(max.x - min.x, max.y - min.y));
@@ -207,12 +205,6 @@ export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): 
   const solarClusters = parts.flatMap(({ project, placement }) => placement.solarClusters.map((cluster) => ({ ...cluster, center: shifted(cluster.center, offsets.get(project)!) })));
   const positions = new Map<string, Point>();
   for (const { project, placement } of parts) for (const [id, at] of placement.positions) positions.set(id, shifted(at, offsets.get(project)!));
-  // also clear the regions of clusters that ended up in different blocks, side by side
-  if (apart && options.groupAttribute) {
-    const separated = separateClusterBoxes(graph.nodes, positions, options.unit, options.groupAttribute, options.gap);
-    positions.clear();
-    for (const [id, at] of separated) positions.set(id, at);
-  }
   // the cards of the layers are set against one another: a link that leaves a layer aims at the card it leads to in the
   // other layer, so the clusters of each layer are swept to the height of what they are linked to
   if (vault) {
@@ -304,6 +296,8 @@ function groupsOfNodes(graph: CodeGraph, attribute: string | null): Map<string, 
 
 /** The placement of a graph: the code on its own, then the tests set around what they use. */
 export function placeGraph(graph: CodeGraph, options: PlacementOptions): Placement {
+  // the tests are set in the free places of the bubbles of the spheres: cards in a plane are laid out in their clusters like any other, none floats outside its rectangle
+  if (options.tables) return placeWithoutTests(graph, options);
   const { rest, tests } = splitTests(graph);
   const base = placeWithoutTests(rest, options);
   return tests.length === 0 ? base : addTests(base, tests, graph.edges, options.unit);

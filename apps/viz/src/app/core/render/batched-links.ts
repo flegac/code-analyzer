@@ -14,6 +14,8 @@ export interface LinkEnds {
   color: string;
   /** How far aside the link is bent, out of the way of the cards (see `LinkRouter`). */
   route?: Route;
+  /** What tells the link apart (see `linkId`), for picking it. */
+  id?: string;
   /** The relation the link stands for: only links of the same relation and way share a path. */
   relation?: string;
 }
@@ -147,6 +149,36 @@ export class BatchedLinks {
       left -= length;
     }
     return into.set(positions[at], positions[at + 1], positions[at + 2]);
+  }
+
+  /**
+   * The link whose line is nearest the pointer (`ndc`, in the coordinates of the view), within `reach` pixels, as last
+   * drawn: its index and how far it is, or null when none is near enough.
+   */
+  pick(ndc: { x: number; y: number }, camera: THREE.Camera, viewport: { width: number; height: number }, reach: number): { id: string; distance: number } | null {
+    const { positions, segments, ends } = this;
+    const [px, py] = [((ndc.x + 1) / 2) * viewport.width, ((1 - ndc.y) / 2) * viewport.height];
+    const [a, b] = [new THREE.Vector3(), new THREE.Vector3()];
+    const screen = (at: number, into: THREE.Vector3): boolean => {
+      into.set(positions[at], positions[at + 1], positions[at + 2]).project(camera);
+      into.x = ((into.x + 1) / 2) * viewport.width;
+      into.y = ((1 - into.y) / 2) * viewport.height;
+      return into.z > -1 && into.z < 1;
+    };
+    let best: { id: string; distance: number } | null = null;
+    ends.forEach((link, index) => {
+      if (link.id === undefined) return;
+      for (let step = 0; step < segments; step++) {
+        const from = (index * segments + step) * 6;
+        if (from + 6 > positions.length || !screen(from, a) || !screen(from + 3, b)) continue;
+        const [dx, dy] = [b.x - a.x, b.y - a.y];
+        const length2 = dx * dx + dy * dy;
+        const along = length2 > 1e-9 ? Math.max(0, Math.min(1, ((px - a.x) * dx + (py - a.y) * dy) / length2)) : 0;
+        const distance = Math.hypot(px - (a.x + dx * along), py - (a.y + dy * along));
+        if (distance <= reach && (best === null || distance < best.distance)) best = { id: link.id, distance };
+      }
+    });
+    return best;
   }
 
   get count(): number {

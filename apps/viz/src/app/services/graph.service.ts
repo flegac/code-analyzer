@@ -83,10 +83,14 @@ export class GraphService {
     return this.nodeById.get(id);
   }
 
+  /** The link selected (see `linkId`): it is drawn highlighted. */
+  readonly selectedLink = signal<string | null>(null);
+
   /** The member (field, operation) of a card that was clicked, when one was: it is what the code panel then shows. */
   readonly selectedMember = signal<string | null>(null);
 
   select(node: GraphNode | null, member: string | null = null): void {
+    if (node) this.selectedLink.set(null);
     this.selected.set(node);
     this.selectedMember.set(member);
   }

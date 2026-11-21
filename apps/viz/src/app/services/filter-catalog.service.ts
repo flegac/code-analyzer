@@ -19,6 +19,7 @@ export class FilterCatalogService extends YamlCatalog<FilterDocument> {
     const applied = applyFilter(filter, this.pipeline.effectiveBlocks(), this.kinds());
     this.pipeline.blocks.set(applied.blocks);
     this.pipeline.hiddenEdgeKinds.set(new Set());
+    this.pipeline.hideTests.set(applied.hideTests);
     this.visual.patch({ text: { isVisible: applied.labels.nodes }, links: { hierarchy: { isVisible: applied.hierarchyLinks } } });
     this.physics.patch({ showClusterNames: applied.labels.clusters });
   }
@@ -28,7 +29,7 @@ export class FilterCatalogService extends YamlCatalog<FilterDocument> {
     return captureFilter(
       name,
       description,
-      { blocks: this.pipeline.effectiveBlocks(), hierarchyLinks: links.hierarchy.isVisible, labels: { nodes: text.isVisible, clusters: this.physics.config().showClusterNames } },
+      { blocks: this.pipeline.effectiveBlocks(), hierarchyLinks: links.hierarchy.isVisible, hideTests: this.pipeline.hideTests(), labels: { nodes: text.isVisible, clusters: this.physics.config().showClusterNames } },
       this.kinds(),
     );
   }

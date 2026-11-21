@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { crossesBox } from '../cluster/segment-box';
 import { GraphNode } from '../graph/graph-node';
 import { KEY_TARGETS, encodeKeys } from '../graph/table-keys';
-import { MAX_ORTHO_POINTS, ORTHO_STUB, type OrthoShape, type Port, followPolyline, jointCandidates, linkPolyline, linkPorts, linkShapes, orthoPoints, validJoint } from './link-orthogonal';
+import { ClusterEnd } from './cluster-ends';
+import { MAX_ORTHO_POINTS, ORTHO_STUB, type OrthoShape, type Port, followPolyline, jointCandidates, linkPolyline, linkPorts, linkPortsOn, linkShapes, orthoPoints, validJoint } from './link-orthogonal';
 import { routeShapes } from './link-routing';
 
 const axes = { right: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0) };
@@ -364,5 +365,42 @@ describe('routeShapes', () => {
     const into = Array.from({ length: MAX_ORTHO_POINTS }, () => new THREE.Vector3());
     expect(shapes).toEqual([null]);
     expect(linkPolyline(into, a, b, axes, 1, shapes[0])).toBe(2);
+  });
+
+  it('goes round a card standing well off the straight run, by switching borders', () => {
+    const source = card('s', 0, 0, 10, 6);
+    const target = card('t', -60, -2, 10, 6);
+    const low = card('low', -30, -5, 8, 10);
+    const [shape] = routeShapes([{ source, target }], [source, target, low], axes, 1);
+    const into = Array.from({ length: MAX_ORTHO_POINTS }, () => new THREE.Vector3());
+    const count = linkPolyline(into, source, target, axes, 1, shape);
+
+    expect(shape).not.toBeNull();
+    for (let at = 0; at + 1 < count; at++) {
+      expect(crossesBox(into[at].x, into[at].y, into[at + 1].x, into[at + 1].y, { x: -30, y: -5, halfWidth: 4, halfHeight: 5 }, 0)).toBe(false);
+    }
+  });
+
+  it('keeps a link between other clusters outside a frame', () => {
+    const end = new ClusterEnd('f');
+    end.place({ x: 0, y: 0, z: 0 }, 20, 10);
+    const [source, target] = [card('s', -60, 0), card('t', 60, 0)];
+    const [shape] = routeShapes([{ source, target }], [source, target, end.node], axes, 1);
+    const into = Array.from({ length: MAX_ORTHO_POINTS }, () => new THREE.Vector3());
+    const count = linkPolyline(into, source, target, axes, 1, shape);
+
+    expect(count).toBeGreaterThan(2);
+    for (let at = 0; at + 1 < count; at++) {
+      expect(crossesBox(into[at].x, into[at].y, into[at + 1].x, into[at + 1].y, { x: 0, y: 0, halfWidth: 10, halfHeight: 5 }, 0)).toBe(false);
+    }
+  });
+
+  it('lets a link with an end inside a frame cross its border', () => {
+    const end = new ClusterEnd('f');
+    end.place({ x: 0, y: 0, z: 0 }, 20, 10);
+    const [inside, outside] = [card('in', 0, 0, 4, 4), card('out', 60, 0)];
+    const [shape] = routeShapes([{ source: inside, target: outside }], [inside, outside, end.node], axes, 1);
+
+    expect(shape?.kind).toBe('straight');
   });
 });

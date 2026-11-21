@@ -52,3 +52,26 @@ describe('BatchedLinks', () => {
     expect(segment(links)[0]).toBe(6);
   });
 });
+
+describe('BatchedLinks.pick', () => {
+  const camera = new THREE.OrthographicCamera(-50, 50, 50, -50, 0.1, 100);
+  camera.position.set(0, 0, 10);
+  camera.updateMatrixWorld(true);
+  const view = { width: 100, height: 100 };
+
+  it('finds the link whose line is under the pointer, and none far from any', () => {
+    const links = new BatchedLinks();
+    links.set(
+      [
+        { source: at('a', -30, 20), target: at('b', 30, 20), color: '#fff', id: 'top' },
+        { source: at('c', -30, -20), target: at('d', 30, -20), color: '#fff', id: 'bottom' },
+      ],
+      1,
+    );
+    links.update(axes);
+    // one unit of the scene is one pixel here, the y axis pointing up on the screen
+    expect(links.pick({ x: 0, y: 0.4 }, camera, view, 4)?.id).toBe('top');
+    expect(links.pick({ x: 0, y: -0.4 }, camera, view, 4)?.id).toBe('bottom');
+    expect(links.pick({ x: 0, y: 0 }, camera, view, 4)).toBeNull();
+  });
+});
