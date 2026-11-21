@@ -215,7 +215,7 @@ describe('routeShapes', () => {
     }
   });
 
-  it('keeps the departure of links from one card and parts their ways late', () => {
+  it('keeps the departure of links from one card and parts their ways', () => {
     const [source, above, below] = [card('s', 0, 0, 10, 6), card('up', 60, 40, 10, 30), card('down', 60, -40, 10, 30)];
     source.meshes = { ...source.meshes!, rowOffset: () => 0 };
     source.write(KEY_TARGETS, encodeKeys([
@@ -227,8 +227,8 @@ describe('routeShapes', () => {
 
     expect(shapes.map((shape) => shape?.kind)).toEqual(['joint', 'joint']);
     expect(shapes[0]!.slideA).toBe(shapes[1]!.slideA);
-    const exit = portsOf(source, above)[0].x;
-    expect(Math.abs(shapes[1]!.joint - exit)).toBeGreaterThan(Math.abs(shapes[0]!.joint - exit));
+    // they share the way out, but turn apart instead of running over each other
+    expect(Math.abs(shapes[0]!.joint - shapes[1]!.joint)).toBeGreaterThan(0.5);
   });
 
   it('uses the room the cards leave between their runs', () => {
@@ -248,14 +248,15 @@ describe('routeShapes', () => {
     expect(shapes.every((shape) => shape !== null)).toBe(true);
   });
 
-  it('joins the turns of long links going to the same card, and keeps the others apart', () => {
+  it('keeps the turns of long links to the same card close, but in separate lanes', () => {
     const [a, b, c] = [card('a', 0, 0, 10, 30), card('b', 0, -40, 10, 30), card('c', 0, 40, 10, 30)];
     const [t, other] = [card('t', 60, 50, 10, 30), card('u', 60, -50, 10, 30)];
     const shapes = routeShapes([{ source: a, target: t }, { source: b, target: t }, { source: c, target: other }], [a, b, c, t, other], axes, 1);
 
     expect(shapes.every((shape) => shape?.kind === 'joint')).toBe(true);
-    // the two long links to the same card take the same early way out; the one going elsewhere turns apart
-    expect(Math.abs(shapes[0]!.joint - shapes[1]!.joint)).toBeLessThan(1e-6);
+    // the two long links to the same card turn near one another but never share a run; the other turns apart
+    expect(Math.abs(shapes[0]!.joint - shapes[1]!.joint)).toBeGreaterThan(0.5);
+    expect(Math.abs(shapes[0]!.joint - shapes[1]!.joint)).toBeLessThan(20);
     expect(Math.abs(shapes[2]!.joint - shapes[0]!.joint)).toBeGreaterThan(0.5);
   });
 

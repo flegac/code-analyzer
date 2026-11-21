@@ -206,14 +206,14 @@ const piecesCross = (ax: number, ay: number, bx: number, by: number, cx: number,
   return orient(ax, ay, bx, by, cx, cy) * orient(ax, ay, bx, by, dx, dy) < 0 && orient(cx, cy, dx, dy, ax, ay) * orient(cx, cy, dx, dy, bx, by) < 0;
 };
 
-/** Whether two axis-aligned pieces lie on the same line and run over each other, end to end not counting. */
-const piecesOverlap = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number): boolean => {
-  const flat = Math.abs(ay - by) < 1e-9 && Math.abs(cy - dy) < 1e-9 && Math.abs(ay - cy) < 1e-9;
-  const upright = Math.abs(ax - bx) < 1e-9 && Math.abs(cx - dx) < 1e-9 && Math.abs(ax - cx) < 1e-9;
-  if (!flat && !upright) return false;
+/** How far two axis-aligned pieces run together, end to end not counting: how much they read as one stroke. */
+const sharedRun = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number): number => {
+  const flat = Math.abs(ay - by) < 1e-9 && Math.abs(cy - dy) < 1e-9;
+  const upright = Math.abs(ax - bx) < 1e-9 && Math.abs(cx - dx) < 1e-9;
+  if (flat === upright) return 0;
   const [a0, a1] = flat ? [Math.min(ax, bx), Math.max(ax, bx)] : [Math.min(ay, by), Math.max(ay, by)];
   const [b0, b1] = flat ? [Math.min(cx, dx), Math.max(cx, dx)] : [Math.min(cy, dy), Math.max(cy, dy)];
-  return Math.min(a1, b1) - Math.max(a0, b0) > 1e-6;
+  return Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
 };
 
 /**
@@ -258,7 +258,7 @@ class PieceGrid {
 }
 
 /** What a card crossed costs against a link crossed, and what length and turns cost: a card in the way is worst. */
-const CARD_COST = 120;
+const CARD_COST = 500;
 const LINK_COST = 2;
 const LENGTH_COST = 0.02;
 /** A change of direction costs more than which side of a card is used: a clear elbow beats a bent-over joint. */
@@ -270,9 +270,9 @@ const CROWD_COST = 14;
 /** Room two links of different relations keep between them when they run alongside, in node radii: a line's thickness. */
 const NEAR_LINK_GAP = 3;
 /** What a run alongside another one, closer than `NEAR_LINK_GAP`, costs: more than a bend, so a link moves aside. */
-const NEAR_LINK_COST = 12;
+const NEAR_LINK_COST = 30;
 /** What lying on another link costs: they are one stroke, not two side by side. */
-const OVERLAP_COST = 20;
+const OVERLAP_COST = 60;
 /** What a run sharing a corridor with a link of its kind costs, as a share of another: they keep lanes apart all the same. */
 const RIDE_SHARE = 0.3;
 /** What a run moving off the row of the key costs, so that the end holding the key only slides when it helps. */
@@ -295,9 +295,9 @@ const SIDE_COST = 0.5;
 /** Leaving by the top or bottom loses the row of the key: a little more than a change of left/right. */
 const KEY_SIDE_COST = 0.5;
 /** A turn may ride another one only when they lead to the same place; less than a crossed link, so it never adds one. */
-const MERGE_BONUS = 1.5;
-/** An early join is worth the bends it takes, but only when it crosses no card and no other link. */
-const EARLY_JOIN_BONUS = 10;
+const MERGE_BONUS = 0.2;
+/** Turning near a companion is worth a little, but not lying on it: an early join never outweighs a shared run. */
+const EARLY_JOIN_BONUS = 2;
 const SEPARATE_COST = 5;
 /** The four borders a card can be left or reached across. */
 const SIDES: readonly SpanSide[] = [
@@ -393,7 +393,10 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
     return crossed.size;
   };
 
-  /** The pieces of the links routed before this one that the path crosses, or runs over when they go elsewhere. */
+  /** The coordinate of the line an axis-aligned piece runs on, across the way it goes. */
+const lineAt = (ax: number, ay: number, bx: number, by: number): number => (Math.abs(ay - by) < 1e-9 ? ay : ax);
+
+/** The pieces of the links routed before this one that the path crosses, or lies against when they go the same way. */
   const linkCrossings = (count: number, peer: string, origin: string): number => {
     let crossings = 0;
     for (let at = 0; at + 1 < count; at++) {
@@ -401,13 +404,19 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
       wired.near(xs[at], ys[at], xs[at + 1], ys[at + 1], neighbours);
       for (const index of neighbours) {
         const { wire, peer: other, origin: from } = pieces.get(index)!;
+        const companion = other === peer || from === origin;
         for (let piece = 0; piece + 3 < wire.length; piece += 4) {
           const [cx, cy, dx, dy] = [wire[piece], wire[piece + 1], wire[piece + 2], wire[piece + 3]];
           if (piecesCross(xs[at], ys[at], xs[at + 1], ys[at + 1], cx, cy, dx, dy)) crossings++;
-          // links from or to the same card ride together on purpose; any other must not be run over, nor run
-          // alongside closer than the thickness of a line
-          else if (other !== peer && from !== origin && piecesOverlap(xs[at], ys[at], xs[at + 1], ys[at + 1], cx, cy, dx, dy)) crossings += OVERLAP_COST;
-          else if (other !== peer && from !== origin && piecesNear(xs[at], ys[at], xs[at + 1], ys[at + 1], cx, cy, dx, dy, NEAR_LINK_GAP * unit)) crossings += NEAR_LINK_COST;
+          else {
+            const run = sharedRun(xs[at], ys[at], xs[at + 1], ys[at + 1], cx, cy, dx, dy);
+            // companions may share a bend, but every run keeps a lane of its own
+            const share = companion && at < count - 2 ? 0.1 : 1;
+            // the longer two runs read as one, the more it costs to leave them lying on top of each other
+            const weight = 1 + Math.min(4, run / (40 * unit));
+            if (run > 1e-6 && Math.abs(lineAt(cx, cy, dx, dy) - lineAt(xs[at], ys[at], xs[at + 1], ys[at + 1])) < 1e-6) crossings += OVERLAP_COST * share * weight;
+            else if (piecesNear(xs[at], ys[at], xs[at + 1], ys[at + 1], cx, cy, dx, dy, NEAR_LINK_GAP * unit)) crossings += NEAR_LINK_COST * share * weight;
+          }
         }
       }
     }
