@@ -6,7 +6,7 @@ import type { GraphNode } from '../core/graph/graph-node';
 import type { NodeKind } from '../core/graph/code-graph';
 import { problemColor } from '../core/problems/problem-color';
 import { groupFlowColors } from '../core/cluster/group-colors';
-import { colorsByValue } from '../core/render/attribute-colors';
+import { VAULT_COLORS, colorsByValue, satelliteColor } from '../core/render/attribute-colors';
 import { VAULT_ATTRIBUTE } from '../core/graph/vault';
 import { labelPriority, labelled } from '../core/render/label-priority';
 import { renderTier } from '../core/render/render-tier';
@@ -129,6 +129,10 @@ export class NodeAttributesService {
       this.paintClusters(nodes, this.graphs.links(), by);
       return;
     }
+    if (by === VAULT_ATTRIBUTE) {
+      this.paintVault(nodes);
+      return;
+    }
     if (by !== null) {
       const colors = colorsByValue(nodes.map((node) => node.read(by)), by);
       nodes.forEach((node, index) => node.write('color', colors[index] ?? FALLBACK_COLOR));
@@ -139,6 +143,22 @@ export class NodeAttributesService {
     if (nodes.length === 0) return;
 
     this.paintClusters(nodes, this.graphs.links(), 'group');
+  }
+
+  /** The hub or the link a satellite belongs to gives it its colour, a little lighter than its anchor's. */
+  private paintVault(nodes: readonly GraphNode[]): void {
+    const anchors = new Map<string, string>();
+    for (const node of nodes) {
+      const kind = node.read<string>(VAULT_ATTRIBUTE);
+      const cluster = node.read<string>('cluster');
+      if (cluster !== null && (kind === 'hub' || kind === 'link')) anchors.set(cluster, VAULT_COLORS[kind] ?? FALLBACK_COLOR);
+    }
+    for (const node of nodes) {
+      const kind = node.read<string>(VAULT_ATTRIBUTE);
+      if (kind === null) continue;
+      const base = kind === 'satellite' ? (anchors.get(node.read<string>('cluster') ?? '') ?? VAULT_COLORS.hub) : (VAULT_COLORS[kind] ?? FALLBACK_COLOR);
+      node.write('color', kind === 'satellite' ? satelliteColor(base) : base);
+    }
   }
 
   /** Colours the nodes after their cluster, from the flow of the uses between the clusters. */

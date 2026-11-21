@@ -4,6 +4,8 @@ import chroma from 'chroma-js';
 import type { GraphNode } from '../core/graph/graph-node';
 import { type GraphLink, endpointId } from '../core/graph/graph.model';
 import { REFERENCE_COLORS, edgeColor } from '../core/render/edge-colors';
+import { VAULT_COLORS } from '../core/render/attribute-colors';
+import { VAULT_ATTRIBUTE } from '../core/graph/vault';
 import { KEY_TARGETS, decodeKeys, keyTowards } from '../core/graph/table-keys';
 import { isReached } from '../core/render/node-appearance';
 import { styleOf } from '../core/render/node-style';
@@ -117,7 +119,15 @@ export class VisualService {
   linkColor(link: GraphLink): string {
     const { links } = this.config();
     if (link.label === 'hierarchy') return links.hierarchy.color;
-    if (link.kind === 'references') return this.referenceColor(link);
+    if (link.kind === 'references') {
+      const source = this.graphs.findNode(endpointId(link.source));
+      const target = this.graphs.findNode(endpointId(link.target));
+      const from = source?.read<string>(VAULT_ATTRIBUTE);
+      const to = target?.read<string>(VAULT_ATTRIBUTE);
+      // a satellite's link to its hub or its link takes the colour of what it describes
+      if (from === 'satellite' && (to === 'hub' || to === 'link')) return target?.read<string>('color') ?? VAULT_COLORS[to];
+      return this.referenceColor(link);
+    }
     const typed = link.kind ? edgeColor(link.kind) : undefined;
     if (typed) return typed;
 

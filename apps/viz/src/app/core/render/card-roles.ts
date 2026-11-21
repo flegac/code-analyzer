@@ -21,7 +21,7 @@ export const CARD_ROLES: Readonly<Record<string, CardRole>> = {
   link: { color: VAULT_COLORS.link, meaning: 'Link: between hubs', outlined: true },
   pit: { color: VAULT_COLORS.pit, meaning: 'Point-in-time table: a snapshot of satellites' },
   bridge: { color: VAULT_COLORS.bridge, meaning: 'Bridge table: a many-to-many of satellites' },
-  satellite: { color: VAULT_COLORS.satellite, meaning: 'Satellite: the history of a hub or a link' },
+  // a satellite has no fixed colour: it is drawn in the lighter tone of its own hub or link
 };
 
 /** The colour of a card's role, when the role has one. */

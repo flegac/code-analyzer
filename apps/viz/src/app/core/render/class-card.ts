@@ -129,6 +129,8 @@ export class ClassCard implements NodeMeshes {
     canvas.height = height * PIXEL_RATIO;
     context.scale(PIXEL_RATIO, PIXEL_RATIO);
     const role = toned ? undefined : roleColor(kind);
+    // a satellite is coloured after its own hub or link, so it keeps the tone its node was given
+    const tint = kind === 'satellite' && !toned ? color : role;
     const outlined = role !== undefined && kind !== undefined && kind !== null && CARD_ROLES[kind]?.outlined === true;
     context.fillStyle = 'rgba(24, 28, 38, 0.92)';
     context.strokeStyle = outlined ? role : color;
@@ -137,8 +139,8 @@ export class ClassCard implements NodeMeshes {
     context.beginPath();
     context.roundRect(1, 1, width - 2, height - 2, 6);
     context.fill();
-    if (role) {
-      context.fillStyle = `${role}24`;
+    if (tint) {
+      context.fillStyle = `${tint}24`;
       context.fill();
     }
     context.stroke();

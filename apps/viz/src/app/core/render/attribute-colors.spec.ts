@@ -1,6 +1,7 @@
+import chroma from 'chroma-js';
 import { describe, expect, it } from 'vitest';
 
-import { colorsByValue } from './attribute-colors';
+import { VAULT_COLORS, colorsByValue, satelliteColor } from './attribute-colors';
 
 describe('colorsByValue', () => {
   it('runs numbers from green to red', () => {
@@ -26,5 +27,16 @@ describe('colorsByValue', () => {
     expect(colorsByValue([4, 4])).toHaveLength(2);
     expect(colorsByValue([])).toEqual([]);
     expect(colorsByValue([null])).toEqual([null]);
+  });
+});
+
+describe('satelliteColor', () => {
+  it('is the colour of the anchor, a little lighter', () => {
+    for (const kind of ['hub', 'link']) {
+      const base = VAULT_COLORS[kind];
+      const lighter = satelliteColor(base);
+      expect(chroma(lighter).luminance()).toBeGreaterThan(chroma(base).luminance());
+      expect(lighter).not.toBe(base);
+    }
   });
 });
