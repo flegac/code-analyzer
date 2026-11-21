@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { CodeEdge, CodeGraph, CodeNode } from '../graph/code-graph';
 import { placeWithoutTests } from './place-projects';
-import { cardsExtent, placeTables } from './place-tables';
+import { cardsExtent, placeClusterGrid, placeTables } from './place-tables';
 
 const card = (id: string, cluster: string): CodeNode => ({ id, kind: 'table', name: id, attrs: { cluster, cardWidth: 8, cardHeight: 4 } });
 const reference = (source: string, target: string): CodeEdge => ({ source, target, kind: 'references' });
@@ -53,6 +53,30 @@ describe('the tables of several groups', () => {
   });
 });
 
+describe('placeClusterGrid', () => {
+  const nodes = [
+    ...Array.from({ length: 24 }, (_, i) => card(`a${i}`, 'a')),
+    ...Array.from({ length: 9 }, (_, i) => card(`b${i}`, 'b')),
+  ];
+  const graph: CodeGraph = { schema: 'code-graph/3', meta: { name: 't' }, nodes, edges: [] };
+  const placement = placeClusterGrid(graph, { unit: 1, spacing: 1, gap: 3, groupAttribute: 'cluster' });
+  const box = (cluster: string) => cardsExtent(nodes.filter((node) => node.attrs?.['cluster'] === cluster), placement.positions, 1);
+
+  it('puts the cards of each cluster in a regular grid', () => {
+    const a = box('a');
+    const width = a.max.x - a.min.x;
+    const height = a.max.y - a.min.y;
+    expect(width).toBeGreaterThan(30);
+    expect(Math.max(width / height, height / width)).toBeLessThan(1.3);
+  });
+
+  it('packs the cluster rectangles side by side without overlap', () => {
+    const a = box('a');
+    const b = box('b');
+    expect(a.max.x <= b.min.x || b.max.x <= a.min.x || a.max.y <= b.min.y || b.max.y <= a.min.y).toBe(true);
+  });
+});
+
 describe('the tables of a data model in several projects', () => {
   const projectCard = (id: string, cluster: string, project: string): CodeNode => ({ id, kind: 'table', name: id, loc: { file: `${project}.ts`, line: 1, endLine: 1 }, attrs: { cluster, project, cardWidth: 8, cardHeight: 4 } });
   const tall = Array.from({ length: 40 }, (_, i) => projectCard(`t${i}`, 'tall', 'api'));
@@ -74,7 +98,7 @@ describe('the tables of a data model in several projects', () => {
     ],
   );
 
-  it('keeps the regions of every pair of clusters of a project apart, while keeping its language boxes', () => {
+  it('keeps every pair of cluster regions apart in one region, without project blocks', () => {
     const placement = placeWithoutTests(code, { ...options, clustersApart: true, languageSilos: true, projects: [['api', []], ['web', []]] });
     const region = (project: string, cluster: string) =>
       cardsExtent(code.nodes.filter((node) => node.attrs?.['project'] === project && node.attrs?.['cluster'] === cluster), placement.positions, 1);
@@ -85,6 +109,6 @@ describe('the tables of a data model in several projects', () => {
         const b = region('api', clusters[j]);
         expect(a.max.x <= b.min.x || b.max.x <= a.min.x || a.max.y <= b.min.y || b.max.y <= a.min.y, `${clusters[i]} / ${clusters[j]}`).toBe(true);
       }
-    expect(placement.languageBoxes.length).toBeGreaterThan(0);
+    expect(placement.languageBoxes.length).toBe(0);
   });
 });

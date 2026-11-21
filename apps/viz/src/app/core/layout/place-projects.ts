@@ -12,7 +12,7 @@ import { addTests } from './place-tests';
 import { placeTreeGraph } from './place-tree';
 import { middles, placeWhole } from './place-whole';
 import { Placement, PlacementOptions } from './placement';
-import { cardSize, cardsExtent, placeTables, separateClusterBoxes } from './place-tables';
+import { cardSize, cardsExtent, placeClusterGrid, placeTables, separateClusterBoxes } from './place-tables';
 import { placeTableClusters, placeVault, vaultExtent, vaultGrid } from './place-vault';
 import type { UntangledLink } from './untangle';
 import { uncross } from './uncross';
@@ -59,7 +59,10 @@ export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): 
   // the groups of tables of a database are spheres, not boxes; the types of code keep the boxes of their languages
   const dataTables = options.tables === true && options.vault !== true;
   const codeProjects = dataTables && projectsOfNodes(graph, (options.projects ?? []).map(([name]) => name)).size >= 2;
-  if (dataTables && !codeProjects) return placeTableClusters(graph, options);
+  if (dataTables && (!codeProjects || options.clustersApart)) {
+    // one region for all the clusters: project blocks would stretch it into a wide strip
+    return options.clustersApart && options.groupAttribute ? placeClusterGrid(graph, options) : placeTableClusters(graph, options);
+  }
   const vault = options.vault === true;
   // every layer of a vault takes the same grid step, wide enough for the widest card of them all, so the layers line up alike
   const vaultCell = vault ? vaultGrid(graph.nodes, options.unit, options.grid ?? 0) : 0;
@@ -78,7 +81,7 @@ export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): 
   const projects = projectOf.size === 0 ? [] : [...new Set([...projectOf.values(), ...known.keys()])].sort(vault ? (a, b) => layerRank(a) - layerRank(b) || a.localeCompare(b) : undefined);
   // a data model that wants its clusters apart lays each one out on its own, the circles packed without overlap
   const apart = options.clustersApart === true;
-  const inner = vault ? placeVault : options.tables ? (apart ? placeTableClusters : placeTables) : options.tree ? placeTreeGraph : placeWhole;
+  const inner = vault ? placeVault : options.tables ? (apart ? placeClusterGrid : placeTables) : options.tree ? placeTreeGraph : placeWhole;
   if (projects.length < 2) {
     const placement = inner(graph, options);
     if (apart && options.groupAttribute) placement.positions = separateClusterBoxes(graph.nodes, placement.positions, options.unit, options.groupAttribute, options.gap);

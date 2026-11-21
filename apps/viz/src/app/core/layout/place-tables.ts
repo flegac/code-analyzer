@@ -122,6 +122,113 @@ function shift(positions: Map<string, Point>, id: string, dx: number, dy: number
   if (at) positions.set(id, { x: at.x + dx, y: at.y + dy, z: at.z });
 }
 
+interface ClusterRect {
+  id: string;
+  width: number;
+  height: number;
+  /** Where each card stands from the middle of the rectangle. */
+  offsets: Map<string, Point>;
+}
+
+/** The cards of one cluster in a regular, nearly square grid. */
+function gridRect(id: string, nodes: readonly CodeNode[], unit: number, gap: number): ClusterRect {
+  const sizes = nodes.map((node) => cardSize(node, unit));
+  const cellWidth = Math.max(...sizes.map((size) => size.width));
+  const cellHeight = Math.max(...sizes.map((size) => size.height));
+  // try every number of columns and keep the grid whose rectangle is closest to a square
+  let columns = 1;
+  let squareness = Infinity;
+  for (let candidate = 1; candidate <= nodes.length; candidate++) {
+    const rows = Math.ceil(nodes.length / candidate);
+    const width = candidate * (cellWidth + gap) - gap;
+    const height = rows * (cellHeight + gap) - gap;
+    const score = Math.max(width / height, height / width);
+    if (score < squareness) {
+      squareness = score;
+      columns = candidate;
+    }
+  }
+  const offsets = new Map<string, Point>();
+  nodes.forEach((node, index) => {
+    const column = index % columns;
+    const row = Math.floor(index / columns);
+    offsets.set(node.id, { x: (column + 0.5) * (cellWidth + gap) - (columns * (cellWidth + gap)) / 2, y: -((row + 0.5) * (cellHeight + gap)) + (Math.ceil(nodes.length / columns) * (cellHeight + gap)) / 2, z: 0 });
+  });
+  return {
+    id,
+    width: columns * (cellWidth + gap) - gap,
+    height: Math.ceil(nodes.length / columns) * (cellHeight + gap) - gap,
+    offsets,
+  };
+}
+
+/** Packs the cluster rectangles side by side into an overall region as square as the shapes allow. */
+function packRects(rects: readonly ClusterRect[], gap: number): Map<string, Point> {
+  const sorted = [...rects].sort((a, b) => b.width * b.height - a.width * a.height || a.id.localeCompare(b.id));
+  const area = sorted.reduce((sum, rect) => sum + rect.width * rect.height, 0);
+  const side = Math.sqrt(area);
+  let best: { positions: Map<string, Point>; score: number } | null = null;
+  for (let attempt = 0; attempt < 24; attempt++) {
+    const target = side * (0.4 + attempt * 0.08);
+    const positions = new Map<string, Point>();
+    let x = 0;
+    let y = 0;
+    let rowHeight = 0;
+    let width = 0;
+    for (const rect of sorted) {
+      if (x > 0 && x + rect.width > target) {
+        y -= rowHeight + gap;
+        x = 0;
+        rowHeight = 0;
+      }
+      positions.set(rect.id, { x: x + rect.width / 2, y: y - rect.height / 2, z: 0 });
+      x += rect.width + gap;
+      rowHeight = Math.max(rowHeight, rect.height);
+      width = Math.max(width, x - gap);
+    }
+    const height = -y + rowHeight;
+    const score = Math.max(width / height, height / width);
+    if (best === null || score < best.score) best = { positions, score };
+  }
+  return best!.positions;
+}
+
+/**
+ * The data model in a plane, each cluster in a regular rectangle and the rectangles packed into a nearly square region.
+ * Unlike the dagre layers, the shape of a cluster is whichever grid reads best, not a chain following its links.
+ */
+export function placeClusterGrid(graph: CodeGraph, options: Pick<PlacementOptions, 'unit' | 'spacing' | 'gap' | 'groupAttribute'>): Placement {
+  const { unit } = options;
+  const gap = CARD_GAP * (options.spacing ?? 1) * unit;
+  const attribute = options.groupAttribute ?? 'cluster';
+  const groups = new Map<string, CodeNode[]>();
+  const loose: CodeNode[] = [];
+  for (const node of graph.nodes) {
+    const cluster = node.attrs?.[attribute];
+    if (typeof cluster === 'string') groups.set(cluster, [...(groups.get(cluster) ?? []), node]);
+    else loose.push(node);
+  }
+  const rects = [...groups].map(([id, nodes]) => gridRect(id, nodes, unit, gap));
+  if (loose.length > 0) rects.push(gridRect('loose', loose, unit, gap));
+  const centres = packRects(rects, Math.max(options.gap, gap));
+  const positions = new Map<string, Point>();
+  for (const rect of rects) {
+    const center = centres.get(rect.id)!;
+    for (const [id, at] of rect.offsets) positions.set(id, { x: center.x + at.x, y: center.y + at.y, z: 0 });
+  }
+  return {
+    kind: 'whole',
+    systems: [],
+    solarClusters: [],
+    blocks: [],
+    languageBoxes: [],
+    positions,
+    systemOf: () => undefined,
+    blockOf: () => undefined,
+    positionOf: (id) => positions.get(id),
+  };
+}
+
 /**
  * The tables of a data model in a plane, in layers side by side: a table stands left of the tables it refers to, so
  * that every reference leaves its card by the side of the row of its key, on the way to the table it leads to, and
