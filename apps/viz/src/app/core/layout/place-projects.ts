@@ -12,7 +12,7 @@ import { addTests } from './place-tests';
 import { placeTreeGraph } from './place-tree';
 import { middles, placeWhole } from './place-whole';
 import { Placement, PlacementOptions } from './placement';
-import { cardSize, cardsExtent, placeTables } from './place-tables';
+import { cardSize, cardsExtent, placeTables, separateClusterBoxes } from './place-tables';
 import { placeTableClusters, placeVault, vaultExtent, vaultGrid } from './place-vault';
 import type { UntangledLink } from './untangle';
 import { uncross } from './uncross';
@@ -76,8 +76,14 @@ export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): 
           : projectsOfNodes(graph, (options.projects ?? []).map(([name]) => name));
   const known = new Map(cards ? [] : (options.projects ?? []));
   const projects = projectOf.size === 0 ? [] : [...new Set([...projectOf.values(), ...known.keys()])].sort(vault ? (a, b) => layerRank(a) - layerRank(b) || a.localeCompare(b) : undefined);
-  const inner = vault ? placeVault : options.tables ? placeTables : options.tree ? placeTreeGraph : placeWhole;
-  if (projects.length < 2) return inner(graph, options);
+  // a data model that wants its clusters apart lays each one out on its own, the circles packed without overlap
+  const apart = options.clustersApart === true;
+  const inner = vault ? placeVault : options.tables ? (apart ? placeTableClusters : placeTables) : options.tree ? placeTreeGraph : placeWhole;
+  if (projects.length < 2) {
+    const placement = inner(graph, options);
+    if (apart && options.groupAttribute) placement.positions = separateClusterBoxes(graph.nodes, placement.positions, options.unit, options.groupAttribute, options.gap);
+    return placement;
+  }
 
   const measured = projects.map((project) => {
     const nodes = graph.nodes.filter((node) => projectOf.get(node.id) === project);
@@ -95,11 +101,14 @@ export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): 
       });
     };
     const placement = vault ? placeVault(part, partOptions, beyond()) : inner(part, partOptions);
+    if (apart && options.groupAttribute) placement.positions = separateClusterBoxes(nodes, placement.positions, options.unit, options.groupAttribute, options.gap);
     // a project the view shows nothing of keeps a block, empty
     const { min, max } = nodes.length === 0 ? { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } } : vault
           ? vaultExtent(nodes, placement.positions, options.unit, options.groupAttribute)
           : options.tables
-            ? cardsExtent(nodes, placement.positions, options.unit)
+            ? apart
+              ? vaultExtent(nodes, placement.positions, options.unit, options.groupAttribute)
+              : cardsExtent(nodes, placement.positions, options.unit)
             : extentOf(placement);
     // the spheres seen in perspective reach past the plane of the frame: the room grows with the block
     const margin = FRAME_MARGIN * options.unit + (cards ? 0 : FRAME_GROWTH * Math.max(max.x - min.x, max.y - min.y));
@@ -195,6 +204,12 @@ export function placeWithoutTests(graph: CodeGraph, options: PlacementOptions): 
   const solarClusters = parts.flatMap(({ project, placement }) => placement.solarClusters.map((cluster) => ({ ...cluster, center: shifted(cluster.center, offsets.get(project)!) })));
   const positions = new Map<string, Point>();
   for (const { project, placement } of parts) for (const [id, at] of placement.positions) positions.set(id, shifted(at, offsets.get(project)!));
+  // also clear the regions of clusters that ended up in different blocks, side by side
+  if (apart && options.groupAttribute) {
+    const separated = separateClusterBoxes(graph.nodes, positions, options.unit, options.groupAttribute, options.gap);
+    positions.clear();
+    for (const [id, at] of separated) positions.set(id, at);
+  }
   // the cards of the layers are set against one another: a link that leaves a layer aims at the card it leads to in the
   // other layer, so the clusters of each layer are swept to the height of what they are linked to
   if (vault) {

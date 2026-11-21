@@ -52,3 +52,39 @@ describe('the tables of several groups', () => {
     expect(sales.max.x <= goods.min.x || goods.max.x <= sales.min.x || sales.max.y <= goods.min.y || goods.max.y <= sales.min.y).toBe(true);
   });
 });
+
+describe('the tables of a data model in several projects', () => {
+  const projectCard = (id: string, cluster: string, project: string): CodeNode => ({ id, kind: 'table', name: id, loc: { file: `${project}.ts`, line: 1, endLine: 1 }, attrs: { cluster, project, cardWidth: 8, cardHeight: 4 } });
+  const tall = Array.from({ length: 40 }, (_, i) => projectCard(`t${i}`, 'tall', 'api'));
+  const code = graphOf(
+    [
+      ...tall,
+      projectCard('orders', 'sales', 'api'),
+      projectCard('customer', 'sales', 'api'),
+      projectCard('stock', 'goods', 'api'),
+      projectCard('product', 'goods', 'api'),
+      projectCard('view', 'sales', 'web'),
+      projectCard('model', 'goods', 'web'),
+    ],
+    [
+      ...tall.slice(1).map((node, i) => reference(node.id, tall[i].id)),
+      reference('orders', 'customer'),
+      reference('stock', 'product'),
+      reference('view', 'model'),
+    ],
+  );
+
+  it('keeps the regions of every pair of clusters of a project apart, while keeping its language boxes', () => {
+    const placement = placeWithoutTests(code, { ...options, clustersApart: true, languageSilos: true, projects: [['api', []], ['web', []]] });
+    const region = (project: string, cluster: string) =>
+      cardsExtent(code.nodes.filter((node) => node.attrs?.['project'] === project && node.attrs?.['cluster'] === cluster), placement.positions, 1);
+    const clusters = ['tall', 'sales', 'goods'];
+    for (let i = 0; i < clusters.length; i++)
+      for (let j = i + 1; j < clusters.length; j++) {
+        const a = region('api', clusters[i]);
+        const b = region('api', clusters[j]);
+        expect(a.max.x <= b.min.x || b.max.x <= a.min.x || a.max.y <= b.min.y || b.max.y <= a.min.y, `${clusters[i]} / ${clusters[j]}`).toBe(true);
+      }
+    expect(placement.languageBoxes.length).toBeGreaterThan(0);
+  });
+});

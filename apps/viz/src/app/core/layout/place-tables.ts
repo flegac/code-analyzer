@@ -49,6 +49,80 @@ function gridUnder(loose: readonly CodeNode[], top: number, left: number, gap: n
 }
 
 /**
+ * Pushes whole clusters apart until the rectangles enclosing their cards, card sizes included, no longer intersect.
+ * The nodes of no cluster are left where they are: only the regions of two distinct clusters have to be disjoint.
+ */
+export function separateClusterBoxes(
+  nodes: readonly CodeNode[],
+  positions: ReadonlyMap<string, Point>,
+  unit: number,
+  attribute: string,
+  gap: number,
+): Map<string, Point> {
+  const result = new Map(positions);
+  const groups = new Map<string, CodeNode[]>();
+  for (const node of nodes) {
+    const cluster = node.attrs?.[attribute];
+    if (typeof cluster !== 'string') continue;
+    groups.set(cluster, [...(groups.get(cluster) ?? []), node]);
+  }
+  const boxes = [...groups].map(([, members]) => {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const node of members) {
+      const at = result.get(node.id);
+      if (!at) continue;
+      const { width, height } = cardSize(node, unit);
+      minX = Math.min(minX, at.x - width / 2);
+      maxX = Math.max(maxX, at.x + width / 2);
+      minY = Math.min(minY, at.y - height / 2);
+      maxY = Math.max(maxY, at.y + height / 2);
+    }
+    return { members, minX, minY, maxX, maxY, size: maxX - minX + maxY - minY };
+  });
+  for (let round = 0; round < 5000; round++) {
+    let moved = false;
+    for (let i = 0; i < boxes.length; i++)
+      for (let j = i + 1; j < boxes.length; j++) {
+        const [a, b] = [boxes[i], boxes[j]];
+        const overX = Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX) + gap;
+        const overY = Math.min(a.maxY, b.maxY) - Math.max(a.minY, b.minY) + gap;
+        if (overX <= 0 || overY <= 0) continue;
+        moved = true;
+        const total = a.size + b.size || 1;
+        const moveA = b.size / total;
+        const moveB = a.size / total;
+        if (overX <= overY) {
+          const push = overX * 1.0001;
+          const toRight = a.minX + a.maxX < b.minX + b.maxX;
+          const dxA = (toRight ? -push : push) * moveA;
+          const dxB = (toRight ? push : -push) * moveB;
+          a.minX += dxA; a.maxX += dxA; b.minX += dxB; b.maxX += dxB;
+          for (const node of a.members) shift(result, node.id, dxA, 0);
+          for (const node of b.members) shift(result, node.id, dxB, 0);
+        } else {
+          const push = overY * 1.0001;
+          const upwards = a.minY + a.maxY < b.minY + b.maxY;
+          const dyA = (upwards ? -push : push) * moveA;
+          const dyB = (upwards ? push : -push) * moveB;
+          a.minY += dyA; a.maxY += dyA; b.minY += dyB; b.maxY += dyB;
+          for (const node of a.members) shift(result, node.id, 0, dyA);
+          for (const node of b.members) shift(result, node.id, 0, dyB);
+        }
+      }
+    if (!moved) return result;
+  }
+  return result;
+}
+
+function shift(positions: Map<string, Point>, id: string, dx: number, dy: number): void {
+  const at = positions.get(id);
+  if (at) positions.set(id, { x: at.x + dx, y: at.y + dy, z: at.z });
+}
+
+/**
  * The tables of a data model in a plane, in layers side by side: a table stands left of the tables it refers to, so
  * that every reference leaves its card by the side of the row of its key, on the way to the table it leads to, and
  * reaches that table by its side; none turns back over its card. Each card takes the room of its own size.

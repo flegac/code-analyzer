@@ -30,6 +30,8 @@ export interface PlacementOptions {
   projectBlocks?: boolean;
   /** The blocks are kept apart by language (the links between languages do not bring them together), side by side. */
   languageSilos?: boolean;
+  /** Each cluster of a data model is laid out on its own, the cluster regions set down without overlapping. */
+  clustersApart?: boolean;
   /** The nodes hang from the top as a tree (`cone` in space, `layer` in a plane) instead of standing on spheres. */
   tree?: 'cone' | 'layer';
   /** The tables of a data model in a plane, each cluster of tables in a box of its own (see `placeTables`). */

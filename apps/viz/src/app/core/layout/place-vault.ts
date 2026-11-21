@@ -454,6 +454,57 @@ function separate(discs: Disc[], gap: number, rounds: number): boolean {
   return false;
 }
 
+/**
+ * Pushes whole clusters apart until the rectangles enclosing their cards no longer intersect. Disjoint circles are not
+ * enough: a tall cluster has a wide enclosing circle, and a cluster just outside it can still sit inside its rectangle.
+ */
+function separateBoxes(discs: Disc[], gap: number): void {
+  const boxes = discs.map((disc) => {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const at of disc.offsets.values()) {
+      minX = Math.min(minX, at.x);
+      maxX = Math.max(maxX, at.x);
+      minY = Math.min(minY, at.y);
+      maxY = Math.max(maxY, at.y);
+    }
+    return { minX, maxX, minY, maxY, size: maxX - minX + maxY - minY };
+  });
+  for (let round = 0; round < 200; round++) {
+    let moved = false;
+    for (let i = 0; i < discs.length; i++)
+      for (let j = i + 1; j < discs.length; j++) {
+        const [a, b] = [boxes[i], boxes[j]];
+        const [x0, x1] = [discs[i].x + a.minX, discs[i].x + a.maxX];
+        const [y0, y1] = [discs[i].y + a.minY, discs[i].y + a.maxY];
+        const [u0, u1] = [discs[j].x + b.minX, discs[j].x + b.maxX];
+        const [v0, v1] = [discs[j].y + b.minY, discs[j].y + b.maxY];
+        const overX = Math.min(x1, u1) - Math.max(x0, u0) + gap;
+        const overY = Math.min(y1, v1) - Math.max(y0, v0) + gap;
+        if (overX <= 0 || overY <= 0) continue;
+        moved = true;
+        const total = a.size + b.size || 1;
+        // the smaller cluster moves the more
+        const moveA = b.size / total;
+        const moveB = a.size / total;
+        if (overX <= overY) {
+          const push = overX * 1.0001;
+          const toRight = x0 + x1 < u0 + u1;
+          discs[i].x += (toRight ? -push : push) * moveA;
+          discs[j].x += (toRight ? push : -push) * moveB;
+        } else {
+          const push = overY * 1.0001;
+          const upwards = y0 + y1 < v0 + v1;
+          discs[i].y += (upwards ? -push : push) * moveA;
+          discs[j].y += (upwards ? push : -push) * moveB;
+        }
+      }
+    if (!moved) return;
+  }
+}
+
 /** Draws the linked circles together and all of them a little towards the middle, then pushes the overlapping ones apart; kept only when none overlaps in the end. */
 function relax(discs: Disc[], weights: ReadonlyMap<string, ReadonlyMap<string, number>>, gap: number): void {
   if (discs.length < 3 || discs.length > RELAX_LIMIT) return;
@@ -612,6 +663,9 @@ function placeInDiscs(
   if (cell > 0) gridDiscs(discs, gap, cell, (id) => cardSize(nodes.get(id)!, unit));
   // the satellites of a ring then take the places that face where their links lead, the hub or link keeping its middle
   if (freedom.order) orderRings(discs, [...links, ...beyond], (id) => cardSize(nodes.get(id)!, unit), gap);
+  // the last word: whatever the earlier moves did, neither the circles nor the rectangles of two clusters overlap
+  for (let round = 0; round < 4 && !separate(discs, gap, 400); round++) { /* push again until the circles are clear */ }
+  separateBoxes(discs, gap);
 
   const positions = new Map<string, Point>();
   for (const disc of discs) for (const [id, at] of disc.offsets) positions.set(id, { x: disc.x + at.x, y: disc.y + at.y, z: 0 });

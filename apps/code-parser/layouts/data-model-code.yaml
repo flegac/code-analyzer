@@ -22,3 +22,4 @@ physics:
     showSpheres: true
     projectBlocks: true
     languageSilos: true
+    clustersApart: true
