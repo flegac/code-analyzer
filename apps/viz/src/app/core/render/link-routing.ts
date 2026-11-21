@@ -400,10 +400,8 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
       const distance = Math.abs(used.line - line);
       const room = gap * STUB_REACH;
       if (distance >= room) continue;
-      // a link going the other way on this card must never share the line: its arrow would sit on the other's start
-      if (used.peer === origin || used.origin === peer) cost += CROWD_COST * 4 * (1 - distance / room);
       // links leaving the same card or going to the same one ride together: they share the run at this border
-      else if (used.peer === peer || (leaving && used.origin === origin)) cost -= RIDE_BONUS * (1 - distance / room);
+      if (used.peer === peer || (leaving && used.origin === origin)) cost -= RIDE_BONUS * (1 - distance / room);
       // others are told apart, and the reward keeps going past the least gap so a line uses all the room it has
       else cost += CROWD_COST * (1 - distance / room);
     }

@@ -124,78 +124,77 @@ function shift(positions: Map<string, Point>, id: string, dx: number, dy: number
 
 interface ClusterRect {
   id: string;
+  nodes: readonly CodeNode[];
+  /** The biggest card of the cluster, single space between cards included. */
+  cellWidth: number;
+  cellHeight: number;
   width: number;
   height: number;
-  /** Where each card stands from the middle of the rectangle. */
-  offsets: Map<string, Point>;
 }
 
-/** The cards of one cluster in a regular, nearly square grid. */
+/** The shape a cluster needs when it is laid out as a regular, nearly square grid. */
 function gridRect(id: string, nodes: readonly CodeNode[], unit: number, gap: number): ClusterRect {
   const sizes = nodes.map((node) => cardSize(node, unit));
-  const cellWidth = Math.max(...sizes.map((size) => size.width));
-  const cellHeight = Math.max(...sizes.map((size) => size.height));
+  const cellWidth = Math.max(...sizes.map((size) => size.width)) + gap;
+  const cellHeight = Math.max(...sizes.map((size) => size.height)) + gap;
   // try every number of columns and keep the grid whose rectangle is closest to a square
   let columns = 1;
   let squareness = Infinity;
   for (let candidate = 1; candidate <= nodes.length; candidate++) {
-    const rows = Math.ceil(nodes.length / candidate);
-    const width = candidate * (cellWidth + gap) - gap;
-    const height = rows * (cellHeight + gap) - gap;
+    const width = candidate * cellWidth - gap;
+    const height = Math.ceil(nodes.length / candidate) * cellHeight - gap;
     const score = Math.max(width / height, height / width);
     if (score < squareness) {
       squareness = score;
       columns = candidate;
     }
   }
-  const offsets = new Map<string, Point>();
-  nodes.forEach((node, index) => {
-    const column = index % columns;
-    const row = Math.floor(index / columns);
-    offsets.set(node.id, { x: (column + 0.5) * (cellWidth + gap) - (columns * (cellWidth + gap)) / 2, y: -((row + 0.5) * (cellHeight + gap)) + (Math.ceil(nodes.length / columns) * (cellHeight + gap)) / 2, z: 0 });
-  });
   return {
     id,
-    width: columns * (cellWidth + gap) - gap,
-    height: Math.ceil(nodes.length / columns) * (cellHeight + gap) - gap,
-    offsets,
+    nodes,
+    cellWidth,
+    cellHeight,
+    width: columns * cellWidth - gap,
+    height: Math.ceil(nodes.length / columns) * cellHeight - gap,
   };
 }
 
-/** Packs the cluster rectangles side by side into an overall region as square as the shapes allow. */
-function packRects(rects: readonly ClusterRect[], gap: number): Map<string, Point> {
-  const sorted = [...rects].sort((a, b) => b.width * b.height - a.width * a.height || a.id.localeCompare(b.id));
-  const area = sorted.reduce((sum, rect) => sum + rect.width * rect.height, 0);
-  const side = Math.sqrt(area);
-  let best: { positions: Map<string, Point>; score: number } | null = null;
-  for (let attempt = 0; attempt < 24; attempt++) {
-    const target = side * (0.4 + attempt * 0.08);
-    const positions = new Map<string, Point>();
-    let x = 0;
-    let y = 0;
-    let rowHeight = 0;
-    let width = 0;
-    for (const rect of sorted) {
-      if (x > 0 && x + rect.width > target) {
-        y -= rowHeight + gap;
-        x = 0;
-        rowHeight = 0;
-      }
-      positions.set(rect.id, { x: x + rect.width / 2, y: y - rect.height / 2, z: 0 });
-      x += rect.width + gap;
-      rowHeight = Math.max(rowHeight, rect.height);
-      width = Math.max(width, x - gap);
-    }
-    const height = -y + rowHeight;
-    const score = Math.max(width / height, height / width);
-    if (best === null || score < best.score) best = { positions, score };
-  }
-  return best!.positions;
+interface Zone {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 /**
- * The data model in a plane, each cluster in a regular rectangle and the rectangles packed into a nearly square region.
- * Unlike the dagre layers, the shape of a cluster is whichever grid reads best, not a chain following its links.
+ * Gives each cluster its own cell of a grid. Each column is as wide as its widest cluster and each row as tall as its
+ * tallest, so the zones fit their cards closely, do not touch, and together make a region as square as the count allows.
+ */
+function tileZones(rects: readonly ClusterRect[], gap: number): Map<string, Zone> {
+  const sorted = [...rects].sort((a, b) => b.width * b.height - a.width * a.height || a.id.localeCompare(b.id));
+  // a square grid of cells: as many columns as rows, give or take one
+  const columns = Math.max(1, Math.round(Math.sqrt(sorted.length)));
+  const rows = Math.ceil(sorted.length / columns);
+  const columnWidths = Array.from({ length: columns }, (_, column) =>
+    Math.max(...sorted.filter((_, index) => index % columns === column).map((rect) => rect.width), 1) + gap,
+  );
+  const rowHeights = Array.from({ length: rows }, (_, row) =>
+    Math.max(...sorted.filter((_, index) => Math.floor(index / columns) === row).map((rect) => rect.height), 1) + gap,
+  );
+  const columnX = columnWidths.map((_, index) => columnWidths.slice(0, index).reduce((sum, width) => sum + width, 0));
+  const rowY = rowHeights.map((_, index) => rowHeights.slice(0, index).reduce((sum, height) => sum + height, 0));
+  const zones = new Map<string, Zone>();
+  sorted.forEach((rect, index) => {
+    const column = index % columns;
+    const row = Math.floor(index / columns);
+    zones.set(rect.id, { x: columnX[column], y: rowY[row], width: columnWidths[column] - gap, height: rowHeights[row] - gap });
+  });
+  return zones;
+}
+
+/**
+ * The data model in a plane, each cluster in a regular rectangle sitting in its own zone of a square region. Unlike
+ * the dagre layers, the shape of a cluster is whichever grid reads best, not a chain following its links.
  */
 export function placeClusterGrid(graph: CodeGraph, options: Pick<PlacementOptions, 'unit' | 'spacing' | 'gap' | 'groupAttribute'>): Placement {
   const { unit } = options;
@@ -210,11 +209,21 @@ export function placeClusterGrid(graph: CodeGraph, options: Pick<PlacementOption
   }
   const rects = [...groups].map(([id, nodes]) => gridRect(id, nodes, unit, gap));
   if (loose.length > 0) rects.push(gridRect('loose', loose, unit, gap));
-  const centres = packRects(rects, Math.max(options.gap, gap));
+  const zones = tileZones(rects, Math.max(options.gap, gap));
   const positions = new Map<string, Point>();
   for (const rect of rects) {
-    const center = centres.get(rect.id)!;
-    for (const [id, at] of rect.offsets) positions.set(id, { x: center.x + at.x, y: center.y + at.y, z: 0 });
+    const zone = zones.get(rect.id)!;
+    // the cluster's own regular grid, centred in its cell
+    const { nodes, cellWidth, cellHeight } = rect;
+    const columns = Math.max(1, Math.round(rect.width / cellWidth));
+    const rows = Math.ceil(nodes.length / columns);
+    const left = zone.x + (zone.width - (columns * cellWidth - gap)) / 2;
+    const top = zone.y + (zone.height - (rows * cellHeight - gap)) / 2;
+    nodes.forEach((node, index) => {
+      const column = index % columns;
+      const row = Math.floor(index / columns);
+      positions.set(node.id, { x: left + column * cellWidth + cellWidth / 2 - gap / 2, y: -(top + row * cellHeight + cellHeight / 2 - gap / 2), z: 0 });
+    });
   }
   return {
     kind: 'whole',
