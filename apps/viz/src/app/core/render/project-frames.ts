@@ -1,10 +1,11 @@
+import chroma from 'chroma-js';
 import * as THREE from 'three';
 
 import type { LanguageBox, ProjectBlock } from '../cluster/project-block';
 
 type Framed = Pick<ProjectBlock, 'center' | 'width' | 'height' | 'caption'>;
 
-interface Palette {
+export interface Palette {
   frame: string;
   band: string;
   fill: number;
@@ -13,6 +14,9 @@ interface Palette {
 
 const BLOCK_PALETTE: Palette = { frame: '#4f8cff', band: '#1b2a4a', fill: 0.05, order: 0 };
 const LANGUAGE_PALETTE: Palette = { frame: '#c792ea', band: '#2f2147', fill: 0.03, order: -2 };
+
+/** The palette of a vault cluster: the colour of what it holds, with a darker band for its title. */
+export const framePalette = (color: string): Palette => ({ ...BLOCK_PALETTE, frame: color, band: chroma(color).darken(3).hex() });
 
 const LABEL_RENDER_ORDER = 1000;
 /** Pixels of the texture of a caption per line of text, and the most it is wide. */
@@ -68,7 +72,7 @@ export class ProjectFrames {
       this.group.add(frame);
     }
     for (const block of blocks) {
-      const frame = this.frameOf(block, BLOCK_PALETTE);
+      const frame = this.frameOf(block, block.color ? framePalette(block.color) : BLOCK_PALETTE);
       this.captions.set(frame.children[2], block);
       this.group.add(frame);
     }

@@ -37,6 +37,7 @@ import { IsolationService } from './isolation.service';
 import { ProblemService } from './problem.service';
 import { VisualService } from './visual.service';
 import { VAULT_ATTRIBUTE, VAULT_LAYER_ATTRIBUTE } from '../core/graph/vault';
+import { VAULT_COLORS } from '../core/render/attribute-colors';
 
 /** Room left around a cluster that is brought into view. */
 const FIT_PADDING = 1.15;
@@ -81,6 +82,18 @@ export class ClusterShellService {
     return this.physics.config().layout === 'vault' && this.physics.config().showClusters;
   }
 
+  /** The colour of a vault cluster is that of the hub or link at its head, not the blue of a project block. */
+  private frameColor(cluster: ClusterBounds): string | undefined {
+    for (const id of cluster.members) {
+      const node = this.graphs.findNode(id);
+      const kind = node?.read<string>(VAULT_ATTRIBUTE);
+      if (kind === 'hub' || kind === 'link' || kind === 'pit' || kind === 'bridge') {
+        return node?.read<string>('color') ?? VAULT_COLORS[kind];
+      }
+    }
+    return undefined;
+  }
+
   /** Draws (again, only when something moved or was renamed) the frames of the clusters, or removes them. */
   private drawFrames(clusters: readonly ClusterBounds[]): void {
     const frames = this.frames;
@@ -94,6 +107,7 @@ export class ClusterShellService {
       return {
         id: cluster.key,
         label: title,
+        color: this.frameColor(cluster),
         languages: [],
         layer: 0,
         // the cards, their margin and the band of the title over them: what the bounds of the cluster are
@@ -105,7 +119,7 @@ export class ClusterShellService {
         nodeCount: cluster.size,
       };
     });
-    const look = blocks.map((block) => [block.id, block.label, block.center.x.toFixed(1), block.center.y.toFixed(1), block.width.toFixed(1), block.height.toFixed(1)].join('|')).join(';');
+    const look = blocks.map((block) => [block.id, block.label, block.color ?? '', block.center.x.toFixed(1), block.center.y.toFixed(1), block.width.toFixed(1), block.height.toFixed(1)].join('|')).join(';');
     if (look === this.framesLook) return;
     this.framesLook = look;
     // the links stop at the frames: they are drawn again where the frames now stand

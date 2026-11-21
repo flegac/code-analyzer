@@ -37,4 +37,6 @@ export interface ProjectBlock {
   caption: CaptionLayout;
   depth: number;
   nodeCount: number;
+  /** The colour of a Data Vault cluster frame: that of the hub or link at its head. */
+  color?: string;
 }
