@@ -304,16 +304,6 @@ impl<'c, 'g> Vault<'c, 'g> {
         (0..self.tables.len()).filter(move |&table| self.tables[table].kind == kind)
     }
 
-    /// The tables `table` refers to, each once, guessed only when every reference to it is.
-    fn referred(&self, table: usize) -> BTreeMap<usize, bool> {
-        let mut referred: BTreeMap<usize, bool> = BTreeMap::new();
-        for reference in &self.tables[table].references {
-            let guessed = referred.entry(reference.target).or_insert(true);
-            *guessed &= reference.guessed;
-        }
-        referred
-    }
-
     /// The tables referring to `table`.
     fn referring(&self, table: usize) -> BTreeSet<usize> {
         (0..self.tables.len())
