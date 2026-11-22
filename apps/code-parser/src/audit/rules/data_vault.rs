@@ -17,6 +17,44 @@ const NAMES: usize = 5;
 /// share of one it declares: the design is judged on a guess.
 const GUESSED: f64 = 0.85;
 
+/// The columns every vault table carries for the batch that loaded it: not a relationship, just lineage.
+const BATCH_IDS: &[&str] = &[
+    "batch_id",
+    "batchid",
+    "batch_nr",
+    "batch_no",
+    "batch",
+    "dv_batch_id",
+    "dss_batch_id",
+    "load_batch_id",
+    "etl_batch_id",
+    "source_batch_id",
+];
+/// Other columns of the same kind, some of which the load date list below covers.
+const METADATA: &[&str] = &[
+    "record_source",
+    "record_source_id",
+    "dv_record_source",
+    "source_system",
+    "hashdiff",
+    "hash_diff",
+    "dv_hashdiff",
+    "dss_hashdiff",
+    "load_user",
+    "etl_user",
+];
+
+/// Whether a column only carries the metadata of a load, not a relationship of the business keys.
+fn technical(name: &str) -> bool {
+    let name = name.trim().to_ascii_lowercase();
+    let named = name.strip_prefix("dv_").unwrap_or(&name);
+    BATCH_IDS.contains(&named)
+        || METADATA.contains(&named)
+        || LOAD_DATES.contains(&named)
+        || (named.contains("batch") && named.ends_with("_id"))
+        || (named.contains("load") && (named.ends_with("_dts") || named.ends_with("_date") || named.ends_with("_ts")))
+}
+
 pub fn rules() -> Vec<Box<dyn Rule>> {
     let list = vec![
         FnRule {
@@ -283,13 +321,30 @@ impl<'c, 'g> Vault<'c, 'g> {
                 self.tables[other]
                     .references
                     .iter()
-                    .any(|reference| reference.target == table)
+                    .any(|reference| reference.target == table && !self.technical(reference.column))
             })
             .collect()
     }
 
     fn column_name(&self, column: usize) -> String {
         self.context.node(column).name.to_lowercase()
+    }
+
+    fn technical(&self, column: usize) -> bool {
+        technical(&self.column_name(column))
+    }
+
+    /// The tables a business column of `table` refers to: the batch and the load date say nothing about the design.
+    fn referred_business(&self, table: usize) -> BTreeMap<usize, bool> {
+        let mut referred: BTreeMap<usize, bool> = BTreeMap::new();
+        for reference in &self.tables[table].references {
+            if self.technical(reference.column) {
+                continue;
+            }
+            let guessed = referred.entry(reference.target).or_insert(true);
+            *guessed &= reference.guessed;
+        }
+        referred
     }
 
     fn flag(&self, column: usize, key: &str) -> bool {
@@ -347,7 +402,7 @@ fn names(vault: &Vault<'_, '_>, tables: impl IntoIterator<Item = usize>) -> Stri
 /// The hubs and links among the tables referred to.
 fn parents(vault: &Vault<'_, '_>, table: usize) -> BTreeMap<usize, bool> {
     vault
-        .referred(table)
+        .referred_business(table)
         .into_iter()
         .filter(|(target, _)| matches!(vault.tables[*target].kind, Kind::Hub | Kind::Link))
         .collect()
@@ -424,7 +479,7 @@ fn too_few_hubs(context: &Context<'_>, found: &mut Findings<'_>) {
             continue;
         }
         let hubs: Vec<usize> = vault
-            .referred(link)
+            .referred_business(link)
             .into_keys()
             .filter(|&target| vault.tables[target].kind == Kind::Hub)
             .collect();
@@ -453,7 +508,7 @@ fn too_few_hubs(context: &Context<'_>, found: &mut Findings<'_>) {
 fn link_on_link(context: &Context<'_>, found: &mut Findings<'_>) {
     let vault = Vault::read(context);
     for link in vault.of_kind(Kind::Link) {
-        for (target, guess) in vault.referred(link) {
+        for (target, guess) in vault.referred_business(link) {
             if vault.tables[target].kind != Kind::Link {
                 continue;
             }
@@ -476,7 +531,7 @@ fn hub_with_references(context: &Context<'_>, found: &mut Findings<'_>) {
     let vault = Vault::read(context);
     for hub in vault.of_kind(Kind::Hub) {
         let referred: Vec<(usize, bool)> = vault
-            .referred(hub)
+            .referred_business(hub)
             .into_iter()
             .filter(|(target, _)| vault.tables[*target].layer != Layer::Reference)
             .collect();
@@ -507,7 +562,7 @@ fn reference_to_satellite(context: &Context<'_>, found: &mut Findings<'_>) {
         if vault.tables[table].kind == Kind::Other {
             continue;
         }
-        for (target, guess) in vault.referred(table) {
+        for (target, guess) in vault.referred_business(table) {
             if vault.tables[target].kind != Kind::Satellite {
                 continue;
             }
@@ -637,7 +692,7 @@ fn without_key(context: &Context<'_>, found: &mut Findings<'_>) {
         if columns.is_empty()
             || columns
                 .iter()
-                .any(|&column| vault.flag(column, "primaryKey") || vault.flag(column, "unique"))
+                .any(|&column| !vault.technical(column) && (vault.flag(column, "primaryKey") || vault.flag(column, "unique")))
         {
             continue;
         }
@@ -666,7 +721,7 @@ fn against_the_flow(context: &Context<'_>, found: &mut Findings<'_>) {
         if !matches!(layer, Layer::RawVault | Layer::BusinessVault) {
             continue;
         }
-        for (target, guess) in vault.referred(table) {
+        for (target, guess) in vault.referred_business(table) {
             let upstream = vault.tables[target].layer;
             let wrong = matches!(upstream, Layer::Landing | Layer::Staging | Layer::Mart)
                 || (layer == Layer::RawVault && upstream == Layer::BusinessVault);

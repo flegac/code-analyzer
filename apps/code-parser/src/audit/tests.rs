@@ -619,6 +619,30 @@ fn a_well_made_vault_has_no_finding() {
 }
 
 #[test]
+fn load_metadata_is_not_a_relationship_of_the_vault() {
+    let graph = vault(
+        &[
+            (
+                "rv",
+                "hub_customer",
+                &["customer_hk!", "customer_id", "batch_id", "load_dts"],
+            ),
+            ("rv", "sat_customer", &["customer_hk", "load_dts", "name"]),
+            ("ctl", "delivery", &["batch_id", "load_dts"]),
+        ],
+        &[
+            (
+                "rv::sat_customer/customer_hk",
+                "rv::hub_customer/customer_hk",
+            ),
+            ("rv::hub_customer/batch_id", "ctl::delivery/batch_id"),
+            ("rv::hub_customer/load_dts", "ctl::delivery/load_dts"),
+        ],
+    );
+    assert_eq!(vault_findings(&graph), vec![]);
+}
+
+#[test]
 fn a_vault_tells_what_goes_against_the_method() {
     let graph = vault(
         &[
