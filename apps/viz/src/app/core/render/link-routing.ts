@@ -710,104 +710,6 @@ const lineAt = (ax: number, ay: number, bx: number, by: number): number => (Math
     }
     pieces.set(index, { wire, peer: peerOf(link), origin: originOf(link) });
   });
-
-  // Two links of one card can still cross when the one routed first took the row the other needed. Now that every
-  // way is known, swap their rows on that card when it untangles the drawing without running over a card.
-  const portsOf = (index: number, shape: OrthoShape): [Port, Port] => {
-    const fresh = (): Port => ({ at: new THREE.Vector3(), x: 0, y: 0, sx: 0, sy: 0, sided: false, low: 0, high: 0 });
-    const [from, to] = [fresh(), fresh()];
-    const link = links[index];
-    if (shape.fromSide && shape.toSide) linkPortsOn(link.source, link.target, axes, unit, shape.fromSide, shape.toSide, from, to);
-    else linkPorts(link.source, link.target, axes, unit, from, to);
-    return [from, to];
-  };
-  const wireOf = (index: number, shape: OrthoShape): number[] => {
-    const [from, to] = portsOf(index, shape);
-    const count = orthoPoints(xs, ys, from, to, unit, shape);
-    const wire: number[] = [];
-    for (let at = 0; at + 1 < count; at++) wire.push(xs[at], ys[at], xs[at + 1], ys[at + 1]);
-    return wire;
-  };
-  const crossingsOf = (wire: number[], other: number[]): number => {
-    let crossings = 0;
-    for (let at = 0; at + 3 < wire.length; at += 4) {
-      for (let piece = 0; piece + 3 < other.length; piece += 4) {
-        if (piecesCross(wire[at], wire[at + 1], wire[at + 2], wire[at + 3], other[piece], other[piece + 1], other[piece + 2], other[piece + 3])) crossings++;
-      }
-    }
-    return crossings;
-  };
-  const cardsOf = (index: number, shape: OrthoShape): number => {
-    const [from, to] = portsOf(index, shape);
-    const count = orthoPoints(xs, ys, from, to, unit, shape);
-    return cardCrossings(links[index].source, links[index].target, count);
-  };
-  const clampSlide = (index: number, shape: OrthoShape, at: Port, slide: number): number => Math.max(at.low - alongOf(at), Math.min(at.high - alongOf(at), slide));
-  const wires = links.map((_link, index) => pieces.get(index)?.wire ?? []);
-  for (let i = 0; i < links.length; i++) {
-    let si = chosen[i];
-    if (!si) continue;
-    for (let j = i + 1; j < links.length; j++) {
-      let sj = chosen[j];
-      if (!sj) continue;
-      const sameSource = links[i].source === links[j].source;
-      const sameTarget = links[i].target === links[j].target;
-      if (!sameSource && !sameTarget) continue;
-      if (crossingsOf(wires[i], wires[j]) === 0) continue;
-      const [ai] = portsOf(i, si);
-      const [aj] = portsOf(j, sj);
-      const choices: [OrthoShape, OrthoShape][] = [];
-      if (sameSource && si.fromSide && si.toSide && sj.fromSide && sj.toSide
-        && (si.fromSide.x !== sj.fromSide.x || si.fromSide.y !== sj.fromSide.y)) {
-        choices.push([{ ...si, fromSide: sj.fromSide }, { ...sj, fromSide: si.fromSide }]);
-      }
-      if (sameTarget && si.fromSide && si.toSide && sj.fromSide && sj.toSide
-        && (si.toSide.x !== sj.toSide.x || si.toSide.y !== sj.toSide.y)) {
-        choices.push([{ ...si, toSide: sj.toSide }, { ...sj, toSide: si.toSide }]);
-      }
-      if (sameSource && si.kind === sj.kind && ai.sided && aj.sided && Math.abs(ai.sx - aj.sx) < 1e-9 && Math.abs(ai.sy - aj.sy) < 1e-9) {
-        const slideI = clampSlide(i, si, ai, sj.slideA);
-        const slideJ = clampSlide(j, sj, aj, si.slideA);
-        if (Math.abs(slideI - si.slideA) > 1e-6 && Math.abs(slideJ - sj.slideA) > 1e-6) {
-          choices.push([{ ...si, slideA: slideI }, { ...sj, slideA: slideJ }]);
-        }
-      }
-      if (sameTarget && si.kind === sj.kind) {
-        const [bi] = [portsOf(i, si)[1]];
-        const [bj] = [portsOf(j, sj)[1]];
-        if (bi.sided && bj.sided && Math.abs(bi.sx - bj.sx) < 1e-9 && Math.abs(bi.sy - bj.sy) < 1e-9) {
-          const slideI = clampSlide(i, si, bi, sj.slideB);
-          const slideJ = clampSlide(j, sj, bj, si.slideB);
-          if (Math.abs(slideI - si.slideB) > 1e-6 && Math.abs(slideJ - sj.slideB) > 1e-6) {
-            choices.push([{ ...si, slideB: slideI }, { ...sj, slideB: slideJ }]);
-          }
-        }
-      }
-      for (const [candidateI, candidateJ] of choices) {
-        // a different border has a different stretch to slide along: keep the row inside the side it now leaves
-        const [fromI, toI] = portsOf(i, candidateI);
-        const [fromJ, toJ] = portsOf(j, candidateJ);
-        const nextI: OrthoShape = { ...candidateI, slideA: clampSlide(i, candidateI, fromI, candidateI.slideA), slideB: clampSlide(i, candidateI, toI, candidateI.slideB) };
-        const nextJ: OrthoShape = { ...candidateJ, slideA: clampSlide(j, candidateJ, fromJ, candidateJ.slideA), slideB: clampSlide(j, candidateJ, toJ, candidateJ.slideB) };
-        if (cardsOf(i, nextI) > cardsOf(i, si) || cardsOf(j, nextJ) > cardsOf(j, sj)) continue;
-        const wireI = wireOf(i, nextI);
-        const wireJ = wireOf(j, nextJ);
-        let before = crossingsOf(wires[i], wires[j]);
-        let after = crossingsOf(wireI, wireJ);
-        for (let k = 0; k < links.length; k++) {
-          if (k === i || k === j) continue;
-          before += crossingsOf(wires[i], wires[k]) + crossingsOf(wires[j], wires[k]);
-          after += crossingsOf(wireI, wires[k]) + crossingsOf(wireJ, wires[k]);
-        }
-        if (after < before) {
-          chosen[i] = si = nextI;
-          chosen[j] = sj = nextJ;
-          wires[i] = wireI;
-          wires[j] = wireJ;
-        }
-      }
-    }
-  }
   return chosen;
 }
 
@@ -898,8 +800,5 @@ export class LinkRouter {
     }
   }
 }
-
-
-
 
 
