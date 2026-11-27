@@ -3,7 +3,14 @@ import * as THREE from 'three';
 import type { GraphNode } from '../graph/graph-node';
 import { crossesBox } from '../cluster/segment-box';
 import { MAX_ORTHO_POINTS, ORTHO_STUB, type OrthoShape, linkPolyline, linkPorts, linkPortsOn, linkShapes, orthoPoints, type Port, validJoint } from './link-orthogonal';
-import { type CurveStyle, DEFAULT_CURVE, type ScreenAxes, type SpanSide, linkCurve } from './link-span';
+import { roundCorners, shortestWay } from './link-detour';
+import { type Rect, findPath } from './link-pathfind';
+import { type Run, laneRibbon, ribbons } from './link-nudge';
+import { type CurveStyle, DEFAULT_CURVE, type ScreenAxes, type SpanSide, leftOf, linkCurve, startsOnRow } from './link-span';
+import { type EndSlots, spreadLinkSlots } from './link-slots';
+import { type Area, type LayerBox, areaOnScreen, leavesArea, wallsAround } from './link-areas';
+import { type Crossing, exitPaths } from './link-exits';
+import { type Bundles, DEFAULT_BUNDLE, type Gather, type GatheredWay, bundleLinks, bundleWays, carryOver, relaxBundles } from './link-gather';
 
 export { crossesBox };
 
@@ -20,6 +27,15 @@ export interface Route {
   shape?: OrthoShape | null;
   /** The points of a right-angled link in the scene, as last routed: kept while the view turns, until the cards move. */
   points?: THREE.Vector3[];
+  /** Where its ends stand on their sides when several links share one. */
+  slots?: EndSlots;
+  /**
+   * The way it bends (`bend`, `twist`), in the scene: to the left of its way on the screen when it was routed, held
+   * since, so that a curve between plain nodes stands still in space whatever the view.
+   */
+  side?: THREE.Vector3;
+  /** The way of a gathered link (see `Gather`), in the scene: drawn as it is, in every style, its trunk once per group. */
+  gathered?: GatheredWay;
 }
 
 export interface RoutedEnds {
@@ -27,6 +43,18 @@ export interface RoutedEnds {
   target: GraphNode;
   /** What relation the link is: only links of the same kind, going the same way, may share a path. */
   relation?: string;
+  /** Whether the link is read from its target to its source (a Data Vault's arrows): only links read the same way share a path. */
+  flip?: boolean;
+  /** The route carrying the places this link takes on the sides of its cards. */
+  route?: Route;
+  /** A link from a layer of a Data Vault to a table under it, which gathers with the others of its layer to that table. */
+  gather?: Gather;
+  /** Whether the link meets the others reaching its target when they come close, to run on as one line (see `bundleLinks`). */
+  bundle?: boolean;
+  /** A link from a layer of a Data Vault to another: it leaves its layer and comes into the other across their borders (see `exitPaths`). */
+  crossing?: Crossing;
+  /** The box both ends of the link stand in (a layer, a schema): the link keeps in it. */
+  box?: LayerBox;
 }
 
 /** Beyond this many links routing costs too much: they are drawn as straight as they can be, overlaps and all. */
@@ -35,6 +63,40 @@ export const MAX_ROUTED = 4000;
 const STEPS = 16;
 /** Bends tried on each side before giving up on a clear way. */
 const TRIES = 8;
+/** Links that go round by a path of their own, at most, so that routing stays quick however many cross something. */
+const MAX_DETOURS = 300;
+/** How far, in stubs, the room for a detour reaches past the two cards it joins. */
+const DETOUR_ROOM = 12;
+/** What each turn of a detour costs, in node radii of length, and how many it may have: more would not be drawn whole. */
+const DETOUR_TURN = 6;
+const MAX_DETOUR_TURNS = 5;
+/** Room between the lanes of a ribbon of links, in node radii, and how many lanes apart links may be and still make one. */
+/**
+ * What a bend costs, as many cards crossed, by the square of how far it strays from the straight way as a share of the
+ * length of the link: a small bend round a card costs next to nothing, a wide one much (a fifth of the length is worth
+ * a card, a third a cluster): a link goes about straight to its target, it does not sweep round in an arc.
+ */
+const BEND_COST = 20;
+/** A cluster frame in the way costs more than a card: the links keep out of the clusters they do not belong to, if they can at little cost. */
+const FRAME_COST = 2;
+/** A link leaving the box both its ends stand in costs as much as crossing this many cards. */
+const OUTSIDE_COST = 6;
+const RIBBON_GAP = 3;
+const RIBBON_REACH = 2.5;
+/**
+ * The ways round what is in their way of the links routed (see `routeBends`), worked out until `deadline` (a time of
+ * `performance.now`): the links not looked at by then are `pending`, for a later go. `only`: the ways alone are
+ * wanted, not the bends.
+ */
+export interface Detours {
+  ways: (THREE.Vector3[] | null)[];
+  deadline: number;
+  pending: number[];
+  only?: boolean;
+}
+
+/** How wide the turns of a way round what is in its way are at most, in stubs. */
+const DETOUR_RADIUS = 3;
 /** Room between links joining the same two tables, in node radii. */
 const BUNDLE_GAP = 2.5;
 
@@ -45,6 +107,18 @@ interface Box {
   y: number;
   halfWidth: number;
   halfHeight: number;
+  /** How deep it stands across the screen, and how far it reaches that way: a link passing well in front of it, or behind, does not cross it. */
+  depth?: number;
+  deep?: number;
+}
+
+/**
+ * Whether a link `depth` deep across the screen passes as deep as `box`, within `margin`: only then may it cross it.
+ * A graph laid out in space has its cards and clusters at all depths, many of them before or behind a link where the
+ * screen shows them on its way; a flat one has them all at one depth, every one in the way.
+ */
+export function asDeep(box: { depth?: number; deep?: number }, depth: number, margin: number): boolean {
+  return box.depth === undefined || Math.abs(depth - box.depth) <= (box.deep ?? 0) + margin;
 }
 
 /** The cards in cells of a grid, to find quickly those a piece of a curve may cross. */
@@ -89,6 +163,7 @@ export function routeBends(
   unit: number,
   style: CurveStyle = DEFAULT_CURVE,
   twists?: Float64Array,
+  detours?: Detours,
 ): Float64Array {
   const bends = new Float64Array(links.length);
   if (links.length === 0 || links.length > MAX_ROUTED) return bends;
@@ -111,13 +186,17 @@ export function routeBends(
   }
 
   const boxes: Box[] = [];
+  const forward = new THREE.Vector3().crossVectors(axes.right, axes.up).normalize();
   for (const node of obstacles) {
     const extent = node.meshes?.cardExtent?.();
     if (!extent || !Number.isFinite(node.x + node.y + node.z)) continue;
     point.set(node.x, node.y, node.z);
-    boxes.push({ node, x: point.dot(axes.right), y: point.dot(axes.up), halfWidth: extent.width / 2, halfHeight: extent.height / 2 });
+    // a card or a cluster reaches as far across the screen as it does along it (a sphere, a card turned to face the camera)
+    const [halfWidth, halfHeight] = [extent.width / 2, extent.height / 2];
+    boxes.push({ node, x: point.dot(axes.right), y: point.dot(axes.up), halfWidth, halfHeight, depth: point.dot(forward), deep: Math.max(halfWidth, halfHeight) });
   }
   if (boxes.length === 0) return base;
+  const depths = new Float64Array(STEPS + 1);
   const sides = boxes.map((box) => 2 * Math.max(box.halfWidth, box.halfHeight)).sort((a, b) => a - b);
   const grid = new Grid(boxes, Math.max(sides[Math.floor(sides.length / 2)] * 2, 4 * unit));
   const margin = style.clearance * unit;
@@ -138,11 +217,12 @@ export function routeBends(
 
   /** The cards the link crosses, bent by `bend`: any other card, or back over its own. */
   const crossings = (link: RoutedEnds, bend: number, twist = 0): number => {
-    linkCurve(link.source, link.target, axes, unit, curve, true, bend, twist, style);
+    linkCurve(link.source, link.target, axes, unit, curve, true, bend, twist, style, link.route?.slots);
     for (let step = 0; step <= STEPS; step++) {
       curve.getPoint(step / STEPS, point);
       xs[step] = point.dot(axes.right);
       ys[step] = point.dot(axes.up);
+      depths[step] = point.dot(forward);
     }
     const crossed = new Set<Box>();
     for (const end of [link.source, link.target]) {
@@ -156,42 +236,115 @@ export function routeBends(
       grid.near(xs[step] - margin, ys[step] - margin, xs[step + 1] + margin, ys[step + 1] + margin, near);
       for (const box of near) {
         if (box.node === link.source || box.node === link.target || crossed.has(box) || shelters(box, link.source) || shelters(box, link.target)) continue;
+        if (!asDeep(box, (depths[step] + depths[step + 1]) / 2, margin)) continue;
         if (crossesBox(xs[step], ys[step], xs[step + 1], ys[step + 1], box, margin)) crossed.add(box);
       }
     }
-    return crossed.size;
+    // a link inside one box never leaves it: as bad as crossing several cards
+    const outside = link.box ? leavesArea(Array.from({ length: STEPS + 1 }, (_, at) => ({ x: xs[at], y: ys[at] })), areaOnScreen(link.box, link.source.z, axes)) : false;
+    return [...crossed].reduce((sum, box) => sum + (box.node.meshes?.isFrame === true ? FRAME_COST : 1), 0) + (outside ? OUTSIDE_COST : 0);
+  };
+
+  /**
+   * The way of `link` round what is in its way, in the scene (see `shortestWay`): its corners rounded, as deep at each
+   * point as its ends are, from the one to the other. `curve` is its straight curve, `chord` its length on the screen.
+   * Null when there is no way round.
+   */
+  const detourOf = (link: RoutedEnds, straightCurve: THREE.CubicBezierCurve3, length: number): THREE.Vector3[] | null => {
+    const { v0, v1, v2, v3 } = straightCurve;
+    const screen = (at: THREE.Vector3) => ({ x: at.dot(axes.right), y: at.dot(axes.up) });
+    const [from, to] = [screen(v0), screen(v3)];
+    // out of a card across its side, as the curve would; any way out of a plain node
+    const wayOut = (node: GraphNode, end: THREE.Vector3, handle: THREE.Vector3) => {
+      if (!((node.meshes?.cardExtent?.()?.width ?? 0) > 0)) return null;
+      const [dx, dy] = [handle.dot(axes.right) - end.dot(axes.right), handle.dot(axes.up) - end.dot(axes.up)];
+      const size = Math.hypot(dx, dy);
+      return size > 1e-9 ? { x: dx / size, y: dy / size } : null;
+    };
+    // what may be in its way: the cards and clusters near it, as deep as it is, but its own and those holding its ends
+    const [d0, d3] = [v0.dot(forward), v3.dot(forward)];
+    const reach = Math.max(DETOUR_ROOM * 2 * unit, 0.5 * length);
+    near.clear();
+    grid.near(Math.min(from.x, to.x) - reach, Math.min(from.y, to.y) - reach, Math.max(from.x, to.x) + reach, Math.max(from.y, to.y) + reach, near);
+    const blockers = [...near].filter((box) => box.node !== link.source && box.node !== link.target && !shelters(box, link.source) && !shelters(box, link.target) && asDeep(box, (d0 + d3) / 2, margin + Math.abs(d0 - d3) / 2));
+    const stub = ORTHO_STUB * unit;
+    const corners = shortestWay(from, to, blockers, margin + stub / 2, stub, wayOut(link.source, v0, v1), wayOut(link.target, v3, v2));
+    if (!corners) return null;
+    // (its turns cut the corners by no more than the room kept round them, beyond the clearance)
+    const way = roundCorners(corners, DETOUR_RADIUS * stub, stub / 2);
+    // into the scene, as deep at each point as the way has come from one end to the other
+    const total = way.slice(1).reduce((sum, at, step) => sum + Math.hypot(at.x - way[step].x, at.y - way[step].y), 0);
+    let along = 0;
+    return way.map((at, step) => {
+      if (step > 0) along += Math.hypot(at.x - way[step - 1].x, at.y - way[step - 1].y);
+      const depth = total > 1e-9 ? d0 + ((d3 - d0) * along) / total : d0;
+      return new THREE.Vector3().copy(axes.right).multiplyScalar(at.x).addScaledVector(axes.up, at.y).addScaledVector(forward, depth);
+    });
   };
 
   links.forEach((link, index) => {
     bends[index] = base[index];
+    if (detours) detours.ways[index] = null;
     if (link.source === link.target || style.detour <= 0) return;
+    // the time for the ways round is up: this one waits for the next go, bent meanwhile
+    if (detours && performance.now() > detours.deadline) {
+      detours.pending.push(index);
+      if (detours.only) return;
+    }
     const first = crossings(link, base[index]);
     if (first === 0) return;
     // a step the size of a card, or less on a short link
-    linkCurve(link.source, link.target, axes, unit, curve, true, 0, 0, style);
-    const chord = curve.v0.distanceTo(curve.v3);
+    linkCurve(link.source, link.target, axes, unit, curve, true, 0, 0, style, link.route?.slots);
+    // how long the link is on the screen, where it bends: a link running deep into the view is short there, and bends little
+    const chord = Math.hypot(curve.v3.dot(axes.right) - curve.v0.dot(axes.right), curve.v3.dot(axes.up) - curve.v0.dot(axes.up));
+    // something in its way: the shortest way round it, as a path finder finds it, turning only where it must
+    if (detours && detours.pending[detours.pending.length - 1] !== index) {
+      const way = detourOf(link, curve, chord);
+      if (way) {
+        detours.ways[index] = way;
+        return;
+      }
+    }
+    if (detours?.only) return;
     const step = Math.max(2 * unit, Math.min(sides[Math.floor(sides.length / 2)] * 0.75, chord / (2 * TRIES)));
     const most = Math.max(step, style.detour * chord);
-    let best = { bend: base[index], twist: 0, crossed: first };
-    for (let tried = 1; tried <= TRIES && tried * step <= most + 1e-9; tried++) {
-      for (const sign of [1, -1]) {
-        const bend = base[index] + sign * tried * step;
-        const crossed = crossings(link, bend);
-        if (crossed < best.crossed) best = { bend, twist: 0, crossed };
-        if (crossed === 0) break;
+    // a frame in the way may need more room than the generic search: try bends just past its far border
+    const frameBends: number[] = [];
+    if (chord > 1e-9) {
+      const straightWay = new THREE.Vector3().subVectors(curve.v3, curve.v0).divideScalar(chord);
+      const acrossWay = leftOf(straightWay, axes, new THREE.Vector3());
+      // as deep as the link where it would cross the frame: about the middle of the depths of its ends
+      const middle = (curve.v0.dot(forward) + curve.v3.dot(forward)) / 2;
+      for (const box of boxes) {
+        if (box.node.meshes?.isFrame !== true || shelters(box, link.source) || shelters(box, link.target)) continue;
+        if (!asDeep(box, middle, margin + Math.abs(curve.v0.dot(forward) - curve.v3.dot(forward)) / 2)) continue;
+        const fromStart = [box.x - curve.v0.dot(axes.right), box.y - curve.v0.dot(axes.up)];
+        const aside = fromStart[0] * acrossWay.x + fromStart[1] * acrossWay.y;
+        const half = Math.abs(box.halfWidth * acrossWay.x) + Math.abs(box.halfHeight * acrossWay.y);
+        // the middle of a cubic moves by three quarters of the bend
+        frameBends.push(-Math.sign(aside || 1) * (Math.abs(aside) + half + margin) * 0.75);
+        if (frameBends.length >= 8) break;
       }
-      if (best.crossed === 0) break;
     }
+    // what a way costs: what it crosses, and how far it strays from going straight, as a share of its length: a link
+    // goes about straight to its target, and bends far only to clear what is in its way
+    const cost = (crossed: number, bend: number, twist: number): number => crossed + BEND_COST * ((Math.abs(bend - base[index]) + Math.abs(twist)) / Math.max(chord, 1e-9)) ** 2;
+    let best = { bend: base[index], twist: 0, crossed: first, cost: first };
+    const consider = (bend: number, twist = 0): void => {
+      const crossed = crossings(link, bend, twist);
+      const value = cost(crossed, bend, twist);
+      if (value < best.cost) best = { bend, twist, crossed, cost: value };
+    };
+    for (let tried = 1; tried <= TRIES && tried * step <= most + 1e-9 && best.crossed > 0; tried++) {
+      for (const sign of [1, -1]) consider(base[index] + sign * tried * step);
+    }
+    // past the far border of a frame in the way, never further than a link may stray
+    for (const extra of frameBends) if (best.crossed > 0 && Math.abs(extra) <= most + 1e-9) consider(base[index] + extra);
     // still in the way: an S, around the bend found, may pass where an arc cannot
     if (style.twists && best.crossed > 0) {
       for (const around of new Set([best.bend, base[index]]))
         for (let tried = 1; tried <= TRIES && tried * step <= most + 1e-9 && best.crossed > 0; tried++) {
-          for (const sign of [1, -1]) {
-            const twist = sign * tried * step * 0.5;
-            const crossed = crossings(link, around, twist);
-            if (crossed < best.crossed) best = { bend: around, twist, crossed };
-            if (crossed === 0) break;
-          }
+          for (const sign of [1, -1]) consider(around, sign * tried * step * 0.5);
         }
     }
     bends[index] = best.bend;
@@ -273,8 +426,8 @@ const NEAR_LINK_GAP = 3;
 const NEAR_LINK_COST = 30;
 /** What lying on another link costs: they are one stroke, not two side by side. */
 const OVERLAP_COST = 60;
-/** What a run sharing a corridor with a link of its kind costs, as a share of another: they keep lanes apart all the same. */
-const RIDE_SHARE = 0.3;
+/** Links of one kind leaving or reaching the same card may share a spot when it is already the one they want: no cost then. */
+const RIDE_SHARE = 0;
 /** What a run moving off the row of the key costs, so that the end holding the key only slides when it helps. */
 const KEY_SLIDE_COST = 0.2;
 /** How many stubs a middle line may run past the card it reaches, to go round a card in the way. */
@@ -299,6 +452,16 @@ const MERGE_BONUS = 0.2;
 /** Turning near a companion is worth a little, but not lying on it: an early join never outweighs a shared run. */
 const EARLY_JOIN_BONUS = 2;
 const SEPARATE_COST = 5;
+/** What a link costs for each room it stands off the place kept for it on a card: low enough that neighbours may share it. */
+const SLOT_COST = 0.5;
+/** What a link costs for each room it runs off the lane kept for it along the card it reaches. */
+const LANE_COST = 1;
+/** How near the ends of links must be, in card sizes, for them to travel as one bundle. */
+const BUNDLE_REACH = 3;
+/** How many lanes either side of the way of a companion a link tries, to bundle with it. */
+const BUNDLE_LANES = 5;
+/** Lanes a card keeps along each side at most, so that a link never runs far from it. */
+const LANES = 4;
 /** The four borders a card can be left or reached across. */
 const SIDES: readonly SpanSide[] = [
   { x: 1, y: 0 },
@@ -324,6 +487,11 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
   const stub = ORTHO_STUB * unit;
   // the coordinate of the other card on the axis the middle lines run across, for the link being routed
   let jointFar = 0;
+  // whether the link being routed has companions near it: reaching the same card from near ('in'), or leaving the same card for near ones ('out')
+  let bundle: 'in' | 'out' | null = null;
+  // the box the link being routed keeps in, if any: leaving it costs as much as crossing cards
+  let area: Area | null = null;
+  const areas = links.map((link) => (link.box ? areaOnScreen(link.box, link.source.z, axes) : null));
 
   const boxes: Box[] = [];
   for (const node of obstacles) {
@@ -389,6 +557,11 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
           break;
         }
       }
+    }
+    // a link inside one box never leaves it: as bad as crossing several cards
+    if (area) {
+      const points = Array.from({ length: count }, (_, at) => ({ x: xs[at], y: ys[at] }));
+      if (leavesArea(points, area)) return crossed.size + OUTSIDE_COST;
     }
     return crossed.size;
   };
@@ -468,12 +641,12 @@ const lineAt = (ax: number, ay: number, bx: number, by: number): number => (Math
    * same card keep their common way until late. `joining` is false while the kind of the link is settled.
    */
   /** How much of a way already taken to the same card this shape rides, 0 to 1. */
-  const joinedShare = (port: Port, shape: OrthoShape, peer: string): number => {
+  const joinedShare = (port: Port, shape: OrthoShape, peer: string, origin = ''): number => {
     if (shape.kind !== 'joint' || !Number.isFinite(shape.joint)) return 0;
     const early = stub * JOINT_EARLY_REACH;
     let best = 0;
     for (const used of joints.get(jointKey(port)) ?? []) {
-      if (used.peer !== peer) continue;
+      if (used.peer !== peer && used.origin !== origin) continue;
       const distance = Math.abs(used.line - shape.joint);
       if (distance < early) best = Math.max(best, 1 - distance / early);
     }
@@ -483,7 +656,7 @@ const lineAt = (ax: number, ay: number, bx: number, by: number): number => (Math
     if (shape.kind !== 'joint' || !Number.isFinite(shape.joint)) return 0;
     const early = stub * JOINT_EARLY_REACH;
     const takenWays = joints.get(jointKey(port)) ?? [];
-    const shared = joinedShare(port, shape, peer);
+    const shared = joinedShare(port, shape, peer, origin);
     if (joining && shared > 0) return -MERGE_BONUS * shared;
     let cost = 0;
     if (joining) {
@@ -497,7 +670,9 @@ const lineAt = (ax: number, ay: number, bx: number, by: number): number => (Math
     const direction = Math.sign(Math.abs(port.sx) > 0.5 ? port.sx : port.sy) || 1;
     const away = Math.max(0, (shape.joint - exit) * direction);
     // prefer the middle of the way: a turn near an end makes the link bow away from its straight course
-    const middle = (exit + jointFar) / 2;
+    // the links of a bundle keep together where their ends are close, and turn where their ends part: links that reach
+    // one card turn near their starts, links that leave one turn near their targets
+    const middle = bundle === 'in' ? exit + direction * stub : bundle === 'out' ? jointFar - direction * stub : (exit + jointFar) / 2;
     const span = Math.max(unit, Math.abs(jointFar - exit));
     cost += JOINT_ALIGN_COST * Math.min(1, Math.abs(shape.joint - middle) / span);
     // companions from the same card share the first run: split as far from it as the cards allow
@@ -534,19 +709,103 @@ const lineAt = (ax: number, ay: number, bx: number, by: number): number => (Math
     return shapes;
   };
 
+  // Where each link is best left and reached on its cards. A start that is not on the row of a key may slide as well
+  // as an end. Placed as near the height they come from as the side allows, so that they are as straight as they can
+  // be, and in the order of the other ends, kept apart: whichever link is routed first then never takes the place
+  // another needs, which no link routed later can undo.
+  const arrivals = new Map<number, number>();
+  const departures = new Map<number, number>();
+  const keyed = new Set<number>();
+  const lanes = new Map<number, number>();
+  type Meeting = { index: number; from: number; order: number; start: number; low: number; high: number; into: Map<number, number>; lane: boolean };
+  const meetings = new Map<string, Meeting[]>();
+  const meet = (key: string, index: number, port: Port, other: Port, into: Map<number, number>, lane = false): void => {
+    // along a top or bottom side, the nearer a start from the right is in height, the further right it is reached, and
+    // the other way round from the left: the farthest start takes the place farthest from where the others come from
+    const across = Math.abs(port.sx) > 0.5;
+    const from = across ? 0 : Math.sign(other.x - port.x) || 1;
+    meetings.set(key, [...(meetings.get(key) ?? []), { index, from, order: across ? other.y : -port.sy * from * other.y, start: across ? other.y : other.x, low: port.low, high: port.high, into, lane: lane && !across }]);
+  };
+  links.forEach((link, index) => {
+    linkPorts(link.source, link.target, axes, unit, a, b);
+    if (link.source === link.target || !a.sided || !b.sided) return;
+    meet(sideKey(link.target, b)!, index, b, a, arrivals, true);
+    if (startsOnRow(link.source, link.target)) keyed.add(index);
+    else meet(sideKey(link.source, a)!, index, a, b, departures);
+  });
+  for (const group of meetings.values()) {
+    if (group.length < 2) continue;
+    group.sort((p, q) => p.from - q.from || p.order - q.order || p.index - q.index);
+    const { low, high } = group[0];
+    const spacing = Math.min(gap, (high - low) / (group.length - 1));
+    const places = group.map(({ start }) => Math.min(Math.max(start, low), high));
+    for (let rank = 1; rank < places.length; rank++) places[rank] = Math.max(places[rank], places[rank - 1] + spacing);
+    places[places.length - 1] = Math.min(places[places.length - 1], high);
+    for (let rank = places.length - 2; rank >= 0; rank--) places[rank] = Math.min(places[rank], places[rank + 1] - spacing);
+    group.forEach(({ index, into }, rank) => into.set(index, places[rank]));
+    // links that come to a top or bottom side from the same way turn one inside the other, the farthest start running
+    // the furthest out, so that their last runs lie side by side instead of on one another
+    for (const way of new Set(group.map(({ from }) => from))) {
+      const nested = group.filter(({ from, lane }) => from === way && lane);
+      nested.forEach(({ index }, rank) => lanes.set(index, Math.min(nested.length - 1 - rank, LANES) * gap));
+    }
+  }
+
+  // Links of one relation that reach one card from near each other, or leave one card for near ones: the way of a
+  // bundle, which the router keeps together and parts where the ends do.
+  const bundles = new Map<number, 'in' | 'out'>();
+  {
+    const ends = links.map((link) => {
+      linkPorts(link.source, link.target, axes, unit, a, b);
+      return { link, from: { x: a.x, y: a.y }, to: { x: b.x, y: b.y } };
+    });
+    const near = (p: { x: number; y: number }, q: { x: number; y: number }): boolean => Math.hypot(p.x - q.x, p.y - q.y) <= BUNDLE_REACH * middle;
+    ends.forEach((one, index) => {
+      if (one.link.source === one.link.target) return;
+      const [into, out] = [ends.some((other) => other !== one && other.link.target === one.link.target && other.link.relation === one.link.relation && near(other.from, one.from)), ends.some((other) => other !== one && other.link.source === one.link.source && other.link.relation === one.link.relation && near(other.to, one.to))];
+      if (into) bundles.set(index, 'in');
+      else if (out) bundles.set(index, 'out');
+    });
+  }
+
+  /**
+   * The middle lines of the links of its kind already routed, and the lanes beside them: a link rides their way, as
+   * close as the room between runs allows, rather than turning anywhere else. A bundle needs the lanes: lying on the
+   * very line of another costs more than a turn elsewhere, so only the lanes beside it can gather the links.
+   */
+  const companionJoints = (link: RoutedEnds): OrthoShape[] => {
+    const shapes: OrthoShape[] = [];
+    const seen = new Set<number>();
+    for (const used of joints.get(jointKey(a)) ?? []) {
+      if (used.peer !== peerOf(link) && used.origin !== originOf(link)) continue;
+      for (let lane = 0; lane <= BUNDLE_LANES; lane++) {
+        for (const sign of lane === 0 ? [0] : [1, -1]) {
+          const line = used.line + sign * lane * gap;
+          const key = Math.round(line * 1e6);
+          if (seen.has(key) || !validJoint(a, b, line, stub)) continue;
+          seen.add(key);
+          shapes.push({ kind: 'joint', slideA: 0, slideB: 0, joint: line, stub });
+        }
+      }
+    }
+    return shapes;
+  };
+
   links.forEach((link, index) => {
     linkPorts(link.source, link.target, axes, unit, a, b);
     if (link.source === link.target || !a.sided || !b.sided) return;
     jointFar = Math.abs(a.sx) > 0.5 ? b.x : b.y;
+    bundle = bundles.get(index) ?? null;
+    area = areas[index];
+    // it leaves across one side and reaches the card across the other: only then has its last run a lane of its own
+    const turnsAcross = Math.abs(a.sx) > 0.5 !== Math.abs(b.sx) > 0.5;
     const naturalFrom: SpanSide = { x: Math.sign(a.sx), y: Math.sign(a.sy) };
     const naturalTo: SpanSide = { x: Math.sign(b.sx), y: Math.sign(b.sy) };
     const shapes = linkShapes(a, b, unit, stub);
     // a middle line just past a card in the way goes round it with the same two bends: offer it to the router
     shapes.push(...edgeJoints(link));
     // the way already taken by the links going to the same card: ride it as soon as this link can reach it
-    for (const used of joints.get(jointKey(a)) ?? []) {
-      if ((used.peer === peerOf(link) || used.origin === originOf(link)) && validJoint(a, b, used.line, stub)) shapes.push({ kind: 'joint', slideA: 0, slideB: 0, joint: used.line, stub });
-    }
+    shapes.push(...companionJoints(link));
     // the way it runs is settled first: keeping runs apart may only slide ports, never add a bend
     let base: OrthoShape | null = null;
     let baseCost = Infinity;
@@ -591,6 +850,7 @@ const lineAt = (ax: number, ay: number, bx: number, by: number): number => (Math
           if (line >= low - 1e-9 && line <= high + 1e-9) lines.add(line);
         }
       }
+      for (const slot of [arrivals.get(index), departures.get(index)]) if (slot !== undefined && slot >= low - 1e-9 && slot <= high + 1e-9) lines.add(slot);
       for (const line of lines) {
         if (Math.abs(line - own) < 1e-9) continue;
         family.push({ kind: 'straight', slideA: line - alongOf(a), slideB: line - alongOf(b), joint: NaN });
@@ -625,6 +885,18 @@ const lineAt = (ax: number, ay: number, bx: number, by: number): number => (Math
         if (Math.abs(slide) < 1e-9) continue;
         family.push({ ...base, slideB: slide });
       }
+      // every way the link may turn, leaving and reaching the places kept for it: its turn does not depend on where it lands
+      const [arrival, departure] = [arrivals.get(index), departures.get(index)];
+      const slides = [[0, 0]];
+      if (arrival !== undefined) slides.push([0, arrival - own]);
+      if (departure !== undefined) slides.push([departure - alongOf(a), 0]);
+      if (arrival !== undefined && departure !== undefined) slides.push([departure - alongOf(a), arrival - own]);
+      for (const shape of family.filter(({ slideA, slideB }) => slideA === 0 && slideB === 0)) {
+        for (const [slideA, slideB] of slides) if (slideA !== 0 || slideB !== 0) family.push({ ...shape, slideA, slideB });
+      }
+      // and, when it turns to reach the side across its way, in the lane kept for it
+      const lane = lanes.get(index);
+      if (lane !== undefined && lane > 0 && turnsAcross) for (const shape of family.filter(({ kind, depth }) => kind === 'joint' && depth === undefined)) family.push({ ...shape, depth: lane });
     }
     // a link to this card may already have taken a line on its border: riding that line joins the common way
     const arrivalKey = sideKey(link.target, b);
@@ -643,7 +915,7 @@ const lineAt = (ax: number, ay: number, bx: number, by: number): number => (Math
       const count = orthoPoints(xs, ys, a, b, unit, shape);
       const cards = cardCrossings(link.source, link.target, count);
       const crossings = linkCrossings(count, peerOf(link), originOf(link));
-      const joined = Math.max(joinedShare(a, shape, peerOf(link)), sharedArrival(shape));
+      const joined = Math.max(joinedShare(a, shape, peerOf(link), originOf(link)), sharedArrival(shape));
       const score = CARD_COST * cards
         + LINK_COST * crossings
         + LENGTH_COST * lengthOf(count)
@@ -651,7 +923,10 @@ const lineAt = (ax: number, ay: number, bx: number, by: number): number => (Math
         + crowd(link.source, a, shape.slideA, gap, peerOf(link), originOf(link), true)
         + crowd(link.target, b, shape.slideB, gap, peerOf(link), originOf(link), false)
         + jointCost(a, shape, peerOf(link), originOf(link), true)
-        + (KEY_SLIDE_COST * Math.abs(shape.slideA)) / gap
+        + (keyed.has(index) ? (KEY_SLIDE_COST * Math.abs(shape.slideA)) / gap : 0)
+        + (arrivals.has(index) ? (SLOT_COST * Math.abs(alongOf(b) + shape.slideB - arrivals.get(index)!)) / gap : 0)
+        + (departures.has(index) ? (SLOT_COST * Math.abs(alongOf(a) + shape.slideA - departures.get(index)!)) / gap : 0)
+        + (lanes.has(index) && turnsAcross && shape.kind === 'joint' ? (LANE_COST * Math.abs((shape.depth ?? 0) - lanes.get(index)!)) / gap : 0)
         // a common way is only allowed when it is clear: this pays for the bends of an early join
         - (cards === 0 && crossings === 0 ? EARLY_JOIN_BONUS * joined : 0);
       if (score < cost) [best, cost] = [shape, score];
@@ -673,9 +948,7 @@ const lineAt = (ax: number, ay: number, bx: number, by: number): number => (Math
           const penalty = sideCost(from, naturalFrom, true) + sideCost(to, naturalTo, false);
           const options = linkShapes(a, b, unit, stub);
           options.push(...edgeJoints(link));
-          for (const used of joints.get(jointKey(a)) ?? []) {
-            if ((used.peer === peerOf(link) || used.origin === originOf(link)) && validJoint(a, b, used.line, stub)) options.push({ kind: 'joint', slideA: 0, slideB: 0, joint: used.line, stub });
-          }
+          options.push(...companionJoints(link));
           for (const shape of options) {
             const count = orthoPoints(xs, ys, a, b, unit, shape);
             const score = CARD_COST * cardCrossings(link.source, link.target, count)
@@ -710,6 +983,79 @@ const lineAt = (ax: number, ay: number, bx: number, by: number): number => (Math
     }
     pieces.set(index, { wire, peer: peerOf(link), origin: originOf(link) });
   });
+
+  const portsOf = (link: RoutedEnds, shape: OrthoShape): void => {
+    if (shape.fromSide && shape.toSide) linkPortsOn(link.source, link.target, axes, unit, shape.fromSide, shape.toSide, a, b);
+    else linkPorts(link.source, link.target, axes, unit, a, b);
+  };
+
+  // A link that still crosses a card or a cluster after all the two-bend ways were tried goes round by a path of as many
+  // turns as it needs, found on the grid the borders of everything in the way make: nothing is crossed when one exists.
+  {
+    let tried = 0;
+    for (let index = 0; index < links.length && tried < MAX_DETOURS; index++) {
+      const [link, shape] = [links[index], chosen[index]];
+      area = areas[index];
+      if (!shape || link.source === link.target) continue;
+      portsOf(link, shape);
+      if (!a.sided || !b.sided || cardCrossings(link.source, link.target, orthoPoints(xs, ys, a, b, unit, shape)) === 0) continue;
+      tried++;
+      const [low, high] = [Math.min(a.x, b.x) - DETOUR_ROOM * stub, Math.max(a.x, b.x) + DETOUR_ROOM * stub];
+      const [bottom, top] = [Math.min(a.y, b.y) - DETOUR_ROOM * stub, Math.max(a.y, b.y) + DETOUR_ROOM * stub];
+      // a link inside one box goes round inside it
+      const rects: Rect[] = area ? wallsAround(area) : [];
+      for (const box of boxesNear(low, bottom, high, top, 0)) {
+        if (shelters(box)) continue;
+        // the two cards it joins are in the way only where the path would go back over them
+        const room = box.node === link.source || box.node === link.target ? 0 : margin;
+        rects.push({ x0: box.x - box.halfWidth - room, y0: box.y - box.halfHeight - room, x1: box.x + box.halfWidth + room, y1: box.y + box.halfHeight + room });
+      }
+      // it never leaves the drawing of the two cards it joins, a stub past them: an arrow far outside is worse than a crossing
+      const [ends, far] = [[own.get(link.source), own.get(link.target)].filter((box): box is Box => box !== undefined), 1e9];
+      if (ends.length === 2) {
+        const room = { x0: Math.min(...ends.map((box) => box.x - box.halfWidth)) - stub, x1: Math.max(...ends.map((box) => box.x + box.halfWidth)) + stub, y0: Math.min(...ends.map((box) => box.y - box.halfHeight)) - stub, y1: Math.max(...ends.map((box) => box.y + box.halfHeight)) + stub };
+        rects.push({ x0: -far, y0: -far, x1: room.x0, y1: far }, { x0: room.x1, y0: -far, x1: far, y1: far }, { x0: room.x0, y0: -far, x1: room.x1, y1: room.y0 }, { x0: room.x0, y0: room.y1, x1: room.x1, y1: far });
+      }
+      const way = findPath({ x: a.x, y: a.y, sx: Math.sign(a.sx), sy: Math.sign(a.sy) }, { x: b.x, y: b.y, sx: Math.sign(b.sx), sy: Math.sign(b.sy) }, rects, stub, DETOUR_TURN * unit, MAX_DETOUR_TURNS);
+      if (!way || way.xs.length < 2) continue;
+      const via: number[] = [];
+      for (let at = 0; at < way.xs.length; at++) via.push(way.xs[at], way.ys[at]);
+      chosen[index] = { kind: 'route', slideA: 0, slideB: 0, joint: NaN, via, ...(shape.fromSide && shape.toSide ? { fromSide: shape.fromSide, toSide: shape.toSide } : {}) };
+    }
+  }
+
+  // Ribbons: links whose middle lines follow one corridor run side by side, evenly spaced, in the order that crosses
+  // the fewest links. A ribbon whose lanes would meet a card, or leave the room the stubs keep, stays as it was.
+  const runs: Run[] = [];
+  links.forEach((link, index) => {
+    const shape = chosen[index];
+    if (!shape || shape.kind !== 'joint' || !Number.isFinite(shape.joint) || shape.depth !== undefined) return;
+    portsOf(link, shape);
+    if (!a.sided || !b.sided || Math.abs(a.sx) > 0.5 !== Math.abs(b.sx) > 0.5) return;
+    const out = Math.abs(a.sx) > 0.5;
+    runs.push({
+      index,
+      line: shape.joint,
+      sa: out ? a.x : a.y,
+      ca: (out ? a.y : a.x) + shape.slideA,
+      sb: out ? b.x : b.y,
+      cb: (out ? b.y : b.x) + shape.slideB,
+    });
+  });
+  for (const group of ribbons(runs, RIBBON_REACH * RIBBON_GAP * unit)) {
+    const lines = laneRibbon(group, RIBBON_GAP * unit, (run, line) => {
+      const link = links[run.index];
+      area = areas[run.index];
+      const shape = chosen[run.index]!;
+      portsOf(link, shape);
+      if (!validJoint(a, b, line, shape.stub ?? stub)) return false;
+      const before = orthoPoints(xs, ys, a, b, unit, shape);
+      const crossed = cardCrossings(link.source, link.target, before);
+      const after = orthoPoints(xs, ys, a, b, unit, { ...shape, joint: line, reach: 0 });
+      return cardCrossings(link.source, link.target, after) <= crossed;
+    });
+    if (lines) for (const [index, line] of lines) chosen[index] = { ...chosen[index]!, joint: line, reach: 0 };
+  }
   return chosen;
 }
 
@@ -729,6 +1075,24 @@ export function layoutSignature(nodes: readonly GraphNode[]): number {
   return sum;
 }
 
+/**
+ * How long the trees may settle each frame, in milliseconds: many links and cards take more than a frame for one step,
+ * which then goes on over the next frames; the view keeps turning smoothly meanwhile.
+ */
+const SETTLE_MS_PER_FRAME = 6;
+/** How long the ways round what is in their way may be looked for each frame, in milliseconds. */
+const DETOUR_MS_PER_FRAME = 6;
+/** Least time between two drawings of the trees while they settle. */
+const DRAW_EVERY_MS = 100;
+/** A way of a link of its own, through `points` from its source to its target, drawn as the ways of the trees are: one piece, its gradient along it. */
+function wayOf(points: THREE.Vector3[], id: string): GatheredWay {
+  let length = 0;
+  for (let at = 1; at < points.length; at++) length += points[at].distanceTo(points[at - 1]);
+  return { points, group: id, common: 'end', pieces: [{ id, to: length }], span: length };
+}
+
+/** Scratch for the way of a link, from its source to its target. */
+const way = new THREE.Vector3();
 /** Least time between two routings while the cards move or the view turns. */
 const ROUTE_EVERY_MS = 150;
 /** Share of the way to its new bend a link goes each frame: it moves aside smoothly rather than jumping. */
@@ -749,10 +1113,35 @@ export class LinkRouter {
   private readonly axes: ScreenAxes = { right: new THREE.Vector3(), up: new THREE.Vector3() };
   private dirty = false;
   private last = -Infinity;
+  /** The trees of links being settled, a step each frame, until they are cold (see `relaxBundles`). */
+  private bundles: Bundles | null = null;
+  /** The ways of the links from a layer to another (see `exitPaths`), and the links they were worked out for. */
+  private exits: readonly (GatheredWay | null)[] = [];
+  private routed: readonly (RoutedEnds & { route: Route })[] = [];
+  /** When the trees were last drawn. */
+  private drawn = -Infinity;
+  /** The ways of the links round what is in their way, when they have one (see `routeBends`). */
+  private detours: readonly (GatheredWay | null)[] = [];
+  /** The links whose ways round are still to be looked for, over the next frames. */
+  private pending: number[] = [];
+  /** Whether a link joins a card, which turns to face the camera: the links are then routed again as the view turns. */
+  private facing = false;
+  /** Whether the graph lies in a plane, seen face on (see `set`). */
+  private flat = true;
 
-  /** Replaces the links routed, around `obstacles`, curved by `style`; `unit` is the radius of a node. */
-  set(links: readonly (RoutedEnds & { route: Route })[], obstacles: readonly GraphNode[], unit: number, style: CurveStyle = DEFAULT_CURVE): void {
+  /**
+   * Replaces the links routed, around `obstacles`, curved by `style`; `unit` is the radius of a node. `flat`: the
+   * graph lies in a plane (a data model, a Data Vault), its cards seen face on: its links are routed again as the view
+   * turns. Laid out in space, a graph is turned round and round: its links keep their ways in the scene, their ends
+   * alone following the cards as they turn to the camera, and nothing is routed again for a turn of the view.
+   */
+  set(links: readonly (RoutedEnds & { route: Route })[], obstacles: readonly GraphNode[], unit: number, style: CurveStyle = DEFAULT_CURVE, flat = true): void {
     this.links = links;
+    this.flat = flat;
+    // the ways round worked out, or waiting, were for the links routed before: the next routing works them out anew
+    this.pending = [];
+    this.detours = [];
+    this.facing = links.some(({ source, target }) => [source, target].some((node) => (node.meshes?.cardExtent?.()?.width ?? 0) > 0));
     this.obstacles = obstacles;
     this.unit = unit;
     this.style = style;
@@ -765,9 +1154,12 @@ export class LinkRouter {
     const signature = layoutSignature(this.obstacles);
     // right-angled links keep the way they were routed while the view turns: recomputing them on every rotation makes
     // the whole drawing jump, and is the main cost of orbiting a data model laid out in space
-    const turned = !this.style.orthogonal && axesMoved(axes, this.axes);
+    // and curves between cards only: a card turns to face the camera, a link meets it on the side facing it. Between
+    // plain nodes, a curve holds the way it bends in the scene: it stands still whatever the view, and is not routed again
+    const turned = !this.style.orthogonal && this.facing && this.flat && axesMoved(axes, this.axes);
     const changed = this.dirty || Math.abs(signature - this.signature) > 1e-6 * Math.max(1, Math.abs(signature)) || turned;
-    if (changed && now - this.last >= ROUTE_EVERY_MS) {
+    // new links (another view, a repaint) are routed at once; moves and turns, at most so often
+    if (changed && (this.dirty || now - this.last >= ROUTE_EVERY_MS)) {
       if (this.style.orthogonal) {
         const shapes = routeShapes(links, this.obstacles, axes, this.unit, this.style);
         links.forEach(({ source, target, route }, index) => {
@@ -778,19 +1170,66 @@ export class LinkRouter {
           route.points = routed.slice(0, count).map((point) => point.clone());
         });
       } else {
-        const twists = new Float64Array(links.length);
-        const bends = routeBends(links, this.obstacles, axes, this.unit, this.style, twists);
+        const slots = spreadLinkSlots(links, axes, this.unit);
         links.forEach(({ route }, index) => {
+          route.slots = slots[index];
+        });
+        const twists = new Float64Array(links.length);
+        // a link with something in its way goes round it by the shortest way, turning only where it must
+        const detours: Detours = { ways: [], deadline: performance.now() + DETOUR_MS_PER_FRAME, pending: [] };
+        const bends = routeBends(links, this.obstacles, axes, this.unit, this.style, twists, detours);
+        this.detours = detours.ways.map((points, index) => (points && points.length >= 2 ? wayOf(points, `detour\u0000${index}`) : null));
+        // the links not looked at in time get their ways over the next frames, bent meanwhile
+        this.pending = detours.pending;
+        links.forEach(({ source, target, route }, index) => {
           route.target = bends[index];
           route.twistTarget = twists[index];
           route.shape = null;
+          // the way it bends, as the view shows it now, held in the scene from now on
+          way.set(target.x - source.x, target.y - source.y, target.z - source.z);
+          if (way.lengthSq() > 1e-12) route.side = leftOf(way.normalize(), axes, route.side ?? new THREE.Vector3()).clone();
         });
       }
+      // the links reaching one table meet where they come close, in trees settled from here on, frame after frame
+      // the links from a layer to another leave it across its border, and come into the other the same way
+      this.exits = exitPaths(links, this.obstacles, axes, this.unit, this.style.orthogonal, this.style.clearance);
+      this.routed = links;
+      const previous = this.bundles;
+      this.bundles = bundleLinks(links, this.obstacles, axes, this.unit, this.style.orthogonal, this.style.clearance, (this.style.bundle ?? DEFAULT_BUNDLE) * this.unit);
+      // the trees go on from the shapes they had, following the cards that moved and the view that turned, rather than
+      // starting over at every move
+      carryOver(this.bundles, previous);
+      this.drawBundles();
+      this.drawn = now;
       this.signature = signature;
       this.axes.right.copy(axes.right);
       this.axes.up.copy(axes.up);
       this.dirty = false;
       this.last = now;
+    }
+    // the ways round what is in their way of the links still waiting for theirs, a few each frame
+    // (of the links routed last, which the indices are of)
+    if (this.pending.length > 0 && !this.style.orthogonal) {
+      const waiting = this.pending.filter((index) => index < this.routed.length);
+      const detours: Detours = { ways: [], deadline: performance.now() + DETOUR_MS_PER_FRAME, pending: [], only: true };
+      routeBends(waiting.map((index) => this.routed[index]), this.obstacles, axes, this.unit, this.style, undefined, detours);
+      const found = detours.ways.map((points, at) => [waiting[at], points] as const).filter(([, points]) => points && points.length >= 2);
+      if (found.length > 0) {
+        const ways = [...this.detours];
+        for (const [index, points] of found) ways[index] = wayOf(points!, `detour\u0000${index}`);
+        this.detours = ways;
+        this.drawBundles();
+      }
+      this.pending = detours.pending.map((at) => waiting[at]);
+    }
+    // the trees settle a little each frame (a step, or part of one over many trees), their junctions moving and
+    // meeting, until they are cold; drawn again now and then meanwhile, and once settled
+    if (this.bundles && !this.bundles.cold) {
+      relaxBundles(this.bundles, SETTLE_MS_PER_FRAME);
+      if (this.bundles.cold || now - this.drawn >= DRAW_EVERY_MS) {
+        this.drawBundles();
+        this.drawn = now;
+      }
     }
     const still = 1e-3 * this.unit;
     const ease = (now: number, target: number): number => (Math.abs(target - now) < still ? target : now + (target - now) * EASE);
@@ -798,6 +1237,20 @@ export class LinkRouter {
       route.bend = ease(route.bend, route.target);
       route.twist = ease(route.twist ?? 0, route.twistTarget ?? 0);
     }
+  }
+
+  /** Whether the trees of links are still settling. */
+  get settling(): boolean {
+    return this.bundles !== null && !this.bundles.cold;
+  }
+
+  /** Gives each link its way in its tree as the trees stand now, or none. */
+  private drawBundles(): void {
+    const ways = this.bundles ? bundleWays(this.bundles) : [];
+    // a link from a layer to another goes by its doors, whatever tree it may be in
+    this.routed.forEach((link, index) => {
+      link.route.gathered = this.exits[index] ?? ways[index] ?? this.detours[index] ?? undefined;
+    });
   }
 }
 

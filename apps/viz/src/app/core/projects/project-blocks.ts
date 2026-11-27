@@ -78,7 +78,7 @@ export function blockLabel(project: string): string {
   return path.split('/').filter((part) => part !== '').pop() ?? project;
 }
 
-export { captionPieces, layoutCaption } from './project-captions';
+export { captionPieces, layoutCaption, vaultLayerCaption } from './project-captions';
 export { layerProjects, arrangeBlocks } from './project-arrange';
 export type { BlockSize, BlockArrangement } from './project-arrange';
 

@@ -1,6 +1,11 @@
 import type { GraphNode } from './graph-node';
 import { type VaultKind, VAULT_ATTRIBUTE, VAULT_LAYER_ATTRIBUTE, layerRank } from './vault';
 
+/** The layer an arrow visually leaves: the end it starts from, or the other one when the relation is reversed. */
+export function arrowLayer(source: GraphNode, target: GraphNode): string | null {
+  return (flipsVaultArrow(source, target) ? target : source).read<string>(VAULT_LAYER_ATTRIBUTE);
+}
+
 /**
  * How a table stands in a vault relation: a link knows the hubs it joins, a hub knows its satellites and a link also
  * knows its own satellites. The arrow goes from the one that knows to the one known.

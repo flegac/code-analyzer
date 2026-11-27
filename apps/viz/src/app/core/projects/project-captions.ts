@@ -50,6 +50,18 @@ export function balance(pieces: readonly string[], count: number): string[] {
   return lines;
 }
 
+/** The lines, band and width a caption takes above `content`, at a given size of text. */
+function measureCaption(lines: readonly string[], lineHeight: number, content: { width: number; height: number }): CaptionLayout & { text: number } {
+  const text = (Math.max(...lines.map((line) => line.length)) * CHAR_WIDTH + 2 * CAPTION_PAD) * lineHeight;
+  return {
+    lines,
+    lineHeight,
+    band: (lines.length * LINE_SPACING + CAPTION_PAD) * lineHeight,
+    width: Math.max(content.width, text),
+    text,
+  };
+}
+
 /**
  * Puts the caption of a block in a band of its own above its rendering, on as many lines (one to three, cut between the
  * parts of the name) as bring the whole block nearest to a square, which is what packs best. The block is as wide as the
@@ -59,14 +71,20 @@ export function balance(pieces: readonly string[], count: number): string[] {
 export function layoutCaption(pieces: readonly string[], content: { width: number; height: number }, unit: number, reference = 0): CaptionLayout {
   const lineHeight = Math.max(MIN_LINE_RADII * unit, LINE_SHARE * Math.max(content.width, content.height, reference));
   const candidates = Array.from({ length: Math.min(MAX_CAPTION_LINES, Math.max(1, pieces.length)) }, (_, index) => {
-    const lines = balance(pieces, index + 1);
-    const text = (Math.max(...lines.map((line) => line.length)) * CHAR_WIDTH + 2 * CAPTION_PAD) * lineHeight;
-    const width = Math.max(content.width, text);
-    const band = ((index + 1) * LINE_SPACING + CAPTION_PAD) * lineHeight;
-    return { lines, lineHeight, band, width, text, score: Math.abs(Math.log(width / (content.height + band))) };
+    const measured = measureCaption(balance(pieces, index + 1), lineHeight, content);
+    return { ...measured, score: Math.abs(Math.log(measured.width / (content.height + measured.band))) };
   });
   // as few lines as the rendering allows; when the name is wider than it whatever the lines, the nearest to a square
   const fitting = candidates.find((candidate) => candidate.text <= content.width);
   const chosen = fitting ?? candidates.reduce((best, candidate) => (candidate.score < best.score - 1e-9 ? candidate : best));
   return { lines: chosen.lines, lineHeight: chosen.lineHeight, band: chosen.band, width: chosen.width };
+}
+
+/**
+ * The caption of a Data Vault layer: one line of text, at a size set by the node alone. Every layer's title then takes
+ * the same height, whatever the name or the room its cards need.
+ */
+export function vaultLayerCaption(label: string, nodeCount: number, content: { width: number; height: number }, unit: number): CaptionLayout {
+  const { lines, lineHeight, band, width } = measureCaption([`${label} (${nodeCount})`], MIN_LINE_RADII * unit, content);
+  return { lines, lineHeight, band, width };
 }

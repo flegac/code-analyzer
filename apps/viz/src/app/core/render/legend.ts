@@ -110,8 +110,8 @@ function dataVaultLegend(): Legend {
   const swatches = Object.entries(labels).map(([kind, label]): LegendSwatch => ({ label, color: kind === 'satellite' ? satelliteColor(VAULT_COLORS.hub) : VAULT_COLORS[kind], shape: 'square' }));
   return {
     nodes: { title: 'Colour: part of the Data Vault', swatches, gradient: null, notes: ['Told by the parser from the schemas and the names of the tables'] },
-    links: { ...REFERENCES, notes: ['A link from a satellite takes the colour of the hub or link it describes', 'The arrow goes from the table that knows to the one known: right to left across the layers, from a link or a hub to its satellites, and from a point-in-time or a bridge to the satellites it builds on'] },
-    layers: ['Each hub and each link amid its satellites: a sphere, the cluster', 'The clusters stand apart, each near those it refers to', 'Other tables: alone, in no cluster'],
+    links: { ...REFERENCES, notes: ['A link between layers takes the colour of the layer it leaves', 'A link from a satellite takes the colour of the hub or link it describes', 'The arrow goes from the table that knows to the one known: right to left across the layers, from a link or a hub to its satellites, and from a point-in-time or a bridge to the satellites it builds on'] },
+    layers: ['Each layer box takes a lighter tone of the colour of its arrows, cool to warm along the flow; Reference and Other stand beside it', 'Each hub and each link amid its satellites: a sphere, the cluster', 'The clusters stand apart, each near those it refers to', 'Other tables: alone, in no cluster'],
   };
 }
 

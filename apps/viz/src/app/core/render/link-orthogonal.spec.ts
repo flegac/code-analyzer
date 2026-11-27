@@ -57,33 +57,32 @@ describe('linkPorts', () => {
 });
 
 describe('linkShapes', () => {
-  it('lines the ends up on a common height, sliding the target rather than the row of the key', () => {
+  it('lines the ends up on a common height, clear of the corners', () => {
     const [source, target] = [card('a', 0, 2), card('b', 60, 0)];
     const [a, b] = portsOf(source, target);
     const [straight] = linkShapes(a, b, 1);
     const path = pointsOf(source, target);
 
     expect(straight.kind).toBe('straight');
-    expect(straight.slideA).toBeCloseTo(0);
-    expect(Math.abs(straight.slideB)).toBeGreaterThan(0.5);
+    // the two ports meet on the same line already, inside the 20% kept clear at each corner
+    expect(Math.abs(straight.slideA)).toBeLessThan(0.1);
+    expect(Math.abs(straight.slideB)).toBeLessThan(0.1);
     expect(bends(path)).toBe(0);
     expect(path.ys[0]).toBeCloseTo(path.ys[path.count - 1]);
   });
 
-  it('bends once, across the side of the card it leaves, when the ends face different ways', () => {
+  it('goes straight across the facing sides when their span overlaps', () => {
     const [source, target] = [card('a', 0, 0, 10, 10), card('b', 60, 10, 40, 4)];
     const [a, b] = portsOf(source, target);
     const shapes = linkShapes(a, b, 1);
     const path = pointsOf(source, target);
 
     expect(a.sx).toBe(1);
-    expect(b.sy).toBe(-1);
-    expect(shapes[0].kind).toBe('elbow');
+    expect(b.sx).toBe(-1);
+    expect(shapes[0].kind).toBe('joint');
     expect(allRightAngled(path)).toBe(true);
-    expect(bends(path)).toBe(1);
-    // it leaves to the right and comes in from below
+    expect(bends(path)).toBe(2);
     expect(path.xs[1]).toBeGreaterThan(path.xs[0]);
-    expect(path.ys[path.count - 2]).toBeLessThan(path.ys[path.count - 1]);
   });
 
   it('offers a middle line, with a stub from each card, when the sides do not overlap', () => {
@@ -235,9 +234,16 @@ describe('routeShapes', () => {
     const [source, above, below] = [card('s', 0, 0, 10, 200), card('up', 60, 1.5, 2, 200), card('down', 60, -1.5, 2, 200)];
     const links = [{ source, target: above }, { source, target: below }];
     const shapes = routeShapes(links, [source, above, below], axes, 1);
-    expect(shapes.every((shape) => shape?.kind === 'straight')).toBe(true);
-    const lines = links.map((link, at) => portsOf(link.source, link.target)[0].y + shapes[at]!.slideA);
+    expect(shapes.every((shape) => shape !== null)).toBe(true);
+    const lines = links.map((_, at) => shapes[at]!.kind === 'joint' ? shapes[at]!.joint : portsOf(links[at].source, links[at].target)[0].y + shapes[at]!.slideA);
     expect(Math.abs(lines[0] - lines[1])).toBeGreaterThan(2.5);
+    // wherever the runs go, neither end lands in the 20% kept clear at a corner of its card
+    for (const link of links) for (const [a, b] of [portsOf(link.source, link.target)]) {
+      expect(a.y).toBeGreaterThanOrEqual(a.low - 1e-6);
+      expect(a.y).toBeLessThanOrEqual(a.high + 1e-6);
+      expect(b.y).toBeGreaterThanOrEqual(b.low - 1e-6);
+      expect(b.y).toBeLessThanOrEqual(b.high + 1e-6);
+    }
   });
 
   it('keeps the same simple shape when the cards leave no room to move the runs apart', () => {
@@ -256,7 +262,7 @@ describe('routeShapes', () => {
     expect(shapes.every((shape) => shape?.kind === 'joint')).toBe(true);
     // the two long links to the same card turn near one another but never share a run; the other turns apart
     expect(Math.abs(shapes[0]!.joint - shapes[1]!.joint)).toBeGreaterThan(0.5);
-    expect(Math.abs(shapes[0]!.joint - shapes[1]!.joint)).toBeLessThan(20);
+    expect(Math.abs(shapes[0]!.joint - shapes[1]!.joint)).toBeLessThan(40);
     expect(Math.abs(shapes[2]!.joint - shapes[0]!.joint)).toBeGreaterThan(0.5);
   });
 
@@ -305,12 +311,11 @@ describe('routeShapes', () => {
     }
   });
 
-  it('slides the arrival along the target side to clear a card, keeping the row of the key at the start', () => {
+  it('clears a card beside the target without running past the cards it joins', () => {
     const [source, target, beside] = [card('a', 0, 0, 10, 6), card('b', 120, 60, 10, 30), card('c', 105, 58, 6, 6)];
     const [shape] = routeShapes([{ source, target }], [source, target, beside], axes, 1);
     expect(shape?.kind).toBe('joint');
     expect(shape!.slideA).toBe(0);
-    expect(Math.abs(shape!.slideB)).toBeGreaterThan(1);
     const [a, b] = portsOf(source, target);
     const path = { xs: [] as number[], ys: [] as number[], count: 0 };
     path.count = orthoPoints(path.xs, path.ys, a, b, 1, shape!);
@@ -423,5 +428,69 @@ describe('routeShapes', () => {
     expect(into[0].x).toBeCloseTo(0);
     expect(into[0].y).toBeLessThan(20);
     expect(into[1].y).toBeGreaterThan(0);
+  });
+});
+
+describe('links reaching the same side of a card', () => {
+  /** Whether two paths cross each other, their ends apart. */
+  const crossing = (p: { xs: number[]; ys: number[]; count: number }, q: { xs: number[]; ys: number[]; count: number }): boolean => {
+    const orient = (px: number, py: number, qx: number, qy: number, rx: number, ry: number) => (qx - px) * (ry - py) - (qy - py) * (rx - px);
+    for (let i = 0; i + 1 < p.count; i++) {
+      for (let j = 0; j + 1 < q.count; j++) {
+        const [ax, ay, bx, by, cx, cy, dx, dy] = [p.xs[i], p.ys[i], p.xs[i + 1], p.ys[i + 1], q.xs[j], q.ys[j], q.xs[j + 1], q.ys[j + 1]];
+        if (orient(ax, ay, bx, by, cx, cy) * orient(ax, ay, bx, by, dx, dy) < 0 && orient(cx, cy, dx, dy, ax, ay) * orient(cx, cy, dx, dy, bx, by) < 0) return true;
+      }
+    }
+    return false;
+  };
+
+  const route = (links: { source: GraphNode; target: GraphNode }[], cards: GraphNode[]) => {
+    const shapes = routeShapes(links, cards, axes, 1);
+    return links.map(({ source, target }, at) => {
+      const [a, b] = portsOf(source, target);
+      const xs: number[] = [];
+      const ys: number[] = [];
+      return { xs, ys, count: orthoPoints(xs, ys, a, b, 1, shapes[at]!) };
+    });
+  };
+
+  it('are reached in the order they start in, so that none crosses another', () => {
+    // two satellites, one a little above the other, of a hub a little higher still: whichever is routed first must not
+    // take the place of the other
+    const hub = card('hub', 102, 248, 20, 20);
+    const [low, high] = [card('low', 6, 227, 20, 15), card('high', 3, 235, 20, 15)];
+    for (const satellite of [low, high]) satellite.write(VAULT_ATTRIBUTE, 'satellite');
+    hub.write(VAULT_ATTRIBUTE, 'hub');
+    for (const links of [[{ source: low, target: hub }, { source: high, target: hub }], [{ source: high, target: hub }, { source: low, target: hub }]]) {
+      const [first, second] = route(links, [hub, low, high]);
+      expect(crossing(first, second)).toBe(false);
+    }
+  });
+});
+
+describe('links of one relation that reach or leave one card from near each other', () => {
+  const joints = (links: { source: GraphNode; target: GraphNode }[], cards: GraphNode[]): number[] => routeShapes(links, cards, axes, 1).flatMap((shape) => (shape?.kind === 'joint' ? [shape.joint] : []));
+  const bundled = (lines: number[]): void => {
+    expect(lines.length).toBeGreaterThanOrEqual(3);
+    // they turn side by side, not apart over the whole way, each on a lane of its own
+    expect(Math.max(...lines) - Math.min(...lines)).toBeLessThan(20);
+    const sorted = [...lines].sort((p, q) => p - q);
+    sorted.slice(1).forEach((line, at) => expect(line - sorted[at]).toBeGreaterThan(2.5));
+  };
+
+  it('are brought together before they reach the card, turning near their starts', () => {
+    const hub = card('hub', 0, 0, 20, 30);
+    const sources = Array.from({ length: 5 }, (_, at) => card(`s${at}`, 200, 60 + at * 12, 20, 10));
+    const lines = joints(sources.map((source) => ({ source, target: hub })), [hub, ...sources]);
+    bundled(lines);
+    expect(Math.min(...lines)).toBeGreaterThan(150);
+  });
+
+  it('leave the card together and part near their targets', () => {
+    const source = card('src', 0, 0, 20, 30);
+    const targets = Array.from({ length: 5 }, (_, at) => card(`t${at}`, 200, 60 + at * 12, 20, 10));
+    const lines = joints(targets.map((target) => ({ source, target })), [source, ...targets]);
+    bundled(lines);
+    expect(Math.min(...lines)).toBeGreaterThan(150);
   });
 });

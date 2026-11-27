@@ -1,7 +1,7 @@
 import { Injectable, effect, inject, untracked } from '@angular/core';
 import { ActionService } from './actions.service';
 import { CameraService } from './camera.service';
-import { ProjectFrames } from '../core/render/project-frames';
+import { ProjectFrames, inBoxColors, inLayerColors } from '../core/render/project-frames';
 import { IsolationService } from './isolation.service';
 import { GraphService } from './graph.service';
 import { PhysicsService } from './physics.service';
@@ -20,6 +20,7 @@ export class ProjectFrameService {
     effect(() => {
       this.physics.blocks();
       this.physics.languageBoxes();
+      this.physics.config().layout;
       this.isolation.view();
       untracked(() => this.draw());
     });
@@ -65,6 +66,11 @@ export class ProjectFrameService {
 
   private draw(): void {
     const alone = this.isolation.project;
-    this.frames?.show(alone === null ? this.physics.blocks() : this.physics.blocks().filter((block) => block.id === alone), alone === null ? this.physics.languageBoxes() : []);
+    const blocks = alone === null ? this.physics.blocks() : this.physics.blocks().filter((block) => block.id === alone);
+    // the boxes of a Data Vault are its layers, those of a data model its schemas: each wears the colour of the arrows
+    // leaving it for another box. A schema's colour comes from all the schemas, not those shown: it stays the same alone
+    const layout = this.physics.config().layout;
+    const colored = layout === 'vault' ? inLayerColors(blocks) : layout === 'tables' ? inBoxColors(this.physics.blocks()).filter((block) => blocks.some((shown) => shown.id === block.id)) : blocks;
+    this.frames?.show(colored, alone === null ? this.physics.languageBoxes() : []);
   }
 }

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { GraphNode } from '../graph/graph-node';
 import { KEY_TARGETS, encodeKeys } from '../graph/table-keys';
+import { ClusterEnd } from './cluster-ends';
 import { linkPolyline } from './link-orthogonal';
 import { crossesBox, LinkRouter, type Route, routeBends, routeShapes } from './link-routing';
 import { DEFAULT_CURVE, linkCurve } from './link-span';
@@ -40,6 +41,14 @@ describe('routeBends', () => {
   it('leaves straight a link with nothing in its way', () => {
     const [a, b, aside] = [card('a', 0), card('b', 60), card('c', 30, 40)];
     expect([...routeBends([{ source: a, target: b }], [a, b, aside], axes, 1)]).toEqual([0]);
+  });
+
+  it('bends a curved link around a cluster frame in its way', () => {
+    const [a, b] = [card('a', 0), card('b', 60)];
+    const frame = new ClusterEnd('other');
+    frame.place({ x: 30, y: 0, z: 0 }, 12, 12);
+    const bends = routeBends([{ source: a, target: b }], [a, b, frame.node], axes, 1, DEFAULT_CURVE);
+    expect(clears(a, b, bends[0], frame.node)).toBe(true);
   });
 
   it('bends a link around a card in its way, by no more than it takes', () => {
@@ -98,7 +107,7 @@ describe('LinkRouter', () => {
     const [source, target] = [card('a', 0, 0, 10, 6), card('b', 80, 0, 10, 6)];
     const route: Route = { bend: 0, target: 0 };
     const router = new LinkRouter();
-    router.set([{ source, target, route }], [source, target], 1, { ...DEFAULT_CURVE, orthogonal: true });
+    router.set([{ source, target, route }], [source, target], 1, { ...DEFAULT_CURVE, straight: false, orthogonal: true });
     router.update(axes, 0);
     const shape = route.shape;
     expect(shape).toBeDefined();
@@ -112,7 +121,7 @@ describe('LinkRouter', () => {
     const [source, target] = [card('a', 0, 0, 10, 30), card('b', 80, 60, 10, 30)];
     const route: Route = { bend: 0, target: 0 };
     const router = new LinkRouter();
-    router.set([{ source, target, route }], [source, target], 1, { ...DEFAULT_CURVE, orthogonal: true });
+    router.set([{ source, target, route }], [source, target], 1, { ...DEFAULT_CURVE, straight: false, orthogonal: true });
     router.update(axes, 0);
     const points = route.points?.map((point) => point.clone());
     expect(points?.length).toBeGreaterThan(2);

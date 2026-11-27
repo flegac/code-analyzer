@@ -78,7 +78,7 @@ export interface FlowSummary {
  * Where each node stands in the flow of data. The flow is cut into stages: sources first (nothing flows into them), then
  * each node one stage after the last of those that flow into it; the nodes of a loop share a stage. `stage` goes from 0
  * (source) to 1 (the end of the longest chain) and `flowRole` says `source`, `sink`, `loop` or `step`. The reads of the
- * graph are turned round so that every link goes the way the data does, which is the way particles and arrows then run.
+ * graph are turned round so that every link goes the way the data does, which is the way the gradients and the arrows then run.
  */
 export function annotateFlow(graph: CodeGraph, reverseReads: boolean): { graph: CodeGraph; summary: FlowSummary } {
   const internal = new Set(graph.nodes.filter((node) => node.origin !== 'external').map((node) => node.id));

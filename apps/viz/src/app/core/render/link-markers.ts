@@ -51,6 +51,8 @@ export class LinkMarkers {
   private readonly spot = new THREE.Vector3();
   private readonly scale = new THREE.Vector3();
   private readonly hidden = new THREE.Matrix4().makeScale(0, 0, 0);
+  private arrowsOn = true;
+  private discsOn = true;
 
   constructor() {
     const material = () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false });
@@ -65,7 +67,15 @@ export class LinkMarkers {
   }
 
   /** Replaces the links marked, drawn `curved` or straight; `unit` is the radius of a node, the size the markers are drawn at. */
-  set(links: readonly MarkedLink[], unit: number, opacity: number, curved = false, style: CurveStyle = DEFAULT_CURVE): void {
+  set(links: readonly MarkedLink[], unit: number, opacity: number, curved = false, style: CurveStyle = DEFAULT_CURVE, arrows = true, discs = true): void {
+    this.arrowsOn = arrows;
+    this.discsOn = discs;
+    this.arrows.count = 0;
+    this.discs.count = 0;
+    if (!arrows && !discs) {
+      this.links = [];
+      return;
+    }
     this.links = links.slice(0, MAX_MARKERS);
     this.unit = unit;
     this.style = style;
@@ -76,8 +86,8 @@ export class LinkMarkers {
       this.arrows.setColorAt(index, color);
       this.discs.setColorAt(index, color);
     });
-    for (const mesh of [this.arrows, this.discs]) {
-      mesh.count = this.links.length;
+    for (const [mesh, on] of [[this.arrows, arrows], [this.discs, discs]] as const) {
+      mesh.count = on ? this.links.length : 0;
       (mesh.material as THREE.MeshBasicMaterial).opacity = Math.min(1, opacity + 0.4);
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
@@ -85,6 +95,7 @@ export class LinkMarkers {
 
   /** Puts the markers where the ends of the links are now, seen from `camera` on a view `height` pixels high. */
   update(camera: THREE.Camera, height = 0): void {
+    if (!this.arrowsOn && !this.discsOn) return;
     const { links, unit, matrix, rotation, curve, direction, spot, scale, points, held } = this;
     if (links.length === 0) return;
     const axes = screenAxes(camera, matrix, this.axes);
@@ -94,7 +105,14 @@ export class LinkMarkers {
 
     links.forEach(({ source, target, route, flip }, index) => {
       let count = 0;
-      if (rightAngled && source !== target) {
+      // the points the markers follow: those of a link drawn in a tree, as long as its way is, else the buffer filled here
+      let way: readonly THREE.Vector3[] = points;
+      const gathered = this.curved ? route?.gathered?.points : undefined;
+      if (gathered && gathered.length >= 2) {
+        // a link of a tree: its ends are those of the way worked out for it
+        way = gathered;
+        count = gathered.length;
+      } else if (rightAngled && source !== target) {
         // keep the bends from the routing, but put the arrow back on the card: the view may have turned since
         const fresh = linkPolyline(points, source, target, axes, unit, route?.shape);
         const routed = route?.points;
@@ -103,65 +121,79 @@ export class LinkMarkers {
           for (let at = 0; at < count; at++) points[at].copy(held[at]);
         } else count = fresh;
       } else {
-        linkCurve(source, target, axes, unit, curve, this.curved, route?.bend ?? 0, route?.twist ?? 0, this.style);
+        linkCurve(source, target, axes, unit, curve, this.curved, route?.bend ?? 0, route?.twist ?? 0, this.style, route?.slots, route?.side);
         points[0].copy(curve.v0);
         points[1].copy(curve.v3);
         count = 2;
       }
-      const from = points[0];
-      const to = points[count - 1];
+      const from = way[0];
+      const to = way[count - 1];
       // a loop starts and ends close by: it is long enough all the same
       let length = source === target && this.curved ? Infinity : from.distanceTo(to);
       if (count > 2) {
         length = 0;
-        for (let at = 0; at + 1 < count; at++) length += points[at].distanceTo(points[at + 1]);
+        for (let at = 0; at + 1 < count; at++) length += way[at].distanceTo(way[at + 1]);
       }
       // zoomed far out, the markers grow so that they keep a least size on the screen (never below the node's own scale)
       const arrowScale = Math.max(unit, (MIN_ARROW_PX * perPixel(flip ? from : to)) / ARROW_LENGTH);
       const discScale = Math.max(unit, (MIN_DISC_PX * perPixel(flip ? to : from)) / (2 * DISC_RADIUS));
-      if (length < ARROW_LENGTH * arrowScale + DISC_RADIUS * discScale) {
-        this.arrows.setMatrixAt(index, this.hidden);
-        this.discs.setMatrixAt(index, this.hidden);
+      const room = (this.arrowsOn ? ARROW_LENGTH * arrowScale : 0) + (this.discsOn ? DISC_RADIUS * discScale : 0);
+      if (length < room) {
+        if (this.arrowsOn) this.arrows.setMatrixAt(index, this.hidden);
+        if (this.discsOn) this.discs.setMatrixAt(index, this.hidden);
         return;
       }
       // a right-angled link heads along its last piece, a curved one along its handle at that end
       const heading = (end: boolean): void => {
-        if (count <= 2 && !rightAngled) {
+        if (count <= 2 && !rightAngled && way === points) {
           headingOf(curve, end, direction);
           return;
         }
-        const [a, b] = count > 2 ? (end ? [points[count - 2], points[count - 1]] : [points[0], points[1]]) : [from, to];
+        const [a, b] = count > 2 ? (end ? [way[count - 2], way[count - 1]] : [way[0], way[1]]) : [from, to];
         direction.subVectors(b, a);
         if (direction.lengthSq() < 1e-12) direction.subVectors(to, from);
         direction.normalize();
       };
+      // the link now meets the border square on: follow its own way there rather than the card's normal, so the arrow
+      // keeps pointing along the line even when a detour bends it
+      const arrowWay = (): void => {
+        heading(flip ? false : true);
+        if (flip) direction.negate();
+      };
       // the arrow sits on the border of the table it points to, its tip on the border; reversed, it points back into
       // the table the line leaves, and the disc marking its start moves to the other end
       if (flip) {
-        heading(false);
-        direction.negate();
-        rotation.setFromUnitVectors(UP, direction);
-        scale.setScalar(arrowScale);
-        spot.copy(from).addScaledVector(direction, -(ARROW_LENGTH * arrowScale) / 2);
-        this.arrows.setMatrixAt(index, matrix.compose(spot, rotation, scale));
-        heading(true);
-        direction.negate();
-        rotation.setFromUnitVectors(UP, direction);
-        scale.setScalar(discScale);
-        spot.copy(to).addScaledVector(direction, DISC_RADIUS * discScale * 0.6);
-        this.discs.setMatrixAt(index, matrix.compose(spot, rotation, scale));
+        if (this.arrowsOn) {
+          arrowWay();
+          rotation.setFromUnitVectors(UP, direction);
+          scale.setScalar(arrowScale);
+          spot.copy(from).addScaledVector(direction, -(ARROW_LENGTH * arrowScale) / 2);
+          this.arrows.setMatrixAt(index, matrix.compose(spot, rotation, scale));
+        }
+        if (this.discsOn) {
+          heading(true);
+          direction.negate();
+          rotation.setFromUnitVectors(UP, direction);
+          scale.setScalar(discScale);
+          spot.copy(to).addScaledVector(direction, DISC_RADIUS * discScale * 0.6);
+          this.discs.setMatrixAt(index, matrix.compose(spot, rotation, scale));
+        }
         return;
       }
-      scale.setScalar(arrowScale);
-      heading(true);
-      rotation.setFromUnitVectors(UP, direction);
-      spot.copy(to).addScaledVector(direction, -(ARROW_LENGTH * arrowScale) / 2);
-      this.arrows.setMatrixAt(index, matrix.compose(spot, rotation, scale));
-      heading(false);
-      rotation.setFromUnitVectors(UP, direction);
-      scale.setScalar(discScale);
-      spot.copy(from).addScaledVector(direction, DISC_RADIUS * discScale * 0.6);
-      this.discs.setMatrixAt(index, matrix.compose(spot, rotation, scale));
+      if (this.arrowsOn) {
+        scale.setScalar(arrowScale);
+        arrowWay();
+        rotation.setFromUnitVectors(UP, direction);
+        spot.copy(to).addScaledVector(direction, -(ARROW_LENGTH * arrowScale) / 2);
+        this.arrows.setMatrixAt(index, matrix.compose(spot, rotation, scale));
+      }
+      if (this.discsOn) {
+        heading(false);
+        rotation.setFromUnitVectors(UP, direction);
+        scale.setScalar(discScale);
+        spot.copy(from).addScaledVector(direction, DISC_RADIUS * discScale * 0.6);
+        this.discs.setMatrixAt(index, matrix.compose(spot, rotation, scale));
+      }
     });
     this.arrows.instanceMatrix.needsUpdate = true;
     this.discs.instanceMatrix.needsUpdate = true;

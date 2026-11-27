@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { VaultKind, VaultLayer } from './vault';
 import { VAULT_ATTRIBUTE, VAULT_LAYER_ATTRIBUTE } from './vault';
-import { flipsVaultArrow } from './vault-direction';
+import { arrowLayer, flipsVaultArrow } from './vault-direction';
 import { GraphNode } from './graph-node';
 
 /** A table of a vault, with its kind and its layer. */
@@ -49,5 +49,16 @@ describe('flipsVaultArrow', () => {
   it('leaves the tables that are no part of a vault alone', () => {
     expect(flipped(null, null, null, null)).toBe(false);
     expect(flipped('other', 'Other', 'other', 'Other')).toBe(false);
+  });
+});
+
+describe('arrowLayer', () => {
+  it('is the layer the arrow visually leaves, even when the reference is drawn backwards', () => {
+    // Staging → Raw Vault is reversed, so the arrow points into Staging and comes from Raw Vault
+    expect(arrowLayer(table('other', 'Staging'), table('hub', 'Raw Vault'))).toBe('Raw Vault');
+    expect(arrowLayer(table('hub', 'Raw Vault'), table('other', 'Staging'))).toBe('Raw Vault');
+    // the mart points back to the business vault
+    expect(arrowLayer(table('other', 'Information Mart'), table('other', 'Business Vault'))).toBe('Information Mart');
+    expect(arrowLayer(table('hub', 'Raw Vault'), table('other', 'Other'))).toBe('Raw Vault');
   });
 });

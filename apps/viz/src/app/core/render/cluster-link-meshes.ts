@@ -6,7 +6,7 @@ import { pairKey } from '../cluster/cluster-links';
 import { pairWeights } from '../cluster/link-direction';
 import { problemColor } from '../problems/problem-color';
 
-import { BatchedParticles, type ParticleEnds } from './batched-particles';
+import { alongSide } from './card-border';
 import { logPosition } from './label-size';
 
 /** The sphere of a cluster: all an arrow needs of it. */
@@ -21,6 +21,24 @@ export interface Ball {
 export function reach(ball: Ball, x: number, y: number): number {
   if (!ball.half) return ball.radius;
   return Math.min(Math.abs(x) < 1e-9 ? Infinity : ball.half.x / Math.abs(x), Math.abs(y) < 1e-9 ? Infinity : ball.half.y / Math.abs(y));
+}
+
+/** Where an arrow going the way (`x`, `y`) meets the ball: on a side of a rectangle, clear of its corners. */
+export function borderPoint(ball: Ball, x: number, y: number, into: { x: number; y: number }): void {
+  if (!ball.half) {
+    into.x = x * ball.radius;
+    into.y = y * ball.radius;
+    return;
+  }
+  const distance = reach(ball, x, y);
+  const [px, py] = [x * distance, y * distance];
+  if (Math.abs(px) >= Math.abs(py)) {
+    into.x = (Math.sign(px) || 1) * ball.half.x;
+    into.y = alongSide(py, 0, ball.half.y);
+  } else {
+    into.x = alongSide(px, 0, ball.half.x);
+    into.y = (Math.sign(py) || 1) * ball.half.y;
+  }
 }
 
 /** A link that belongs to a cluster of its own: its thickness is told from the others of that cluster. */
@@ -55,23 +73,12 @@ export class ClusterLinkMeshes {
   private readonly active = material(CHECKED_COLOR, CHECKED_OPACITY);
   private readonly items = new Map<string, Item>();
   private readonly tints = new Map<string, THREE.MeshBasicMaterial>();
-  private readonly particles = new BatchedParticles();
-  private particleKey = '';
 
-  constructor(private readonly bySize = false) {
-    this.group.add(this.particles.object);
-  }
-
-  /** Moves the dots that show which way the links are used. */
-  advance(now: number): void {
-    this.particles.update(now);
-  }
+  constructor(private readonly bySize = false) {}
 
   /** With `byDirection`, each way of a link is coloured by how much of the traffic goes that way: green for the major one, red for the other. */
-  update(links: readonly Scoped[], bounds: ReadonlyMap<string, Ball>, checked: ReadonlySet<string>, dotsPerLink = 0, byDirection = false): void {
+  update(links: readonly Scoped[], bounds: ReadonlyMap<string, Ball>, checked: ReadonlySet<string>, byDirection = false): void {
     const wanted = new Set<string>();
-    const ends: ParticleEnds[] = [];
-    const keys: string[] = [];
     const median = medianRadius(bounds);
     const ranges = new Map<string | undefined, { low: number; high: number }>();
     for (const link of links) {
@@ -91,22 +98,7 @@ export class ClusterLinkMeshes {
       const highlighted = checked.has(link.from) && checked.has(link.to);
       const ways = byDirection && !link.plain ? pairWeights(link.forward, link.backward) : null;
       this.place(item, link, from, to, unit, highlighted, ranges.get(link.scope)!, ways);
-      const color = highlighted ? CHECKED_COLOR : IDLE_COLOR;
-      const forwardColor = ways ? problemColor(ways.forward) : color;
-      const backwardColor = ways ? problemColor(ways.backward) : color;
-      const along = new THREE.Vector3(to.center.x - from.center.x, to.center.y - from.center.y, to.center.z - from.center.z).normalize();
-      const fromReach = reach(from, along.x, along.y);
-      const toReach = reach(to, along.x, along.y);
-      if (link.forward > 0) ends.push({ source: from.center, target: to.center, color: forwardColor, sourceRadius: fromReach, targetRadius: toReach });
-      if (link.backward > 0) ends.push({ source: to.center, target: from.center, color: backwardColor, sourceRadius: toReach, targetRadius: fromReach });
-      keys.push(`${key}${link.forward > 0 ? '>' : ''}${link.backward > 0 ? '<' : ''}${forwardColor}${backwardColor}`);
     }
-
-    const signature = `${dotsPerLink}|${keys.join()}`;
-    if (signature !== this.particleKey) {
-      this.particleKey = signature;
-      this.particles.set(ends, dotsPerLink);
-    } else this.particles.retarget(ends);
 
     for (const [key, item] of this.items) {
       if (wanted.has(key)) continue;
@@ -123,7 +115,6 @@ export class ClusterLinkMeshes {
     this.clear();
     this.body.dispose();
     this.head.dispose();
-    this.particles.dispose();
     this.idle.dispose();
     this.active.dispose();
     for (const tint of this.tints.values()) tint.dispose();
@@ -136,8 +127,12 @@ export class ClusterLinkMeshes {
     // between rectangles the line runs from border to border, not through them
     if (from.half && to.half && along.lengthSq() > 1e-12) {
       const unit = along.clone().normalize();
-      start.addScaledVector(unit, reach(from, unit.x, unit.y));
-      end.addScaledVector(unit, -reach(to, unit.x, unit.y));
+      const fromEdge = { x: 0, y: 0 };
+      const toEdge = { x: 0, y: 0 };
+      borderPoint(from, unit.x, unit.y, fromEdge);
+      borderPoint(to, -unit.x, -unit.y, toEdge);
+      start.set(from.center.x + fromEdge.x, from.center.y + fromEdge.y, from.center.z);
+      end.set(to.center.x + toEdge.x, to.center.y + toEdge.y, to.center.z);
       along.subVectors(end, start);
     }
     const length = along.length();
@@ -162,7 +157,9 @@ export class ClusterLinkMeshes {
       head.visible = visible && used;
       if (!head.visible) continue;
       const size = radius * 7;
-      const tip = new THREE.Vector3(target.center.x, target.center.y, target.center.z).addScaledVector(pointing, -reach(target, pointing.x, pointing.y));
+      const edge = { x: 0, y: 0 };
+      borderPoint(target, -pointing.x, -pointing.y, edge);
+      const tip = new THREE.Vector3(target.center.x + edge.x, target.center.y + edge.y, target.center.z);
       head.material = weight === null ? material : this.tint(weight);
       head.position.copy(tip).addScaledVector(pointing, -size / 2);
       head.quaternion.setFromUnitVectors(UP, pointing);

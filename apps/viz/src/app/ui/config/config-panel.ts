@@ -19,7 +19,9 @@ import { LegendPanel } from '../legend/legend-panel';
 import { HighlightPicker } from '../highlight/highlight-picker';
 import { ViewSettings } from '../view/view-settings';
 import { DataModelSettings } from '../view/data-model-settings';
+import { LinkShapeSettings } from '../view/link-shape-settings';
 import { DATABASE } from '../../core/graph/domain';
+import { isFlatLayout } from '../../core/visual-config';
 
 /** The colour of a swatch when the view does not colour by type. */
 const NEUTRAL = '#8a94a6';
@@ -30,7 +32,7 @@ const NEUTRAL = '#8a94a6';
 @Component({
   selector: 'cv-config',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataModelSettings, HighlightPicker, InfoIcon, LegendPanel, SliderField, ViewSettings],
+  imports: [DataModelSettings, HighlightPicker, InfoIcon, LegendPanel, LinkShapeSettings, SliderField, ViewSettings],
   template: `
     <header>
       <strong>Configuration</strong>
@@ -86,12 +88,6 @@ const NEUTRAL = '#8a94a6';
             <span class="count">{{ entry.count }}</span>
           </label>
         }
-        <label class="entry check" title="Moving dots: a link goes from the code that uses to what it uses (a call: caller to callee; a read or a write: operation to data)">
-          <input type="checkbox" [checked]="particlesShown()" (change)="toggleParticles()" />
-          <span class="glyph flow"></span>
-          <span>Particles (user to used)</span>
-          <cv-info topic="particles" />
-        </label>
         <label class="entry check" title="The links from the nodes of one cluster to the nodes of another, one by one.">
           <input type="checkbox" [checked]="interClusterShown()" (change)="toggleInterCluster()" />
           <span class="glyph line" style="--color: #8fb0ff"></span>
@@ -119,6 +115,7 @@ const NEUTRAL = '#8a94a6';
         </label>
       </section>
       }
+      <cv-link-shape-settings />
       <section>
         <cv-legend />
       </section>
@@ -165,7 +162,9 @@ export class ConfigPanel {
 
 
   /** The views made for what the project is a graph of: code, or the data model of a database. */
-  protected readonly dataModel = computed(() => this.projects.domain() === DATABASE);
+  // the data-model settings carry the link shape: show them in any view that draws cards and references, not only when
+  // the graph happens to be marked as a database
+  protected readonly dataModel = computed(() => this.projects.domain() === DATABASE || isFlatLayout(this.physics.config().layout));
   protected readonly views = computed(() => this.layouts.entries().filter((entry) => (entry.domain ?? null) === this.projects.domain()));
   protected readonly nodeEntries = computed(() => {
     const shown = new Set(this.pipeline.shownNodeKinds());
@@ -223,7 +222,6 @@ export class ConfigPanel {
   protected readonly arrowShare = computed(() => this.visual.config().links.betweenMinShare);
   protected readonly hierarchyShown = computed(() => this.visual.config().links.hierarchy.isVisible);
   protected readonly betweenClustersShown = computed(() => this.visual.config().links.betweenClusters);
-  protected readonly particlesShown = computed(() => this.visual.config().links.particles > 0);
   protected readonly crossProjectShown = computed(() => this.visual.config().links.crossProject.isVisible);
   protected readonly hierarchyColor = computed(() => this.visual.config().links.hierarchy.color);
 
@@ -264,9 +262,6 @@ export class ConfigPanel {
     this.visual.patch({ links: { betweenClusters: !this.betweenClustersShown() } });
   }
 
-  protected toggleParticles(): void {
-    this.visual.patch({ links: { particles: this.particlesShown() ? 0 : 2 } });
-  }
 
   protected toggleHierarchy(): void {
     this.visual.patch({ links: { hierarchy: { isVisible: !this.hierarchyShown() } } });

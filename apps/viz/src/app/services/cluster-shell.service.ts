@@ -68,6 +68,16 @@ export interface ClusterEntry {
 /** Cluster bounds and colours are measured at this pace: the camera and labels still follow every frame. */
 const BOUNDS_EVERY_MS = 66;
 
+/** A sum of where the nodes stand, each weighing differently: it changes when any of them moves. */
+function positionsSum(nodes: readonly { x?: number; y?: number; z?: number }[]): number {
+  let sum = 0;
+  nodes.forEach((node, index) => {
+    const weight = 1 + (index % 97) * 0.013;
+    sum += weight * ((node.x ?? 0) * 1.31 + (node.y ?? 0) * 1.73 + (node.z ?? 0) * 2.17);
+  });
+  return sum;
+}
+
 /** Height on the screen from which the card of a hub reads as the name of its cluster, in pixels. */
 const LEGIBLE_CARD_PX = 70;
 
@@ -199,6 +209,34 @@ export class ClusterShellService {
   /** The frames, as what the links must go round: a link with an end inside one is not crossing it (see `ClusterEnd`). */
   frameObstacles(): readonly GraphNode[] {
     return [...this.clusterEnds.values()].map((end) => end.node);
+  }
+
+  private readonly obstacleEnds = new Map<string, ClusterEnd>();
+
+  /**
+   * Every cluster drawn, as an area the links go round: the frames of cards in a flat view, and a square holding a
+   * sphere in the other views. A cluster is a card as big as all its cards as far as routing is concerned.
+   */
+  obstacles(): readonly GraphNode[] {
+    const config = this.physics.config();
+    // only the clusters that are actually drawn are in the way: a name on its own is not an area
+    if (!config.showClusters) return [];
+    const framed = this.frameObstacles();
+    const framedKeys = new Set(this.clusterEnds.keys());
+    const keys = new Set(this.bounds.map((cluster) => cluster.key));
+    for (const key of [...this.obstacleEnds.keys()]) if (!keys.has(key)) this.obstacleEnds.delete(key);
+    const others = this.bounds
+      .filter((cluster) => !framedKeys.has(cluster.key))
+      .map((cluster) => {
+        const [width, height] = cluster.half
+          ? [2 * cluster.half.x, 2 * cluster.half.y]
+          : [2 * cluster.radius, 2 * cluster.radius];
+        const end = this.obstacleEnds.get(cluster.key) ?? new ClusterEnd(cluster.key);
+        end.place(cluster.center, width, height);
+        this.obstacleEnds.set(cluster.key, end);
+        return end.node;
+      });
+    return [...framed, ...others];
   }
 
   /** The frames of the clusters of a Data Vault, titled with their hub or link, and what they were last drawn for. */
@@ -577,6 +615,8 @@ export class ClusterShellService {
   }
 
   private measuredAt = 0;
+  /** What the clusters were last measured from (see `tick`): measured again when any of it changes. */
+  private measuredFrom: readonly unknown[] = [];
   private readonly namer = new ClusterNamer();
 
   /** The names of the clusters made of the words that dominate them: by group, for the groups that are only numbers. */
@@ -620,8 +660,13 @@ export class ClusterShellService {
 
     const nodes = this.graphs.revealing() ? this.graphs.nodes().filter((node) => Number.isFinite(node.x + node.y + node.z)) : this.graphs.nodes();
     const now = performance.now();
-    if (now - this.measuredAt >= BOUNDS_EVERY_MS || this.bounds.length === 0) {
+    // measured again only when something they are measured from has changed: the places of the nodes, the settings,
+    // the links, the systems and blocks of the placement. A turn of the view changes none of them
+    const inputs = [positionsSum(nodes), nodes.length, this.physics.config(), this.visual.config(), this.graphs.links(), this.physics.solarClusters(), this.physics.blocks(), this.graphs.revealing()];
+    const changed = inputs.length !== this.measuredFrom.length || inputs.some((value, index) => value !== this.measuredFrom[index]);
+    if ((changed && now - this.measuredAt >= BOUNDS_EVERY_MS) || this.bounds.length === 0) {
       this.measuredAt = now;
+      this.measuredFrom = inputs;
       const measured = this.withNames(
         fitInRooms(
           snapToLayout(
@@ -665,8 +710,6 @@ export class ClusterShellService {
     const screen = this.graphs.graph.renderer().domElement;
     const focused = this.selected() !== null || this.focus.scope().length > 0;
     const boundaries = showClusters && this.physics.config().constraints.showSpheres;
-    // a vault tells the direction with its arrows: no moving dots, even between its spheres
-    const particles = this.physics.config().layout === 'vault' ? 0 : this.visual.config().links.particles;
     const reference = this.nameReference();
     const namedByItself = this.namedByItsCard(camera, screen.clientHeight);
     shells.update(drawn, this.colors, this.selected(), this.checked(), {
@@ -688,20 +731,17 @@ export class ClusterShellService {
     if (showClusters && this.visual.config().links.betweenClusters) linkMeshes.update(
         plainWhenHolding(this.arrows.between(this.view()), holdEachOther).filter((pair) => !isolation.active || ((drawnByKey.get(pair.from)?.members.some((id) => isolation.touches([id])) ?? false) || (drawnByKey.get(pair.to)?.members.some((id) => isolation.touches([id])) ?? false))),
         drawnByKey,
-        this.checked(), particles, this.problems.judgesDirections());
+        this.checked(), this.problems.judgesDirections());
     else linkMeshes.clear();
     if (showClusters && this.visual.config().links.betweenClusters) {
       const { links, balls } = this.arrows.nested();
-      nestedMeshes.update(plainWhenHolding(this.arrows.visible(links, balls, camera, screen.clientHeight, this.byKey), this.arrows.nestedHold()).filter((link) => isolation.keepsCluster(link.from) && isolation.keepsCluster(link.to)), balls, new Set(), particles, this.problems.judgesDirections());
+      nestedMeshes.update(plainWhenHolding(this.arrows.visible(links, balls, camera, screen.clientHeight, this.byKey), this.arrows.nestedHold()).filter((link) => isolation.keepsCluster(link.from) && isolation.keepsCluster(link.to)), balls, new Set(), this.problems.judgesDirections());
     } else nestedMeshes.clear();
 
     const blocks = this.physics.blocks();
     if (showClusters && this.visual.config().links.betweenClusters && blocks.length > 0) {
-      projectMeshes.update(this.arrows.betweenProjects(this.view()).filter(() => !isolation.active), this.arrows.blockBalls(blocks), new Set(), particles, this.problems.judgesDirections());
+      projectMeshes.update(this.arrows.betweenProjects(this.view()).filter(() => !isolation.active), this.arrows.blockBalls(blocks), new Set(), this.problems.judgesDirections());
     } else projectMeshes.clear();
-    linkMeshes.advance(now);
-    nestedMeshes.advance(now);
-    projectMeshes.advance(now);
 
     const selected = this.byKey.get(this.selected() ?? '');
     if (selected) this.camera.follow(selected.center);

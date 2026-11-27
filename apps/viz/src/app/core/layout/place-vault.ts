@@ -1,15 +1,19 @@
 import type { Point } from '../cluster/cluster-bounds';
 import { type Ball, enclosingBall } from '../cluster/enclosing-sphere';
-import { crossesBox } from '../cluster/segment-box';
 import type { CodeGraph, CodeNode } from '../graph/code-graph';
 import { VAULT_ATTRIBUTE } from '../graph/vault';
-import { CLUSTER_BAND, CLUSTER_BOX_MARGIN, cardSize, placeTables, separateClusterBoxes } from './place-tables';
+import { type ClearanceBox, type ClearanceLink, clearLinks } from './link-clearance';
+import { CLUSTER_BAND, CLUSTER_BOX_MARGIN, cardSize, cardsExtent, compactClusterBoxes, placeTables, separateClusterBoxes } from './place-tables';
 import type { Placement, PlacementOptions } from './placement';
 import { seedDiscs } from './seed-discs';
 import { type Disc, type DiscFreedom, type UntangledLink, untangle } from './untangle';
 
-/** Room between two cards of a cluster, in node radii (times the node spacing). */
+/** Room between two cards of a cluster, in node radii (times the node spacing): the links to the hub need more than a stub. */
 const CARD_GAP = 1.5;
+/** A Data Vault is laid out with more air between its cards and clusters: a link must never read as a micro-stroke. */
+const VAULT_AIR = 1.5;
+/** Room kept between the frames of two clusters of a Data Vault, in node radii: the arrows between them need a stub and a lane. */
+const VAULT_BOX_GAP = 10;
 /** Rounds spent drawing the linked clusters together once they are all set down without touching. */
 const RELAX_ROUNDS = 120;
 /** Beyond this many circles the rounds would cost too much: the first setting down, already clear, stays. */
@@ -18,12 +22,10 @@ const RELAX_LIMIT = 600;
 const TANGENT_STEPS = 24;
 /** Circles already set down, nearest the spot wanted, the next one is tried against. */
 const NEAREST = 12;
-/** The angles the cards of a circle are tried turned by, when nothing keeps them from turning. */
-const FREE_TURNS = 12;
+/** The angles the cards of a circle are tried turned by: mirrors only, so the rectangular cells keep their axes. */
+const FREE_TURNS = 1;
 /** Turns the rectangles and the circles of the clusters take at moving the clusters apart, at most. */
-const BOX_ROUNDS = 6;
-/** Quarter turns, which put the cards of a grid back on its lines: the circles of a Data Vault on a grid turn no other way. */
-const QUARTER_TURNS = 4;
+const BOX_ROUNDS = 20;
 
 /** How far a card reaches from its middle, whatever way it is turned: the circle around it. */
 export const cardReachIn = (node: CodeNode, unit: number): number => {
@@ -33,380 +35,84 @@ export const cardReachIn = (node: CodeNode, unit: number): number => {
 
 
 /**
- * The cards of a cluster around the one it is made of (its hub or its link), in rings: each card takes a slot as wide as
- * the widest one, so none touches another; the rings are as many as needed.
+ * The cards of a cluster in a block as square as its cards allow, the columns as many as bring its width nearest its
+ * height, the cells left over taken from the corners furthest from the one the cluster is made of (its hub or its
+ * link), which takes the cell nearest the middle, the other cards the cells nearest it. Three cards stand in an L, one
+ * above the hub and one beside it. The cells are as wide as the widest card and as high as the highest, plus `gap`.
  */
-export function ringAround(anchor: CodeNode | undefined, satellites: readonly CodeNode[], unit: number, gap: number): Map<string, Point> {
+export function blockAround(anchor: CodeNode | undefined, satellites: readonly CodeNode[], unit: number, gap: number): Map<string, Point> {
   const places = new Map<string, Point>();
-  const centre = anchor ? cardReachIn(anchor, unit) : 0;
-  if (anchor) places.set(anchor.id, { x: 0, y: 0, z: 0 });
-  if (satellites.length === 0) return places;
-  const widest = Math.max(...satellites.map((node) => cardReachIn(node, unit)));
-  const slot = 2 * widest + gap;
-  if (!anchor && satellites.length === 1) {
-    places.set(satellites[0].id, { x: 0, y: 0, z: 0 });
-    return places;
+  const cards = anchor ? [anchor, ...satellites] : [...satellites];
+  if (cards.length === 0) return places;
+  if (cards.length === 1) return places.set(cards[0].id, { x: 0, y: 0, z: 0 });
+  // a cell is as wide as the widest card and as high as the highest: the room between two cards is then the same
+  // along both axes. Only mirrors are tried on these cells (see FREE_TURNS), so the two axes never swap.
+  let [stepX, stepY] = [0, 0];
+  for (const node of cards) {
+    const { width, height } = cardSize(node, unit);
+    stepX = Math.max(stepX, width + gap);
+    stepY = Math.max(stepY, height + gap);
   }
-  let radius = anchor ? centre + gap + widest : slot / 2;
-  let ring = 0;
-  for (let start = 0; start < satellites.length; ring++) {
-    // a ring holds as many cards as keep a slot from one another (the chord between two neighbours), the rings a slot apart
-    const room = Math.max(2, Math.floor(Math.PI / Math.asin(Math.min(1, slot / (2 * radius)))));
-    const held = satellites.slice(start, start + room);
-    const step = (2 * Math.PI) / held.length;
-    held.forEach((node, index) => {
-      // from the top, every other ring half a slot round, so that its cards stand between those of the ring inside
-      const angle = Math.PI / 2 + (index + (ring % 2) / 2) * step;
-      places.set(node.id, { x: radius * Math.cos(angle), y: radius * Math.sin(angle), z: 0 });
-    });
-    start += held.length;
-    radius += slot;
+  // as many columns as make the block, cards as wide and high as they are, the nearest to a square; from three cards on
+  // there are at least two of each, so that the cards are not all in one line
+  const count = cards.length;
+  let columns = 1;
+  let squareness = Infinity;
+  for (let tried = count >= 3 ? 2 : 1; tried <= (count >= 3 ? count - 1 : count); tried++) {
+    const tall = Math.ceil(count / tried);
+    const shape = Math.abs(Math.log((tried * stepX) / (tall * stepY)));
+    // the fewer cells left empty, the better, between blocks as square
+    if (shape < squareness - 1e-9 || (Math.abs(shape - squareness) <= 1e-9 && tried * tall < columns * Math.ceil(count / columns))) [columns, squareness] = [tried, shape];
   }
+  const rows = Math.ceil(count / columns);
+  // the cells from the middle of the block; the top row first, so that ties stand the same way every time
+  const cells: { x: number; y: number }[] = [];
+  for (let row = 0; row < rows; row++)
+    for (let column = 0; column < columns; column++) cells.push({ x: (column - (columns - 1) / 2) * stepX, y: ((rows - 1) / 2 - row) * stepY });
+  const middleFirst = (from: { x: number; y: number }) => (a: { x: number; y: number }, b: { x: number; y: number }) =>
+    Math.hypot((a.x - from.x) / stepX, (a.y - from.y) / stepY) - Math.hypot((b.x - from.x) / stepX, (b.y - from.y) / stepY);
+  const first = anchor ? [...cells].sort(middleFirst({ x: 0, y: 0 }))[0] : cells[0];
+  // the cells furthest from the first are left empty: the corners of the block
+  const kept = [...cells].sort(middleFirst(first)).slice(0, cards.length);
+  const order = [...cards.slice(anchor ? 1 : 0)].sort((a, b) => (a.name ?? a.id).localeCompare(b.name ?? b.id));
+  const taken = anchor ? kept.filter((place) => place !== first) : kept;
+  if (anchor) places.set(anchor.id, { x: first.x, y: first.y, z: 0 });
+  order.forEach((node, at) => places.set(node.id, { x: taken[at].x, y: taken[at].y, z: 0 }));
   return places;
 }
 
-/** The cards of a Data Vault cluster around its hub or link, in rings. */
-const vaultRings = (nodes: readonly CodeNode[], unit: number, gap: number): Map<string, Point> => {
-  const anchor = nodes.find((node) => node.attrs?.[VAULT_ATTRIBUTE] === 'hub' || node.attrs?.[VAULT_ATTRIBUTE] === 'link');
-  const around = nodes.filter((node) => node !== anchor).sort((a, b) => (a.name ?? a.id).localeCompare(b.name ?? b.id));
-  return ringAround(anchor, around, unit, gap);
+/** The cards of a Data Vault cluster around its hub or link, in a block. */
+const vaultBlock = (nodes: readonly CodeNode[], unit: number, gap: number): Map<string, Point> => {
+  const anchor = anchorOf(nodes);
+  const around = nodes.filter((node) => node !== anchor);
+  return blockAround(anchor, around, unit, gap);
 };
 
+/** The hub or the link a Data Vault cluster is made of, if it has one. */
+const anchorOf = (nodes: readonly CodeNode[]): CodeNode | undefined => nodes.find((node) => node.attrs?.[VAULT_ATTRIBUTE] === 'hub' || node.attrs?.[VAULT_ATTRIBUTE] === 'link');
+
 /** The circle of a cluster: its cards where `places` puts them, the circle the smallest holding them all. */
-function discOf(id: string, nodes: readonly CodeNode[], unit: number, places: ReadonlyMap<string, Point>): Disc {
+function discOf(id: string, nodes: readonly CodeNode[], unit: number, places: ReadonlyMap<string, Point>, bare: boolean): Disc {
   const reachOf = new Map(nodes.map((node) => [node.id, cardReachIn(node, unit)] as const));
   // the ball the viewer draws around the cluster is this one: the circles are kept apart as they will be seen
   const ball: Ball = enclosingBall([...places].map(([member, center]) => ({ center, radius: reachOf.get(member)! })));
   const offsets = new Map([...places].map(([member, at]) => [member, { x: at.x - ball.center.x, y: at.y - ball.center.y, z: 0 }] as const));
-  return { id, radius: ball.radius, offsets, x: 0, y: 0 };
+  // a card in no cluster is drawn without a sphere: only the height its card reaches is room it needs
+  let [min, max] = [Infinity, -Infinity];
+  for (const node of nodes) {
+    const at = offsets.get(node.id);
+    if (!at) continue;
+    const half = cardSize(node, unit).height / 2;
+    min = Math.min(min, at.y - half);
+    max = Math.max(max, at.y + half);
+  }
+  return { id, radius: ball.radius, offsets, ...(Number.isFinite(min) && bare ? { vertical: { min, max } } : {}), x: 0, y: 0 };
 }
 
 const overlap = (a: Disc, b: Disc, gap: number): number => a.radius + b.radius + gap - Math.hypot(a.x - b.x, a.y - b.y);
 
-/** A place on a grid, and the room a card takes around its middle. */
-interface GridPlace {
-  x: number;
-  y: number;
-  halfWidth: number;
-  halfHeight: number;
-}
 
-/** The grid line nearest `value`. */
-const lattice = (value: number, cell: number): number => Math.round(value / cell) * cell;
 
-/** True when two cards, where they stand, do not overlap. */
-const apart = (a: GridPlace, b: GridPlace): boolean =>
-  Math.abs(a.x - b.x) >= a.halfWidth + b.halfWidth - 1e-6 || Math.abs(a.y - b.y) >= a.halfHeight + b.halfHeight - 1e-6;
-
-/**
- * The place on the grid nearest `wanted` that `clear` takes, the lines of the grid around it tried ring by ring; the
- * place wanted itself when it is taken, and when no place near is.
- */
-function freePlace(wanted: { x: number; y: number }, cell: number, clear: (x: number, y: number) => boolean, rings = 64): { x: number; y: number } {
-  const start = { x: lattice(wanted.x, cell), y: lattice(wanted.y, cell) };
-  if (clear(start.x, start.y)) return start;
-  for (let ring = 1; ring <= rings; ring++) {
-    const places: { x: number; y: number }[] = [];
-    for (let i = -ring; i <= ring; i++)
-      for (let j = -ring; j <= ring; j++) {
-        if (Math.max(Math.abs(i), Math.abs(j)) !== ring) continue;
-        places.push({ x: start.x + i * cell, y: start.y + j * cell });
-      }
-    places.sort((a, b) => Math.hypot(a.x - start.x, a.y - start.y) - Math.hypot(b.x - start.x, b.y - start.y) || a.x - b.x || a.y - b.y);
-    const found = places.find((place) => clear(place.x, place.y));
-    if (found) return found;
-  }
-  return start;
-}
-
-/** How much a cluster may be spread to give each of its cards a place of its own on the grid, and by what steps. */
-const MAX_SPREAD = 4;
-const SPREAD_STEP = 0.05;
-
-/**
- * The places on the grid of the cards of a cluster, the cluster spread from its middle by the least factor (at most
- * `MAX_SPREAD`) for every card to stand on a line of the grid of its own, `gap` clear of the others: the places in
- * between stay empty. Null when no such factor is found. The places come in the order of the cards.
- */
-export function spreadOnGrid(cards: readonly GridPlace[], cell: number, gap: number): { x: number; y: number }[] | null {
-  for (let factor = 1; factor <= MAX_SPREAD + 1e-9; factor += SPREAD_STEP) {
-    const placed = cards.map((card) => ({ ...card, x: lattice(card.x * factor, cell), y: lattice(card.y * factor, cell) }));
-    const clear = placed.every((a, i) => placed.every((b, j) => i >= j || apartBy(a, b, gap)));
-    if (clear) return placed.map(({ x, y }) => ({ x, y }));
-  }
-  return null;
-}
-
-/** True when two cards, where they stand, keep `gap` between them along one of the axes. */
-const apartBy = (a: GridPlace, b: GridPlace, gap: number): boolean =>
-  Math.abs(a.x - b.x) >= a.halfWidth + b.halfWidth + gap - 1e-6 || Math.abs(a.y - b.y) >= a.halfHeight + b.halfHeight + gap - 1e-6;
-
-/**
- * The step of the grid the cards of a Data Vault are put on, in scene units: the one asked for, and at least as wide as
- * the biggest card, so that two cards on neighbouring lines never overlap. 0 when no grid is asked for.
- */
-export function vaultGrid(nodes: readonly CodeNode[], unit: number, grid: number): number {
-  if (!(grid > 0)) return 0;
-  let widest = 0;
-  for (const node of nodes) {
-    const { width, height } = cardSize(node, unit);
-    widest = Math.max(widest, width, height);
-  }
-  return Math.max(grid, widest);
-}
-
-/**
- * Puts the cards of each circle on the grid, and the circles themselves: the card nearest the middle (the hub or the
- * link of a cluster) keeps it and the others take the free place nearest where they stood; the circles, grown to hold
- * their cards, are then set down on the grid, the biggest first, each where it stands when it keeps its room. So the
- * cards of a layer line up in columns and rows, and the clusters too, none touching.
- */
-export function gridDiscs(discs: Disc[], gap: number, cell: number, sizeOf: (id: string) => { width: number; height: number }): void {
-  if (!(cell > 0)) return;
-  for (const disc of discs) {
-    const cards = [...disc.offsets].map(([id, at]) => {
-      const { width, height } = sizeOf(id);
-      return { id, x: at.x, y: at.y, halfWidth: width / 2, halfHeight: height / 2 };
-    });
-    // the cluster is spread as much as it takes for each card to have a place of its own, rather than the cards
-    // being pushed to the nearest free place: the places left empty keep the shape of the ring, and its links straight
-    const spread = spreadOnGrid(cards, cell, gap);
-    if (spread) cards.forEach((card, index) => ([card.x, card.y] = [spread[index].x, spread[index].y]));
-    else {
-      for (const card of cards) [card.x, card.y] = [lattice(card.x, cell), lattice(card.y, cell)];
-      // the card nearest the middle keeps it; the others go to the free place nearest theirs
-      cards.sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y) || b.halfWidth + b.halfHeight - (a.halfWidth + a.halfHeight) || a.id.localeCompare(b.id));
-      const placed: GridPlace[] = [];
-      for (const card of cards) {
-        const place = freePlace(card, cell, (x, y) => placed.every((other) => apart({ ...card, x, y }, other)));
-        card.x = place.x;
-        card.y = place.y;
-        placed.push(card);
-      }
-    }
-    disc.offsets = new Map(cards.map((card) => [card.id, { x: card.x, y: card.y, z: 0 }] as const));
-    // the circle grows to hold its cards where the grid put them
-    disc.radius = Math.max(0, ...cards.map((card) => Math.hypot(card.x, card.y) + Math.hypot(card.halfWidth, card.halfHeight)));
-  }
-  const settled: Disc[] = [];
-  for (const disc of [...discs].sort((a, b) => b.radius - a.radius || a.id.localeCompare(b.id))) {
-    const place = freePlace(disc, cell, (x, y) => settled.every((other) => Math.hypot(other.x - x, other.y - y) >= other.radius + disc.radius + gap - 1e-6));
-    disc.x = place.x;
-    disc.y = place.y;
-    settled.push(disc);
-  }
-}
-
-/** What a link crossing another costs, against a link as long as a card is wide, and what a link running over a card. */
-const CROSSING = 3;
-const OVER_CARD = 8;
-/** Room kept around a link running over a card, so that running along its border counts. */
-const LINK_MARGIN = 0.05;
-/** Pairs of links, and links over cards, checked over all the rings before the cards stay where they are. */
-const ORDER_WORK = 4e7;
-
-/** A card of a ring: where it stands from the middle of its cluster, and how far it reaches. */
-interface RingCard {
-  id: string;
-  /** The disc it is in; -1 for the far end of a link to a table laid out apart. */
-  disc: number;
-  ox: number;
-  oy: number;
-  halfWidth: number;
-  halfHeight: number;
-  reach: number;
-}
-
-/** A link between two cards, or to a table laid out apart, its far end well aside. */
-interface RingWire {
-  s: number;
-  t: number;
-  weight: number;
-}
-
-/**
- * Puts the cards of each ring in the places that face where their links lead: the card nearest the middle (the hub or
- * the link of a cluster) keeps it, the others take one another's places, the arrangement whose links cross the fewest
- * and run over the fewest cards being kept. A place is only taken when no two cards of the ring touch, and when the
- * circle grown to hold them keeps its room from every other circle: a cluster stays whole, its cards inside it and its
- * circle apart from those next to it. Nothing moves between the circles, nor across a layer.
- */
-export function orderRings(discs: Disc[], links: readonly UntangledLink[], sizeOf: (id: string) => { width: number; height: number }, gap: number): boolean {
-  if (discs.length === 0) return false;
-  const cards: RingCard[] = [];
-  const index = new Map<string, number>();
-  discs.forEach((disc, at) => {
-    for (const [id, offset] of disc.offsets) {
-      const { width, height } = sizeOf(id);
-      index.set(id, cards.length);
-      cards.push({ id, disc: at, ox: offset.x, oy: offset.y, halfWidth: width / 2, halfHeight: height / 2, reach: Math.hypot(width, height) / 2 });
-    }
-  });
-  // the far end of a link to a table laid out apart: a point well beyond the circles, on the side it leads to and at the
-  // height of the card it leaves (where the link runs out), so that a ring standing in its way is seen to be in it
-  const far = 20 * Math.max(1, ...discs.map((disc) => Math.hypot(disc.x, disc.y) + disc.radius));
-  const farEnd = (known: number, sign: number): number => {
-    const card = cards[known];
-    const y = card.disc < 0 ? card.oy : discs[card.disc].y + card.oy;
-    const id = `\u0000beyond:${known}`;
-    index.set(id, cards.length);
-    cards.push({ id, disc: -1, ox: Math.sign(sign) * far, oy: y, halfWidth: 0, halfHeight: 0, reach: 0 });
-    return cards.length - 1;
-  };
-  const wires: RingWire[] = [];
-  for (const link of links) {
-    const away = link.away ?? 0;
-    const weight = link.weight ?? 1;
-    const s = index.get(link.source);
-    const t = index.get(link.target);
-    if (s !== undefined && t !== undefined) {
-      if (s !== t) wires.push({ s, t, weight });
-    } else if (s !== undefined && away) wires.push({ s, t: farEnd(s, away), weight });
-    else if (t !== undefined && away) wires.push({ s: farEnd(t, away), t, weight });
-  }
-  if (wires.length === 0) return false;
-
-  const widths = cards.filter((card) => card.halfWidth > 0).map((card) => 2 * card.halfWidth).sort((a, b) => a - b);
-  const unit = widths.length > 0 ? Math.max(1e-9, widths[Math.floor(widths.length / 2)]) : 1;
-  const margin = LINK_MARGIN * unit;
-  const touching = cards.map(() => [] as number[]);
-  wires.forEach((wire, at) => {
-    touching[wire.s].push(at);
-    if (wire.t !== wire.s) touching[wire.t].push(at);
-  });
-  /** Where a card stands in the scene: from the middle of its circle, or where the far end of a link was put. */
-  const place = (card: RingCard): Point => (card.disc < 0 ? { x: card.ox, y: card.oy, z: 0 } : { x: discs[card.disc].x + card.ox, y: discs[card.disc].y + card.oy, z: 0 });
-  const side = (a: Point, b: Point, c: Point): number => Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
-  const crosses = (a: RingWire, b: RingWire): boolean => {
-    const [a0, a1, b0, b1] = [place(cards[a.s]), place(cards[a.t]), place(cards[b.s]), place(cards[b.t])];
-    return side(a0, a1, b0) * side(a0, a1, b1) < 0 && side(b0, b1, a0) * side(b0, b1, a1) < 0;
-  };
-
-  let work = ORDER_WORK;
-  /** What the links of a ring cost, and those that cross them or run over its cards: length, crossings and cards run over. */
-  const cost = (ring: ReadonlySet<number>, touched: readonly number[]): number => {
-    let total = 0;
-    const seen = new Set(touched);
-    for (const at of touched) {
-      const wire = wires[at];
-      const [from, to] = [place(cards[wire.s]), place(cards[wire.t])];
-      total += (wire.weight * Math.hypot(to.x - from.x, to.y - from.y)) / unit;
-      for (let other = 0; other < wires.length; other++) {
-        if (other === at || (seen.has(other) && other < at)) continue;
-        if (--work < 0) return total;
-        if (crosses(wire, wires[other])) total += wire.weight * CROSSING;
-      }
-      for (let card = 0; card < cards.length; card++) {
-        if (card === wire.s || card === wire.t) continue;
-        const one = cards[card];
-        const at2 = place(one);
-        if (--work < 0) return total;
-        if (crossesBox(from.x, from.y, to.x, to.y, { x: at2.x, y: at2.y, halfWidth: one.halfWidth, halfHeight: one.halfHeight }, margin)) total += wire.weight * OVER_CARD;
-      }
-    }
-    // a link that runs over nothing of the ring itself may still run over the cards that moved
-    for (let at = 0; at < wires.length; at++) {
-      if (seen.has(at)) continue;
-      const wire = wires[at];
-      const [from, to] = [place(cards[wire.s]), place(cards[wire.t])];
-      for (const card of ring) {
-        const one = cards[card];
-        const at2 = place(one);
-        if (--work < 0) return total;
-        if (crossesBox(from.x, from.y, to.x, to.y, { x: at2.x, y: at2.y, halfWidth: one.halfWidth, halfHeight: one.halfHeight }, margin)) total += wire.weight * OVER_CARD;
-      }
-    }
-    return total;
-  };
-
-  let changed = false;
-  for (let at = 0; at < discs.length && work > 0; at++) {
-    const members = cards.map((_, card) => card).filter((card) => cards[card].disc === at);
-    if (members.length < 3) continue;
-    members.sort((a, b) => Math.hypot(cards[a].ox, cards[a].oy) - Math.hypot(cards[b].ox, cards[b].oy) || cards[a].id.localeCompare(cards[b].id));
-    // the card nearest the middle is the hub or the link of the cluster: its ring turns around it
-    const movable = members.slice(1);
-    const ring = new Set(members);
-    const touched: number[] = [];
-    wires.forEach((wire, wireAt) => {
-      if (ring.has(wire.s) || ring.has(wire.t)) touched.push(wireAt);
-    });
-    if (touched.length === 0) continue;
-
-    // where each card would stand to face the cards it leads to, away from those of its own ring
-    const centre = { x: discs[at].x, y: discs[at].y, z: 0 };
-    const aimed = movable.map((card) => {
-      let [sumX, sumY, weight] = [0, 0, 0];
-      for (const wireAt of touching[card]) {
-        const wire = wires[wireAt];
-        const other = wire.s === card ? wire.t : wire.s;
-        if (cards[other].disc === at) continue;
-        const far2 = place(cards[other]);
-        sumX += (far2.x - centre.x) * wire.weight;
-        sumY += (far2.y - centre.y) * wire.weight;
-        weight += wire.weight;
-      }
-      return weight > 0 ? Math.atan2(sumY, sumX) : Math.atan2(cards[card].oy, cards[card].ox);
-    });
-    const spots = movable.map((card) => ({ x: cards[card].ox, y: cards[card].oy }));
-    const spotAngles = spots.map((spot) => Math.atan2(spot.y, spot.x));
-    // the cards and the places in the same order round the middle: a turn of one against the others, either way
-    const cardOrder = movable.map((_, slot) => slot).sort((a, b) => aimed[a] - aimed[b] || cards[movable[a]].id.localeCompare(cards[movable[b]].id));
-    const spotOrder = spots.map((_, spot) => spot).sort((a, b) => spotAngles[a] - spotAngles[b] || a - b);
-
-    const saved = movable.map((card) => ({ x: cards[card].ox, y: cards[card].oy }));
-    /** The radius of the circle holding the ring where its cards now stand, or null when two cards touch or another circle is in the way. */
-    const fits = (): number | null => {
-      for (let i = 0; i < members.length; i++)
-        for (let j = i + 1; j < members.length; j++) {
-          const [a, b] = [cards[members[i]], cards[members[j]]];
-          if (Math.abs(a.ox - b.ox) < a.halfWidth + b.halfWidth - 1e-6 && Math.abs(a.oy - b.oy) < a.halfHeight + b.halfHeight - 1e-6) return null;
-        }
-      const radius = Math.max(0, ...members.map((card) => Math.hypot(cards[card].ox, cards[card].oy) + cards[card].reach));
-      for (let other = 0; other < discs.length; other++) {
-        if (other === at) continue;
-        if (Math.hypot(discs[other].x - centre.x, discs[other].y - centre.y) < radius + discs[other].radius + gap - 1e-6) return null;
-      }
-      return radius;
-    };
-
-    let best = { total: cost(ring, touched), radius: 0, pick: null as number[] | null };
-    const consider = (pick: readonly number[]): void => {
-      if (work < 0) return;
-      movable.forEach((card, slot) => {
-        cards[card].ox = spots[pick[slot]].x;
-        cards[card].oy = spots[pick[slot]].y;
-      });
-      const radius = fits();
-      if (radius !== null) {
-        const total = cost(ring, touched);
-        if (total < best.total - 1e-6) best = { total, radius, pick: [...pick] };
-      }
-      movable.forEach((card, slot) => {
-        cards[card].ox = saved[slot].x;
-        cards[card].oy = saved[slot].y;
-      });
-    };
-
-    for (const direction of [1, -1] as const)
-      for (let shift = 0; shift < movable.length; shift++) {
-        const pick = new Array<number>(movable.length);
-        cardOrder.forEach((slot, order) => {
-          pick[slot] = spotOrder[((direction * order + shift) % movable.length + movable.length) % movable.length];
-        });
-        consider(pick);
-      }
-    if (best.pick) {
-      movable.forEach((card, slot) => {
-        const spot = spots[best.pick![slot]];
-        discs[at].offsets.set(cards[card].id, { x: spot.x, y: spot.y, z: 0 });
-      });
-      discs[at].radius = best.radius;
-      changed = true;
-    }
-  }
-  return changed;
-}
 
 /** True when the circle, where it is, keeps its room from every circle set down. */
 const clear = (disc: Disc, placed: readonly Disc[], gap: number): boolean => placed.every((other) => overlap(disc, other, gap) <= 1e-6);
@@ -457,6 +163,23 @@ function setDown(discs: Disc[], weights: ReadonlyMap<string, ReadonlyMap<string,
     }
     placed.push(disc);
     for (const [id, weight] of weights.get(disc.id) ?? []) if (pending.has(id)) pull.set(id, (pull.get(id) ?? 0) + weight);
+  }
+}
+
+/**
+ * Stacks circles that have no link between them in one vertical line, with room between them. Cross-layer links then
+ * leave such a layer as parallel strokes, one per card, instead of crossing one another across a grid of columns.
+ */
+export function spreadAlone(discs: Disc[], gap: number): void {
+  if (discs.length === 0) return;
+  // a card is wider than it is high: the cell of a circle is the height its cards reach, not its whole diameter
+  const reach = (disc: Disc) => disc.vertical ?? { min: -disc.radius, max: disc.radius };
+  const total = discs.reduce((sum, disc) => sum + reach(disc).max - reach(disc).min + gap, 0);
+  let cursor = -total / 2;
+  for (const disc of discs) {
+    const { min, max } = reach(disc);
+    [disc.x, disc.y] = [0, cursor - min];
+    cursor += max - min + gap;
   }
 }
 
@@ -558,31 +281,29 @@ export function shortenLinks(discs: Disc[], weights: ReadonlyMap<string, Readonl
 }
 
 /**
- * The tables of a Data Vault in a plane: each hub and each link at the middle of the ring of its satellites, the circle
+ * The tables of a Data Vault in a plane: each hub and each link at the middle of its cluster of satellites, the circle
  * around them the cluster; the clusters, and the tables in none, are circles set down without overlapping, each near
  * those it is linked to (a link between the hubs it joins). `beyond` are the links to tables laid out apart (in the
  * box of another layer), on the side they stand: the cards leave them the way clear.
  */
 export function placeVault(graph: CodeGraph, options: Pick<PlacementOptions, 'unit' | 'spacing' | 'gap' | 'groupAttribute' | 'seed' | 'grid'>, beyond: readonly UntangledLink[] = []): Placement {
-  return placeInDiscs(graph, options, (nodes, _part, cardGap) => vaultRings(nodes, options.unit, cardGap), { turns: FREE_TURNS, order: true }, beyond, true);
+  return placeInDiscs(graph, options, (nodes, _part, cardGap) => vaultBlock(nodes, options.unit, cardGap), { turns: FREE_TURNS }, beyond, true);
 }
 
 /**
  * The tables of a data model in a plane, each group of tables in a circle of its own: inside it, laid out in layers by
  * `placeTables` (a table above those it refers to); the circles, which the viewer draws as the spheres of the clusters,
- * set down without overlapping, each near those it is linked to.
+ * set down without overlapping, each near those it is linked to. `beyond` are the links to tables in other boxes,
+ * towards the box they stand in: the cards leave them the way clear, so that they cross the fewest links and cards.
  */
-export function placeTableClusters(graph: CodeGraph, options: Pick<PlacementOptions, 'unit' | 'spacing' | 'gap' | 'groupAttribute' | 'seed'>): Placement {
-  return placeInDiscs(graph, options, (_nodes, part) => new Map(placeTables(part, options).positions), { turns: 0 });
+export function placeTableClusters(graph: CodeGraph, options: Pick<PlacementOptions, 'unit' | 'spacing' | 'gap' | 'groupAttribute' | 'seed'>, beyond: readonly UntangledLink[] = []): Placement {
+  return placeInDiscs(graph, options, (_nodes, part) => new Map(placeTables(part, options).positions), { turns: 0 }, beyond, false, true);
 }
 
 /**
  * The cards of each cluster (and each card in none) placed by `arrange` around any middle, in the circle the smallest
- * holding them; the circles set down apart, without overlapping, each near those it is linked to the most, then moved,
- * mirrored or turned (as `freedom` lets them) for the links to cross the fewest cards (see `untangle`). On a grid, the
- * cards and the circles are put on its lines at the end, and the circles are only turned by quarters, which keeps them
- * there (see `gridDiscs`). A ring then has its satellites take the places that face where their links lead, the one at
- * the middle keeping it, its circle kept apart from the others (see `orderRings`).
+ * holding them. The circles are set down near those they are linked to, then moved, mirrored or turned for the links
+ * to cross the fewest cards. No circle overlaps another.
  */
 function placeInDiscs(
   graph: CodeGraph,
@@ -592,13 +313,17 @@ function placeInDiscs(
   beyond: readonly UntangledLink[] = [],
   /** Whether each cluster is drawn with a band over its cards holding its title. */
   titled = false,
+  /** Whether the clusters are then drawn together, as close as their rectangles allow: no room left unused. */
+  compact = false,
 ): Placement {
   const { unit } = options;
   const spacing = options.spacing ?? 1;
-  const cardGap = CARD_GAP * spacing * unit;
-  const gap = Math.max(options.gap, cardGap);
+  const air = titled ? VAULT_AIR : 1;
+  const cardGap = CARD_GAP * spacing * unit * air;
+  const boxGap = Math.max(2 * CLUSTER_BOX_MARGIN * unit, titled ? VAULT_BOX_GAP * unit : 0);
+  // the circles must keep at least the room the drawn boxes need: less would make the two separations fight each other
+  const gap = Math.max(Math.max(options.gap, cardGap) * air, boxGap);
   const attribute = options.groupAttribute ?? 'cluster';
-  const cell = vaultGrid(graph.nodes, unit, options.grid ?? 0);
 
   const members = new Map<string, CodeNode[]>();
   const discOfNode = new Map<string, string>();
@@ -614,7 +339,7 @@ function placeInDiscs(
     .map(([id, nodes]) => {
       const ids = new Set(nodes.map((node) => node.id));
       const part: CodeGraph = { ...graph, nodes, edges: graph.edges.filter((edge) => ids.has(edge.source) && ids.has(edge.target)) };
-      return discOf(id, nodes, unit, arrange(nodes, part, cardGap));
+      return discOf(id, nodes, unit, arrange(nodes, part, cardGap), !id.startsWith('cluster:'));
     });
 
   const weights = new Map<string, Map<string, number>>();
@@ -630,32 +355,92 @@ function placeInDiscs(
     add(to, from, edge.count ?? 1);
   }
 
-  setDown(discs, weights, gap);
-  relax(discs, weights, gap);
-  // a placement seen before is taken back where it still holds: the untangling goes on from where it was left
-  if (options.seed && seedDiscs(discs, options.seed) > 0) separate(discs, gap, 400);
+  // a layer of tables with no reference between them has nothing to pull together: give them a regular, roomy grid
+  const alone = weights.size === 0;
+  if (alone) spreadAlone(discs, gap);
+  else {
+    setDown(discs, weights, gap);
+    relax(discs, weights, gap);
+  }
+  // a placement seen before is taken back where it still holds: its crossings were cleared when it was first laid
+  // out, so doing that again would only move its clusters from where the rest of the layout expects them
+  const taken = options.seed ? seedDiscs(discs, options.seed) : 0;
+  // a whole layout seen before is already apart; when only part of it was taken back, push the changed circles clear
+  if (taken > 0 && taken < discs.length) separate(discs, gap, 400);
   const nodes = new Map(graph.nodes.map((node) => [node.id, node] as const));
   const links = graph.edges.filter((edge) => edge.source !== edge.target).map((edge) => ({ source: edge.source, target: edge.target, weight: edge.count ?? 1 }));
-  untangle(discs, [...links, ...beyond], (id) => cardSize(nodes.get(id)!, unit), gap, {
-    turns: cell > 0 ? Math.min(freedom.turns, QUARTER_TURNS) : freedom.turns,
-  });
-  // the crossings are clear: now bring the linked clusters as close as their circles allow; a layout seen before
-  // already has that place, so a later opening keeps it instead of shortening it again and stretching the layers
-  if (!options.seed) shortenLinks(discs, weights, gap);
-  if (cell > 0) gridDiscs(discs, gap, cell, (id) => cardSize(nodes.get(id)!, unit));
-  // the satellites of a ring then take the places that face where their links lead, the hub or link keeping its middle
-  if (freedom.order) orderRings(discs, [...links, ...beyond], (id) => cardSize(nodes.get(id)!, unit), gap);
+  if (taken === 0 && !alone) {
+    untangle(discs, [...links, ...beyond], (id) => cardSize(nodes.get(id)!, unit), gap, { turns: freedom.turns });
+    // the crossings are clear: now bring the linked clusters as close as their circles allow; a layout seen before
+    // already has that place, so a later opening keeps it instead of shortening it again and stretching the layers
+    if (!options.seed) shortenLinks(discs, weights, gap);
+  }
 
   const positions = new Map<string, Point>();
   const settle = (): void => {
     for (const disc of discs) for (const [id, at] of disc.offsets) positions.set(id, { x: disc.x + at.x, y: disc.y + at.y, z: 0 });
   };
   settle();
+  // links from one cluster to another run beside the boxes in the way: push such a box aside, as for project blocks
+  const clearLinkBoxes = (): boolean => {
+    // bounded: a large vault would spend more time clearing every link than drawing it
+    if (discs.length < 3 || discs.length > 120 || graph.edges.length > 600) return false;
+    const boxes = new Map<string, ClearanceBox>();
+    for (const disc of discs) {
+      const extent = cardsExtent(members.get(disc.id)!, positions, unit);
+      const margin = CLUSTER_BOX_MARGIN * unit;
+      const band = titled ? CLUSTER_BAND * unit : 0;
+      boxes.set(disc.id, {
+        id: disc.id,
+        center: { x: (extent.min.x + extent.max.x) / 2, y: (extent.min.y + extent.max.y) / 2 + band / 2, z: 0 },
+        width: extent.max.x - extent.min.x + 2 * margin,
+        height: extent.max.y - extent.min.y + 2 * margin + band,
+      });
+    }
+    const links: ClearanceLink[] = [];
+    for (const edge of graph.edges) {
+      if (edge.kind === 'contains') continue;
+      const [from, to] = [discOfNode.get(edge.source), discOfNode.get(edge.target)];
+      if (!from || !to || from === to) continue;
+      const [sourceAt, targetAt] = [positions.get(edge.source), positions.get(edge.target)];
+      if (!sourceAt || !targetAt) continue;
+      links.push({
+        source: from,
+        target: to,
+        sourceOffset: { x: sourceAt.x - boxes.get(from)!.center.x, y: sourceAt.y - boxes.get(from)!.center.y, z: 0 },
+        targetOffset: { x: targetAt.x - boxes.get(to)!.center.x, y: targetAt.y - boxes.get(to)!.center.y, z: 0 },
+      });
+    }
+    if (links.length === 0) return false;
+    // only the clusters drawn as frames move: a lone card keeps its place in the layout
+    const framedDiscs = new Set(
+      graph.nodes
+        .filter((node) => node.attrs?.[VAULT_ATTRIBUTE] === 'satellite' && typeof node.attrs?.['cluster'] === 'string')
+        .map((node) => `cluster:${node.attrs!['cluster']}`),
+    );
+    const moved = clearLinks([...boxes.values()], links, { clearance: boxGap, gap: boxGap, passes: 2 });
+    let changed = false;
+    for (const disc of discs) {
+      if (!framedDiscs.has(disc.id)) continue;
+      const [before, after] = [boxes.get(disc.id)!.center, moved.get(disc.id)!];
+      let [dx, dy] = [after.x - before.x, after.y - before.y];
+      const length = Math.hypot(dx, dy);
+      if (length < 1e-6) continue;
+      // a nudge clears a crossing, it does not send a linked cluster to the other side of the drawing
+      const limit = 2 * boxGap;
+      if (length > limit) [dx, dy] = [(dx * limit) / length, (dy * limit) / length];
+      disc.x += dx;
+      disc.y += dy;
+      changed = true;
+    }
+    return changed;
+  };
+  // a whole placement taken back was already cleared: nudging it again would make it drift on every opening
+  if (taken < discs.length && clearLinkBoxes()) settle();
   // the clusters are drawn as the rectangles round their cards, which the circles around them do not keep apart at the
   // corners: the few whose rectangles (margin included) meet are pushed apart, those that do not are left where they are.
   // The circles are kept apart too, so that what moved for one does not undo the other: the two take turns, the
   // rectangles having the last word
-  const boxGap = 2 * CLUSTER_BOX_MARGIN * unit;
   for (let round = 0; round < BOX_ROUNDS; round++) {
     const apart = separateClusterBoxes(graph.nodes, positions, unit, attribute, boxGap, titled ? CLUSTER_BAND * unit : 0);
     let moved = false;
@@ -671,6 +456,11 @@ function placeInDiscs(
     if (round < BOX_ROUNDS - 1) separate(discs, gap, 400);
     settle();
   }
+  // the nudge that cleared the links must not leave two cluster circles touching
+  separate(discs, gap, 400);
+  settle();
+  // the circles keep more room than the rectangles drawn need: draw the clusters together, the rectangles apart
+  if (compact) for (const [id, at] of compactClusterBoxes(graph.nodes, positions, unit, attribute, boxGap, titled ? CLUSTER_BAND * unit : 0)) positions.set(id, at);
   return {
     kind: 'whole',
     systems: [],

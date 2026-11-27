@@ -12,8 +12,28 @@ const PALETTES: Readonly<Record<string, readonly string[]>> = { stage: FLOW };
 /** The colours of a Data Vault, as it is usually drawn: hubs blue, links red, satellites yellow, the rest grey. */
 export const VAULT_COLORS: Readonly<Record<string, string>> = { hub: '#4f8cff', link: '#ff5c7a', pit: '#a78bfa', bridge: '#f59e0b', satellite: '#ffd166', other: '#7f8c9a' };
 
+export { VAULT_LAYER_COLORS, vaultLayerColor } from '../graph/vault';
+
+/**
+ * The colours of the boxes of a data model (its schemas), in the order of their names: ten far apart from one another
+ * (a CIEDE2000 difference of 15 at least) and all clear on the dark background, each next one far from the last.
+ */
+export const BOX_COLORS = ['#4f8cff', '#ff6b6b', '#51cf66', '#ffd43b', '#cc5de8', '#22d3ee', '#ff922b', '#f4e4c1', '#a9743b', '#f783ac'] as const;
+
+/**
+ * A colour for each box (`ids`), by the order of their names, so that a box keeps its colour from one opening to the
+ * next: those of `BOX_COLORS`, then hues a golden angle apart beyond them.
+ */
+export function boxColors(ids: readonly string[]): Map<string, string> {
+  const sorted = [...new Set(ids)].sort((a, b) => a.localeCompare(b));
+  return new Map(sorted.map((id, at) => [id, at < BOX_COLORS.length ? BOX_COLORS[at] : chroma.hsl((at * 137.508) % 360, 0.7, 0.62).hex()] as const));
+}
+
 /** A satellite is its hub or its link, lightened, so the tables of a cluster are told apart at a glance. */
 export const satelliteColor = (anchorColor: string): string => chroma(anchorColor).mix('#ffffff', 0.4).hex();
+
+/** A link to a table beside the vault, faded towards grey but still tinged with the colour of the layer it leaves. */
+export const faintLinkColor = (color: string): string => chroma(color).desaturate(0.7).mix(VAULT_COLORS.other, 0.35).hex();
 
 /** Attributes whose values each have a colour of their own, the same whatever the graph. */
 const FIXED: Readonly<Record<string, Readonly<Record<string, string>>>> = { vault: VAULT_COLORS };

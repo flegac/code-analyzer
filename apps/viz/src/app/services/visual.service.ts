@@ -4,8 +4,9 @@ import chroma from 'chroma-js';
 import type { GraphNode } from '../core/graph/graph-node';
 import { type GraphLink, endpointId } from '../core/graph/graph.model';
 import { REFERENCE_COLORS, edgeColor } from '../core/render/edge-colors';
-import { VAULT_COLORS } from '../core/render/attribute-colors';
+import { VAULT_COLORS, faintLinkColor, vaultLayerColor } from '../core/render/attribute-colors';
 import { VAULT_ATTRIBUTE, VAULT_LAYER_ATTRIBUTE } from '../core/graph/vault';
+import { arrowLayer } from '../core/graph/vault-direction';
 import { KEY_TARGETS, decodeKeys, keyTowards } from '../core/graph/table-keys';
 import { isReached } from '../core/render/node-appearance';
 import { styleOf } from '../core/render/node-style';
@@ -116,8 +117,12 @@ export class VisualService {
     return from !== null && to !== null && from !== to;
   }
 
-  /** `vault` tells whether the view is the Data Vault layout: only there do the vault conventions colour references. */
-  linkColor(link: GraphLink, vault = true): string {
+  /**
+   * `vault` tells whether the view is the Data Vault layout: only there do the vault conventions colour references.
+   * `boxes`, the colours of the boxes of a data model (its schemas): a reference from one box to another wears the
+   * colour of the box it leaves.
+   */
+  linkColor(link: GraphLink, vault = true, boxes?: ReadonlyMap<string, string>): string {
     const { links } = this.config();
     if (link.label === 'hierarchy') return links.hierarchy.color;
     if (link.kind === 'references') {
@@ -126,6 +131,14 @@ export class VisualService {
         const target = this.graphs.findNode(endpointId(link.target));
         const from = source?.read<string>(VAULT_ATTRIBUTE);
         const to = target?.read<string>(VAULT_ATTRIBUTE);
+        // across layers, an arrow wears the colour of the layer it visually leaves. A reversed vault relation puts its
+        // arrow at the other end, so the layer it comes from is the target of the reference, not its source.
+        const fromLayer = source?.read<string>(VAULT_LAYER_ATTRIBUTE);
+        const toLayer = target?.read<string>(VAULT_LAYER_ATTRIBUTE);
+        const originColor = source !== undefined && target !== undefined ? vaultLayerColor(arrowLayer(source, target)) : null;
+        // Other stands beside the vault: its links keep a trace of their layer's colour, faded towards grey
+        if (to === 'other' || toLayer === 'Other') return originColor === null ? VAULT_COLORS.other : faintLinkColor(originColor);
+        if (fromLayer !== null && toLayer !== null && fromLayer !== toLayer && originColor !== null) return originColor;
         // a link between vault tables takes the colour of the link it leaves, even when it reaches a hub
         if (from === 'link' && to === 'hub') return source?.read<string>('color') ?? VAULT_COLORS.link;
         // a satellite's link to its hub or its link takes the colour of what it describes
@@ -135,6 +148,13 @@ export class VisualService {
           const color = target?.read<string>('color');
           if (color) return color;
         }
+      }
+      if (boxes) {
+        // between two schemas, a reference wears the colour of the one it leaves (see `PhysicsService` for the boxes)
+        const from = this.graphs.findNode(endpointId(link.source))?.read<string>('block');
+        const to = this.graphs.findNode(endpointId(link.target))?.read<string>('block');
+        const color = from && to && from !== to ? boxes.get(from) : undefined;
+        if (color) return color;
       }
       return this.referenceColor(link);
     }

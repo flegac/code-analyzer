@@ -42,7 +42,6 @@ export const HELP = {
     'The translucent bubbles that bound the clusters: coloured for the main clusters, white for the clusters inside them. Without them only the nodes and the names remain.',
     'Click a coloured bubble to follow its cluster. The layers a cluster is made of (data inside, operations around it) are no longer drawn: the legend tells which kinds sit on which layer.',
   ),
-  particles: topic('Particles', 'Moving dots along the links. A link goes from the code that uses to what it uses: a call from caller to callee, a read or a write from the operation to the data.'),
   interCluster: topic(
     'Links between clusters',
     'The links from a node of one cluster to a node of another, drawn one by one. Each one keeps its colour: the kind of link.',
@@ -79,19 +78,27 @@ export const HELP = {
   tableSpacing: topic('Room between tables', 'The room kept between two tables of a group, one above the other and from one layer to the next. A table stands left of the tables it refers to.'),
   grid: topic(
     'Grid',
-    'The step of the grid the cards of a Data Vault are put on, in node radii (0: no grid). The cards of each layer line up in columns and rows, and each cluster moves only by whole steps of it, so that the cards keep their lines while the links are untangled. The step is never narrower than the widest card, so two cards on neighbouring lines never overlap.',
+    'The step of the grid, in node radii. Kept as a setting for the layouts that use one; the Data Vault view groups the linked tables into components and gives each its own band across the layers instead of following a grid.',
   ),
   linkCurves: topic(
     'Shape of the references',
-    'A reference runs from the row of its key to the table it refers to, leaving and reaching the cards across their sides. Right-angled, it follows the horizontal and vertical lines of the screen; curved, it bends aside around the cards in its way. These settings shape the drawing only, not where the tables stand.',
+    'A reference runs from the row of its key to the table it refers to. Straight, it crosses from one card to the other without following the axes of the screen; right-angled, it follows the horizontal and vertical lines; curved, it bends aside around the cards in its way. These settings shape the drawing only, not where the tables stand.',
+  ),
+  curveShape: topic(
+    'Arrows',
+    'Straight draws each reference as one line from card to card, without following the horizontal and vertical lines of the screen. Right angles routes it along those lines; Curves bends it around the cards in its way.',
   ),
   curveOrthogonal: topic(
     'Right angles',
-    'Links leave and reach the cards straight across their sides, then run along the horizontal and vertical lines of the screen, as on a plan: a link between two cards at nearly the same height meets the second one with a short step rather than a long arc. A link goes round the cards in its way and crosses as few other links as the lines allow. Off, links are curves again.',
+    'Links leave and reach the cards straight across their sides, then run along the horizontal and vertical lines of the screen, as on a plan: a link between two cards at nearly the same height meets the second one with a short step rather than a long arc. A link goes round the cards in its way and crosses as few other links as the lines allow.',
   ),
   curveTension: topic('Tension', 'How far the curve keeps the way it leaves and reaches a card with: low, nearly straight lines; high, wide curves.'),
   curvePull: topic('Turn at the cards', 'How much a link turns to leave or reach a card straight across its side rather than heading at once to the other end.'),
   curveDetour: topic('Detour', 'The most a link bends aside to go round the cards in its way, as a share of its length; 0 never bends it, the links run over the cards.'),
+  curveBundle: topic(
+    'Merge links to one table',
+    'In every view, the links that reach the same table, or the same node, meet as soon as their ways come this near (in node radii), and run on as one line: a tree instead of a sheaf, each piece drawn once. 0: they never meet. Between the boxes of a view (the schemas of a data model, the layers of a Data Vault), the links of a box to the same table always meet just out of their box, then come into the other box by its side facing them.',
+  ),
   curveClearance: topic('Room around the cards', 'The room a link going round a card keeps from it, in node radii: more room, longer detours.'),
   curveTwists: topic(
     'S-bends',

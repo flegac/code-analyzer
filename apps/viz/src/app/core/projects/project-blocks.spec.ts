@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { type CodeGraph, type CodeNode, SCHEMA } from '../graph/code-graph';
 import { packSilos } from './silo-arrange';
-import { arrangeBlocks, blockLabel, captionPieces, layerProjects, layoutCaption, projectUses, projectsOfNodes, blocksOfFolders } from './project-blocks';
+import { arrangeBlocks, blockLabel, captionPieces, layerProjects, layoutCaption, projectUses, projectsOfNodes, blocksOfFolders, vaultLayerCaption } from './project-blocks';
+import { CAPTION_PAD, LINE_SPACING, MIN_LINE_RADII } from './project-captions';
 
 const node = (id: string, project?: string, file?: string): CodeNode => ({
   id,
@@ -114,6 +115,20 @@ describe('layoutCaption', () => {
     const layout = layoutCaption(pieces, { width: 50, height: 5 }, 1);
     expect(layout.width).toBeGreaterThanOrEqual(50);
     expect(layout.band).toBeGreaterThan(layout.lineHeight * layout.lines.length);
+  });
+});
+
+describe('vaultLayerCaption', () => {
+  it('takes the same height whatever the name, the count or the room the cards need', () => {
+    const short = vaultLayerCaption('Raw Vault', 2, { width: 30, height: 20 }, 1);
+    const long = vaultLayerCaption('Information Mart', 143, { width: 500, height: 400 }, 1);
+    expect(short.lines).toEqual(['Raw Vault (2)']);
+    expect(long.lines).toEqual(['Information Mart (143)']);
+    expect(short.lineHeight).toBe(long.lineHeight);
+    expect(short.band).toBe(long.band);
+    expect(short.band).toBeCloseTo((LINE_SPACING + CAPTION_PAD) * MIN_LINE_RADII, 6);
+    expect(short.width).toBeGreaterThanOrEqual(30);
+    expect(long.width).toBeGreaterThanOrEqual(500);
   });
 });
 

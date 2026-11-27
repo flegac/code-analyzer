@@ -39,8 +39,6 @@ export interface VisualConfig {
   links: {
     opacity: number;
     metrics: MetricName;
-    /** Dots running along each link, from the user to what it uses (none: 0). */
-    particles: number;
     /** Arrows between clusters: the uses of one by the other, those that carry a substantial share only (those of a picked cluster too). */
     betweenClusters: boolean;
     /** Share of the exchanges of a cluster an arrow must carry to be drawn (the arrows of a picked cluster always are). */
@@ -57,11 +55,11 @@ export interface VisualConfig {
     /** Whether the links between two sub-projects (a call from the web app to the crate...) are drawn: they have the colour of their kind like any other. */
     crossProject: { isVisible: boolean };
     /**
-     * How the references of a data model are drawn (see `CurveStyle`): right-angled along the horizontal and vertical
-     * lines of the screen, or curved, by the tension of the handles, the turn at the ends, the most a link bends out of
-     * the way of the cards, the room kept around them, and whether it may bend in an S.
+     * How the links are drawn (see `CurveStyle`): curved by default, by the tension of the handles, the turn at the
+     * ends, the most a link bends out of the way of the cards, the room kept around them, and whether it may bend in
+     * an S; or straight from card to card, or right-angled along the horizontal and vertical lines of the screen.
      */
-    curve: { orthogonal: boolean; tension: number; pull: number; detour: number; clearance: number; twists: boolean };
+    curve: { straight: boolean; orthogonal: boolean; tension: number; pull: number; detour: number; clearance: number; twists: boolean; bundle?: number };
   };
   /** How the tests are drawn: whatever their kind, in this colour (shaded by kind), so that they are never taken for the code. */
   tests: { color: string };
@@ -87,7 +85,6 @@ export const DEFAULT_VISUAL_CONFIG: VisualConfig = {
   links: {
     opacity: 0.35,
     metrics: 'centrality',
-    particles: 2,
     betweenClusters: true,
     betweenMinShare: 0.2,
     interCluster: false,
@@ -98,7 +95,7 @@ export const DEFAULT_VISUAL_CONFIG: VisualConfig = {
     relation: { isVisible: true, color: '#ff0000' },
     hierarchy: { isVisible: true, color: '#ffffff' },
     crossProject: { isVisible: true },
-    curve: { orthogonal: true, tension: 0.3, pull: 0.35, detour: 0.6, clearance: 0.6, twists: false },
+    curve: { straight: false, orthogonal: false, tension: 0.3, pull: 0.35, detour: 0.6, clearance: 0.6, twists: false, bundle: 8 },
   },
   tests: { color: '#b388ff' },
 };
@@ -151,8 +148,8 @@ export interface PhysicsConfig {
     /** Room around the nodes inside a cluster, as a multiple of the tightest one. */
     nodeSpacing: number;
     /**
-     * The step of the grid the cards of a Data Vault are put on, in node radii: each card falls on a line of it and the
-     * clusters move by whole steps, so the columns and rows of the layers line up (0: no grid).
+     * The step of the grid, in node radii. Kept as a setting for the layouts that use one; the Data Vault view groups the
+     * linked tables into components and gives each its own band across the layers instead of following a grid.
      */
     grid: number;
     /** The centres of the clusters are kept in one plane (the clusters stay 3D spheres). */

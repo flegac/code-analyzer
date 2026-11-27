@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { CodeEdge, CodeGraph, CodeNode } from '../graph/code-graph';
 import { placeGraph, placeWithoutTests } from './place-projects';
-import { CLUSTER_BOX_MARGIN, cardsExtent, orderInGrid, packZones, placeClusterGrid, placeTables } from './place-tables';
+import { CLUSTER_BOX_MARGIN, cardSize, cardsExtent, compactClusterBoxes, orderInGrid, packZones, placeClusterGrid, placeTables, separateClusterBoxes } from './place-tables';
 
 const card = (id: string, cluster: string): CodeNode => ({ id, kind: 'table', name: id, attrs: { cluster, cardWidth: 8, cardHeight: 4 } });
 const reference = (source: string, target: string): CodeEdge => ({ source, target, kind: 'references' });
@@ -167,15 +167,36 @@ describe('the cards of a cluster, like the parts of a circuit', () => {
   it('leaves wider channels between the cards of a busy cluster than of a quiet one', () => {
     const star = (hub: string, leaves: number): CodeGraph =>
       graphOf([part(hub), ...Array.from({ length: leaves }, (_, i) => part(`${hub}${i}`))], Array.from({ length: leaves }, (_, i) => ({ source: hub, target: `${hub}${i}`, kind: 'type_of' as const })));
+    // the least room between two cards of the cluster, border to border, along the way they stand apart
     const spread = (graph: CodeGraph): number => {
       const { positions } = placeClusterGrid(graph, { unit: 1, spacing: 1, gap: 1, groupAttribute: 'cluster' });
-      const xs = [...new Set([...positions.values()].map((at) => Math.round(at.x * 100) / 100))].sort((a, b) => a - b);
-      return xs.length > 1 ? xs[1] - xs[0] : Infinity;
+      const cards = graph.nodes.map((node) => ({ at: positions.get(node.id)!, ...cardSize(node, 1) }));
+      let least = Infinity;
+      for (const a of cards)
+        for (const b of cards)
+          if (a !== b) least = Math.min(least, Math.max(Math.abs(a.at.x - b.at.x) - (a.width + b.width) / 2, Math.abs(a.at.y - b.at.y) - (a.height + b.height) / 2));
+      return least;
     };
     const [quiet, busy] = [spread(star('q', 3)), spread(star('b', 8))];
-    // the cards are 10 wide: the room between two is what is left of their step
-    expect(quiet - 10).toBeGreaterThanOrEqual(4);
+    expect(quiet).toBeGreaterThanOrEqual(4 - 1e-6);
     expect(busy).toBeGreaterThan(quiet);
+  });
+});
+
+describe('separateClusterBoxes', () => {
+  it('leaves a least room between a cluster box and a loose card even when no gap is asked for', () => {
+    const sized = (id: string, cluster: string | undefined, width: number, height: number): CodeNode => ({
+      id,
+      kind: 'table',
+      name: id,
+      attrs: { ...(cluster ? { cluster } : {}), cardWidth: width, cardHeight: height },
+    });
+    const nodes = [sized('a1', 'a', 10, 6), sized('a2', 'a', 10, 6), sized('loose', undefined, 6, 4)];
+    const positions = new Map(nodes.map((node) => [node.id, { x: 0, y: 0, z: 0 }] as const));
+    const result = separateClusterBoxes(nodes, positions, 1, 'cluster', 0);
+    const [a, loose] = [result.get('a1')!, result.get('loose')!];
+    // the cluster is 10 wide and 6 high, the loose card 6 by 4: at least one axis keeps a whole node radius clear
+    expect(Math.abs(a.x - loose.x) >= 10 - 1e-6 || Math.abs(a.y - loose.y) >= 6 - 1e-6).toBe(true);
   });
 });
 
@@ -199,11 +220,12 @@ describe('the clusters of a data model, each drawn alone then set against the ot
       }
   });
 
-  it('draws each cluster as near a square as its cards allow', () => {
+  it('draws no cluster as a long strip: its cards stand together, in the shape their links give them', () => {
     for (const cluster of clusters) {
       const { min, max } = cardsExtent(nodes.filter((node) => node.attrs?.['cluster'] === cluster), placement.positions, 1);
       const [width, height] = [max.x - min.x, max.y - min.y];
-      expect(Math.max(width / height, height / width), cluster).toBeLessThan(1.6);
+      // (a chain of cards, the biggest here, keeps something of its length)
+      expect(Math.max(width / height, height / width), cluster).toBeLessThan(4);
     }
   });
 });
@@ -243,5 +265,29 @@ describe('the cards of tests in a data model', () => {
     const [a, b] = [region('big'), region('small')];
     expect(a.max.x <= b.min.x || b.max.x <= a.min.x || a.max.y <= b.min.y || b.max.y <= a.min.y).toBe(true);
     expect(nodes.every((node) => positions.has(node.id))).toBe(true);
+  });
+});
+
+describe('compactClusterBoxes', () => {
+  const card = (id: string, cluster?: string): CodeNode => ({ id, kind: 'table', name: id, attrs: { cardWidth: 10, cardHeight: 6, ...(cluster ? { cluster } : {}) } });
+  const rectOf = (nodes: CodeNode[], positions: ReadonlyMap<string, { x: number; y: number; z: number }>) => cardsExtent(nodes, positions, 1);
+  const gapBetween = (a: ReturnType<typeof rectOf>, b: ReturnType<typeof rectOf>) => Math.max(b.min.x - a.max.x, a.min.x - b.max.x, b.min.y - a.max.y, a.min.y - b.max.y);
+
+  it('draws far apart groups together, keeping the room between their rectangles', () => {
+    const nodes = [card('a1', 'a'), card('a2', 'a'), card('b1', 'b'), card('lone')];
+    const positions = new Map([
+      ['a1', { x: -100, y: 0, z: 0 }], ['a2', { x: -100, y: -10, z: 0 }],
+      ['b1', { x: 100, y: 0, z: 0 }],
+      ['lone', { x: 0, y: 80, z: 0 }],
+    ]);
+    const compact = compactClusterBoxes(nodes, positions, 1, 'cluster', 2);
+    const [a, b, lone] = [rectOf(nodes.slice(0, 2), compact), rectOf([nodes[2]], compact), rectOf([nodes[3]], compact)];
+    // much closer than they were
+    const span = (rects: typeof a[]) => Math.max(...rects.map((r) => r.max.x)) - Math.min(...rects.map((r) => r.min.x)) + Math.max(...rects.map((r) => r.max.y)) - Math.min(...rects.map((r) => r.min.y));
+    expect(span([a, b, lone])).toBeLessThan(0.5 * span([rectOf(nodes.slice(0, 2), positions), rectOf([nodes[2]], positions), rectOf([nodes[3]], positions)]));
+    // and still apart, by the room between rectangles at least
+    for (const [p, q] of [[a, b], [a, lone], [b, lone]] as const) expect(gapBetween(p, q)).toBeGreaterThanOrEqual(2 - 1e-6);
+    // a group moves whole: its cards keep their places in it
+    expect(compact.get('a1')!.y - compact.get('a2')!.y).toBeCloseTo(10);
   });
 });

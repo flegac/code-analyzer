@@ -19,7 +19,14 @@ describe('visualSteps', () => {
   it('only restyles the links for a link setting', () => {
     expect(steps((c) => (c.links.opacity = 0.9))).toEqual(['links']);
     expect(steps((c) => (c.links.relation.color = '#00ff00'))).toEqual(['links']);
-    expect(steps((c) => (c.links.particles = 3))).toEqual(['links']);
+    expect(steps((c) => (c.links.width = 3))).toEqual(['links']);
+  });
+
+  it('restyles the links when the way they are drawn changes', () => {
+    expect(steps((c) => (c.links.curve.straight = true))).toEqual(['links']);
+    expect(steps((c) => (c.links.curve.orthogonal = true))).toEqual(['links']);
+    expect(steps((c) => (c.links.curve.tension = 0.5))).toEqual(['links']);
+    expect(steps((c) => (c.links.curve.twists = true))).toEqual(['links']);
   });
 
   it('rebuilds the meshes when the hierarchy links appear, since they reach nodes of their own', () => {

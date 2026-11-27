@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { LAYOUT_OPTIONS, type LayoutAlgorithm, isFlatLayout } from './visual-config';
+import { DEFAULT_VISUAL_CONFIG, LAYOUT_OPTIONS, type LayoutAlgorithm, isFlatLayout } from './visual-config';
+
+describe('the default links', () => {
+  it('curve instead of following the axes of the screen', () => {
+    expect(DEFAULT_VISUAL_CONFIG.links.curve.straight).toBe(false);
+    expect(DEFAULT_VISUAL_CONFIG.links.curve.orthogonal).toBe(false);
+  });
+});
 
 describe('isFlatLayout', () => {
   it('tells the two layouts of a data model from those that use space', () => {

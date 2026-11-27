@@ -2,6 +2,8 @@ import chroma from 'chroma-js';
 import * as THREE from 'three';
 
 import type { LanguageBox, ProjectBlock } from '../cluster/project-block';
+import { layerOfBlock, vaultLayerColor } from '../graph/vault';
+import { boxColors } from './attribute-colors';
 
 type Framed = Pick<ProjectBlock, 'center' | 'width' | 'height' | 'caption'>;
 
@@ -15,8 +17,25 @@ export interface Palette {
 const BLOCK_PALETTE: Palette = { frame: '#4f8cff', band: '#1b2a4a', fill: 0.05, order: 0 };
 const LANGUAGE_PALETTE: Palette = { frame: '#c792ea', band: '#2f2147', fill: 0.03, order: -2 };
 
+/** The boxes of a data model (its schemas), each in a colour of its own: the colour its links to the other boxes wear. */
+export const inBoxColors = (blocks: readonly ProjectBlock[]): ProjectBlock[] => {
+  const colors = boxColors(blocks.map((block) => block.id));
+  return blocks.map((block) => ({ ...block, color: colors.get(block.id) }));
+};
+
 /** The palette of a vault cluster: the colour of what it holds, with a darker band for its title. */
 export const framePalette = (color: string): Palette => ({ ...BLOCK_PALETTE, frame: color, band: chroma(color).darken(3).hex() });
+
+/**
+ * The blocks of a Data Vault, each in the colour of its layer: the colour its arrows wear towards the other layers.
+ * It is given at drawing time, not by the placement, so that a placement kept from before the palette changed is not
+ * drawn in the old colours.
+ */
+export const inLayerColors = (blocks: readonly ProjectBlock[]): ProjectBlock[] =>
+  blocks.map((block) => {
+    const color = vaultLayerColor(layerOfBlock(block.id));
+    return color === null ? block : { ...block, color };
+  });
 
 const LABEL_RENDER_ORDER = 1000;
 /** Pixels of the texture of a caption per line of text, and the most it is wide. */

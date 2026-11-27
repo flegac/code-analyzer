@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 
 import type { GraphNode } from '../graph/graph-node';
-import { type ScreenAxes, type SpanSide, linkSpan, linkSpanOn, outwardAt } from './link-span';
+import { type ScreenAxes, type SpanSide, alongSide, linkSpan, linkSpanOn, outwardAt, sideInset } from './link-span';
 
 /**
  * Where a link meets what it joins, in the axes of the screen: the point, the side of a card it stands on, and the
@@ -27,7 +27,9 @@ export interface Port {
 /** How a right-angled link runs between its two ports. */
 export interface OrthoShape {
   /** Aligned straight, an elbow (one turn), or round a middle line (two turns). */
-  kind: 'straight' | 'elbow' | 'joint';
+  kind: 'straight' | 'elbow' | 'joint' | 'route';
+  /** The corners of a `route` between the two ends, as x and y in turn: the way found round what stood in the way. */
+  via?: number[];
   /** How far each port slid along its side to line up with the other, in the axes of the screen. */
   slideA: number;
   slideB: number;
@@ -37,6 +39,8 @@ export interface OrthoShape {
   reach?: number;
   /** How far a mixed joint keeps its stub out of the card, when the view is far out. */
   stub?: number;
+  /** How much further out than the stub a mixed joint runs along the card it reaches: its own lane, past those of the links it nests with. */
+  depth?: number;
   /** The borders chosen to leave and reach the cards, when the natural ones crossed a card. */
   fromSide?: SpanSide;
   toSide?: SpanSide;
@@ -46,10 +50,8 @@ export interface OrthoShape {
 export const ORTHO_STUB = 2;
 /** How far a corner turns as a curve, in node radii. */
 export const CORNER_RADIUS = 1.6;
-/** Share of the side of a card that a port keeps clear of the corners. */
-const SIDE_MARGIN = 0.2;
 /** Points a right-angled link is drawn with at most: three corners, each cut as an arc of four points. */
-export const MAX_ORTHO_POINTS = 16;
+export const MAX_ORTHO_POINTS = 32;
 
 const outward = new THREE.Vector3();
 const centre = new THREE.Vector3();
@@ -59,18 +61,18 @@ const horizontal = (port: Port): boolean => Math.abs(port.sx) > 0.5;
 /** Where a link leaves its source and reaches its target, and the side of the card each point stands on. */
 export function linkPorts(source: GraphNode, target: GraphNode, axes: ScreenAxes, unit: number, a: Port, b: Port): void {
   linkSpan(source, target, axes, unit, a.at, b.at);
-  sideOf(a, source, axes, unit);
-  sideOf(b, target, axes, unit);
+  sideOf(a, source, axes);
+  sideOf(b, target, axes);
 }
 
 /** The two ports when the link is to leave and reach chosen sides of the cards. */
 export function linkPortsOn(source: GraphNode, target: GraphNode, axes: ScreenAxes, unit: number, sourceSide: SpanSide, targetSide: SpanSide, a: Port, b: Port): void {
   linkSpanOn(source, target, axes, unit, a.at, b.at, sourceSide, targetSide);
-  sideOf(a, source, axes, unit);
-  sideOf(b, target, axes, unit);
+  sideOf(a, source, axes);
+  sideOf(b, target, axes);
 }
 
-function sideOf(port: Port, node: GraphNode, axes: ScreenAxes, unit: number): void {
+function sideOf(port: Port, node: GraphNode, axes: ScreenAxes): void {
   port.x = port.at.dot(axes.right);
   port.y = port.at.dot(axes.up);
   const extent = node.meshes?.cardExtent?.();
@@ -89,9 +91,9 @@ function sideOf(port: Port, node: GraphNode, axes: ScreenAxes, unit: number): vo
   centre.set(node.x, node.y, node.z);
   const along = horizontal(port) ? centre.dot(axes.up) : centre.dot(axes.right);
   const half = horizontal(port) ? extent.height / 2 : extent.width / 2;
-  const keep = Math.min(half * SIDE_MARGIN, unit * 0.6);
-  port.low = half > keep ? along - half + keep : along;
-  port.high = half > keep ? along + half - keep : along;
+  const keep = sideInset(half);
+  port.low = alongSide(along - half, along, half);
+  port.high = alongSide(along + half, along, half);
 }
 
 /** The two ports of a link, slid along their sides so that the link runs straight between them, when their sides overlap. */
@@ -140,6 +142,15 @@ export function orthoPoints(xs: number[], ys: number[], a: Port, b: Port, unit: 
   }
   const bx = b.x + (horizontal(b) ? 0 : shape.slideB);
   const by = b.y + (horizontal(b) ? shape.slideB : 0);
+  if (shape.kind === 'route' && shape.via) {
+    for (let at = 0; at + 1 < shape.via.length; at += 2) {
+      xs.push(shape.via[at]);
+      ys.push(shape.via[at + 1]);
+    }
+    xs.push(bx);
+    ys.push(by);
+    return compact(xs, ys);
+  }
   const out = horizontal(a);
   const reaches = horizontal(b);
   // a shape routed before the view turned still holds a line from the old screen axes: keep that turn between the
@@ -169,11 +180,11 @@ export function orthoPoints(xs: number[], ys: number[], a: Port, b: Port, unit: 
     xs.push(ax, bx, bx);
     ys.push(joint, joint, by);
   } else if (out) {
-    const deep = by + Math.sign(b.sy) * stub;
+    const deep = by + Math.sign(b.sy) * (stub + (shape.depth ?? 0));
     xs.push(joint, joint, bx, bx);
     ys.push(ay, deep, deep, by);
   } else {
-    const deep = bx + Math.sign(b.sx) * stub;
+    const deep = bx + Math.sign(b.sx) * (stub + (shape.depth ?? 0));
     xs.push(ax, deep, deep, bx);
     ys.push(joint, joint, by, by);
   }
@@ -284,6 +295,8 @@ export function jointCandidates(a: Port, b: Port, unit: number, reach = ORTHO_ST
     for (const share of [0.25, 0.5, 0.75]) add(exit + direction * ahead * share);
     add(exit + direction * ahead);
   }
+  // just before the card reached: links that leave one card part there, each turning in towards its own target
+  if (out === horizontal(b)) for (const share of [1, 3]) add(far + Math.sign(out ? b.sx : b.sy) * stub * share);
   add(direction > 0 ? Math.max(exit, far) + stub : Math.min(exit, far) - stub);
   add(exit + direction * stub * 3);
   return values;

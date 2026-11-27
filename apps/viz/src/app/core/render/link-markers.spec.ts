@@ -41,6 +41,23 @@ const far = () => {
 };
 
 describe('LinkMarkers', () => {
+  it('keeps the disc at the source when the arrowhead is removed', () => {
+    const markers = new LinkMarkers();
+    markers.set([{ source: at('a', 0, { width: 10, height: 4 }), target: at('b', 100, { width: 20, height: 4 }), color: '#fff' }], 1, 0.5, false, undefined, false, true);
+    markers.update(camera());
+    const [arrows, discs] = markers.object.children as THREE.InstancedMesh[];
+    expect(arrows.count).toBe(0);
+    expect(discs.count).toBe(1);
+    expect(positionOf(discs, 0).x).toBeCloseTo(5 + 0.4 * 0.6, 1);
+  });
+
+  it('draws no marker at all when both are switched off', () => {
+    const markers = new LinkMarkers();
+    markers.set([{ source: at('a', 0), target: at('b', 100), color: '#fff' }], 1, 0.5, false, undefined, false, false);
+    markers.update(camera());
+    for (const mesh of markers.object.children as THREE.InstancedMesh[]) expect(mesh.count).toBe(0);
+  });
+
   it('puts the arrowhead on the border of a card and the disc on the border of the one it leaves', () => {
     const markers = new LinkMarkers();
     markers.set([{ source: at('a', 0, { width: 10, height: 4 }), target: at('b', 100, { width: 20, height: 4 }), color: '#fff' }], 1, 0.5);
@@ -61,6 +78,49 @@ describe('LinkMarkers', () => {
     expect(directionOf(arrows, 0).x).toBeCloseTo(-1, 3);
     // the disc marking the start of the relation has moved to the other card
     expect(positionOf(discs, 0).x).toBeCloseTo(90 - 0.4 * 0.6, 1);
+  });
+
+  it('points a curved arrow along the link, which meets the border square on', () => {
+    const markers = new LinkMarkers();
+    markers.set(
+      [{ source: at('a', 0, { width: 10, height: 4 }), target: at('b', 100, { width: 20, height: 4 }), color: '#fff', route: { bend: 0, target: 0 } }],
+      1,
+      0.5,
+      true,
+    );
+    markers.update(camera());
+    const [arrows] = markers.object.children as THREE.InstancedMesh[];
+    expect(directionOf(arrows, 0).x).toBeCloseTo(1, 3);
+    expect(directionOf(arrows, 0).y).toBeCloseTo(0, 3);
+  });
+
+  it('points a reversed curved arrow back along the link', () => {
+    const markers = new LinkMarkers();
+    markers.set(
+      [{ source: at('a', 0, { width: 10, height: 4 }), target: at('b', 100, { width: 20, height: 4 }), color: '#fff', flip: true, route: { bend: 0, target: 0 } }],
+      1,
+      0.5,
+      true,
+    );
+    markers.update(camera());
+    const [arrows] = markers.object.children as THREE.InstancedMesh[];
+    expect(directionOf(arrows, 0).x).toBeCloseTo(-1, 3);
+    expect(directionOf(arrows, 0).y).toBeCloseTo(0, 3);
+  });
+
+  it('follows a bent link instead of staying fixed to the card border', () => {
+    const markers = new LinkMarkers();
+    markers.set(
+      [{ source: at('a', 0, { width: 10, height: 4 }), target: at('b', 100, { width: 20, height: 4 }), color: '#fff', route: { bend: 20, target: 20 } }],
+      1,
+      0.5,
+      true,
+    );
+    markers.update(camera());
+    const [arrows] = markers.object.children as THREE.InstancedMesh[];
+    // the detour tilts the last stretch: the arrow tilts with it
+    expect(directionOf(arrows, 0).x).toBeLessThan(0.9);
+    expect(directionOf(arrows, 0).x).toBeGreaterThan(0);
   });
 
   it('hides the markers of two nodes too close to hold them', () => {

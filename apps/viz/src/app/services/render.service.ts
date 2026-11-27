@@ -26,6 +26,10 @@ import { problemColor } from '../core/problems/problem-color';
 import { DATABASE } from '../core/graph/domain';
 import { ProjectService } from './project.service';
 import { LayoutCatalogService } from './layout-catalog.service';
+import { gatherLines } from '../core/render/link-gather';
+import { layerBoxes } from '../core/render/link-exits';
+import { boxColors } from '../core/render/attribute-colors';
+import type { ProjectBlock } from '../core/cluster/project-block';
 
 const asNode = (node: object) => node as GraphNode;
 const asLink = (link: object) => link as GraphLink;
@@ -46,8 +50,6 @@ interface Snapshot {
  * service finds out what that implies (restyle the links, recolour, resize, rebuild the meshes,
  * restart the simulation) and does the least needed, once per batch of changes.
  */
-/** Size of a particle, in node radii. */
-const PARTICLE_SIZE = 0.35;
 /** Size of the disc and the arrowhead of a link, in node radii. */
 const ARROW_SIZE = 0.5;
 /** From this weight a link counts as in error: drawn thick, and alone even in a batched graph. */
@@ -97,6 +99,8 @@ export class RenderService {
       this.clusterShells.linkRevision();
       this.isolation.view();
       this.layouts.applied();
+      // the boxes of a Data Vault's layers say where their links to the annex gather
+      this.physics.blocks();
       untracked(() => this.request(new Set<RenderStep>(['links'])));
     });
     effect(() => {
@@ -231,9 +235,21 @@ export class RenderService {
   }
 
   /** The colour of a link: that of its weight while the design problems are shown, else its own. */
+  /** The colours of the boxes of a data model (its schemas), worked out again only when the boxes change. */
+  private boxColors: { blocks: readonly ProjectBlock[]; colors: Map<string, string> } | null = null;
+
+  /** The colours of the schemas of a data model in boxes; none in another view. */
+  private schemaColors(): ReadonlyMap<string, string> | undefined {
+    if (this.physics.config().layout !== 'tables') return undefined;
+    const blocks = this.physics.blocks();
+    if (blocks.length < 2) return undefined;
+    if (this.boxColors?.blocks !== blocks) this.boxColors = { blocks, colors: boxColors(blocks.map((block) => block.id)) };
+    return this.boxColors.colors;
+  }
+
   private linkColor(link: GraphLink): string {
     if (this.isSelected(link)) return SELECTED_LINK_COLOR;
-    if (!this.problems.coloursLinks() || link.label !== 'relation') return this.visual.linkColor(link, this.physics.config().layout === 'vault');
+    if (!this.problems.coloursLinks() || link.label !== 'relation') return this.visual.linkColor(link, this.physics.config().layout === 'vault', this.schemaColors());
     return problemColor(this.problemWeight(link));
   }
 
@@ -262,8 +278,11 @@ export class RenderService {
   private styleGraph(): void {
     const { links } = this.visual.config();
     // the references of a data model start from the rows of their keys, which only the batched lines know
-    // the data model views draw cards and orthogonal links, in a plane for a database, in space for the code
+    // the data model views draw cards; their links follow the shape chosen in the settings
     const dataModel = this.projects.domain() === DATABASE || isFlatLayout(this.physics.config().layout) || this.layouts.applied() === 'data-model-code';
+    // straight arrows are not routed: they cross from one card to the other without following the axes of the screen.
+    // The shape setting is authoritative: a view that can show these settings must also honour them.
+    const curved = !links.curve.straight;
     // a Data Vault shows what each table knows: the arrows tell it, moving dots would only muddy the picture
     const vault = dataModel && this.physics.config().layout === 'vault';
     const batched = this.tier().batchedLinks || dataModel;
@@ -289,10 +308,8 @@ export class RenderService {
       .nodeLabel((node) => this.visual.nodeTooltip(asNode(node), this.problems.nodeVerdict(asNode(node).id)))
       .nodeVisibility((node) => !this.isolation.hides(asNode(node)))
       .linkCurvature(0)
-      .linkDirectionalParticles((link) => (!batched ? links.particles : 0))
-      .linkDirectionalParticleWidth(this.visual.expectedRadius() * PARTICLE_SIZE)
-      .linkDirectionalParticleColor((link) => this.linkColor(asLink(link)))
-      .linkDirectionalParticleSpeed(0.006)
+      // no moving dots along the links: the gradient of a link tells which way it runs
+      .linkDirectionalParticles(0)
       .linkWidth((link) => this.linkWidth(asLink(link)))
       .linkColor((link) => this.linkColor(asLink(link)))
       .linkVisibility((link) => drawnAlone(asLink(link)) && isShown(asLink(link)))
@@ -300,22 +317,29 @@ export class RenderService {
     // in a flat view a link to another cluster stops at its border, not at the card inside it
     const clustered = this.physics.config().showClusters && (vault || this.physics.config().layout === 'tables');
     this.batchedLinks.endsAt(clustered ? (source, target) => this.clusterShells.endsOf(source, target) : null);
-    // the clusters are in the way of the links that go from one to another: the links go round them
-    this.batchedLinks.routeAround(clustered ? this.clusterShells.frameObstacles() : []);
+    // the clusters are in the way of the links that go from one to another: every drawn cluster, sphere or frame, is
+    // an area the routed links go round, like a card as big as all the cards it holds
+    this.batchedLinks.routeAround(this.clusterShells.obstacles());
+    this.batchedLinks.gatherUnder(vault ? gatherLines(this.physics.blocks()) : null);
+    // a link from a box to another (a layer of a Data Vault, a schema of a data model) leaves its box across its border;
+    // never across the top of a Data Vault's layers, under their titles
+    const boxed = vault || (dataModel && this.physics.config().layout === 'tables');
+    this.batchedLinks.exitBoxes(boxed ? layerBoxes(this.physics.blocks()) : null, !vault);
     this.batchedLinks.mark(
       this.graphs.links().filter(isShown),
       (link) => this.linkColor(link),
       this.visual.expectedRadius() * ARROW_SIZE,
       links.opacity,
-      // the references of a data model bend from the side of a card to the side of another; plain nodes stay straight
-      dataModel,
+      // routed references bend from the side of a card to the side of another; straight ones stay straight
+      curved,
       links.curve,
       flipOf,
     );
     if (batched) {
       const width = dataModel ? links.width : HAIRLINE_PX;
-      // a reference is read back up, from the table referred to to the row of the key: the dots go against the arrowhead
-      const style = { opacity: links.opacity, particles: vault ? 0 : links.particles, width, unit: this.visual.expectedRadius(), curved: dataModel, heavyWidth: Math.max(width, 1) * HEAVY_FACTOR, curve: links.curve, reverseParticles: dataModel };
+      // the links meet in trees in the views of tables (a data model, a Data Vault) only: in the views of code (structure,
+      // data oriented) each link is drawn on its own
+      const style = { opacity: links.opacity, width, unit: this.visual.expectedRadius(), curved, heavyWidth: Math.max(width, 1) * HEAVY_FACTOR, curve: links.curve, vault, bundles: dataModel, flat: isFlatLayout(this.physics.config().layout) };
       this.batchedLinks.show(this.graphs.links().filter((link) => isShown(link) && !drawnAlone(link)), (link) => this.linkColor(link), style, (link) => isInError(link) || this.isSelected(link), flipOf);
     }
     else this.batchedLinks.clear();

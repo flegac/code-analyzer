@@ -11,6 +11,5 @@ visual:
   links:
     width: 2
     opacity: 0.85
-    particles: 0
     interCluster: true
     betweenClusters: false
