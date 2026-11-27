@@ -12,6 +12,7 @@
 
 mod adapter;
 mod api;
+pub mod logging;
 pub mod model;
 mod port;
 pub mod service;
@@ -20,8 +21,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use self::adapter::{
-    FILTER_SEEDS, FilePlugins, FileProjects, GitCli, LAYOUT_SEEDS, PROFILE_SEEDS, SqliteCatalogue,
-    YamlStore,
+    FILTER_SEEDS, FilePlugins, FileProjects, GitCli, KeyringSecrets, LAYOUT_SEEDS, PROFILE_SEEDS,
+    SqliteCatalogue, YamlStore,
 };
 use self::api::{Catalogues, HostPolicy, Router, Services};
 use self::port::{Catalogue, DocumentStore, PluginStore, ProjectFiles};
@@ -74,22 +75,36 @@ pub fn router(settings: Settings) -> Result<Router, model::ProjectError> {
     let plugins = Plugins::new(plugin_store);
     let restored = plugins.restore();
     if restored > 0 {
-        eprintln!("plugins: {restored} language plugin(s) added from the plugins folder");
+        tracing::info!("plugins: {restored} language plugin(s) added from the plugins folder");
     }
 
     let library = Library::new(catalogue, Arc::clone(&files));
     let indexed = library.index_missing();
     if indexed > 0 {
-        eprintln!("catalogue: {indexed} project(s) added from the data folder");
+        tracing::info!("catalogue: {indexed} project(s) added from the data folder");
     }
     let git: Arc<dyn port::GitFetcher> = Arc::new(GitCli::new());
     let live = Live::with_git(library.clone(), Arc::clone(&git));
     let refresher = Refresher::new(library.clone(), live.clone());
+    let secrets: Arc<dyn port::Secrets> = Arc::new(KeyringSecrets);
     let vault = load_vault(&settings.vault_config)
         .unwrap_or_else(|error| panic!("the vault configuration cannot be read: {error}"));
     let services = Services {
-        projects: ProjectService::new(library.clone(), files, refresher, live.clone()),
-        jobs: Jobs::new(library, settings.repo_root.clone(), live.clone(), git, vault),
+        projects: ProjectService::new(
+            library.clone(),
+            files,
+            refresher,
+            live.clone(),
+            Arc::clone(&secrets),
+        ),
+        jobs: Jobs::new(
+            library,
+            settings.repo_root.clone(),
+            live.clone(),
+            git,
+            secrets,
+            vault,
+        ),
         live,
         explorer: match settings.workspace {
             Some(workspace) => Explorer::in_workspace(workspace),

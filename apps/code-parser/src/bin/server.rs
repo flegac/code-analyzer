@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use anyhow::{Context, Result, bail};
 use clap::{Parser, ValueEnum};
 
-use code_parser::server::{CatalogueBackend, Settings, router};
+use code_parser::server::{CatalogueBackend, Settings, logging, router};
 
 // musl's allocator serialises the threads that parse: a container build would crawl without this one
 #[cfg(target_env = "musl")]
@@ -65,6 +65,7 @@ struct Cli {
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    logging::init();
     let cli = Cli::parse();
     let settings = Settings {
         data_dir: std::path::absolute(&cli.data).context("resolving the data folder")?,
@@ -88,7 +89,8 @@ async fn main() -> Result<()> {
             .map(std::path::absolute)
             .transpose()
             .context("resolving the workspace")?,
-        vault_config: std::path::absolute(&cli.vault_config).context("resolving the vault configuration")?,
+        vault_config: std::path::absolute(&cli.vault_config)
+            .context("resolving the vault configuration")?,
         allowed_hosts: cli.allowed_hosts,
     };
 
@@ -102,16 +104,37 @@ async fn main() -> Result<()> {
             return Err(error).with_context(|| format!("listening on {}:{}", cli.host, cli.port));
         }
     };
-    eprintln!(
-        "code-parser server on http://{} (projects: {})",
+    // say what the server is connected to, once the stores have actually opened
+    let catalogue = match &settings.catalogue {
+        CatalogueBackend::Files => "the project folders (no database)".to_owned(),
+        CatalogueBackend::Sqlite(path) => format!("SQLite {}", path.display()),
+    };
+    let workspace = settings.workspace.as_ref().unwrap_or(&settings.repo_root);
+    let hosts = if settings.allowed_hosts.is_empty() {
+        "local only".to_owned()
+    } else {
+        settings.allowed_hosts.join(", ")
+    };
+    let startup = format!(
+        "code-parser server on http://{}\n  catalogue  {catalogue}\n  projects   {}\n  layouts    {}\n  filters    {}\n  styles     {}\n  plugins    {}\n  vault      {}\n  workspace  {}\n  hosts      {hosts}",
         listener.local_addr()?,
-        settings.data_dir.display()
+        settings.data_dir.display(),
+        settings.layouts_dir.display(),
+        settings.filters_dir.display(),
+        settings.profiles_dir.display(),
+        settings.plugins_dir.display(),
+        settings.vault_config.display(),
+        workspace.display(),
     );
 
-    axum::serve(listener, router(settings).context("opening the catalogue")?)
+    let app = router(settings).context("opening the catalogue")?;
+    tracing::info!("{startup}");
+
+    axum::serve(listener, app)
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;
         })
         .await?;
+    tracing::info!("server stopped");
     Ok(())
 }

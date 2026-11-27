@@ -9,7 +9,7 @@ license = "MIT"
 
 [features]
 # REST backend of the viewer (`code-parser-server`)
-server = ["database", "dep:zip", "dep:axum", "dep:notify", "dep:serde_yaml_ng", "dep:tokio", "dep:rusqlite", "dep:tempfile"]
+server = ["database", "dep:zip", "dep:axum", "dep:notify", "dep:serde_yaml_ng", "dep:tokio", "dep:rusqlite", "dep:tempfile", "dep:tower-http", "dep:tracing", "dep:tracing-subscriber", "dep:keyring"]
 # Reading the data model of a live database (PostgreSQL, MySQL/MariaDB, SQLite)
 database = ["dep:sqlx", "dep:rusqlite", "dep:tokio", "dep:url", "dep:percent-encoding"]
 
@@ -43,12 +43,16 @@ serde_json = "1"
 serde_yaml_ng = { version = "0.10", optional = true }
 sqlx = { version = "0.9", optional = true, default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "mysql", "mysql-rsa"] }
 tempfile = { version = "3", optional = true }
+tower-http = { version = "0.6", optional = true, features = ["trace"] }
+tracing = { version = "0.1", optional = true }
+tracing-subscriber = { version = "0.3", optional = true, features = ["env-filter"] }
 zip = { version = "2", optional = true, default-features = false, features = ["deflate"] }
 tokio = { version = "1", optional = true, features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 tree-sitter = { version = "0.25", features = ["wasm"] }
 include_dir = "0.7"
 url = { version = "2", optional = true }
 streaming-iterator = "0.1"
+keyring = { version = "3", default-features = false, features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"], optional = true }
 
 [target.'cfg(target_env = "musl")'.dependencies]
 mimalloc = "0.1"

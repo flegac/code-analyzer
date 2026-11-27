@@ -62,6 +62,12 @@ machine and manages the catalogue of graphs in `data/projects`.
 just api                   # http://127.0.0.1:4201 (--port, --host, --data <folder>, --layouts <folder>, --profiles <folder>, --plugins <folder>)
 ```
 
+On startup the server lists on stderr what it is connected to: the catalogue backend (SQLite file or the project
+folders), the data folders, the vault configuration, the workspace and the allowed hosts. It then logs each call to the
+API with its method, path, status and duration; `4xx` answers are warnings, `5xx` errors.
+The logs use `tracing-subscriber`'s standard format; `RUST_LOG` follows the usual tracing directives (`info` by
+default, `warn` to keep only warnings and errors, `info,code_parser::server::api=debug` for more detail on one module).
+
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `GET` | `/api/projects` | catalogue, newest first (one entry per project holding a `code-graph/3` graph) |
@@ -114,8 +120,12 @@ name of a unique key of another table (a primary key, a unique constraint or ind
 `customers.id`), of the same type; those references are `heuristic` and their columns `inferredKey` (`fk` on the cards). The catalogue
 entry carries the `domain` too, and so do the layouts, filters and styles made for data models (`domain: database`),
 so that the viewer offers each kind of project its own views. A project is named after the server, its port and the
-database (`localhost-5432-shop`), a SQLite one after its file. The address is kept without its password (in
-`project.json`, as `database`): reading the model again asks for the password, and a data model has no live session.
+database (`localhost-5432-shop`), a SQLite one after its file. The address is kept without its user and password (in
+`project.json`, as `database`). Once the database has answered, its login goes to the keyring of the operating system (Windows
+Credential Manager, macOS Keychain, the Secret Service on Linux, which needs a running one such as GNOME Keyring or
+KWallet), under the address: reading the model again, from the viewer, needs no login in the request. A request that gives
+one replaces the stored one; a project that is deleted takes its login with it unless another project reads the same
+database. Without a keyring the login is not kept (the job log says so) and is asked again. A data model has no live session.
 
 Each table is also given its part in a Data Vault and its layer, as `vault`, `vaultLayer` and `vaultConfidence`
 attributes (`src/graph/vault.rs`), from the name of its schema and the prefix of its name; the viewer keeps what the

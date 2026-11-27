@@ -63,6 +63,7 @@ impl Jobs {
         )
         .map_err(StartError::Invalid)?
         .rooted(&self.repo_root);
+        let uri = self.with_stored_login(uri);
         if let Some(file) = uri.file().filter(|file| !file.is_file()) {
             return Err(StartError::Invalid(format!(
                 "{} is not a file",
@@ -70,6 +71,21 @@ impl Jobs {
             )));
         }
         Ok(Some(Origin::Database(uri)))
+    }
+
+    /// The address with the login stored for it, for what the request does not give: a user alone takes the password
+    /// stored for that user.
+    pub(super) fn with_stored_login(&self, uri: DatabaseUri) -> DatabaseUri {
+        let given = uri.credentials();
+        if given.password.is_some() {
+            return uri;
+        }
+        match self.secrets.get(&uri.public()) {
+            Some(stored) if given.user.is_none() || given.user == stored.user => {
+                uri.with_credentials(&stored)
+            }
+            _ => uri,
+        }
     }
 
     pub(super) fn plan(&self, request: &ParseRequest) -> Result<Plan, StartError> {

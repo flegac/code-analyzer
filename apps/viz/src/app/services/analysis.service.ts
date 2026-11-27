@@ -46,11 +46,15 @@ export class AnalysisService {
     else this.scene.restart();
   }
 
-  /** A code base is parsed again as it was; a database needs its password, which the dialog asks for. */
+  /**
+   * A project is parsed again as it was. A database is read with the login the server keeps for it; when that fails
+   * (no login kept, or it is no longer accepted) the dialog opens on the address, to give a login again.
+   */
   private async again(source: ParseRequest): Promise<void> {
-    if (!source.database) return this.start(source);
+    await this.start(source);
+    if (!source.database || this.job()?.status !== 'failed') return;
     this.layout.parseDatabase.set(source.database);
-    this.layout.parseUser.set(source.user ?? '');
+    this.layout.parseUser.set('');
     this.layout.parseSource.set('database');
     this.layout.parseOpen.set(true);
   }

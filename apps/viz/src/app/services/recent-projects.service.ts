@@ -1,6 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 
 import type { ParseRequest } from './api.service';
+import { splitDatabaseAddress } from './database-address';
 
 const STORAGE_KEY = 'code-analyzer.recent-projects';
 const MAX_RECENT = 12;
@@ -26,10 +27,9 @@ export class RecentProjectsService {
     this.put({ name, source: this.sourceOf(name), openedAt: Date.now() });
   }
 
-  /** A project was analysed from `source`. */
-  /** Remembers where a project came from; never the password of a database. */
-  analysed(name: string, { password: _password, ...source }: ParseRequest): void {
-    this.put({ name, source: { ...source, name }, openedAt: Date.now() });
+  /** A project was analysed from `source`. Remembers where it came from; never the login of a database (the server keeps it). */
+  analysed(name: string, request: ParseRequest): void {
+    this.put({ name, source: { ...withoutLogin(request), name }, openedAt: Date.now() });
   }
 
   forget(name: string): void {
@@ -54,10 +54,17 @@ export class RecentProjectsService {
   }
 }
 
+/** The request without the user and the password of its database, nor those its address may hold. */
+function withoutLogin({ user: _user, password: _password, ...request }: ParseRequest): ParseRequest {
+  return request.database ? { ...request, database: splitDatabaseAddress(request.database).address } : request;
+}
+
 function read(): readonly RecentProject[] {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
-    return Array.isArray(parsed) ? parsed.filter((entry): entry is RecentProject => typeof entry?.name === 'string') : [];
+    const known = Array.isArray(parsed) ? parsed.filter((entry): entry is RecentProject => typeof entry?.name === 'string') : [];
+    // what an older version kept may hold a login: it is dropped as it is read
+    return known.map((entry) => (entry.source ? { ...entry, source: withoutLogin(entry.source) } : entry));
   } catch {
     return [];
   }

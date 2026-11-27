@@ -14,7 +14,7 @@ use crate::datamodel::{self, DatabaseUri};
 use crate::graph::vault::Config;
 use crate::lang::Lang;
 use crate::server::model::{MAX_SIZE_BYTES, ProjectSource, is_valid_name};
-use crate::server::port::GitFetcher;
+use crate::server::port::{GitFetcher, Secrets};
 use crate::walk::WalkOptions;
 use crate::{Options, analyze};
 
@@ -55,11 +55,11 @@ pub struct ParseRequest {
     /// The branch or tag of the repository to take, default: the one it offers.
     pub reference: Option<String>,
     /// A database to read the data model of (`postgres://`, `mysql://`, `mariadb://`, `sqlite://`), read-only. Only
-    /// the address without its password is kept.
+    /// the address without its user and password is kept with the project; the login goes to the keyring.
     pub database: Option<String>,
-    /// The user of the database, in place of the one of the address.
+    /// The user of the database, in place of the one of the address; the stored one when none is given.
     pub user: Option<String>,
-    /// The password of the database, when the address does not hold it.
+    /// The password of the database, when the address does not hold it; the stored one when none is given.
     pub password: Option<String>,
     /// Project name, default: the folder name.
     pub name: Option<String>,
@@ -146,18 +146,28 @@ pub struct Jobs {
     repo_root: PathBuf,
     live: Live,
     git: Arc<dyn GitFetcher>,
+    /// Where the logins of the databases are kept.
+    secrets: Arc<dyn Secrets>,
     /// The vault patterns the server read at start-up, used when importing a database.
     vault: Config,
 }
 
 impl Jobs {
-    pub fn new(library: Library, repo_root: PathBuf, live: Live, git: Arc<dyn GitFetcher>, vault: Config) -> Self {
+    pub fn new(
+        library: Library,
+        repo_root: PathBuf,
+        live: Live,
+        git: Arc<dyn GitFetcher>,
+        secrets: Arc<dyn Secrets>,
+        vault: Config,
+    ) -> Self {
         Self {
             state: Arc::default(),
             library,
             repo_root,
             live,
             git,
+            secrets,
             vault,
         }
     }

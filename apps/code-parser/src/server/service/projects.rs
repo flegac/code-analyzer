@@ -6,9 +6,10 @@ use super::library::Library;
 use super::live::Live;
 use super::refresh::Refresher;
 use crate::audit::{AuditOptions, DigestOptions, Lens, audit, digest};
+use crate::datamodel::DatabaseUri;
 use crate::graph::CodeGraph;
 use crate::server::model::{CatalogEntry, ProjectError};
-use crate::server::port::ProjectFiles;
+use crate::server::port::{ProjectFiles, Secrets};
 use serde_json::{Map, Value};
 
 /// The use cases around one project; the HTTP layer maps them to routes and knows nothing else.
@@ -18,6 +19,7 @@ pub struct ProjectService {
     files: Arc<dyn ProjectFiles>,
     refresher: Refresher,
     live: Live,
+    secrets: Arc<dyn Secrets>,
 }
 
 impl ProjectService {
@@ -26,12 +28,14 @@ impl ProjectService {
         files: Arc<dyn ProjectFiles>,
         refresher: Refresher,
         live: Live,
+        secrets: Arc<dyn Secrets>,
     ) -> Self {
         Self {
             library,
             files,
             refresher,
             live,
+            secrets,
         }
     }
 
@@ -110,16 +114,36 @@ impl ProjectService {
         self.files.document(name, relative)
     }
 
-    /// Removes a project, closing its live session first.
+    /// Removes a project, closing its live session first, and forgets the login of its database when no other project
+    /// reads the same one.
     pub fn delete(&self, name: &str) -> Result<(), ProjectError> {
         self.live.close(name);
-        self.library.delete(name)
+        let database = self.database_of(name);
+        self.library.delete(name)?;
+        if let Some(address) = database
+            && !self
+                .library
+                .list()
+                .iter()
+                .any(|entry| self.database_of(&entry.id).as_deref() == Some(&address))
+        {
+            self.secrets.delete(&address);
+        }
+        Ok(())
+    }
+
+    /// The address of the database a project reads, without its user and password, as the login is stored under it.
+    fn database_of(&self, name: &str) -> Option<String> {
+        let address = self.library.source(name).ok()??.database?;
+        DatabaseUri::parse(&address, None, None)
+            .ok()
+            .map(|uri| uri.public())
     }
 
     fn fresh_graph_document(&self, name: &str) -> Result<Vec<u8>, ProjectError> {
         self.library.entry(name)?;
         if let Err(error) = self.refresher.ensure_fresh(name) {
-            eprintln!("could not parse {name} again: {error:#}");
+            tracing::warn!("could not parse {name} again: {error:#}");
         }
         self.library.graph_document(name)
     }

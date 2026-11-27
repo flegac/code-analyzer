@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, injec
 import { type Listing, type Place, ApiService } from '../../services/api.service';
 import { AnalysisService } from '../../services/analysis.service';
 import { CatalogService } from '../../services/catalog.service';
+import { splitDatabaseAddress } from '../../services/database-address';
 import { LayoutService } from '../../services/layout.service';
 import { CheckField } from '../fields/check-field';
 import { CatalogPanel } from './catalog-panel';
@@ -180,12 +181,12 @@ const databaseName = (address: string): string => {
           </div>
         } @else if (source() === 'database') {
           <div class="repository">
-            <input type="text" placeholder="postgres://user@host:5432/shop · mysql://user@host/shop · C:\data\shop.db" aria-label="Database address" [value]="database()" (input)="database.set($any($event.target).value)" />
+            <input type="text" placeholder="postgres://host:5432/shop · mysql://host/shop · C:\data\shop.db" aria-label="Database address" [value]="database()" (input)="typeAddress($any($event.target).value)" />
             <div class="options">
-              <input type="text" placeholder="User (optional)" aria-label="Database user" autocomplete="off" [value]="user()" (input)="user.set($any($event.target).value)" />
-              <input type="password" placeholder="Password (optional)" aria-label="Database password" autocomplete="off" [value]="password()" (input)="password.set($any($event.target).value)" />
+              <input type="text" placeholder="User (optional, the stored one is used)" aria-label="Database user" autocomplete="off" [value]="user()" (input)="user.set($any($event.target).value)" />
+              <input type="password" placeholder="Password (optional, the stored one is used)" aria-label="Database password" autocomplete="off" [value]="password()" (input)="password.set($any($event.target).value)" />
             </div>
-            <p class="muted">The server reads the catalogue of the database (schemas, tables, views, columns, keys), never its rows. A user or a password given here replaces the one of the address. A SQLite file is given by its path on the machine of the server. The address is kept without its password, which is asked again to read the model anew.</p>
+            <p class="muted">The server reads the catalogue of the database (schemas, tables, views, columns, keys), never its rows. A user or a password, given here or in the address, is sent once: the server keeps them in the keyring of its operating system and reads the model again with them, so they are never shown. A SQLite file is given by its path on the machine of the server.</p>
           </div>
         } @else {
           <div class="places">
@@ -282,6 +283,14 @@ export class ParseDialog {
   protected readonly user = this.layout.parseUser;
   protected readonly password = signal('');
 
+  /** The address as it is typed: a user or a password in it moves to its own field, so that the address never shows them. */
+  protected typeAddress(text: string): void {
+    const { address, user, password } = splitDatabaseAddress(text);
+    this.database.set(address === text.trim() ? text : address);
+    if (user) this.user.set(user);
+    if (password) this.password.set(password);
+  }
+
   protected readonly ready = computed(() => {
     switch (this.source()) {
       case 'git':
@@ -363,10 +372,12 @@ export class ParseDialog {
 
   private async explore(): Promise<void> {
     if (!this.ready() || this.analysis.busy()) return;
-    const password = this.password();
+    const typed = splitDatabaseAddress(this.database());
+    const password = this.password() || typed.password || '';
+    const user = this.user().trim() || typed.user || '';
     this.password.set('');
-    const user = this.user().trim();
-    await this.analysis.start({ root: '', database: this.database().trim(), ...(user ? { user } : {}), ...(password ? { password } : {}), name: '', langs: [], exclude: [], gitignore: true });
+    this.user.set('');
+    await this.analysis.start({ root: '', database: typed.address, ...(user ? { user } : {}), ...(password ? { password } : {}), name: '', langs: [], exclude: [], gitignore: true });
     if (this.analysis.job()?.status === 'done') this.open.set(false);
   }
 

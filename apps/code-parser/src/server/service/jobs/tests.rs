@@ -2,7 +2,7 @@ use std::fs;
 use std::time::{Duration, Instant};
 
 use super::*;
-use crate::server::adapter::FileProjects;
+use crate::server::adapter::{FileProjects, MemorySecrets};
 
 /// Stands for the network: "downloads" a folder prepared by the test, and remembers where it put it.
 struct Prepared {
@@ -35,11 +35,32 @@ impl GitFetcher for Unreachable {
     }
 }
 
+fn jobs_keeping(workspace: &Path, secrets: Arc<MemorySecrets>) -> Jobs {
+    let projects = Arc::new(FileProjects::new(workspace.join("projects")));
+    let library = Library::new(projects.clone(), projects);
+    let live = Live::new(library.clone());
+    Jobs::new(
+        library,
+        workspace.to_path_buf(),
+        live,
+        Arc::new(Unreachable),
+        secrets,
+        Config::default(),
+    )
+}
+
 fn jobs_with(workspace: &Path, git: Arc<dyn GitFetcher>) -> Jobs {
     let projects = Arc::new(FileProjects::new(workspace.join("projects")));
     let library = Library::new(projects.clone(), projects);
     let live = Live::new(library.clone());
-    Jobs::new(library, workspace.to_path_buf(), live, git, Config::default())
+    Jobs::new(
+        library,
+        workspace.to_path_buf(),
+        live,
+        git,
+        Arc::new(MemorySecrets::default()),
+        Config::default(),
+    )
 }
 
 fn jobs_in(workspace: &Path) -> Jobs {
@@ -286,6 +307,87 @@ fn refuses_a_database_it_cannot_read() {
         assert!(
             matches!(jobs.start(&request), Err(StartError::Invalid(_))),
             "{address}"
+        );
+    }
+}
+
+mod stored_logins {
+    use super::*;
+    use crate::datamodel::Credentials;
+    use crate::server::port::Secrets;
+
+    fn database(address: &str) -> ParseRequest {
+        ParseRequest {
+            database: Some(address.to_owned()),
+            ..ParseRequest::default()
+        }
+    }
+
+    fn connection(jobs: &Jobs, request: &ParseRequest) -> String {
+        match jobs.database(request).unwrap() {
+            Some(Origin::Database(uri)) => uri.connection(),
+            _ => panic!("a database was asked for"),
+        }
+    }
+
+    fn keeping(user: &str, password: &str) -> (tempfile::TempDir, Jobs) {
+        let workspace = tempfile::tempdir().unwrap();
+        let secrets = Arc::new(MemorySecrets::default());
+        secrets
+            .set(
+                "postgres://db.local/shop",
+                &Credentials {
+                    user: Some(user.to_owned()),
+                    password: Some(password.to_owned()),
+                },
+            )
+            .unwrap();
+        let jobs = jobs_keeping(workspace.path(), secrets);
+        (workspace, jobs)
+    }
+
+    #[test]
+    fn a_request_with_no_login_takes_the_stored_one() {
+        let (_workspace, jobs) = keeping("reader", "pw");
+        assert_eq!(
+            connection(&jobs, &database("postgres://db.local/shop")),
+            "postgres://reader:pw@db.local/shop"
+        );
+    }
+
+    #[test]
+    fn a_user_alone_takes_the_password_stored_for_that_user_only() {
+        let (_workspace, jobs) = keeping("reader", "pw");
+        assert_eq!(
+            connection(&jobs, &database("postgres://reader@db.local/shop")),
+            "postgres://reader:pw@db.local/shop"
+        );
+        assert_eq!(
+            connection(&jobs, &database("postgres://other@db.local/shop")),
+            "postgres://other@db.local/shop"
+        );
+    }
+
+    #[test]
+    fn a_login_given_in_the_request_wins() {
+        let (_workspace, jobs) = keeping("reader", "pw");
+        let request = ParseRequest {
+            user: Some("admin".into()),
+            password: Some("new".into()),
+            ..database("postgres://db.local/shop")
+        };
+        assert_eq!(
+            connection(&jobs, &request),
+            "postgres://admin:new@db.local/shop"
+        );
+    }
+
+    #[test]
+    fn nothing_is_stored_for_an_unknown_database() {
+        let (_workspace, jobs) = keeping("reader", "pw");
+        assert_eq!(
+            connection(&jobs, &database("postgres://elsewhere/shop")),
+            "postgres://elsewhere/shop"
         );
     }
 }

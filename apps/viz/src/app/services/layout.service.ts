@@ -30,9 +30,9 @@ export class LayoutService {
   readonly parseOpen = signal(false);
   /** What the parse popup reads: a folder of the machine, a git repository the server downloads, or a database. */
   readonly parseSource = signal<'folder' | 'git' | 'database'>('folder');
-  /** The database address the dialog opens with, to read a data model again (its password is asked again). */
+  /** The database address the dialog opens with, to read a data model again: never with a user or a password. */
   readonly parseDatabase = signal('');
-  /** The user of that database, when it was given apart from the address. */
+  /** The user typed in the dialog, when it is given apart from the address; emptied once it is sent. */
   readonly parseUser = signal('');
   /** The popup to choose the address of the server. */
   readonly serverOpen = signal(false);

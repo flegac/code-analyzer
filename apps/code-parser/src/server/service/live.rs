@@ -76,7 +76,7 @@ impl LiveProject {
     /// Keeps `graph.json` in line, so the catalogue and a later session start from the latest state.
     fn persist(&self, workspace: &Workspace) {
         if let Err(error) = self.library.save_graph(&self.name, workspace.graph()) {
-            eprintln!("warning: {error:#}");
+            tracing::warn!("warning: {error:#}");
         }
     }
 
@@ -245,7 +245,7 @@ impl Live {
                         change,
                     }),
                     Ok(None) => {}
-                    Err(error) => eprintln!("warning: {}: {error}", project.name),
+                    Err(error) => tracing::warn!("{}: {error}", project.name),
                 }
             }
         });

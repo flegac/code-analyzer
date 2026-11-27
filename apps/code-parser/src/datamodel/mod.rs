@@ -12,4 +12,4 @@ pub use graph::{DOMAIN, to_graph, to_graph_with};
 pub use infer::infer_references;
 pub use introspect::introspect;
 pub use model::{Column, DataModel, Engine, ForeignKey, RelationKind, Table};
-pub use uri::DatabaseUri;
+pub use uri::{Credentials, DatabaseUri};

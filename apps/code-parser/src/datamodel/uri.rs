@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use percent_encoding::percent_decode_str;
+use serde::{Deserialize, Serialize};
 use url::Url;
 
 use super::Engine;
@@ -14,6 +15,31 @@ const SQLITE_EXTENSIONS: &[&str] = &["db", "sqlite", "sqlite3", "db3"];
 enum Target {
     Server(Url),
     File(PathBuf),
+}
+
+/// The login of a database. Never printed: its `Debug` hides the password.
+#[derive(Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct Credentials {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub user: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub password: Option<String>,
+}
+
+impl std::fmt::Debug for Credentials {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Credentials")
+            .field("user", &self.user.as_ref().map(|_| "…"))
+            .field("password", &self.password.as_ref().map(|_| "…"))
+            .finish()
+    }
+}
+
+impl Credentials {
+    pub fn is_empty(&self) -> bool {
+        self.user.is_none() && self.password.is_none()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -97,6 +123,51 @@ impl DatabaseUri {
             }
             Target::File(file) => sqlite_address(file),
         }
+    }
+
+    /// The address with neither user nor password: what is shown to the user, kept with the project, and the key under
+    /// which its login is stored.
+    pub fn public(&self) -> String {
+        match &self.target {
+            Target::Server(url) => {
+                let mut url = url.clone();
+                let _ = url.set_username("");
+                let _ = url.set_password(None);
+                url.to_string()
+            }
+            Target::File(file) => sqlite_address(file),
+        }
+    }
+
+    /// The login the address holds (decoded), if any.
+    pub fn credentials(&self) -> Credentials {
+        let Target::Server(url) = &self.target else {
+            return Credentials::default();
+        };
+        let decode = |text: &str| percent_decode_str(text).decode_utf8_lossy().into_owned();
+        Credentials {
+            user: Some(url.username())
+                .filter(|user| !user.is_empty())
+                .map(decode),
+            password: url.password().map(decode),
+        }
+    }
+
+    /// The address with the user and the password of `login`, where it has them.
+    pub fn with_credentials(mut self, login: &Credentials) -> Self {
+        if let Target::Server(url) = &mut self.target {
+            if let Some(user) = login.user.as_deref().filter(|user| !user.is_empty()) {
+                let _ = url.set_username(user);
+            }
+            if let Some(password) = login
+                .password
+                .as_deref()
+                .filter(|password| !password.is_empty())
+            {
+                let _ = url.set_password(Some(password));
+            }
+        }
+        self
     }
 
     /// The database named by the address (`shop` in `postgres://host/shop`), if any.
@@ -232,6 +303,28 @@ mod tests {
         assert!(uri.connection().contains("s3cret"));
         assert_eq!(uri.database().as_deref(), Some("shop"));
         assert_eq!(uri.project_name(), "db.local-5433-shop");
+    }
+
+    #[test]
+    fn shows_and_keeps_no_login_at_all() {
+        let uri = DatabaseUri::parse("postgres://shop:p%40ss@db.local/shop", None, None).unwrap();
+        assert_eq!(uri.public(), "postgres://db.local/shop");
+        let login = uri.credentials();
+        assert_eq!(login.user.as_deref(), Some("shop"));
+        assert_eq!(login.password.as_deref(), Some("p@ss"));
+        assert!(!format!("{login:?}").contains("p@ss"));
+        let bare = DatabaseUri::parse("postgres://db.local/shop", None, None).unwrap();
+        assert!(bare.credentials().is_empty());
+        assert_eq!(
+            bare.with_credentials(&login).connection(),
+            "postgres://shop:p%40ss@db.local/shop"
+        );
+        assert_eq!(
+            DatabaseUri::parse("sqlite:///data/x.db", None, None)
+                .unwrap()
+                .public(),
+            "sqlite:///data/x.db"
+        );
     }
 
     #[test]

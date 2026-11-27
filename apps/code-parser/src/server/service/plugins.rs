@@ -47,7 +47,7 @@ impl Plugins {
         let kept = match self.store.load() {
             Ok(kept) => kept,
             Err(error) => {
-                eprintln!("plugins: {error}");
+                tracing::warn!("plugins: {error}");
                 return 0;
             }
         };
@@ -55,7 +55,7 @@ impl Plugins {
             .filter(|(id, assets)| match Registry::install(assets.clone()) {
                 Ok(_) => true,
                 Err(error) => {
-                    eprintln!("plugins: {id} not loaded: {error}");
+                    tracing::warn!("plugins: {id} not loaded: {error}");
                     false
                 }
             })

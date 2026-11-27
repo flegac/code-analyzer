@@ -85,7 +85,7 @@ table`; `attrs.comment`, `attrs.rows` when the engine keeps them), `column` (dat
 `attrs.vault` (`hub`, `link`, `pit`, `bridge`, `satellite`, `other`), `attrs.vaultLayer` (`Landing`, `Staging`, `Raw
 Vault`, `Business Vault`, `Information Mart`, `Reference`, `Other`) and `attrs.vaultConfidence` (`schema`, `name`,
 `default`): where the part in a Data Vault and its layer came from. Ids are `schema::table/column`; `meta.languages`
-holds the engine (`postgres`, `mysql`, `sqlite`) and `meta.root` its address without the password.
+holds the engine (`postgres`, `mysql`, `sqlite`) and `meta.root` its address without the user and the password.
 
 External nodes (modules imported from a library, their symbols) carry `attrs.library` (the library: `numpy`,
 `@angular/core`, `serde`, `std`) and `attrs.libraryKind` (`standard` for the language's standard library: `os`, `node:fs`,

@@ -136,9 +136,9 @@ fn origin(model: &DataModel, tied: &[(usize, usize)]) -> Vec<(usize, usize)> {
     tied.iter()
         .copied()
         .filter(|&(target, position)| {
-            !tied
-                .iter()
-                .any(|&(other, other_position)| other != target && refers(target, position, other, other_position))
+            !tied.iter().any(|&(other, other_position)| {
+                other != target && refers(target, position, other, other_position)
+            })
         })
         .collect()
 }

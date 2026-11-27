@@ -68,7 +68,7 @@ impl Refresher {
             let refresher = self.clone();
             std::thread::spawn(move || {
                 if let Err(error) = refresher.ensure_fresh(&entry.id) {
-                    eprintln!("could not parse {} again: {error:#}", entry.id);
+                    tracing::warn!("could not parse {} again: {error:#}", entry.id);
                 }
             });
         }

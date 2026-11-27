@@ -47,8 +47,7 @@ placement of clusters of tables is then taken on and untangled further in the ba
 improves (`seedDiscs` in `src/app/core/layout/seed-discs.ts` takes back the clusters that are still the same, turned
 or mirrored), and one worked out after the settings changed starts from the last one of the project. The *Highlight* of a data model offers the problems of its design as a Data Vault, which the server audits (the `data-vault`
 lens of `code-parser`, rules `DV001`…): satellites of several parents or none, links of fewer than two hubs or on links,
-hubs with references, satellites without history, layers against the flow. The password is neither kept by the server nor by the viewer: reading the model again asks for
-it.
+hubs with references, satellites without history, layers against the flow. The user and the password are sent once: the viewer shows and remembers the address without them, and the server keeps them in the keyring of its operating system, so that reloading the model needs no login. Only when the stored login is missing or refused does the dialog open again.
 
 Keys (AZERTY): `z q s d a e` rotate the camera, `w x c` align it on an axis, `space` zooms to fit,
 `& é " '` toggle the table, filter, settings and config panels.

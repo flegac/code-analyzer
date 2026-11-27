@@ -80,9 +80,10 @@ impl Jobs {
         Ok(format!("{}\n{}\n", stats.summary(&plan.name), target))
     }
 
-    /// Reads the data model of a database into the graph of the project; the address is kept without its password.
+    /// Reads the data model of a database into the graph of the project. The address is kept without its user and
+    /// password; once the database has answered, the login goes to the keyring to read the model again later.
     fn explore(&self, id: &str, name: &str, uri: &DatabaseUri) -> Result<String> {
-        let address = uri.redacted();
+        let address = uri.public();
         self.log(id, &format!("reading the data model of {address}\n"));
         let mut model = datamodel::introspect(uri)?;
         let keys = |model: &datamodel::DataModel| -> usize {
@@ -95,6 +96,7 @@ impl Jobs {
         let declared = keys(&model);
         datamodel::infer_references(&mut model);
         let inferred = keys(&model) - declared;
+        self.remember_login(id, uri);
         let graph = datamodel::to_graph_with(&model, name, &address, &self.vault);
         let target = self.library.save_graph(name, &graph)?;
         self.library.save_source(
@@ -109,6 +111,20 @@ impl Jobs {
             "{name}: {} tables and views, {columns} columns, {declared} foreign keys declared, {inferred} read from the names of the columns\n{target}\n",
             model.tables.len()
         ))
+    }
+
+    /// Keeps the login the database accepted, unless it is the one already kept.
+    fn remember_login(&self, id: &str, uri: &DatabaseUri) {
+        let (key, login) = (uri.public(), uri.credentials());
+        if login.is_empty() || self.secrets.get(&key).as_ref() == Some(&login) {
+            return;
+        }
+        if let Err(reason) = self.secrets.set(&key, &login) {
+            self.log(
+                id,
+                &format!("the login could not be kept, it will be asked again: {reason}\n"),
+            );
+        }
     }
 
     pub(super) fn log(&self, id: &str, text: &str) {

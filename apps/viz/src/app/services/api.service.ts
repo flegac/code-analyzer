@@ -32,9 +32,9 @@ export interface ParseRequest {
   reference?: string;
   /** A database (`postgres://`, `mysql://`, `mariadb://`, `sqlite://`) whose data model is read instead of code. */
   database?: string;
-  /** The user of the database, in place of the one of its address. */
+  /** The user of the database, in place of the one of its address; sent once, the server keeps it. */
   user?: string;
-  /** The password of the database when its address holds none; never kept. */
+  /** The password of the database when its address holds none; sent once, the server keeps it in the keyring. */
   password?: string;
   /** Empty: named after the folder. */
   name: string;

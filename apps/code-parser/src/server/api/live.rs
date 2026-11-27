@@ -11,9 +11,7 @@ use serde_json::{Value, json};
 
 use super::AppState;
 use super::error::{ApiError, ApiResult};
-use crate::incremental::{
-    Change, CstNode, Diagnostic, NodeSource, TextEdit, WorkspaceError,
-};
+use crate::incremental::{Change, CstNode, Diagnostic, NodeSource, TextEdit, WorkspaceError};
 use crate::server::service::LiveProject;
 
 pub(super) fn routes() -> Router<AppState> {

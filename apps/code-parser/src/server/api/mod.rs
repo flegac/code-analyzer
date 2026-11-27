@@ -14,6 +14,7 @@ mod ws;
 mod tests;
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::Json;
 pub use axum::Router;
@@ -23,6 +24,8 @@ use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use serde_json::{Value, json};
+use tower_http::trace::{MakeSpan, OnResponse, TraceLayer};
+use tracing::{Level, Span};
 
 use self::error::ApiError;
 pub use self::hosts::HostPolicy;
@@ -67,6 +70,47 @@ pub(super) fn router(services: Services, catalogues: Catalogues) -> Router {
             allowed_hosts_only,
         ))
         .layer(middleware::from_fn_with_state(state, allowed_origins))
+        // outermost: even a request refused by the two layers above gets its span and its response line
+        .layer(
+            TraceLayer::new_for_http()
+                .make_span_with(AccessSpan)
+                .on_request(())
+                .on_response(AccessResponse)
+                .on_failure(()),
+        )
+}
+
+/// The span a request runs in: `method` and `path` are the fields the subscriber prints with the response line.
+#[derive(Clone)]
+struct AccessSpan;
+
+impl<B> MakeSpan<B> for AccessSpan {
+    fn make_span(&mut self, request: &axum::http::Request<B>) -> Span {
+        // a WARN span stays on at every level where its events are shown, so failures keep their method and path
+        tracing::span!(Level::WARN, "request", method = %request.method(), path = %request.uri().path())
+    }
+}
+
+/// One line per answered call, at the level its status deserves: a failure is worth more than a successful call.
+#[derive(Clone)]
+struct AccessResponse;
+
+impl<B> OnResponse<B> for AccessResponse {
+    fn on_response(self, response: &axum::http::Response<B>, latency: Duration, span: &Span) {
+        let status = response.status();
+        macro_rules! finished {
+            ($level:ident) => {
+                tracing::$level!(parent: span, status = status.as_u16(), latency = ?latency, "finished");
+            };
+        }
+        if status.is_server_error() {
+            finished!(error);
+        } else if status.is_client_error() {
+            finished!(warn);
+        } else {
+            finished!(info);
+        }
+    }
 }
 
 /// A viewer served from another local port (or opened on its own) may call the API: CORS opens to the allowed pages only.

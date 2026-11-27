@@ -9,6 +9,7 @@ use serde_json::{Map, Value};
 use super::model::{
     CatalogEntry, DocumentError, DocumentSummary, PluginsError, ProjectError, ProjectSource,
 };
+use crate::datamodel::Credentials;
 use crate::graph::CodeGraph;
 use crate::lang::Assets;
 
@@ -84,4 +85,15 @@ pub trait GitFetcher: Send + Sync {
     /// Fetches the last commit of `uri` (of `reference`, a branch or a tag, when given) into `target`, a folder that
     /// does not exist yet. The message of the error tells what went wrong.
     fn fetch(&self, uri: &str, reference: Option<&str>, target: &Path) -> Result<(), String>;
+}
+
+/// Where the logins of the databases are kept so that a data model can be read again without asking for them. They are
+/// looked up by the address of the database, without its user and password.
+pub trait Secrets: Send + Sync {
+    fn get(&self, key: &str) -> Option<Credentials>;
+
+    fn set(&self, key: &str, login: &Credentials) -> Result<(), String>;
+
+    /// Forgets a login; none of that key is not an error.
+    fn delete(&self, key: &str);
 }
