@@ -43,6 +43,7 @@ import { RenderService } from './render.service';
 import { type LoadedProject, ProjectService } from './project.service';
 import { type SavedTabState, TabsService } from './tabs.service';
 import { ViewStoreService } from './view-store.service';
+import { VaultFoldService } from './vault-fold.service';
 import { VisualService } from './visual.service';
 
 /** The template of each axis (placement, filter, style) a project starts with, by what it is a graph of. */
@@ -102,6 +103,7 @@ export class SceneService {
   private readonly navigation = inject(NavigationService);
   private readonly pivotMarker = inject(PivotMarkerService);
   private readonly placements = inject(PlacementStoreService);
+  private readonly folds = inject(VaultFoldService);
 
   /** Positions to restore on the next rebuild, after switching back to a tab or opening a project shown before. */
   private lastRelation: GraphModel | null = null;
@@ -138,6 +140,10 @@ export class SceneService {
         this.scheduleFit();
       });
     });
+    // folded clusters belong to the vault view: another view starts with every cluster open
+    effect(() => {
+      if (this.physics.config().layout !== 'vault') untracked(() => this.folds.clear());
+    });
     effect(() => {
       const relation = this.filter.relation();
       const hierarchy = this.filter.hierarchy();
@@ -156,6 +162,15 @@ export class SceneService {
     });
   }
 
+  /** Folds or opens the cluster whose button is under the pointer; true when one was hit. */
+  private pickToggle(pointer: { x: number; y: number }): boolean {
+    const cluster = this.clusterShells.toggleAt(pointer);
+    if (cluster === null) return false;
+    this.folds.toggle(cluster);
+    this.graphs.select(null);
+    return true;
+  }
+
   /** Creates the 3D graph in `container`; returns a function releasing it. */
   init(container: HTMLElement): () => void {
     const disposeGraph = this.graphs.create(container);
@@ -172,14 +187,21 @@ export class SceneService {
       const area = graph.renderer().domElement.getBoundingClientRect();
       return { x: ((event.clientX - area.left) / area.width) * 2 - 1, y: -((event.clientY - area.top) / area.height) * 2 + 1 };
     };
+    const canvas = graph.renderer().domElement;
+    const onPointerMove = (event: MouseEvent) => {
+      canvas.style.cursor = this.clusterShells.toggleAt(pointerOf(event)) !== null ? 'pointer' : '';
+    };
+    canvas.addEventListener('pointermove', onPointerMove);
     graph.onNodeClick((node, event) => {
+      const pointer = pointerOf(event);
+      // the +/− buttons are over the cards: a click on one folds or opens the cluster
+      if (this.pickToggle(pointer)) return;
       // the names of the clusters are over the nodes: a click on one is meant for it
-      if (this.clusterShells.pickName(pointerOf(event))) return;
+      if (this.clusterShells.pickName(pointer)) return;
       this.clusterShells.clear();
       this.graphs.selectedLink.set(null);
       const clicked = asNode(node);
       this.camera.focusOn(clicked);
-      const pointer = pointerOf(event);
       const ray = new THREE.Raycaster();
       ray.setFromCamera(new THREE.Vector2(pointer.x, pointer.y), graph.camera());
       this.graphs.select(clicked, clicked.meshes?.pick?.(ray) ?? null);
@@ -200,6 +222,7 @@ export class SceneService {
     });
     graph.onBackgroundClick((event) => {
       const pointer = pointerOf(event);
+      if (this.pickToggle(pointer)) return;
       if (this.clusterShells.pickName(pointer)) return;
       if (this.projectFrames.pickCaption(pointer)) return;
       // a line of the batched links: the link nearest the pointer is the one selected, a click elsewhere lets it go
@@ -227,6 +250,7 @@ export class SceneService {
     const stopPivotMarker = this.pivotMarker.start();
 
     return () => {
+      canvas.removeEventListener('pointermove', onPointerMove);
       stopPivotMarker();
       stopNavigation();
       stopBatchedLinks();
@@ -424,7 +448,8 @@ export class SceneService {
   /** Visual, physics and cluster settings: those saved with the tab, else the preset over the defaults. */
   private applySettings(preset: LoadedProject['preset'], saved: SavedTabState | undefined): void {
     if (saved) {
-      this.visual.config.set(saved.visual);
+      // an older tab may not know the newer settings (such as the straight/right-angles/curves choice): fill them in
+      this.visual.config.set(deepMerge(DEFAULT_VISUAL_CONFIG, saved.visual));
       this.physics.config.set(saved.physics);
       this.clusters.restore(saved.cluster);
     } else {

@@ -1,11 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
 import { booleanParam, numberParam } from '../../core/pipeline/block';
+import { foldableVaultClusters } from '../../core/pipeline/datamodel/vault-fold';
 import { REFERENCE_COLORS } from '../../core/render/edge-colors';
 import { styleOf } from '../../core/render/node-style';
 import { PhysicsService } from '../../services/physics.service';
 import { PipelineService } from '../../services/pipeline.service';
 import { ProjectService } from '../../services/project.service';
+import { VaultFoldService } from '../../services/vault-fold.service';
 import { VisualService } from '../../services/visual.service';
 import type { VisualConfig } from '../../core/visual-config';
 import { CheckField } from '../fields/check-field';
@@ -72,6 +74,12 @@ const GROUPS = 'table-groups';
       <cv-slider label="Room between tables" help="tableSpacing" [min]="0.5" [max]="4" [step]="0.1" [value]="physics.config().constraints.nodeSpacing" (valueChange)="physics.patch({ constraints: { nodeSpacing: $event } })" />
       <cv-slider label="Grid step" help="grid" [min]="0" [max]="30" [step]="1" [value]="physics.config().constraints.grid" (valueChange)="physics.patch({ constraints: { grid: $event } })" />
     </section>
+    @if (vault()) {
+      <section>
+        <h4>Vault clusters</h4>
+        <cv-check label="Compact hub/link clusters" help="vaultClusters" [checked]="allFolded()" (checkedChange)="foldAll($event)" />
+      </section>
+    }
   `,
   styles: [
     PANEL_STYLES,
@@ -84,6 +92,10 @@ const GROUPS = 'table-groups';
       cv-check {
         display: block;
       }
+      .entry select {
+        margin-left: auto;
+        max-width: 9rem;
+      }
     `,
   ],
 })
@@ -91,6 +103,7 @@ export class DataModelSettings {
   protected readonly pipeline = inject(PipelineService);
   protected readonly physics = inject(PhysicsService);
   protected readonly visual = inject(VisualService);
+  protected readonly folds = inject(VaultFoldService);
   private readonly projects = inject(ProjectService);
 
   protected readonly cardsBlock = CARDS;
@@ -112,6 +125,22 @@ export class DataModelSettings {
     const params = this.pipeline.paramsOf(GROUPS);
     return { resolution: numberParam(params, 'resolution', 1), bySchema: booleanParam(params, 'bySchema', true) };
   });
+
+  /** The checkbox only makes sense where the hub/link clusters are drawn. */
+  protected readonly vault = computed(() => this.physics.config().layout === 'vault');
+
+  /** The clusters that can be folded, from the graph before any of them is folded. */
+  private readonly clusterKeys = computed(() => [...foldableVaultClusters(this.pipeline.unfolded()?.graph ?? null)]);
+
+  protected readonly allFolded = computed(() => {
+    const keys = this.clusterKeys();
+    const folded = this.folds.folded();
+    return keys.length > 0 && keys.every((key) => folded.has(key));
+  });
+
+  protected foldAll(checked: boolean): void {
+    this.folds.foldAll(checked ? this.clusterKeys() : []);
+  }
 
   /** The tables and views of the database, and the columns listed in their cards. */
   protected readonly relations = computed(() => {

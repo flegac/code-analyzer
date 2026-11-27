@@ -7,14 +7,17 @@ import type { Block, Params, PipelineResult } from '../core/pipeline/block';
 import { keptKinds, withKinds } from '../core/pipeline/filter-presets';
 import { DEFAULT_LIBRARIES, type LibraryOptions, withLibraries } from '../core/pipeline/libraries';
 import { splitLanguages } from '../core/projects/language-split';
+import { foldVaultClusters } from '../core/pipeline/datamodel/vault-fold';
 import { runPipeline, withoutClosedStructure } from '../core/pipeline/pipeline';
 import { createBlock, seedBlocks } from '../core/pipeline/registry';
 import { ProjectService } from './project.service';
+import { VaultFoldService } from './vault-fold.service';
 
 /** The blocks applied, in order, to the graph of the open project, and what comes out. */
 @Injectable({ providedIn: 'root' })
 export class PipelineService {
   private readonly projects = inject(ProjectService);
+  private readonly folds = inject(VaultFoldService);
 
   readonly blocks = signal<readonly Block[]>([]);
   /** Whether the code outside the project (libraries) is shown. Applied before the blocks. */
@@ -39,9 +42,18 @@ export class PipelineService {
   });
 
   /** What the blocks leave before the level of detail: everything the view could show, the layout's input. */
-  readonly full = computed<PipelineResult | null>(() => {
+  /** What the blocks leave before the vault clusters are folded: the clusters to choose from. */
+  readonly unfolded = computed<PipelineResult | null>(() => {
     const scoped = this.scoped();
     return scoped ? runPipeline(scoped, this.stages().before) : null;
+  });
+
+  readonly full = computed<PipelineResult | null>(() => {
+    const result = this.unfolded();
+    if (!result) return null;
+    // hub/link clusters shown as one card: the layout then sees the same short graph as the view
+    const folded = this.folds.folded();
+    return folded.size > 0 ? { ...result, graph: foldVaultClusters(result.graph, folded) } : result;
   });
 
   readonly result = computed<PipelineResult | null>(() => {

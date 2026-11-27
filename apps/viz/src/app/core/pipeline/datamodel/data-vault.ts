@@ -43,7 +43,7 @@ export const DEFAULT_LAYERS: Readonly<Record<Exclude<VaultLayer, 'Other'>, reado
   Landing: ['landing', 'land', 'ldg', 'lnd', 'ingest', 'ingestion', 'ldg_', 'lnd_'],
   Staging: ['staging', 'stage', 'stg', 'psa', 'stg_', 'stage_'],
   'Raw Vault': ['raw_vault', 'rawvault', 'rv', 'rdv', 'dv', 'vault', 'data_vault', 'datavault', 'rv_'],
-  'Business Vault': ['business_vault', 'businessvault', 'bv', 'bdv', 'bv_', 'pit_', 'brg_', 'bridge_'],
+  'Business Vault': ['business_vault', 'businessvault', 'bv', 'bdv', 'bv_'],
   'Information Mart': ['information_mart', 'infomart', 'mart', 'marts', 'datamart', 'data_mart', 'im', 'dm', 'presentation', 'mart_', 'im_', 'dim_', 'fact_', 'fct_'],
   Reference: ['reference', 'ref', 'reference_data', 'ref_'],
 };
@@ -62,10 +62,16 @@ const LAYER_KEYS: readonly (readonly [Exclude<VaultLayer, 'Other'>, string])[] =
 const schemaMatch = (schema: string, word: string): number =>
   schema === word || schema.startsWith(`${word}_`) || schema.endsWith(`_${word}`) || schema.includes(`_${word}_`) ? word.length : 0;
 
+/** The word a project puts in a table name to declare it belongs to the business vault: `hub_biz_order`, `hub_order_biz`. */
+export const BUSINESS_MARK = 'biz';
+
+/** Whether the name carries that mark as a word between underscores or at one of its ends. */
+export const hasBusinessMark = (name: string): boolean => name.toLowerCase().split('_').includes(BUSINESS_MARK);
+
 /**
  * The layer a table stands in: the one its schema is named after (the longest word that matches wins: `business_vault`
- * rather than `vault`), else the one the prefix of its name tells, else the raw vault for a hub, a link or a satellite,
- * the business vault for a point-in-time or a bridge table, else none of them.
+ * rather than `vault`), else the one the prefix of its name tells, else the business vault when its name carries that
+ * mark, else the raw vault for every vault table. A table that is none of the vault kinds stands in Other.
  */
 export function vaultLayerOf(schema: string | undefined, name: string, kind: VaultKind, layers: LayerPatterns = DEFAULT_LAYERS): VaultLayer {
   const lowerSchema = (schema ?? '').toLowerCase();
@@ -82,7 +88,8 @@ export function vaultLayerOf(schema: string | undefined, name: string, kind: Vau
       }
     }
   }
-  return bySchema?.layer ?? byName?.layer ?? (kind === 'other' ? 'Other' : kind === 'pit' || kind === 'bridge' ? 'Business Vault' : 'Raw Vault');
+  if (hasBusinessMark(lowerName)) return 'Business Vault';
+  return bySchema?.layer ?? byName?.layer ?? (kind === 'other' ? 'Other' : 'Raw Vault');
 }
 
 export interface DataVault {

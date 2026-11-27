@@ -109,6 +109,10 @@ export const HELP = {
     'References the database does not declare, read from the names of the columns: a column named like the key of another table (customer_id and customers.id, hub_customer_hk and hub_customer.hub_customer_hk), of the same type. dbt models and Data Vaults hold no constraint at all; these keys are marked fk, in lower case, on the cards.',
   ),
   linkWidth: topic('Link width', 'The width of the references on the screen, in pixels: it stays the same however far the view is.'),
+  vaultClusters: topic(
+    'Compact vault clusters',
+    'Shows every hub, link, point-in-time or bridge table as one card holding its own fields and those of its satellites, each prefixed by the name of the satellite. The key back to the hub and the load timestamp are left out. Untick to draw the clusters again, one card per table; the +/− buttons on the view still change one cluster at a time.',
+  ),
 } as const satisfies Record<string, HelpTopic>;
 
 export type HelpId = keyof typeof HELP;

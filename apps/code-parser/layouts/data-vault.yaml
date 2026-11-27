@@ -6,10 +6,12 @@ description: >-
   the other tables grey. For an older graph the part is told by the prefix of the name. Each hub and each link stands
   amid its satellites, in a sphere: the cluster. The clusters, and the tables in none, stand apart
   without overlapping, each near those it refers to: a link between the hubs it joins; each cluster is moved and
-  turned so that the references cross the fewest cards, none above or under the card it leaves. Each layer of the architecture
+  turned so that the references cross the fewest cards, none above or under the card it leaves. In a layer that holds
+  hubs and links, the hubs stand on an inner circle and the links and other structures around them, so that a link
+  stays near the hubs it joins. Each layer of the architecture
   (landing, staging, raw vault, business vault, information mart, reference) is a box, told by the name of the schema
-  of its tables, else by the prefix of their names; the boxes stand in a row in the order the data flows. The cards and
-  the clusters stand on a grid, whose step is a setting: the tables line up in columns and rows within each box.
+  of its tables, else by the prefix of their names; the boxes stand in a row in the order the data flows. The grid step
+  is kept as a setting but does not lay out this view, which follows its rings instead.
   The arrows tell what knows what: between layers they point from the right to the left (mart to business to raw to
   staging), every layer pointing to Other, and among the tables of the vault from a link to a hub and from a link or a
   hub to its satellites.

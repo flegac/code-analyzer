@@ -77,13 +77,20 @@ describe('vaultLayerOf', () => {
     expect(vaultLayerOf('reference', 'ref_speed', 'other')).toBe('Reference');
   });
 
-  it('falls back on the prefix of the name of the table, then on what it is in the vault', () => {
-    expect(vaultLayerOf('public', 'pit_customer', 'pit')).toBe('Business Vault');
-    expect(vaultLayerOf('public', 'pit_customer', 'other')).toBe('Business Vault');
-    expect(vaultLayerOf('public', 'a_business_bridge', 'bridge')).toBe('Business Vault');
+  it('falls back on the prefix of the name, then on an explicit mark, then on the raw vault', () => {
+    expect(vaultLayerOf('public', 'pit_customer', 'pit')).toBe('Raw Vault');
+    expect(vaultLayerOf('public', 'pit_customer', 'other')).toBe('Other');
+    expect(vaultLayerOf('public', 'brg_customer_order', 'bridge')).toBe('Raw Vault');
     expect(vaultLayerOf('public', 'dim_customer', 'other')).toBe('Information Mart');
     expect(vaultLayerOf('public', 'hub_customer', 'hub')).toBe('Raw Vault');
     expect(vaultLayerOf('control', 'delivery', 'other')).toBe('Other');
+  });
+
+  it('reads an explicit business vault mark in the name, as a prefix or a suffix', () => {
+    expect(vaultLayerOf('raw_vault', 'hub_biz_customer', 'hub')).toBe('Business Vault');
+    expect(vaultLayerOf('raw_vault', 'sat_customer_biz', 'satellite')).toBe('Business Vault');
+    expect(vaultLayerOf('public', 'link_biz_customer_order', 'link')).toBe('Business Vault');
+    expect(vaultLayerOf('public', 'pit_customer', 'pit')).toBe('Raw Vault');
   });
 });
 

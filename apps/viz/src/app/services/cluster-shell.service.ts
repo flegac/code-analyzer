@@ -7,13 +7,14 @@ import { snapToLayout } from '../core/cluster/layout-bubbles';
 import { CLUSTER_BAND, CLUSTER_BOX_MARGIN, CLUSTER_LINE } from '../core/layout/place-tables';
 import { isFlatLayout } from '../core/visual-config';
 import { ProjectFrames } from '../core/render/project-frames';
+import { ClusterToggles, type ClusterToggle, cardToggle } from '../core/render/cluster-toggles';
 import { ClusterEnd, type LinkEnds } from '../core/render/cluster-ends';
 import { DrawnSpheres } from '../core/projects/drawn-spheres';
 import { ClusterNamer } from '../core/cluster/cluster-namer';
 import { boxAround, enclosing } from '../core/cluster/framing';
 import { subLabels } from '../core/render/sub-label-list';
 import { SUBSTANTIAL, type ClusterLink, clusterLinks, showsDetail, substantialLinks } from '../core/cluster/cluster-links';
-import { NAME_SEPARATOR, cardReach } from '../core/graph/data-class';
+import { CARD_LINE_IN_RADII, CARD_PX, NAME_SEPARATOR, cardReach } from '../core/graph/data-class';
 import type { GraphNode } from '../core/graph/graph-node';
 import { groupFlowColors } from '../core/cluster/group-colors';
 import { endpointId, type GraphLink } from '../core/graph/graph.model';
@@ -35,6 +36,7 @@ import { GraphService } from './graph.service';
 import { PhysicsService } from './physics.service';
 import { IsolationService } from './isolation.service';
 import { ProblemService } from './problem.service';
+import { VaultFoldService } from './vault-fold.service';
 import { VisualService } from './visual.service';
 import { VAULT_ATTRIBUTE, VAULT_LAYER_ATTRIBUTE } from '../core/graph/vault';
 import { VAULT_COLORS } from '../core/render/attribute-colors';
@@ -65,6 +67,7 @@ export interface ClusterEntry {
  */
 /** Cluster bounds and colours are measured at this pace: the camera and labels still follow every frame. */
 const BOUNDS_EVERY_MS = 66;
+
 /** Height on the screen from which the card of a hub reads as the name of its cluster, in pixels. */
 const LEGIBLE_CARD_PX = 70;
 
@@ -76,6 +79,7 @@ export class ClusterShellService {
   private readonly focus = inject(ClusterFocusService);
   private readonly grouping = inject(ClusterService);
   private readonly visual = inject(VisualService);
+  private readonly folds = inject(VaultFoldService);
   private readonly injector = inject(Injector);
   /** Whether the clusters are drawn as titled frames, like the project blocks: those of a Data Vault, titled with their hub or link. */
   private framed(): boolean {
@@ -92,6 +96,11 @@ export class ClusterShellService {
       }
     }
     return undefined;
+  }
+
+  /** A hub or a link with no satellite is one table card, not a cluster: it has no frame and no fold button. */
+  private hasSatellite(cluster: ClusterBounds): boolean {
+    return cluster.members.some((id) => this.graphs.findNode(id)?.read<string>(VAULT_ATTRIBUTE) === 'satellite');
   }
 
   /** Draws (again, only when something moved or was renamed) the frames of the clusters, or removes them. */
@@ -195,6 +204,8 @@ export class ClusterShellService {
   /** The frames of the clusters of a Data Vault, titled with their hub or link, and what they were last drawn for. */
   private frames: ProjectFrames | null = null;
   private framesLook = '';
+  /** The +/− buttons over those frames and over the cards a cluster is folded into. */
+  private toggles: ClusterToggles | null = null;
   private linkMeshes: ClusterLinkMeshes | null = null;
   private subLabels: SubClusterLabels | null = null;
   private subs: { solar: unknown; frontier: unknown; list: readonly SubLabel[] } = { solar: null, frontier: null, list: [] };
@@ -228,7 +239,9 @@ export class ClusterShellService {
   start(): () => void {
     const shells = new ClusterShells();
     const frames = new ProjectFrames();
+    const toggles = new ClusterToggles();
     this.frames = frames;
+    this.toggles = toggles;
     const linkMeshes = new ClusterLinkMeshes();
     const nestedMeshes = new ClusterLinkMeshes(true);
     const projectMeshes = new ClusterLinkMeshes();
@@ -237,7 +250,7 @@ export class ClusterShellService {
     this.shells = shells;
     this.linkMeshes = linkMeshes;
     const graph = this.graphs.graph;
-    graph.scene().add(shells.group, frames.group, linkMeshes.group, nestedMeshes.group, projectMeshes.group, subLabels.group);
+    graph.scene().add(shells.group, frames.group, toggles.group, linkMeshes.group, nestedMeshes.group, projectMeshes.group, subLabels.group);
 
     let frame = requestAnimationFrame(function loop() {
       tick();
@@ -249,9 +262,11 @@ export class ClusterShellService {
     return () => {
       cancelAnimationFrame(frame);
       clearInterval(listTimer);
-      graph.scene().remove(shells.group, frames.group, linkMeshes.group, nestedMeshes.group, projectMeshes.group, subLabels.group);
+      graph.scene().remove(shells.group, frames.group, toggles.group, linkMeshes.group, nestedMeshes.group, projectMeshes.group, subLabels.group);
       shells.dispose();
       frames.clear();
+      toggles.dispose();
+      this.toggles = null;
       this.frames = null;
       this.framesLook = '';
       projectMeshes.dispose();
@@ -487,6 +502,54 @@ export class ClusterShellService {
     return nearest !== undefined && this.byKey.has(nearest) ? nearest : null;
   }
 
+  /** The cluster whose +/− button is under the pointer (in normalised device coordinates), if any. */
+  toggleAt(pointer: { x: number; y: number }): string | null {
+    const toggles = this.toggles;
+    if (!toggles || !this.graphs.ready()) return null;
+    return toggles.pick(pointer, this.graphs.graph.camera());
+  }
+
+  /** Puts a `−` on every vault cluster frame and a `+` on every card a cluster is folded into. */
+  private drawToggles(clusters: readonly ClusterBounds[]): void {
+    const toggles = this.toggles;
+    if (!toggles) return;
+    if (this.physics.config().layout !== 'vault') {
+      toggles.clear();
+      return;
+    }
+    const unit = this.visual.expectedRadius();
+    const size = 2 * unit;
+    const entries: ClusterToggle[] = [];
+    if (this.framed()) for (const cluster of clusters) {
+      const key = cluster.key.split('\u0000')[0];
+      if (!cluster.half || this.folds.isFolded(key)) continue;
+      const { center, half } = cluster;
+      entries.push({
+        cluster: key,
+        sign: '−',
+        center: { x: center.x + half.x - size, y: center.y + half.y - CLUSTER_BAND * unit / 2, z: center.z },
+        size,
+      });
+    }
+    for (const node of this.graphs.nodes()) {
+      const cluster = node.read<string>('foldedCluster');
+      if (cluster === null) continue;
+      const extent = node.meshes?.cardExtent?.() ?? this.cardExtentOf(node, unit);
+      // a folded card is drawn like any table card: put the button inside its title band, on the right
+      const headerPx = CARD_PX.titleLine + 4 + (node.read<string>('stereotype') === null ? 0 : CARD_PX.stereotype);
+      const header = (headerPx * CARD_LINE_IN_RADII) / CARD_PX.line * unit;
+      entries.push(cardToggle(cluster, node, extent, header, unit));
+    }
+    toggles.update(entries);
+  }
+
+  /** Size of a card from its attributes, before its mesh is there. */
+  private cardExtentOf(node: GraphNode, unit: number): { width: number; height: number } {
+    const width = node.read<number>('cardWidth');
+    const height = node.read<number>('cardHeight');
+    return { width: (width ?? 8) * unit, height: (height ?? 5) * unit };
+  }
+
   /** A cluster is the whole system of spheres it is drawn on, with one name at its middle, unless the systems are sub-projects. */
   private cutBySpheres(): boolean {
     const kind = this.physics.systemsKind();
@@ -550,6 +613,7 @@ export class ClusterShellService {
         nestedMeshes.clear();
         projectMeshes.clear();
         this.subLabels?.clear();
+        this.toggles?.clear();
       }
       return;
     }
@@ -558,7 +622,7 @@ export class ClusterShellService {
     const now = performance.now();
     if (now - this.measuredAt >= BOUNDS_EVERY_MS || this.bounds.length === 0) {
       this.measuredAt = now;
-      this.bounds = this.withNames(
+      const measured = this.withNames(
         fitInRooms(
           snapToLayout(
             clusterBounds(nodes, {
@@ -576,6 +640,7 @@ export class ClusterShellService {
         ),
         nodes,
       );
+      this.bounds = this.framed() ? measured.filter((cluster) => this.hasSatellite(cluster)) : measured;
       this.byKey = new Map(this.bounds.map((cluster) => [cluster.key, cluster]));
       this.nodeProject = new Map(nodes.flatMap((node) => {
         const project = node.read<string>('project');
@@ -615,6 +680,7 @@ export class ClusterShellService {
       reference,
     });
     this.drawFrames(drawn);
+    this.drawToggles(drawn);
     const subs = this.subLabelsOf().filter((sub) => isolation.keepsCluster(sub.id));
     shells.showSubBubbles(boundaries ? subs : [], this.physics.config().constraints.sphereColors);
     if (showClusterNames) this.subLabels?.update(subs, { camera, width: Math.max(1, screen.clientWidth), height: Math.max(1, screen.clientHeight), focused, reference }, this.checked());

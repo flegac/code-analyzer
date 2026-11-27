@@ -690,9 +690,17 @@ fn a_vault_tells_what_goes_against_the_method() {
 fn the_audit_reads_what_the_parser_wrote_on_a_table() {
     let mut graph = vault(
         &[
-            ("rv", "hub_customer", &["customer_hk!", "customer_id", "load_dts"]),
+            (
+                "rv",
+                "hub_customer",
+                &["customer_hk!", "customer_id", "load_dts"],
+            ),
             ("rv", "hub_order", &["order_hk!", "order_id", "load_dts"]),
-            ("public", "customer_details", &["customer_hk", "order_hk", "load_dts"]),
+            (
+                "public",
+                "customer_details",
+                &["customer_hk", "order_hk", "load_dts"],
+            ),
         ],
         &[
             (

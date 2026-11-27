@@ -63,7 +63,13 @@ pub const PREFIXES: &[(Kind, &[&str])] = &[
 ];
 
 /// The kinds in the order their prefixes are tried, `Other` never having one.
-pub const KINDS: &[Kind] = &[Kind::Hub, Kind::Link, Kind::Pit, Kind::Bridge, Kind::Satellite];
+pub const KINDS: &[Kind] = &[
+    Kind::Hub,
+    Kind::Link,
+    Kind::Pit,
+    Kind::Bridge,
+    Kind::Satellite,
+];
 
 /// The layers in the order the data flows through them; `Other` is never named by a pattern.
 pub const LAYER_ORDER: &[Layer] = &[
@@ -211,9 +217,13 @@ pub fn kind_of(name: &str) -> (Kind, String) {
 /// The same with the prefixes chosen by the server.
 pub fn kind_of_with(config: &Config, name: &str) -> (Kind, String) {
     kind_in(
-        KINDS
-            .iter()
-            .flat_map(|kind| config.prefixes.of(*kind).iter().map(|word| (*kind, word.as_str()))),
+        KINDS.iter().flat_map(|kind| {
+            config
+                .prefixes
+                .of(*kind)
+                .iter()
+                .map(|word| (*kind, word.as_str()))
+        }),
         name,
     )
 }
@@ -296,28 +306,73 @@ impl Layer {
 pub const LAYERS: &[(Layer, &[&str])] = &[
     (
         Layer::Landing,
-        &["landing", "land", "ldg", "lnd", "ingest", "ingestion", "ldg_", "lnd_"],
+        &[
+            "landing",
+            "land",
+            "ldg",
+            "lnd",
+            "ingest",
+            "ingestion",
+            "ldg_",
+            "lnd_",
+        ],
     ),
-    (Layer::Staging, &["staging", "stage", "stg", "psa", "stg_", "stage_"]),
+    (
+        Layer::Staging,
+        &["staging", "stage", "stg", "psa", "stg_", "stage_"],
+    ),
     (
         Layer::RawVault,
         &[
-            "raw_vault", "rawvault", "rv", "rdv", "dv", "vault", "data_vault", "datavault", "rv_",
+            "raw_vault",
+            "rawvault",
+            "rv",
+            "rdv",
+            "dv",
+            "vault",
+            "data_vault",
+            "datavault",
+            "rv_",
         ],
     ),
     (
         Layer::BusinessVault,
-        &["business_vault", "businessvault", "bv", "bdv", "bv_", "pit_", "brg_", "bridge_"],
+        &["business_vault", "businessvault", "bv", "bdv", "bv_"],
     ),
     (
         Layer::Mart,
         &[
-            "information_mart", "infomart", "mart", "marts", "datamart", "data_mart", "im", "dm", "presentation",
-            "mart_", "im_", "dim_", "fact_", "fct_",
+            "information_mart",
+            "infomart",
+            "mart",
+            "marts",
+            "datamart",
+            "data_mart",
+            "im",
+            "dm",
+            "presentation",
+            "mart_",
+            "im_",
+            "dim_",
+            "fact_",
+            "fct_",
         ],
     ),
-    (Layer::Reference, &["reference", "ref", "reference_data", "ref_"]),
+    (
+        Layer::Reference,
+        &["reference", "ref", "reference_data", "ref_"],
+    ),
 ];
+
+/// The word a project puts in a table name to declare it belongs to the business vault: `hub_biz_order`, `hub_order_biz`.
+pub const BUSINESS_MARK: &str = "biz";
+
+/// Whether the name carries that mark as a word between underscores or at one of its ends.
+pub fn has_business_mark(name: &str) -> bool {
+    name.to_lowercase()
+        .split('_')
+        .any(|part| part == BUSINESS_MARK)
+}
 
 /// How well `schema` is named by `word`: the length of the word when it is the name or one of its parts cut by `_`.
 fn schema_match(schema: &str, word: &str) -> usize {
@@ -346,19 +401,27 @@ impl Confidence {
     }
 }
 
-/// What a table is, what layer it stands in, and where the layer came from. The schema wins over the name, and a vault
-/// table with neither is raw (or business when it is a point-in-time or a bridge, which belong to the business vault).
+/// What a table is, what layer it stands in, and where the layer came from. An explicit mark in the table name wins,
+/// then the schema, then the name; without any of them a vault table is raw, whatever its kind.
 pub fn classify(schema: &str, name: &str) -> (Kind, String, Layer, Confidence) {
     classify_with(&Config::default(), schema, name)
 }
 
 /// The same with the kind prefixes and the layer words chosen by the server.
-pub fn classify_with(config: &Config, schema: &str, name: &str) -> (Kind, String, Layer, Confidence) {
+pub fn classify_with(
+    config: &Config,
+    schema: &str,
+    name: &str,
+) -> (Kind, String, Layer, Confidence) {
     let (kind, stem) = kind_of_with(config, name);
     let (layer, confidence) = layer_in(
-        LAYER_ORDER
-            .iter()
-            .flat_map(|layer| config.layers.of(*layer).iter().map(|word| (*layer, word.as_str()))),
+        LAYER_ORDER.iter().flat_map(|layer| {
+            config
+                .layers
+                .of(*layer)
+                .iter()
+                .map(|word| (*layer, word.as_str()))
+        }),
         schema,
         name,
         kind,
@@ -380,7 +443,12 @@ pub fn layer_of(schema: &str, name: &str, kind: Kind) -> Layer {
 }
 
 /// The layer of a table whose kind is already known, read from the given words.
-fn layer_in<'a>(entries: impl Iterator<Item = (Layer, &'a str)>, schema: &str, name: &str, kind: Kind) -> (Layer, Confidence) {
+fn layer_in<'a>(
+    entries: impl Iterator<Item = (Layer, &'a str)>,
+    schema: &str,
+    name: &str,
+    kind: Kind,
+) -> (Layer, Confidence) {
     let (schema, lower) = (schema.to_lowercase(), name.to_lowercase());
     let mut by_schema: Option<(Layer, usize)> = None;
     let mut by_name: Option<(Layer, usize)> = None;
@@ -393,22 +461,29 @@ fn layer_in<'a>(entries: impl Iterator<Item = (Layer, &'a str)>, schema: &str, n
                 by_name = Some((layer, word.len()));
             }
         } else {
-            let length = if schema.is_empty() { 0 } else { schema_match(&schema, word) };
+            let length = if schema.is_empty() {
+                0
+            } else {
+                schema_match(&schema, word)
+            };
             if length > 0 && by_schema.is_none_or(|(_, known)| length > known) {
                 by_schema = Some((layer, length));
             }
         }
     }
-    if let Some((layer, _)) = by_schema {
+    if has_business_mark(name) {
+        (Layer::BusinessVault, Confidence::Name)
+    } else if let Some((layer, _)) = by_schema {
         (layer, Confidence::Schema)
     } else if let Some((layer, _)) = by_name {
         (layer, Confidence::Name)
     } else {
         (
             match kind {
-                Kind::Pit | Kind::Bridge => Layer::BusinessVault,
-                Kind::Hub | Kind::Link | Kind::Satellite => Layer::RawVault,
                 Kind::Other => Layer::Other,
+                Kind::Hub | Kind::Link | Kind::Satellite | Kind::Pit | Kind::Bridge => {
+                    Layer::RawVault
+                }
             },
             Confidence::Default,
         )
@@ -420,12 +495,24 @@ mod tests {
     use super::*;
 
     #[test]
-    fn classifies_a_pit_as_a_business_structure_even_without_a_schema() {
+    fn a_pit_is_raw_without_an_explicit_business_mark() {
         let (kind, stem, layer, confidence) = classify("public", "pit_customer");
         assert_eq!(kind, Kind::Pit);
         assert_eq!(stem, "customer");
+        assert_eq!(layer, Layer::RawVault);
+        assert_eq!(confidence, Confidence::Default);
+    }
+
+    #[test]
+    fn a_business_mark_in_the_name_declares_the_layer() {
+        let (_, _, layer, confidence) = classify("raw_vault", "hub_biz_customer");
         assert_eq!(layer, Layer::BusinessVault);
         assert_eq!(confidence, Confidence::Name);
+        let (_, _, layer, confidence) = classify("public", "sat_customer_biz");
+        assert_eq!(layer, Layer::BusinessVault);
+        assert_eq!(confidence, Confidence::Name);
+        let (_, _, layer, _) = classify("public", "link_customer_order");
+        assert_eq!(layer, Layer::RawVault);
     }
 
     #[test]
@@ -442,7 +529,8 @@ mod tests {
         config.prefixes.link = vec!["rel_".into()];
         config.layers.business_vault = vec!["gold".into(), "rel_".into()];
 
-        let (kind, stem, layer, confidence) = classify_with(&config, "public", "rel_customer_order");
+        let (kind, stem, layer, confidence) =
+            classify_with(&config, "public", "rel_customer_order");
         assert_eq!(kind, Kind::Link);
         assert_eq!(stem, "customer_order");
         assert_eq!(layer, Layer::BusinessVault);
@@ -455,7 +543,10 @@ mod tests {
     #[test]
     fn the_shipped_example_is_the_default_configuration() {
         let example = include_str!("../../vault.example.yaml");
-        assert_eq!(serde_yaml_ng::from_str::<Config>(example).unwrap(), Config::default());
+        assert_eq!(
+            serde_yaml_ng::from_str::<Config>(example).unwrap(),
+            Config::default()
+        );
     }
 
     #[cfg(feature = "server")]
@@ -463,14 +554,20 @@ mod tests {
     fn the_default_configuration_round_trips_through_yaml() {
         let yaml = serde_yaml_ng::to_string(&Config::default()).unwrap();
         assert!(yaml.contains("businessVault:"), "{yaml}");
-        assert_eq!(serde_yaml_ng::from_str::<Config>(&yaml).unwrap(), Config::default());
+        assert_eq!(
+            serde_yaml_ng::from_str::<Config>(&yaml).unwrap(),
+            Config::default()
+        );
     }
 
     #[test]
     fn reads_kind_and_layer_back_from_the_attributes() {
         let mut attrs = BTreeMap::new();
         attrs.insert("vault".to_owned(), AttrValue::Text("bridge".into()));
-        attrs.insert("vaultLayer".to_owned(), AttrValue::Text("Business Vault".into()));
+        attrs.insert(
+            "vaultLayer".to_owned(),
+            AttrValue::Text("Business Vault".into()),
+        );
         assert_eq!(Kind::from_attr(&attrs), Some(Kind::Bridge));
         assert_eq!(Layer::from_attr(&attrs), Some(Layer::BusinessVault));
     }

@@ -20,7 +20,7 @@ export interface Row {
 
 const MAX_OTHER_ROWS = 8;
 /** Values the tooltip shows in its own way, or not at all. */
-const HANDLED = new Set(['keyTargets', 'kind', 'name', 'category', 'role', 'cluster', 'group', 'project', 'file', 'lines', 'library', 'libraryKind', 'origin', 'fanIn', 'fanOut', 'uses', 'hub', 'problem', 'members', 'collapsed', 'labelled', 'radius', 'placed']);
+const HANDLED = new Set(['keyTargets', 'kind', 'name', 'category', 'role', 'cluster', 'group', 'project', 'file', 'lines', 'library', 'libraryKind', 'origin', 'fanIn', 'fanOut', 'uses', 'hub', 'problem', 'members', 'collapsed', 'foldedCluster', 'labelled', 'radius', 'placed']);
 
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
 const escape = (text: string): string => text.replace(/[&<>"]/g, (char) => ESCAPES[char]);

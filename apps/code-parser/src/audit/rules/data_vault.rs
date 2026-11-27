@@ -52,7 +52,8 @@ fn technical(name: &str) -> bool {
         || METADATA.contains(&named)
         || LOAD_DATES.contains(&named)
         || (named.contains("batch") && named.ends_with("_id"))
-        || (named.contains("load") && (named.ends_with("_dts") || named.ends_with("_date") || named.ends_with("_ts")))
+        || (named.contains("load")
+            && (named.ends_with("_dts") || named.ends_with("_date") || named.ends_with("_ts")))
 }
 
 pub fn rules() -> Vec<Box<dyn Rule>> {
@@ -239,7 +240,8 @@ impl<'c, 'g> Vault<'c, 'g> {
             // a data model parsed by the server says what each table is: read that, and only guess for an older graph
             let (guessed, stem) = kind_of(&data.name);
             let kind = Kind::from_attr(&data.attrs).unwrap_or(guessed);
-            let layer = Layer::from_attr(&data.attrs).unwrap_or_else(|| layer_of(&schema, &data.name, kind));
+            let layer = Layer::from_attr(&data.attrs)
+                .unwrap_or_else(|| layer_of(&schema, &data.name, kind));
             let columns = context
                 .members(node)
                 .iter()
@@ -680,9 +682,10 @@ fn without_key(context: &Context<'_>, found: &mut Findings<'_>) {
     {
         let columns = &vault.tables[table].columns;
         if columns.is_empty()
-            || columns
-                .iter()
-                .any(|&column| !vault.technical(column) && (vault.flag(column, "primaryKey") || vault.flag(column, "unique")))
+            || columns.iter().any(|&column| {
+                !vault.technical(column)
+                    && (vault.flag(column, "primaryKey") || vault.flag(column, "unique"))
+            })
         {
             continue;
         }
