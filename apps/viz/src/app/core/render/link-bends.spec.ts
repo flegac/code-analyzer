@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 import { GraphNode } from '../graph/graph-node';
 import { ClusterEnd } from './cluster-ends';
-import { LinkRouter, type Route, routeBends } from './link-routing';
+import { LinkRouter } from './link-router';
+import { type Route, routeBends } from './link-routing';
 import { DEFAULT_CURVE, linkCurve } from './link-span';
 
 const axes = { right: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0) };

@@ -5,7 +5,8 @@ import { GraphNode } from '../graph/graph-node';
 import { KEY_TARGETS, encodeKeys } from '../graph/table-keys';
 import { ClusterEnd } from './cluster-ends';
 import { linkPolyline } from './link-orthogonal';
-import { crossesBox, LinkRouter, type Route, routeBends, routeShapes } from './link-routing';
+import { crossesBox, type Route, routeBends, routeShapes } from './link-routing';
+import { LinkRouter } from './link-router';
 import { DEFAULT_CURVE, linkCurve } from './link-span';
 
 const axes = { right: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0) };

@@ -4,7 +4,7 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 
 import type { GraphNode } from '../graph/graph-node';
-import { drawnUpTo, treeVertices } from './link-gather';
+import { drawnUpTo, treeVertices } from './link-gathered-way';
 import { MAX_ORTHO_POINTS, followPolyline, linkPolyline } from './link-orthogonal';
 import type { Route } from './link-routing';
 import { type CurveStyle, DEFAULT_CURVE, type ScreenAxes, linkCurve } from './link-span';

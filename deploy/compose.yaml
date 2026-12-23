@@ -1,9 +1,6 @@
 # Deployment of code-analyzer: the viewer on http://<bind>:<port>, the server behind it.
-# Settings (environment or a .env file next to this one, see .env.example):
-#   CODE_ANALYZER_WORKSPACE  folder holding the code bases to parse, mounted in the server (default ./workspace)
-#   CODE_ANALYZER_BIND       address the viewer listens on (default 127.0.0.1: this machine only)
-#   CODE_ANALYZER_PORT       port of the viewer (default 8080)
-#   CODE_ANALYZER_HOSTS      host names the viewer is reached under besides localhost, comma separated
+# Nothing has to be set: the first visit creates the administrator. To set things before the start, copy .env.example
+# to .env. compose.dex.yaml hands the accounts to an identity provider instead.
 name: code-analyzer
 
 services:
@@ -11,10 +8,27 @@ services:
     build: ../apps/code-parser
     image: code-analyzer-server
     restart: unless-stopped
-    command: ["--allow-host", "${CODE_ANALYZER_HOSTS:-}"]
+    command: ["--allow-host", "${CODE_ANALYZER_HOSTS:-}", "--accounts", "/data/accounts.json"]
+    environment:
+      CODE_ANALYZER_AUTH: password
+      CODE_ANALYZER_PUBLIC_URL: ${CODE_ANALYZER_PUBLIC_URL:-http://localhost:8080}
+      # an application published beyond this machine asks a setup code to create the administrator
+      CODE_ANALYZER_BIND: ${CODE_ANALYZER_BIND:-127.0.0.1}
+      CODE_ANALYZER_GUESTS: ${CODE_ANALYZER_GUESTS:-false}
+      CODE_ANALYZER_ADMIN_NAME: ${CODE_ANALYZER_ADMIN_NAME:-admin}
+      CODE_ANALYZER_ADMIN_PASSWORD: ${CODE_ANALYZER_ADMIN_PASSWORD:-}
+      CODE_ANALYZER_ADMIN_HASH: ${CODE_ANALYZER_ADMIN_HASH:-}
+      CODE_ANALYZER_USER_NAME: ${CODE_ANALYZER_USER_NAME:-}
+      CODE_ANALYZER_USER_PASSWORD: ${CODE_ANALYZER_USER_PASSWORD:-}
+      CODE_ANALYZER_USER_HASH: ${CODE_ANALYZER_USER_HASH:-}
+      # a database given at localhost is the one of the host, not of this container
+      CODE_ANALYZER_MACHINE_HOST: host.docker.internal
+    # the name the host is reached at, for its databases
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - data:/data
-      - ${CODE_ANALYZER_WORKSPACE:-./workspace}:/workspace
+      - ${CODE_ANALYZER_WORKSPACE:-./workspace}:/workspace:ro
 
   viz:
     build: ../apps/viz

@@ -1,6 +1,8 @@
 # The REST server, built against musl: one static binary
-FROM rust:1-alpine AS build
-RUN apk add --no-cache musl-dev
+# same version as rust-toolchain.toml at the root of the repository
+FROM rust:1.100-alpine AS build
+# a C toolchain and cmake for the WebAssembly runtime and the keyring library, both built from source
+RUN apk add --no-cache musl-dev gcc g++ make cmake
 WORKDIR /src
 COPY . .
 ENV CARGO_PROFILE_RELEASE_STRIP=true \

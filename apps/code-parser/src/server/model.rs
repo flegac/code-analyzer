@@ -1,6 +1,10 @@
 //! What the layers of the server share: the entries of the catalogue, where a project's code lives, and the errors of
 //! the stores. No behaviour of its own, and no dependency on any other layer.
 
+mod access;
+
+pub use self::access::*;
+
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
@@ -118,6 +122,9 @@ pub struct ProjectSource {
     /// The database the data model was read from, without its password: such a project has no code.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub database: Option<String>,
+    /// Whether the repository may be fetched from a private address: whoever imported it was trusted to.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub private_network: bool,
 }
 
 impl ProjectSource {
@@ -135,6 +142,7 @@ impl ProjectSource {
             git: None,
             reference: None,
             database: None,
+            private_network: false,
         }
     }
 }

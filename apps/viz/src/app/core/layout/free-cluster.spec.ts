@@ -32,6 +32,9 @@ const crossings = (positions: ReadonlyMap<string, { x: number; y: number }>, edg
   return count;
 };
 
+/** Lays out hundreds of cards: slow when the whole suite runs at once. */
+const SLOW = 30_000;
+
 describe('freeLayouts', () => {
   it('keeps every two cards apart, the room for the links between them kept', () => {
     const graph = component(40, 8);
@@ -75,5 +78,5 @@ describe('a big component of a data model, laid out', () => {
     const [xs, ys] = [[...positions.values()].map((at) => at.x), [...positions.values()].map((at) => at.y)];
     // the grid of these cards: some 300 by 310
     expect((Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys))).toBeLessThan(2.5 * 300 * 310);
-  });
+  }, SLOW);
 });

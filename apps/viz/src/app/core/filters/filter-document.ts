@@ -1,7 +1,6 @@
 import type { Block, BlockSpec } from '../pipeline/block';
 import { keptKinds, withKinds } from '../pipeline/filter-presets';
 import { createBlock, stageOfBlock } from '../pipeline/registry';
-import type { DeepPartial } from '../util/deep-merge';
 import { DEFAULT_PHYSICS_CONFIG, DEFAULT_VISUAL_CONFIG, type PhysicsConfig, type VisualConfig } from '../visual-config';
 
 /**

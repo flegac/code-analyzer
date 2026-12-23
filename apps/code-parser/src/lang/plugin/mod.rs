@@ -22,7 +22,8 @@ use tree_sitter::Tree;
 
 pub use self::manifest::MANIFEST_FILE;
 use self::manifest::{Manifest, ModuleStrategy};
-pub use self::registry::{PluginError, PluginInfo, Registry};
+pub(super) use self::registry::default_position;
+pub use self::registry::{PluginError, PluginInfo, Registry, Scope};
 use self::runtime::Runtime;
 use super::Lang;
 use super::common::Cx;

@@ -32,7 +32,10 @@ fn workspace() -> Workspace {
         repo_root: root.clone(),
         workspace: None,
         vault_config: root.join("vault.yaml"),
+        machine_host: None,
         allowed_hosts: Vec::new(),
+        spaces_dir: root.join("spaces"),
+        auth: crate::server::AuthSettings::Disabled,
     })
     .unwrap();
     Workspace {
@@ -413,121 +416,43 @@ async fn parse_sources(space: &Workspace) {
 }
 
 #[tokio::test]
-async fn serves_syntax_tree_and_edits_of_a_live_project() {
+async fn serves_the_live_project_read_only() {
     let space = workspace();
     parse_sources(&space).await;
 
-    let (_, tree) = call(
+    let (status, tree) = call(
         &space.app,
         Method::GET,
         "/api/live/sources/cst/app.py?depth=3",
         None,
     )
     .await;
-    let (status, change) = call(
-        &space.app,
-        Method::PATCH,
-        "/api/live/sources/files/app.py",
-        Some(json!({ "changes": [{ "start": 0, "end": 0, "text": "# hi\n" }] })),
-    )
-    .await;
-    let (_, graph) = call(&space.app, Method::GET, "/api/live/sources/graph", None).await;
+    assert_eq!(status, StatusCode::OK, "{tree}");
+    let node = "/api/live/sources/node?id=app::run";
+    assert_eq!(
+        call(&space.app, Method::GET, node, None).await.0,
+        StatusCode::OK
+    );
+    for uri in ["/api/live/nothing/graph", "/api/live/sources/cst/nope.py"] {
+        let (status, _) = call(&space.app, Method::GET, uri, None).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{uri}");
+    }
 
-    assert_eq!(tree["kind"], "module");
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(change["revision"], 1);
-    assert_eq!(graph["revision"], 1);
-    let on_disk = fs::read_to_string(space.root.join("sources/app.py")).unwrap();
-    assert!(on_disk.starts_with("# hi\n"));
-}
-
-#[tokio::test]
-async fn edits_a_node_after_checking_it() {
-    let space = workspace();
-    parse_sources(&space).await;
-    let (_, node) = call(
-        &space.app,
-        Method::GET,
-        "/api/live/sources/node?id=app::run",
-        None,
-    )
-    .await;
-    let original = node["text"].as_str().unwrap().to_owned();
-    assert_eq!(node["path"], "app.py");
-
-    let broken = call(
-        &space.app,
-        Method::POST,
-        "/api/live/sources/check",
-        Some(json!({ "path": "app.py", "changes": [{ "start": node["start"], "end": node["end"], "text": "def run(:\n" }] })),
-    )
-    .await;
-    let applied = call(
-        &space.app,
-        Method::PUT,
-        "/api/live/sources/node?id=app::run",
-        Some(json!({ "original": original, "text": "def run():\n    return 2\n" })),
-    )
-    .await;
-    let stale = call(
-        &space.app,
-        Method::PUT,
-        "/api/live/sources/node?id=app::run",
-        Some(json!({ "original": original, "text": "pass\n" })),
-    )
-    .await;
-    let folder = call(
-        &space.app,
-        Method::GET,
-        "/api/live/sources/node?id=nothing",
-        None,
-    )
-    .await;
-
-    assert_eq!(broken.0, StatusCode::OK);
-    assert!(!broken.1.as_array().unwrap().is_empty());
-    assert_eq!(applied.0, StatusCode::OK);
-    assert_eq!(applied.1["node"]["text"], "def run():\n    return 2\n");
-    assert_eq!(stale.0, StatusCode::CONFLICT);
-    assert_eq!(folder.0, StatusCode::NOT_FOUND);
-    let on_disk = fs::read_to_string(space.root.join("sources/app.py")).unwrap();
-    assert_eq!(on_disk, "def run():\n    return 2\n");
-}
-
-#[tokio::test]
-async fn refuses_bad_edits_and_creates_files() {
-    let space = workspace();
-    parse_sources(&space).await;
-    let outside = json!({ "changes": [{ "start": 0, "end": 999, "text": "" }] });
-
-    let bad = call(
-        &space.app,
-        Method::PATCH,
-        "/api/live/sources/files/app.py",
-        Some(outside),
-    )
-    .await;
-    let unknown = call(
-        &space.app,
-        Method::GET,
-        "/api/live/sources/cst/nope.py",
-        None,
-    )
-    .await;
-    let missing = call(&space.app, Method::GET, "/api/live/nothing/graph", None).await;
-    let created = call(
-        &space.app,
-        Method::POST,
-        "/api/live/sources/files/lib.py",
-        Some(json!({ "text": "X = 1\n" })),
-    )
-    .await;
-
-    assert_eq!(bad.0, StatusCode::BAD_REQUEST);
-    assert_eq!(unknown.0, StatusCode::NOT_FOUND);
-    assert_eq!(missing.0, StatusCode::NOT_FOUND);
-    assert_eq!(created.0, StatusCode::CREATED);
-    assert!(space.root.join("sources/lib.py").is_file());
+    // the sources cannot be changed through the server
+    let body = json!({ "text": "x = 1\n", "original": "", "path": "app.py", "changes": [] });
+    for (method, uri) in [
+        (Method::PUT, "/api/live/sources/files/app.py"),
+        (Method::POST, "/api/live/sources/files/lib.py"),
+        (Method::PATCH, "/api/live/sources/files/app.py"),
+        (Method::PUT, node),
+        (Method::POST, "/api/live/sources/check"),
+    ] {
+        let (status, _) = call(&space.app, method.clone(), uri, Some(body.clone())).await;
+        assert!(
+            status == StatusCode::NOT_FOUND || status == StatusCode::METHOD_NOT_ALLOWED,
+            "{method} {uri}: {status}"
+        );
+    }
 }
 
 #[tokio::test]
@@ -770,3 +695,5 @@ async fn answers_a_local_page_from_another_port_and_nobody_else() {
             .is_none()
     );
 }
+
+mod authentication;

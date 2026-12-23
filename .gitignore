@@ -25,3 +25,6 @@ apps/viz/public/src/
 # local settings and code of a deployment
 deploy/.env
 deploy/workspace/
+
+# local settings of the justfile
+/.env

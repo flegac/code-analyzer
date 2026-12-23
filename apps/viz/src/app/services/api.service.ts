@@ -83,12 +83,6 @@ export interface NodeSource {
   text: string;
 }
 
-export interface ParserProblem {
-  line: number;
-  column: number;
-  message: string;
-}
-
 /** A catalogue of yaml files kept by the server (layouts, styles). */
 export class YamlApi<T> {
   constructor(
@@ -191,18 +185,6 @@ export class ApiService {
   fileText(project: string, path: string): Promise<string> {
     const encoded = path.split('/').map(encodeURIComponent).join('/');
     return firstValueFrom(this.http.get(`api/live/${encodeURIComponent(project)}/source/${encoded}`, { responseType: 'text' }));
-  }
-
-  /** Replaces the text of a file, on disk and in the live session. */
-  saveFile(project: string, path: string, text: string): Promise<unknown> {
-    const encoded = path.split('/').map(encodeURIComponent).join('/');
-    return firstValueFrom(this.http.put(`api/live/${encodeURIComponent(project)}/files/${encoded}`, { text }));
-  }
-
-  /** The syntax problems a file would have with this text, as the parser reads it; nothing is written. */
-  checkText(project: string, path: string, saved: string, text: string): Promise<ParserProblem[]> {
-    const changes = [{ start: 0, end: new TextEncoder().encode(saved).length, text }];
-    return firstValueFrom(this.http.post<ParserProblem[]>(`api/live/${encodeURIComponent(project)}/check`, { path, changes }));
   }
 
   startParse(request: ParseRequest): Promise<{ id: string; name: string }> {

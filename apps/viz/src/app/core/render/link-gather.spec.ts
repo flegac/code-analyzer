@@ -3,11 +3,14 @@ import { describe, expect, it } from 'vitest';
 
 import type { ProjectBlock } from '../cluster/project-block';
 import { GraphNode } from '../graph/graph-node';
-import { LinkRouter, type Route } from './link-routing';
+import { LinkRouter } from './link-router';
+import { type Route } from './link-routing';
 import { DEFAULT_CURVE } from './link-span';
 import { ORTHO_STUB } from './link-orthogonal';
 import { crossesBox } from '../cluster/segment-box';
-import { type Gather, type GatheredWay, arcsAndLine, bundleLinks, bundleWays, carryOver, curve, drawnUpTo, gatheredPoint, gatherLines, gatherPaths, relaxBundles, treeVertices } from './link-gather';
+import { type Gather, bundleLinks, bundleWays, carryOver, gatherLines, gatherPaths, relaxBundles } from './link-gather';
+import { type GatheredWay, drawnUpTo, gatheredPoint, treeVertices } from './link-gathered-way';
+import { arcsAndLine, curve } from './link-turns';
 
 const axes = { right: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0) };
 

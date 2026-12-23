@@ -267,7 +267,6 @@ const startWay = new THREE.Vector3();
 const endWay = new THREE.Vector3();
 const outward = new THREE.Vector3();
 const straight = new THREE.Vector3();
-const across = new THREE.Vector3();
 const aside = new THREE.Vector3();
 
 /** The way across the screen perpendicular to `way`, to its left: the side a link bent by a positive amount bulges to. */

@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { crossesBox } from '../cluster/segment-box';
 import { GraphNode } from '../graph/graph-node';
 import { type Blocker, roundCorners, shortestWay } from './link-detour';
-import { LinkRouter, type Route } from './link-routing';
+import { LinkRouter } from './link-router';
+import { type Route } from './link-routing';
 import { DEFAULT_CURVE, linkCurve } from './link-span';
 
 type Point = { x: number; y: number };

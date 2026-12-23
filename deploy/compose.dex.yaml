@@ -1,0 +1,25 @@
+# Accounts held by Dex, an identity provider, instead of the server. Used on top of compose.yaml:
+# COMPOSE_FILE=compose.yaml:compose.dex.yaml in .env (`;` in place of `:` on Windows). See README.md.
+services:
+  server:
+    environment:
+      CODE_ANALYZER_AUTH: oidc
+      CODE_ANALYZER_OIDC_ISSUER: ${CODE_ANALYZER_PUBLIC_URL:-http://localhost:8080}/dex
+      CODE_ANALYZER_OIDC_INTERNAL_URL: http://dex:5556/dex
+      CODE_ANALYZER_OIDC_CLIENT_SECRET: ${CODE_ANALYZER_OIDC_CLIENT_SECRET:?set it in deploy/.env, see .env.example}
+      CODE_ANALYZER_ADMINS: ${CODE_ANALYZER_ADMIN_EMAIL:?set it in deploy/.env, see .env.example}
+
+  dex:
+    image: ghcr.io/dexidp/dex:v2.44.0
+    restart: unless-stopped
+    command: ["dex", "serve", "/etc/dex/config.yaml"]
+    environment:
+      DEX_ISSUER: ${CODE_ANALYZER_PUBLIC_URL:-http://localhost:8080}/dex
+      REDIRECT_URI: ${CODE_ANALYZER_PUBLIC_URL:-http://localhost:8080}/api/auth/callback
+      CODE_ANALYZER_OIDC_CLIENT_SECRET: ${CODE_ANALYZER_OIDC_CLIENT_SECRET:?set it in deploy/.env, see .env.example}
+      DEX_ADMIN_EMAIL: ${CODE_ANALYZER_ADMIN_EMAIL:?set it in deploy/.env, see .env.example}
+      DEX_ADMIN_HASH: ${CODE_ANALYZER_ADMIN_HASH:?set it in deploy/.env, see .env.example}
+      DEX_USER_EMAIL: ${CODE_ANALYZER_USER_EMAIL:-}
+      DEX_USER_HASH: ${CODE_ANALYZER_USER_HASH:-}
+    volumes:
+      - ./dex/config.yaml:/etc/dex/config.yaml:ro

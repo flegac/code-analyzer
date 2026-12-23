@@ -12,8 +12,8 @@ use super::library::Library;
 use super::live::Live;
 use crate::datamodel::{self, DatabaseUri};
 use crate::graph::vault::Config;
-use crate::lang::Lang;
-use crate::server::model::{MAX_SIZE_BYTES, ProjectSource, is_valid_name};
+use crate::lang::Registry;
+use crate::server::model::{MAX_SIZE_BYTES, ProjectSource, Rights, is_valid_name};
 use crate::server::port::{GitFetcher, Secrets};
 use crate::walk::WalkOptions;
 use crate::{Options, analyze};
@@ -76,6 +76,7 @@ pub struct ParseRequest {
 pub enum StartError {
     Invalid(String),
     Busy,
+    Forbidden(String),
 }
 
 /// Where the code to analyse comes from.
@@ -84,6 +85,8 @@ enum Origin {
     Git {
         uri: String,
         reference: Option<String>,
+        /// Whether the repository may be on a private address.
+        private_network: bool,
     },
     Database(crate::datamodel::DatabaseUri),
 }
@@ -148,8 +151,12 @@ pub struct Jobs {
     git: Arc<dyn GitFetcher>,
     /// Where the logins of the databases are kept.
     secrets: Arc<dyn Secrets>,
-    /// The vault patterns the server read at start-up, used when importing a database.
+    /// The vault patterns of the space, used when importing a database.
     vault: Config,
+    /// The space whose languages apply.
+    owner: Option<String>,
+    /// The name of this machine, for a server that runs in a container.
+    machine: Option<String>,
 }
 
 impl Jobs {
@@ -160,6 +167,7 @@ impl Jobs {
         git: Arc<dyn GitFetcher>,
         secrets: Arc<dyn Secrets>,
         vault: Config,
+        owner: Option<String>,
     ) -> Self {
         Self {
             state: Arc::default(),
@@ -169,11 +177,28 @@ impl Jobs {
             git,
             secrets,
             vault,
+            owner,
+            machine: None,
         }
     }
 
-    pub fn start(&self, request: &ParseRequest) -> Result<Job, StartError> {
-        let plan = self.plan(request)?;
+    /// A database at `localhost` is then looked for at `machine`; its address is kept as it was given.
+    pub fn reaching_the_machine_as(mut self, machine: Option<String>) -> Self {
+        self.machine = machine;
+        self
+    }
+
+    /// Starts a job, within what the caller may do.
+    pub fn start(&self, request: &ParseRequest, rights: &Rights) -> Result<Job, StartError> {
+        Self::permitted(request, rights)?;
+        let mut plan = self.plan(request)?;
+        if let Origin::Git {
+            private_network, ..
+        } = &mut plan.origin
+        {
+            *private_network = rights.private_network;
+        }
+        self.within_limits(&plan, rights)?;
         let job = {
             let mut state = self.lock();
             if state.jobs.iter().any(|job| job.status == Status::Running) {

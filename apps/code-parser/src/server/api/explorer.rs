@@ -1,17 +1,19 @@
 //! The file explorer and the analysis jobs over HTTP.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use axum::extract::{Path as UrlPath, Query, State};
 use axum::http::StatusCode;
 use axum::routing::{get, post};
-use axum::{Json, Router};
+use axum::{Extension, Json, Router};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::error::{ApiError, ApiResult};
-use super::{AppState, blocking};
-use crate::server::service::{Explorer, Job, Listing, ParseRequest, Place};
+use super::{AppState, blocking, require};
+use crate::server::model::Principal;
+use crate::server::service::{Explorer, Job, Listing, ParseRequest, Place, Space};
 
 pub(super) fn routes() -> Router<AppState> {
     Router::new()
@@ -30,8 +32,13 @@ struct BrowseQuery {
 /// Sub-folders of an absolute folder (by default the one next to the repository), for the file explorer.
 async fn browse_folder(
     State(state): State<AppState>,
+    Extension(caller): Extension<Principal>,
     Query(query): Query<BrowseQuery>,
 ) -> ApiResult<Json<Listing>> {
+    require(
+        caller.rights().server_files,
+        "browse the folders of the server",
+    )?;
     let path = match query.path.as_deref().filter(|path| !path.is_empty()) {
         Some(path) => PathBuf::from(path),
         None => state.explorer.start(),
@@ -48,32 +55,40 @@ async fn browse_folder(
     Ok(Json(listing))
 }
 
-async fn places(State(state): State<AppState>) -> Json<Vec<Place>> {
+async fn places(
+    State(state): State<AppState>,
+    Extension(caller): Extension<Principal>,
+) -> ApiResult<Json<Vec<Place>>> {
+    require(
+        caller.rights().server_files,
+        "browse the folders of the server",
+    )?;
     let explorer = state.explorer.clone();
-    Json(blocking(move || explorer.places()).await)
+    Ok(Json(blocking(move || explorer.places()).await))
 }
 
 async fn parse(
-    State(state): State<AppState>,
+    Extension(space): Extension<Arc<Space>>,
+    Extension(caller): Extension<Principal>,
     Json(request): Json<ParseRequest>,
 ) -> ApiResult<(StatusCode, Json<Value>)> {
-    let jobs = state.jobs.clone();
-    let job = blocking(move || jobs.start(&request)).await?;
+    let jobs = space.jobs.clone();
+    let job = blocking(move || jobs.start(&request, &caller.rights())).await?;
     Ok((
         StatusCode::ACCEPTED,
         Json(json!({ "id": job.id, "name": job.name })),
     ))
 }
 
-async fn list_jobs(State(state): State<AppState>) -> Json<Vec<Job>> {
-    Json(state.jobs.all())
+async fn list_jobs(Extension(space): Extension<Arc<Space>>) -> Json<Vec<Job>> {
+    Json(space.jobs.all())
 }
 
 async fn get_job(
-    State(state): State<AppState>,
+    Extension(space): Extension<Arc<Space>>,
     UrlPath(id): UrlPath<String>,
 ) -> ApiResult<Json<Job>> {
-    state
+    space
         .jobs
         .get(&id)
         .map(Json)

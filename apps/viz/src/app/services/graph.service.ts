@@ -1,5 +1,5 @@
 import { keepTooltipInside } from '../core/render/tooltip-fit';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, signal } from '@angular/core';
 import ForceGraph3D, { type ForceGraph3DInstance } from '3d-force-graph';
 
 import type { GraphNode } from '../core/graph/graph-node';

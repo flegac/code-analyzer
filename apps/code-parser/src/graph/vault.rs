@@ -83,7 +83,7 @@ pub const LAYER_ORDER: &[Layer] = &[
 
 /// The patterns a server uses to tell the parts and the layers of a Data Vault apart. The viewer keeps what the parser
 /// writes, so this is the one place to change how a data model is read.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct Config {
     pub prefixes: Prefixes,
@@ -177,15 +177,6 @@ impl Default for Layers {
             business_vault: words(LAYERS, Layer::BusinessVault),
             mart: words(LAYERS, Layer::Mart),
             reference: words(LAYERS, Layer::Reference),
-        }
-    }
-}
-
-impl Default for Config {
-    fn default() -> Self {
-        Self {
-            prefixes: Prefixes::default(),
-            layers: Layers::default(),
         }
     }
 }

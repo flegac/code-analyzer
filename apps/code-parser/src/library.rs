@@ -19,7 +19,7 @@ pub struct Library {
 
 /// The library of an external module id (`numpy.linalg`, `@angular/core/http`, `std.collections`).
 pub fn library_of(lang: Lang, module: &str) -> Library {
-    match lang {
+    match lang.family() {
         Lang::Python => {
             let name = first_segment(module, '.');
             let standard = PYTHON_STANDARD.contains(&name);

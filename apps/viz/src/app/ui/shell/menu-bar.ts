@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, HostListener, computed,
 
 import { DockService } from '../../services/dock.service';
 import { AnalysisService } from '../../services/analysis.service';
+import { AuthService } from '../../services/auth.service';
 import { ExportService } from '../../services/export.service';
 import { ServerService } from '../../services/server.service';
 import { RecentProjectsService } from '../../services/recent-projects.service';
@@ -71,6 +72,7 @@ export class MenuBar {
   private readonly recents = inject(RecentProjectsService);
   private readonly exporter = inject(ExportService);
   private readonly server = inject(ServerService);
+  private readonly auth = inject(AuthService);
 
   private readonly folder = viewChild.required<ElementRef<HTMLInputElement>>('folder');
 
@@ -135,9 +137,9 @@ export class MenuBar {
         { label: 'Open a folder of this computer…', run: () => this.folder().nativeElement.click() },
         ...this.recentItems(),
         SEPARATOR,
-        { label: 'Import a code base from the server…', run: () => this.openParse('folder') },
+        { label: 'Import a code base from the server…', disabled: !this.auth.can('serverFiles'), run: () => this.openParse('folder') },
         { label: 'Import a git repository…', run: () => this.openParse('git') },
-        { label: 'Read the data model of a database…', run: () => this.openParse('database') },
+        { label: 'Read the data model of a database…', disabled: !this.auth.can('databases'), run: () => this.openParse('database') },
         SEPARATOR,
         {
           label: source ? 'Analyse again from its source' : 'Draw the graph again',
@@ -170,8 +172,14 @@ export class MenuBar {
       items: [
         { label: 'Supported languages and plugins…', run: () => this.layout.languagesOpen.set(true) },
         { label: 'Server connection…', hint: this.server.status() === 'connected' ? 'connected' : 'not connected', run: () => this.layout.serverOpen.set(true) },
+        ...this.accountItems(),
       ],
     };
+  }
+
+  private accountItems(): MenuItem[] {
+    const account = this.auth.account();
+    return account ? [SEPARATOR, { label: 'Sign out', hint: account.name, run: () => void this.auth.signOut() }] : [];
   }
 
   /** Operations that produce something from the project; each opens its result in a popup. */

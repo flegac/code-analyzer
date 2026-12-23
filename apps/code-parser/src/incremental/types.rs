@@ -1,4 +1,4 @@
-//! The values the workspace takes and gives: edits, changes, diagnostics and the syntax tree.
+//! The values the workspace takes and gives: changes, node sources and the syntax tree.
 
 use super::*;
 
@@ -7,8 +7,6 @@ pub enum WorkspaceError {
     NotADirectory(PathBuf),
     UnknownFile(String),
     InvalidEdit(String),
-    /// The text changed since the caller read it.
-    Conflict(String),
     /// The node has no source of its own to edit (a folder, an external symbol).
     NotEditable(String),
     Io(String),
@@ -21,7 +19,6 @@ impl fmt::Display for WorkspaceError {
             Self::NotADirectory(path) => write!(formatter, "{} is not a directory", path.display()),
             Self::UnknownFile(rel) => write!(formatter, "unknown file {rel:?}"),
             Self::InvalidEdit(message)
-            | Self::Conflict(message)
             | Self::NotEditable(message)
             | Self::Io(message)
             | Self::Other(message) => formatter.write_str(message),
@@ -108,17 +105,6 @@ pub struct NodeSource {
     pub start_line: u32,
     pub end_line: u32,
     pub text: String,
-}
-
-/// A syntax problem found by the parser.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Diagnostic {
-    /// One-based.
-    pub line: usize,
-    pub column: usize,
-    pub message: String,
-    /// The source line, to show the problem in context.
-    pub snippet: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

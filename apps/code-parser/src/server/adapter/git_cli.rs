@@ -1,6 +1,7 @@
 //! Fetches git repositories with the `git` program.
 
 use std::io::Read;
+use std::net::{IpAddr, ToSocketAddrs};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::thread;
@@ -37,8 +38,21 @@ impl Default for GitCli {
 }
 
 impl GitFetcher for GitCli {
-    fn fetch(&self, uri: &str, reference: Option<&str>, target: &Path) -> Result<(), String> {
+    fn fetch(
+        &self,
+        uri: &str,
+        reference: Option<&str>,
+        target: &Path,
+        private_network: bool,
+    ) -> Result<(), String> {
         let mut command = Command::new("git");
+        // a repository must not plant links pointing at the files of the server
+        command.args(["-c", "core.symlinks=false"]);
+        if !private_network {
+            public_address(uri)?;
+            // nor send the server elsewhere once its address is checked
+            command.args(["-c", "http.followRedirects=false"]);
+        }
         command
             .args([
                 "clone",
@@ -101,8 +115,77 @@ impl GitFetcher for GitCli {
     }
 }
 
+/// Refuses an address leading into the network of the server, so that it cannot be used to reach what only it can.
+fn public_address(uri: &str) -> Result<(), String> {
+    let authority = uri
+        .strip_prefix("https://")
+        .and_then(|rest| rest.split(['/', '?', '#']).next())
+        .unwrap_or_default();
+    let host = authority.rsplit('@').next().unwrap_or_default();
+    let has_port = host
+        .rsplit_once(':')
+        .is_some_and(|(_, port)| !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()));
+    let target = if has_port {
+        host.to_owned()
+    } else {
+        format!("{host}:443")
+    };
+    let mut addresses = target
+        .to_socket_addrs()
+        .map_err(|error| format!("cannot find {host}: {error}"))?
+        .peekable();
+    if addresses.peek().is_none() || addresses.any(|address| !is_public(address.ip())) {
+        return Err(format!("{host} is not a public address"));
+    }
+    Ok(())
+}
+
+fn is_public(address: IpAddr) -> bool {
+    match address {
+        IpAddr::V4(v4) => {
+            let [first, second, ..] = v4.octets();
+            !(v4.is_private()
+                || v4.is_loopback()
+                || v4.is_link_local()
+                || v4.is_broadcast()
+                || v4.is_documentation()
+                || v4.is_multicast()
+                || first == 0
+                // shared address space of the providers
+                || (first == 100 && (64..128).contains(&second))
+                || first >= 240)
+        }
+        IpAddr::V6(v6) => match v6.to_ipv4_mapped() {
+            Some(v4) => is_public(IpAddr::V4(v4)),
+            None => {
+                let first = v6.segments()[0];
+                // global unicast only
+                (first & 0xe000) == 0x2000
+            }
+        },
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_public_addresses_are_fetched_from() {
+        for uri in [
+            "https://127.0.0.1/a/b",
+            "https://localhost:8443/a/b",
+            "https://10.1.2.3/a/b",
+            "https://user@192.168.0.1/a/b",
+            "https://169.254.169.254/latest/meta",
+            "https://[::1]/a/b",
+            "https://[::ffff:127.0.0.1]/a/b",
+            "https://[fd00::1]:443/a/b",
+        ] {
+            assert!(super::public_address(uri).is_err(), "{uri}");
+        }
+        assert!(super::public_address("https://8.8.8.8/a/b").is_ok());
+        assert!(super::public_address("https://[2001:4860:4860::8888]:443/a/b").is_ok());
+    }
+
     use std::fs;
 
     use super::*;
@@ -133,7 +216,7 @@ mod tests {
         let uri = format!("file://{}", origin.path().display());
 
         GitCli::allowing("file")
-            .fetch(&uri, Some("main"), &target)
+            .fetch(&uri, Some("main"), &target, true)
             .unwrap();
 
         assert!(target.join("app.py").is_file());
@@ -145,7 +228,7 @@ mod tests {
         let work = tempfile::tempdir().unwrap();
         let uri = format!("file://{}", origin.path().display());
 
-        let outcome = GitCli::new().fetch(&uri, None, &work.path().join("repo"));
+        let outcome = GitCli::new().fetch(&uri, None, &work.path().join("repo"), true);
 
         assert!(outcome.is_err());
     }

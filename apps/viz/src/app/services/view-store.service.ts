@@ -1,6 +1,7 @@
 import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 
 import type { StoredView } from '../core/layouts/stored-view';
+import { AuthService } from './auth.service';
 import { ApiService } from './api.service';
 import { ClusterService } from './cluster.service';
 import { FilterCatalogService } from './filter-catalog.service';
@@ -18,6 +19,7 @@ const SAVE_DELAY_MS = 800;
 @Injectable({ providedIn: 'root' })
 export class ViewStoreService {
   private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
   private readonly tabs = inject(TabsService);
   private readonly pipeline = inject(PipelineService);
   private readonly clusters = inject(ClusterService);
@@ -61,7 +63,8 @@ export class ViewStoreService {
     clearTimeout(this.timer);
     const pending = this.pending;
     this.pending = null;
-    if (!pending) return;
+    // a guest looks at the views the others see: theirs are not written
+    if (!pending || !this.auth.can('settings')) return;
     const text = JSON.stringify(pending.view);
     if (this.known.get(pending.id) === text) return;
     try {

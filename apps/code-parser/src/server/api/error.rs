@@ -9,7 +9,7 @@ use crate::incremental::WorkspaceError;
 use crate::lang::PluginError;
 use crate::server::model::ProjectError;
 use crate::server::model::{DocumentError, PluginsError};
-use crate::server::service::{LiveError, StartError};
+use crate::server::service::{AccessError, LiveError, StartError};
 
 /// An error answered as `{"detail": message}`.
 #[derive(Debug)]
@@ -54,10 +54,25 @@ impl From<PluginsError> for ApiError {
     }
 }
 
+impl From<AccessError> for ApiError {
+    fn from(error: AccessError) -> Self {
+        let status = match error {
+            AccessError::Invalid(_) => StatusCode::BAD_REQUEST,
+            AccessError::Throttled => StatusCode::TOO_MANY_REQUESTS,
+            AccessError::Storage(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            AccessError::Disabled(_) => StatusCode::NOT_FOUND,
+            AccessError::Expired => StatusCode::BAD_REQUEST,
+            AccessError::Refused(_) => StatusCode::BAD_GATEWAY,
+        };
+        Self::new(status, error.to_string())
+    }
+}
+
 impl From<StartError> for ApiError {
     fn from(error: StartError) -> Self {
         match error {
             StartError::Invalid(message) => Self::new(StatusCode::BAD_REQUEST, message),
+            StartError::Forbidden(message) => Self::new(StatusCode::FORBIDDEN, message),
             StartError::Busy => Self::new(StatusCode::CONFLICT, "an analysis is already running"),
         }
     }
@@ -86,7 +101,6 @@ impl From<&WorkspaceError> for ApiError {
             WorkspaceError::UnknownFile(_) | WorkspaceError::NotEditable(_) => {
                 StatusCode::NOT_FOUND
             }
-            WorkspaceError::Conflict(_) => StatusCode::CONFLICT,
             WorkspaceError::InvalidEdit(_) | WorkspaceError::NotADirectory(_) => {
                 StatusCode::BAD_REQUEST
             }

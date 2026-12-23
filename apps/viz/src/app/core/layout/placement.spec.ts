@@ -170,14 +170,15 @@ describe('placement of several sub-projects', () => {
   );
   const options: PlacementOptions = { systems: 'whole', depth: 1, unit: 4, gap: 6, minSize: 2, layerOf: {}, groupAttribute: null };
 
-  it('puts each project in a block of its own, the one that uses the other above it', () => {
+  it('puts each project in a block of its own, the one that uses the other first', () => {
     const placement = placeGraph(graph, options);
     const [web, api] = ['web', 'api'].map((id) => placement.blocks.find((block) => block.id === id)!);
 
     expect(placement.blocks).toHaveLength(2);
     expect(web.layer).toBe(0);
     expect(api.layer).toBe(1);
-    expect(web.center.y).toBeGreaterThan(api.center.y);
+    // above it, or left of it when the stack is folded into columns
+    expect(web.center.y > api.center.y || web.center.x < api.center.x).toBe(true);
   });
 
   it('keeps the nodes of a project inside its block', () => {

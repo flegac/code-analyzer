@@ -4,6 +4,7 @@ use crate::graph::EdgeKind;
 fn options() -> Options {
     Options {
         walk: WalkOptions {
+            owner: None,
             langs: Vec::new(),
             excludes: Vec::new(),
             respect_ignore_files: true,

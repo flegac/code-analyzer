@@ -3,12 +3,10 @@ import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 import { documentTab } from '../core/dock/dock-model';
 import { type LineRange, forgetFile } from '../core/editor/code-editor';
 import { shortName } from '../core/render/node-tooltip';
-import { ApiService, type ParserProblem } from './api.service';
+import { ApiService } from './api.service';
 import { DockService } from './dock.service';
 import { GraphService } from './graph.service';
 import { TabsService } from './tabs.service';
-
-const CHECK_DELAY_MS = 400;
 
 export type DocumentView = 'code' | 'node';
 
@@ -28,12 +26,7 @@ export interface DocumentRequest {
   view?: DocumentView;
 }
 
-interface Buffer {
-  saved: string;
-  text: string;
-}
-
-/** The documents open as tabs of the dock, and the text of their files as it is edited, before it is saved. */
+/** The documents open as tabs of the dock, and the text of their files. */
 @Injectable({ providedIn: 'root' })
 export class DocumentsService {
   private readonly api = inject(ApiService);
@@ -42,10 +35,8 @@ export class DocumentsService {
   private readonly graphs = inject(GraphService);
 
   readonly documents = signal<ReadonlyMap<string, OpenDocument>>(new Map());
-  readonly buffers = signal<ReadonlyMap<string, Buffer>>(new Map());
-  readonly message = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
-  readonly busy = signal(false);
-  private readonly problems = signal<ReadonlyMap<string, readonly ParserProblem[]>>(new Map());
+  readonly texts = signal<ReadonlyMap<string, string>>(new Map());
+  readonly error = signal<string | null>(null);
 
   constructor() {
     effect(() => {
@@ -61,8 +52,7 @@ export class DocumentsService {
   label(key: string): string {
     const document = this.documents().get(key);
     if (!document) return key;
-    const name = document.path ? document.path.slice(document.path.lastIndexOf('/') + 1) : shortName(document.nodeId ?? key);
-    return this.isDirty(document.path) ? `${name} ●` : name;
+    return document.path ? document.path.slice(document.path.lastIndexOf('/') + 1) : shortName(document.nodeId ?? key);
   }
 
   /** Shows a file, a node, or both, in a tab of the bottom zone; it is put forward unless `activate` is off. */
@@ -84,7 +74,7 @@ export class DocumentsService {
     this.documents.update((all) => new Map(all).set(key, next));
     if (path !== null) void this.load(path);
     if (activate) {
-      this.message.set(null);
+      this.error.set(null);
       this.dock.show(documentTab(key));
     }
   }
@@ -111,81 +101,21 @@ export class DocumentsService {
     if (known) this.documents.update((all) => new Map(all).set(key, { ...known, view }));
   }
 
-  isDirty(path: string | null): boolean {
-    const buffer = path === null ? undefined : this.buffers().get(path);
-    return buffer !== undefined && buffer.text !== buffer.saved;
-  }
-
-  problemsOf(path: string): readonly ParserProblem[] {
-    return this.problems().get(path) ?? [];
-  }
-
-  edit(path: string, text: string): void {
-    this.patch(path, (buffer) => ({ ...buffer, text }));
-  }
-
-  revert(path: string): void {
-    this.patch(path, (buffer) => ({ ...buffer, text: buffer.saved }));
-  }
-
-  async save(path: string): Promise<void> {
-    const project = this.tabs.serverProject();
-    const buffer = this.buffers().get(path);
-    if (!project || !buffer || this.busy()) return;
-    this.busy.set(true);
-    try {
-      await this.api.saveFile(project, path, buffer.text);
-      this.buffers.update((all) => new Map(all).set(path, { saved: buffer.text, text: this.buffers().get(path)?.text ?? buffer.text }));
-      this.message.set({ kind: 'ok', text: 'Saved.' });
-    } catch (error) {
-      this.message.set({ kind: 'error', text: describe(error) });
-    } finally {
-      this.busy.set(false);
-    }
-  }
-
-  /** Asks the parser what is wrong with the text, after a short pause; the pause is cancelled by the returned function. */
-  scheduleCheck(path: string): () => void {
-    const timer = setTimeout(() => void this.check(path), CHECK_DELAY_MS);
-    return () => clearTimeout(timer);
-  }
-
-  private async check(path: string): Promise<void> {
-    const project = this.tabs.serverProject();
-    const buffer = this.buffers().get(path);
-    if (!project || !buffer) return this.setProblems(path, []);
-    try {
-      const problems = await this.api.checkText(project, path, buffer.saved, buffer.text);
-      if (this.buffers().get(path)?.text === buffer.text) this.setProblems(path, problems);
-    } catch {
-      this.setProblems(path, []);
-    }
-  }
-
-  private setProblems(path: string, problems: readonly ParserProblem[]): void {
-    this.problems.update((all) => new Map(all).set(path, problems));
-  }
-
   private async load(path: string): Promise<void> {
     const project = this.tabs.serverProject();
-    if (!project || this.buffers().has(path)) return;
+    if (!project || this.texts().has(path)) return;
     try {
       const text = await this.api.fileText(project, path);
-      this.buffers.update((all) => (all.has(path) ? all : new Map(all).set(path, { saved: text, text })));
+      this.texts.update((all) => new Map(all).set(path, text));
     } catch (error) {
-      this.message.set({ kind: 'error', text: describe(error) });
+      this.error.set(describe(error));
     }
-  }
-
-  private patch(path: string, change: (buffer: Buffer) => Buffer): void {
-    const buffer = this.buffers().get(path);
-    if (buffer) this.buffers.update((all) => new Map(all).set(path, change(buffer)));
   }
 
   private closeAll(): void {
     for (const key of this.documents().keys()) this.dock.hide(documentTab(key));
     this.forget(new Set());
-    this.message.set(null);
+    this.error.set(null);
   }
 
   /** What is kept of the documents whose tab is closed goes with it. */
@@ -197,8 +127,7 @@ export class DocumentsService {
     const used = new Set([...kept.values()].map((document) => document.path));
     this.documents.set(kept);
     for (const path of gone.map((key) => all.get(key)?.path).filter((path): path is string => !!path && !used.has(path))) {
-      this.buffers.update((buffers) => new Map([...buffers].filter(([other]) => other !== path)));
-      this.problems.update((problems) => new Map([...problems].filter(([other]) => other !== path)));
+      this.texts.update((texts) => new Map([...texts].filter(([other]) => other !== path)));
       void forgetFile(path);
     }
   }

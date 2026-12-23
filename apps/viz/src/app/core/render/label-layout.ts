@@ -95,7 +95,6 @@ interface Rect {
 
 const BUCKET = 64;
 const MARGIN = 4;
-const MAX_PREFIX_SEGMENTS = 2;
 const LISTED_NAMES = 3;
 /** Where an area label is tried, in label heights from the centre of its nodes. */
 const AREA_SHIFTS = [0, -1, 1, -2, 2, -3, 3];

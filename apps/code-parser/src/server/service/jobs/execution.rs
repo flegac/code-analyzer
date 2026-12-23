@@ -31,7 +31,11 @@ impl Jobs {
     ) -> Result<(PathBuf, Option<tempfile::TempDir>)> {
         match &plan.origin {
             Origin::Folder | Origin::Database(_) => Ok((plan.root.clone(), None)),
-            Origin::Git { uri, reference } => {
+            Origin::Git {
+                uri,
+                reference,
+                private_network,
+            } => {
                 self.log(id, &format!("fetching {uri}\n"));
                 let temporary = tempfile::Builder::new()
                     .prefix("code-analyzer-")
@@ -39,7 +43,7 @@ impl Jobs {
                     .context("creating a temporary folder")?;
                 let target = temporary.path().join("repository");
                 self.git
-                    .fetch(uri, reference.as_deref(), &target)
+                    .fetch(uri, reference.as_deref(), &target, *private_network)
                     .map_err(|message| anyhow!(message))?;
                 Ok((target, Some(temporary)))
             }
@@ -58,7 +62,9 @@ impl Jobs {
         let walk = &plan.options.walk;
         let (recorded_root, git, reference) = match &plan.origin {
             Origin::Folder => (plan.root.to_string_lossy().into_owned(), None, None),
-            Origin::Git { uri, reference } => (uri.clone(), Some(uri.clone()), reference.clone()),
+            Origin::Git { uri, reference, .. } => {
+                (uri.clone(), Some(uri.clone()), reference.clone())
+            }
             Origin::Database(_) => unreachable!("a database is explored, not parsed"),
         };
         self.library.save_source(
@@ -75,6 +81,13 @@ impl Jobs {
                 git,
                 reference,
                 database: None,
+                private_network: matches!(
+                    plan.origin,
+                    Origin::Git {
+                        private_network: true,
+                        ..
+                    }
+                ),
             },
         )?;
         Ok(format!("{}\n{}\n", stats.summary(&plan.name), target))
@@ -85,7 +98,10 @@ impl Jobs {
     fn explore(&self, id: &str, name: &str, uri: &DatabaseUri) -> Result<String> {
         let address = uri.public();
         self.log(id, &format!("reading the data model of {address}\n"));
-        let mut model = datamodel::introspect(uri)?;
+        let mut model = match &self.machine {
+            Some(machine) => datamodel::introspect(&uri.clone().through(machine))?,
+            None => datamodel::introspect(uri)?,
+        };
         let keys = |model: &datamodel::DataModel| -> usize {
             model
                 .tables

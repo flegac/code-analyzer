@@ -113,6 +113,18 @@ impl DatabaseUri {
         }
     }
 
+    /// The address to connect to from a container: `host` stands for this machine when the address names it
+    /// (`localhost`), since there it would name the container.
+    pub fn through(mut self, host: &str) -> Self {
+        if let Target::Server(url) = &mut self.target
+            && matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))
+        {
+            // a name that cannot be set leaves the address as it was, and the connection says why it fails
+            let _ = url.set_host(Some(host));
+        }
+        self
+    }
+
     /// The address without its password: what is shown and kept.
     pub fn redacted(&self) -> String {
         match &self.target {
@@ -285,6 +297,20 @@ fn sqlite_address(file: &Path) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn localhost_names_the_machine_from_a_container() {
+        let parse = |text| super::DatabaseUri::parse(text, None, None).unwrap();
+        let reached =
+            parse("postgresql+psycopg://a:b@localhost:5432/shop").through("host.docker.internal");
+
+        assert_eq!(
+            reached.connection(),
+            "postgresql://a:b@host.docker.internal:5432/shop"
+        );
+        let elsewhere = parse("postgres://db.example:5432/shop");
+        assert_eq!(elsewhere.clone().through("host.docker.internal"), elsewhere);
+    }
+
     use super::*;
 
     #[test]

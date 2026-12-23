@@ -2,15 +2,17 @@ import * as THREE from 'three';
 
 import type { GraphNode } from '../graph/graph-node';
 import { crossesBox } from '../cluster/segment-box';
-import { MAX_ORTHO_POINTS, ORTHO_STUB, type OrthoShape, linkPolyline, linkPorts, linkPortsOn, linkShapes, orthoPoints, type Port, validJoint } from './link-orthogonal';
+import { ORTHO_STUB, type OrthoShape, linkPorts, linkPortsOn, linkShapes, orthoPoints, type Port, validJoint } from './link-orthogonal';
 import { roundCorners, shortestWay } from './link-detour';
 import { type Rect, findPath } from './link-pathfind';
 import { type Run, laneRibbon, ribbons } from './link-nudge';
 import { type CurveStyle, DEFAULT_CURVE, type ScreenAxes, type SpanSide, leftOf, linkCurve, startsOnRow } from './link-span';
-import { type EndSlots, spreadLinkSlots } from './link-slots';
+import type { EndSlots } from './link-slots';
 import { type Area, type LayerBox, areaOnScreen, leavesArea, wallsAround } from './link-areas';
-import { type Crossing, exitPaths } from './link-exits';
-import { type Bundles, DEFAULT_BUNDLE, type Gather, type GatheredWay, bundleLinks, bundleWays, carryOver, relaxBundles } from './link-gather';
+import type { Crossing } from './link-exits';
+import type { Gather } from './link-gather';
+import type { GatheredWay } from './link-gathered-way';
+import { piecesCross, sharedRun, piecesNear, PieceGrid } from './link-pieces';
 
 export { crossesBox };
 
@@ -59,17 +61,24 @@ export interface RoutedEnds {
 
 /** Beyond this many links routing costs too much: they are drawn as straight as they can be, overlaps and all. */
 export const MAX_ROUTED = 4000;
+
 /** Pieces a curve is cut into to tell what it crosses. */
 const STEPS = 16;
+
 /** Bends tried on each side before giving up on a clear way. */
 const TRIES = 8;
+
 /** Links that go round by a path of their own, at most, so that routing stays quick however many cross something. */
 const MAX_DETOURS = 300;
+
 /** How far, in stubs, the room for a detour reaches past the two cards it joins. */
 const DETOUR_ROOM = 12;
+
 /** What each turn of a detour costs, in node radii of length, and how many it may have: more would not be drawn whole. */
 const DETOUR_TURN = 6;
+
 const MAX_DETOUR_TURNS = 5;
+
 /** Room between the lanes of a ribbon of links, in node radii, and how many lanes apart links may be and still make one. */
 /**
  * What a bend costs, as many cards crossed, by the square of how far it strays from the straight way as a share of the
@@ -77,12 +86,17 @@ const MAX_DETOUR_TURNS = 5;
  * a card, a third a cluster): a link goes about straight to its target, it does not sweep round in an arc.
  */
 const BEND_COST = 20;
+
 /** A cluster frame in the way costs more than a card: the links keep out of the clusters they do not belong to, if they can at little cost. */
 const FRAME_COST = 2;
+
 /** A link leaving the box both its ends stand in costs as much as crossing this many cards. */
 const OUTSIDE_COST = 6;
+
 const RIBBON_GAP = 3;
+
 const RIBBON_REACH = 2.5;
+
 /**
  * The ways round what is in their way of the links routed (see `routeBends`), worked out until `deadline` (a time of
  * `performance.now`): the links not looked at by then are `pending`, for a later go. `only`: the ways alone are
@@ -97,6 +111,7 @@ export interface Detours {
 
 /** How wide the turns of a way round what is in its way are at most, in stubs. */
 const DETOUR_RADIUS = 3;
+
 /** Room between links joining the same two tables, in node radii. */
 const BUNDLE_GAP = 2.5;
 
@@ -146,7 +161,8 @@ class Grid {
 }
 
 const curve = new THREE.CubicBezierCurve3(new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3());
-const point = new THREE.Vector3();
+
+export const point = new THREE.Vector3();
 
 /**
  * How far aside each link is to be bent (see `linkCurve`), as little as it can be: not at all when nothing is in its
@@ -353,115 +369,86 @@ export function routeBends(
   return bends;
 }
 
-/** True when the two pieces cross each other, their ends all apart: touching at an end or lying along each other is not. */
-const piecesCross = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number): boolean => {
-  const orient = (px: number, py: number, qx: number, qy: number, rx: number, ry: number) => (qx - px) * (ry - py) - (qy - py) * (rx - px);
-  return orient(ax, ay, bx, by, cx, cy) * orient(ax, ay, bx, by, dx, dy) < 0 && orient(cx, cy, dx, dy, ax, ay) * orient(cx, cy, dx, dy, bx, by) < 0;
-};
-
-/** How far two axis-aligned pieces run together, end to end not counting: how much they read as one stroke. */
-const sharedRun = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number): number => {
-  const flat = Math.abs(ay - by) < 1e-9 && Math.abs(cy - dy) < 1e-9;
-  const upright = Math.abs(ax - bx) < 1e-9 && Math.abs(cx - dx) < 1e-9;
-  if (flat === upright) return 0;
-  const [a0, a1] = flat ? [Math.min(ax, bx), Math.max(ax, bx)] : [Math.min(ay, by), Math.max(ay, by)];
-  const [b0, b1] = flat ? [Math.min(cx, dx), Math.max(cx, dx)] : [Math.min(cy, dy), Math.max(cy, dy)];
-  return Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
-};
-
-/**
- * Whether two axis-aligned pieces run alongside each other, less than `gap` apart across the way they go, over a
- * stretch long enough that their lines would read as one thick stroke rather than two.
- */
-const piecesNear = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number, gap: number): boolean => {
-  const flat = Math.abs(ay - by) < 1e-9 && Math.abs(cy - dy) < 1e-9;
-  const upright = Math.abs(ax - bx) < 1e-9 && Math.abs(cx - dx) < 1e-9;
-  if (!flat && !upright) return false;
-  const across = flat ? Math.abs(ay - cy) : Math.abs(ax - cx);
-  if (across >= gap) return false;
-  const [a0, a1] = flat ? [Math.min(ax, bx), Math.max(ax, bx)] : [Math.min(ay, by), Math.max(ay, by)];
-  const [b0, b1] = flat ? [Math.min(cx, dx), Math.max(cx, dx)] : [Math.min(cy, dy), Math.max(cy, dy)];
-  return Math.min(a1, b1) - Math.max(a0, b0) > gap;
-};
-
-/** The pieces of the links routed, in cells of the screen, to tell quickly which ones a piece may cross. */
-class PieceGrid {
-  private readonly cells = new Map<string, number[]>();
-
-  constructor(private readonly cell: number) {}
-
-  private cover(left: number, bottom: number, right: number, top: number, visit: (key: string) => void): void {
-    const [x0, x1, y0, y1] = [Math.floor(left / this.cell), Math.floor(right / this.cell), Math.floor(bottom / this.cell), Math.floor(top / this.cell)];
-    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) visit(`${x},${y}`);
-  }
-
-  add(index: number, ax: number, ay: number, bx: number, by: number): void {
-    this.cover(Math.min(ax, bx), Math.min(ay, by), Math.max(ax, bx), Math.max(ay, by), (key) => {
-      const cell = this.cells.get(key);
-      if (cell) cell.push(index);
-      else this.cells.set(key, [index]);
-    });
-  }
-
-  near(ax: number, ay: number, bx: number, by: number, into: Set<number>): void {
-    this.cover(Math.min(ax, bx), Math.min(ay, by), Math.max(ax, bx), Math.max(ay, by), (key) => {
-      for (const index of this.cells.get(key) ?? []) into.add(index);
-    });
-  }
-}
-
 /** What a card crossed costs against a link crossed, and what length and turns cost: a card in the way is worst. */
 const CARD_COST = 500;
+
 const LINK_COST = 2;
+
 const LENGTH_COST = 0.02;
+
 /** A change of direction costs more than which side of a card is used: a clear elbow beats a bent-over joint. */
 const TURN_COST = 3;
+
 /** Room kept between the runs of links that leave or reach the same side of a card, in node radii. */
 const PARALLEL_GAP = 3;
+
 /** What two runs closer than that cost, the runs just touching costing the most. */
 const CROWD_COST = 14;
+
 /** Room two links of different relations keep between them when they run alongside, in node radii: a line's thickness. */
 const NEAR_LINK_GAP = 3;
+
 /** What a run alongside another one, closer than `NEAR_LINK_GAP`, costs: more than a bend, so a link moves aside. */
 const NEAR_LINK_COST = 30;
+
 /** What lying on another link costs: they are one stroke, not two side by side. */
 const OVERLAP_COST = 60;
+
 /** Links of one kind leaving or reaching the same card may share a spot when it is already the one they want: no cost then. */
 const RIDE_SHARE = 0;
+
 /** What a run moving off the row of the key costs, so that the end holding the key only slides when it helps. */
 const KEY_SLIDE_COST = 0.2;
+
 /** How many stubs a middle line may run past the card it reaches, to go round a card in the way. */
 const JOINT_REACH = 6;
+
 /** How far from its own line a run is tried, at most. */
 const SLIDE_TRIES = 4;
+
 /** How evenly the place a card leaves is used. */
 const SPREAD_STEPS = 6;
+
 const STUB_REACH = 3;
+
 /** A middle line far from the middle of the way bends the link away from its straight course: that costs. */
 const JOINT_ALIGN_COST = 4;
+
 /** How far from the card the early way out is still preferred, in stubs. */
 const JOINT_EARLY_REACH = 8;
+
 /** Links leaving the same card stay together: their ways part late, not at the border. */
 const JOINT_LATE_COST = 1;
+
 /** What it costs to leave or reach a card by a side other than the one facing the other card. */
 const SIDE_COST = 0.5;
+
 /** Leaving by the top or bottom loses the row of the key: a little more than a change of left/right. */
 const KEY_SIDE_COST = 0.5;
+
 /** A turn may ride another one only when they lead to the same place; less than a crossed link, so it never adds one. */
 const MERGE_BONUS = 0.2;
+
 /** Turning near a companion is worth a little, but not lying on it: an early join never outweighs a shared run. */
 const EARLY_JOIN_BONUS = 2;
+
 const SEPARATE_COST = 5;
+
 /** What a link costs for each room it stands off the place kept for it on a card: low enough that neighbours may share it. */
 const SLOT_COST = 0.5;
+
 /** What a link costs for each room it runs off the lane kept for it along the card it reaches. */
 const LANE_COST = 1;
+
 /** How near the ends of links must be, in card sizes, for them to travel as one bundle. */
 const BUNDLE_REACH = 3;
+
 /** How many lanes either side of the way of a companion a link tries, to bundle with it. */
 const BUNDLE_LANES = 5;
+
 /** Lanes a card keeps along each side at most, so that a link never runs far from it. */
 const LANES = 4;
+
 /** The four borders a card can be left or reached across. */
 const SIDES: readonly SpanSide[] = [
   { x: 1, y: 0 },
@@ -471,6 +458,7 @@ const SIDES: readonly SpanSide[] = [
 ];
 
 const portA: Port = { at: new THREE.Vector3(), x: 0, y: 0, sx: 0, sy: 0, sided: false, low: 0, high: 0 };
+
 const portB: Port = { at: new THREE.Vector3(), x: 0, y: 0, sx: 0, sy: 0, sided: false, low: 0, high: 0 };
 
 /**
@@ -567,6 +555,7 @@ export function routeShapes(links: readonly RoutedEnds[], obstacles: readonly Gr
   };
 
   /** The coordinate of the line an axis-aligned piece runs on, across the way it goes. */
+
 const lineAt = (ax: number, ay: number, bx: number, by: number): number => (Math.abs(ay - by) < 1e-9 ? ay : ax);
 
 /** The pieces of the links routed before this one that the path crosses, or lies against when they go the same way. */
@@ -1058,200 +1047,3 @@ const lineAt = (ax: number, ay: number, bx: number, by: number): number => (Math
   }
   return chosen;
 }
-
-/** True when the screen axes have turned enough for the cards to stand otherwise across the links. */
-export function axesMoved(a: ScreenAxes, b: ScreenAxes, tolerance = 0.9995): boolean {
-  return a.right.dot(b.right) < tolerance || a.up.dot(b.up) < tolerance;
-}
-
-/** A number that changes when any of `nodes` moves or is drawn at another size. */
-export function layoutSignature(nodes: readonly GraphNode[]): number {
-  let sum = 0;
-  nodes.forEach((node, index) => {
-    const extent = node.meshes?.cardExtent?.();
-    const weight = 1 + (index % 97) * 0.013;
-    sum += weight * ((Number.isFinite(node.x) ? node.x : 0) * 1.31 + (Number.isFinite(node.y) ? node.y : 0) * 1.73 + (Number.isFinite(node.z) ? node.z : 0) * 2.17 + (extent ? extent.width * 0.7 + extent.height * 0.9 : 0));
-  });
-  return sum;
-}
-
-/**
- * How long the trees may settle each frame, in milliseconds: many links and cards take more than a frame for one step,
- * which then goes on over the next frames; the view keeps turning smoothly meanwhile.
- */
-const SETTLE_MS_PER_FRAME = 6;
-/** How long the ways round what is in their way may be looked for each frame, in milliseconds. */
-const DETOUR_MS_PER_FRAME = 6;
-/** Least time between two drawings of the trees while they settle. */
-const DRAW_EVERY_MS = 100;
-/** A way of a link of its own, through `points` from its source to its target, drawn as the ways of the trees are: one piece, its gradient along it. */
-function wayOf(points: THREE.Vector3[], id: string): GatheredWay {
-  let length = 0;
-  for (let at = 1; at < points.length; at++) length += points[at].distanceTo(points[at - 1]);
-  return { points, group: id, common: 'end', pieces: [{ id, to: length }], span: length };
-}
-
-/** Scratch for the way of a link, from its source to its target. */
-const way = new THREE.Vector3();
-/** Least time between two routings while the cards move or the view turns. */
-const ROUTE_EVERY_MS = 150;
-/** Share of the way to its new bend a link goes each frame: it moves aside smoothly rather than jumping. */
-const EASE = 0.2;
-/** Scratch for lifting a freshly routed link into the scene; the result is kept on its route. */
-const routed: THREE.Vector3[] = Array.from({ length: MAX_ORTHO_POINTS }, () => new THREE.Vector3());
-
-/**
- * Keeps the links out of the way of the cards: routes them again (see `routeBends`) when the cards move, change size or
- * the view turns, at most every `ROUTE_EVERY_MS`, and eases each one towards its new bend.
- */
-export class LinkRouter {
-  private links: readonly (RoutedEnds & { route: Route })[] = [];
-  private obstacles: readonly GraphNode[] = [];
-  private unit = 1;
-  private style: CurveStyle = DEFAULT_CURVE;
-  private signature = NaN;
-  private readonly axes: ScreenAxes = { right: new THREE.Vector3(), up: new THREE.Vector3() };
-  private dirty = false;
-  private last = -Infinity;
-  /** The trees of links being settled, a step each frame, until they are cold (see `relaxBundles`). */
-  private bundles: Bundles | null = null;
-  /** The ways of the links from a layer to another (see `exitPaths`), and the links they were worked out for. */
-  private exits: readonly (GatheredWay | null)[] = [];
-  private routed: readonly (RoutedEnds & { route: Route })[] = [];
-  /** When the trees were last drawn. */
-  private drawn = -Infinity;
-  /** The ways of the links round what is in their way, when they have one (see `routeBends`). */
-  private detours: readonly (GatheredWay | null)[] = [];
-  /** The links whose ways round are still to be looked for, over the next frames. */
-  private pending: number[] = [];
-  /** Whether a link joins a card, which turns to face the camera: the links are then routed again as the view turns. */
-  private facing = false;
-  /** Whether the graph lies in a plane, seen face on (see `set`). */
-  private flat = true;
-
-  /**
-   * Replaces the links routed, around `obstacles`, curved by `style`; `unit` is the radius of a node. `flat`: the
-   * graph lies in a plane (a data model, a Data Vault), its cards seen face on: its links are routed again as the view
-   * turns. Laid out in space, a graph is turned round and round: its links keep their ways in the scene, their ends
-   * alone following the cards as they turn to the camera, and nothing is routed again for a turn of the view.
-   */
-  set(links: readonly (RoutedEnds & { route: Route })[], obstacles: readonly GraphNode[], unit: number, style: CurveStyle = DEFAULT_CURVE, flat = true): void {
-    this.links = links;
-    this.flat = flat;
-    // the ways round worked out, or waiting, were for the links routed before: the next routing works them out anew
-    this.pending = [];
-    this.detours = [];
-    this.facing = links.some(({ source, target }) => [source, target].some((node) => (node.meshes?.cardExtent?.()?.width ?? 0) > 0));
-    this.obstacles = obstacles;
-    this.unit = unit;
-    this.style = style;
-    this.dirty = true;
-  }
-
-  update(axes: ScreenAxes, now: number): void {
-    const { links } = this;
-    if (links.length === 0) return;
-    const signature = layoutSignature(this.obstacles);
-    // right-angled links keep the way they were routed while the view turns: recomputing them on every rotation makes
-    // the whole drawing jump, and is the main cost of orbiting a data model laid out in space
-    // and curves between cards only: a card turns to face the camera, a link meets it on the side facing it. Between
-    // plain nodes, a curve holds the way it bends in the scene: it stands still whatever the view, and is not routed again
-    const turned = !this.style.orthogonal && this.facing && this.flat && axesMoved(axes, this.axes);
-    const changed = this.dirty || Math.abs(signature - this.signature) > 1e-6 * Math.max(1, Math.abs(signature)) || turned;
-    // new links (another view, a repaint) are routed at once; moves and turns, at most so often
-    if (changed && (this.dirty || now - this.last >= ROUTE_EVERY_MS)) {
-      if (this.style.orthogonal) {
-        const shapes = routeShapes(links, this.obstacles, axes, this.unit, this.style);
-        links.forEach(({ source, target, route }, index) => {
-          route.shape = shapes[index];
-          route.bend = route.target = route.twist = route.twistTarget = 0;
-          // hold the way in the scene: a view turned later keeps these very points, so the arrows do not move
-          const count = linkPolyline(routed, source, target, axes, this.unit, route.shape);
-          route.points = routed.slice(0, count).map((point) => point.clone());
-        });
-      } else {
-        const slots = spreadLinkSlots(links, axes, this.unit);
-        links.forEach(({ route }, index) => {
-          route.slots = slots[index];
-        });
-        const twists = new Float64Array(links.length);
-        // a link with something in its way goes round it by the shortest way, turning only where it must
-        const detours: Detours = { ways: [], deadline: performance.now() + DETOUR_MS_PER_FRAME, pending: [] };
-        const bends = routeBends(links, this.obstacles, axes, this.unit, this.style, twists, detours);
-        this.detours = detours.ways.map((points, index) => (points && points.length >= 2 ? wayOf(points, `detour\u0000${index}`) : null));
-        // the links not looked at in time get their ways over the next frames, bent meanwhile
-        this.pending = detours.pending;
-        links.forEach(({ source, target, route }, index) => {
-          route.target = bends[index];
-          route.twistTarget = twists[index];
-          route.shape = null;
-          // the way it bends, as the view shows it now, held in the scene from now on
-          way.set(target.x - source.x, target.y - source.y, target.z - source.z);
-          if (way.lengthSq() > 1e-12) route.side = leftOf(way.normalize(), axes, route.side ?? new THREE.Vector3()).clone();
-        });
-      }
-      // the links reaching one table meet where they come close, in trees settled from here on, frame after frame
-      // the links from a layer to another leave it across its border, and come into the other the same way
-      this.exits = exitPaths(links, this.obstacles, axes, this.unit, this.style.orthogonal, this.style.clearance);
-      this.routed = links;
-      const previous = this.bundles;
-      this.bundles = bundleLinks(links, this.obstacles, axes, this.unit, this.style.orthogonal, this.style.clearance, (this.style.bundle ?? DEFAULT_BUNDLE) * this.unit);
-      // the trees go on from the shapes they had, following the cards that moved and the view that turned, rather than
-      // starting over at every move
-      carryOver(this.bundles, previous);
-      this.drawBundles();
-      this.drawn = now;
-      this.signature = signature;
-      this.axes.right.copy(axes.right);
-      this.axes.up.copy(axes.up);
-      this.dirty = false;
-      this.last = now;
-    }
-    // the ways round what is in their way of the links still waiting for theirs, a few each frame
-    // (of the links routed last, which the indices are of)
-    if (this.pending.length > 0 && !this.style.orthogonal) {
-      const waiting = this.pending.filter((index) => index < this.routed.length);
-      const detours: Detours = { ways: [], deadline: performance.now() + DETOUR_MS_PER_FRAME, pending: [], only: true };
-      routeBends(waiting.map((index) => this.routed[index]), this.obstacles, axes, this.unit, this.style, undefined, detours);
-      const found = detours.ways.map((points, at) => [waiting[at], points] as const).filter(([, points]) => points && points.length >= 2);
-      if (found.length > 0) {
-        const ways = [...this.detours];
-        for (const [index, points] of found) ways[index] = wayOf(points!, `detour\u0000${index}`);
-        this.detours = ways;
-        this.drawBundles();
-      }
-      this.pending = detours.pending.map((at) => waiting[at]);
-    }
-    // the trees settle a little each frame (a step, or part of one over many trees), their junctions moving and
-    // meeting, until they are cold; drawn again now and then meanwhile, and once settled
-    if (this.bundles && !this.bundles.cold) {
-      relaxBundles(this.bundles, SETTLE_MS_PER_FRAME);
-      if (this.bundles.cold || now - this.drawn >= DRAW_EVERY_MS) {
-        this.drawBundles();
-        this.drawn = now;
-      }
-    }
-    const still = 1e-3 * this.unit;
-    const ease = (now: number, target: number): number => (Math.abs(target - now) < still ? target : now + (target - now) * EASE);
-    for (const route of links.map((link) => link.route)) {
-      route.bend = ease(route.bend, route.target);
-      route.twist = ease(route.twist ?? 0, route.twistTarget ?? 0);
-    }
-  }
-
-  /** Whether the trees of links are still settling. */
-  get settling(): boolean {
-    return this.bundles !== null && !this.bundles.cold;
-  }
-
-  /** Gives each link its way in its tree as the trees stand now, or none. */
-  private drawBundles(): void {
-    const ways = this.bundles ? bundleWays(this.bundles) : [];
-    // a link from a layer to another goes by its doors, whatever tree it may be in
-    this.routed.forEach((link, index) => {
-      link.route.gathered = this.exits[index] ?? ways[index] ?? this.detours[index] ?? undefined;
-    });
-  }
-}
-
-

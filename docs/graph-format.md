@@ -9,7 +9,7 @@ A project lives in `data/projects/<name>/`:
 | File | Writer | Role |
 | --- | --- | --- |
 | `graph.json` | parser | the graph (this document) |
-| `config.json` | user | optional viewer manifest: `preset`, `filter` (see README) |
+| `config.json` | user | optional viewer manifest: `preset`, `filter` (see [user-guide.md](user-guide.md)) |
 | `presets/<name>.preset.json` | user | optional physics and visual settings |
 
 ## Document

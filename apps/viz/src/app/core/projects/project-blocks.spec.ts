@@ -12,7 +12,6 @@ const node = (id: string, project?: string, file?: string): CodeNode => ({
   ...(project === undefined ? {} : { attrs: { project } }),
   ...(file === undefined ? {} : { loc: { file, line: 1 } }),
 });
-const use = (source: string, target: string, count = 1) => ({ source, target, kind: 'calls' as const, count });
 const key = (from: string, to: string) => `${from}\u0000${to}`;
 
 describe('layers of projects', () => {

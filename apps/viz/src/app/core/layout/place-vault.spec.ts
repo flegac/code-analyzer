@@ -118,7 +118,7 @@ describe('placeVault', () => {
           const [a, b] = [balls[i], balls[j]];
           expect(Math.hypot(a.center.x - b.center.x, a.center.y - b.center.y)).toBeGreaterThan(a.radius + b.radius);
         }
-    });
+    }, 30_000); // the biggest model is slow when the whole suite runs at once
   }
 
   it('moves a third cluster aside when a link between two others would cross its frame', () => {

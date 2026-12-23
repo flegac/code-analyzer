@@ -1,6 +1,7 @@
 //! The HTTP layer of the server: routes, status codes and JSON. It turns requests into calls on the services and
 //! their answers into responses; it holds no rule of its own and never touches a store directly.
 
+mod auth;
 mod documents;
 mod error;
 mod explorer;
@@ -29,42 +30,39 @@ use tracing::{Level, Span};
 
 use self::error::ApiError;
 pub use self::hosts::HostPolicy;
-use super::port::DocumentStore;
-use super::service::{Explorer, Jobs, Live, Plugins, ProjectService};
+use super::service::{Access, Explorer, Spaces};
 
-/// The services the handlers call.
+/// What every request goes through. The services of a space reach the handlers as an extension, chosen from the caller.
 pub(super) struct Services {
-    pub(super) projects: ProjectService,
-    pub(super) live: Live,
-    pub(super) jobs: Jobs,
+    pub(super) access: Access,
+    pub(super) spaces: Arc<Spaces>,
     pub(super) explorer: Explorer,
-    pub(super) plugins: Plugins,
     pub(super) hosts: HostPolicy,
-}
-
-/// The catalogues of yaml documents, each mounted under its own prefix.
-pub(super) struct Catalogues {
-    pub(super) layouts: Arc<dyn DocumentStore>,
-    pub(super) filters: Arc<dyn DocumentStore>,
-    pub(super) styles: Arc<dyn DocumentStore>,
+    /// Where the viewer is, to send people back to it after they sign in; `/` of the server when none.
+    pub(super) public_url: Option<String>,
 }
 
 type AppState = Arc<Services>;
 
-pub(super) fn router(services: Services, catalogues: Catalogues) -> Router {
+pub(super) fn router(services: Services) -> Router {
     let state = Arc::new(services);
     Router::new()
         .route("/", get(index))
         .route("/api/health", get(health))
         .route("/api/ws", get(ws::handler))
+        .merge(auth::routes())
         .merge(projects::routes())
         .merge(live::routes())
         .merge(explorer::routes())
         .merge(plugins::routes())
+        .nest("/api/layouts", documents::routes(|space| &space.layouts))
+        .nest("/api/filters", documents::routes(|space| &space.filters))
+        .nest("/api/styles", documents::routes(|space| &space.styles))
         .with_state(Arc::clone(&state))
-        .nest_service("/api/layouts", documents::routes(catalogues.layouts))
-        .nest_service("/api/filters", documents::routes(catalogues.filters))
-        .nest_service("/api/styles", documents::routes(catalogues.styles))
+        .layer(middleware::from_fn_with_state(
+            Arc::clone(&state),
+            auth::authenticate,
+        ))
         .layer(middleware::from_fn_with_state(
             Arc::clone(&state),
             allowed_hosts_only,
@@ -125,6 +123,14 @@ async fn allowed_origins(State(state): State<AppState>, request: Request, next: 
         })
         .cloned();
     let Some(origin) = origin else {
+        // a browser names the page behind a request that changes something: an unknown one is refused (CSRF)
+        let changes = !matches!(
+            *request.method(),
+            Method::GET | Method::HEAD | Method::OPTIONS
+        );
+        if changes && request.headers().contains_key(header::ORIGIN) {
+            return ApiError::new(StatusCode::FORBIDDEN, "forbidden origin").into_response();
+        }
         return next.run(request).await;
     };
     let mut response = if request.method() == Method::OPTIONS {
@@ -148,6 +154,10 @@ async fn allowed_origins(State(state): State<AppState>, request: Request, next: 
     };
     let headers = response.headers_mut();
     headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
+    headers.insert(
+        header::ACCESS_CONTROL_ALLOW_CREDENTIALS,
+        HeaderValue::from_static("true"),
+    );
     headers.insert(header::VARY, HeaderValue::from_static("origin"));
     response
 }
@@ -168,6 +178,18 @@ async fn allowed_hosts_only(
         next.run(request).await
     } else {
         ApiError::new(StatusCode::BAD_REQUEST, format!("forbidden host {host:?}")).into_response()
+    }
+}
+
+/// Refuses what the role of the caller does not allow.
+fn require(allowed: bool, what: &str) -> Result<(), ApiError> {
+    if allowed {
+        Ok(())
+    } else {
+        Err(ApiError::new(
+            StatusCode::FORBIDDEN,
+            format!("you are not allowed to {what}"),
+        ))
     }
 }
 
@@ -202,13 +224,12 @@ async fn index() -> Json<Value> {
             "GET /api/audit/rules",
             "GET|PUT /api/projects/{name}/config",
             "DELETE /api/projects/{name}",
-            "GET /api/ws (WebSocket: subscribe, snapshot, delta, edit)",
+            "GET /api/ws (WebSocket: subscribe, snapshot, delta)",
             "GET /api/live/{name}/graph",
             "GET /api/live/{name}/source/{path}",
             "GET /api/live/{name}/cst/{path}?depth=",
-            "PATCH|PUT|POST /api/live/{name}/files/{path}",
-            "GET|PUT /api/live/{name}/node?id=",
-            "POST /api/live/{name}/check",
+                        "GET /api/live/{name}/node?id=",
+            "GET /api/auth/me|login|callback, POST /api/auth/setup|password|guest|logout",
             "GET /api/layouts, /api/filters, /api/styles",
             "GET|PUT|DELETE /api/layouts/{id}, /api/filters/{id}, /api/styles/{id}",
             "GET|PUT /api/layouts/{id}/yaml, /api/filters/{id}/yaml, /api/styles/{id}/yaml",

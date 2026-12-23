@@ -1,7 +1,6 @@
 use std::fs;
 
 use super::*;
-use crate::incremental::TextEdit;
 use crate::server::adapter::FileProjects;
 
 struct Fixture {
@@ -30,6 +29,7 @@ fn fixture() -> Fixture {
                 git: None,
                 reference: None,
                 database: None,
+                private_network: false,
             },
         )
         .unwrap();
@@ -44,7 +44,13 @@ fn fixture() -> Fixture {
 struct Copying(PathBuf);
 
 impl GitFetcher for Copying {
-    fn fetch(&self, _: &str, reference: Option<&str>, target: &Path) -> Result<(), String> {
+    fn fetch(
+        &self,
+        _: &str,
+        reference: Option<&str>,
+        target: &Path,
+        _: bool,
+    ) -> Result<(), String> {
         assert_eq!(reference, Some("main"));
         fs::create_dir_all(target).map_err(|error| error.to_string())?;
         for entry in fs::read_dir(&self.0).map_err(|error| error.to_string())? {
@@ -71,10 +77,11 @@ async fn opens_a_git_project_from_a_fresh_clone_that_lives_with_the_session() {
                 git: Some("https://example.org/team/demo.git".into()),
                 reference: Some("main".into()),
                 database: None,
+                private_network: false,
             },
         )
         .unwrap();
-    let live = Live::with_git(library, Arc::new(Copying(fixture.sources.clone())));
+    let live = Live::with_git(library, Arc::new(Copying(fixture.sources.clone())), None);
 
     let project = live.open("demo").await.unwrap();
     let text = project
@@ -116,36 +123,6 @@ async fn opens_a_project_from_its_source_record() {
         fixture.live.open("../x").await,
         Err(LiveError::Project(_))
     ));
-}
-
-#[tokio::test]
-async fn an_edit_is_broadcast_and_written_to_disk() {
-    let fixture = fixture();
-    let project = fixture.live.open("demo").await.unwrap();
-    let mut events = fixture.live.subscribe();
-
-    let change = fixture
-        .live
-        .mutate(&project, |workspace| {
-            workspace.edit(
-                "app.py",
-                &[TextEdit {
-                    start: 0,
-                    end: 0,
-                    text: "# edited\n".into(),
-                }],
-            )
-        })
-        .await
-        .unwrap();
-
-    let event = events.recv().await.unwrap();
-    assert!(
-        matches!(&*event, LiveEvent::Delta { project, change: heard }
-            if project == "demo" && heard.revision == change.revision)
-    );
-    let text = fs::read_to_string(fixture.sources.join("app.py")).unwrap();
-    assert!(text.starts_with("# edited\n"));
 }
 
 #[tokio::test]

@@ -1,6 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
@@ -8,7 +7,7 @@ import { NODE_KINDS } from '../graph/code-graph';
 import { definitionOf } from '../pipeline/registry';
 import { type FilterDocument, applyFilter } from './filter-document';
 
-const root = fileURLToPath(new URL('../../../../../code-parser', import.meta.url));
+const root = join(process.cwd(), '../code-parser');
 const dir = join(root, 'filters');
 const files = readdirSync(dir).filter((file) => file.endsWith('.yaml'));
 

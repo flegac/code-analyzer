@@ -4,6 +4,7 @@ use super::*;
 
 fn options() -> WalkOptions {
     WalkOptions {
+        owner: None,
         langs: Vec::new(),
         excludes: Vec::new(),
         respect_ignore_files: true,
@@ -42,6 +43,7 @@ fn honours_language_filter_and_excludes() {
     fs::write(dir.path().join("c.rs"), "").unwrap();
 
     let only_rust = WalkOptions {
+        owner: None,
         langs: vec![Lang::Rust],
         excludes: vec!["c.rs".into()],
         ..options()

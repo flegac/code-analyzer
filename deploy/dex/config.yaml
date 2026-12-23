@@ -1,0 +1,34 @@
+# Dex, the default identity provider: small, one container. The server only speaks OpenID Connect, so another provider
+# (Keycloak, a hosted one) replaces it by settings alone: see ../README.md.
+# The image renders this file: the values come from the environment set by compose.yaml.
+issuer: {{ getenv "DEX_ISSUER" }}
+
+# kept in memory: a restart only signs people out
+storage:
+  type: memory
+
+web:
+  http: 0.0.0.0:5556
+
+oauth2:
+  skipApprovalScreen: true
+
+staticClients:
+  - id: code-analyzer
+    name: Code Analyzer
+    secretEnv: CODE_ANALYZER_OIDC_CLIENT_SECRET
+    redirectURIs:
+      - {{ getenv "REDIRECT_URI" }}
+
+enablePasswordDB: true
+staticPasswords:
+  - email: {{ getenv "DEX_ADMIN_EMAIL" }}
+    hashFromEnv: DEX_ADMIN_HASH
+    username: admin
+    userID: admin
+{{- if getenv "DEX_USER_EMAIL" }}
+  - email: {{ getenv "DEX_USER_EMAIL" }}
+    hashFromEnv: DEX_USER_HASH
+    username: user
+    userID: user
+{{- end }}

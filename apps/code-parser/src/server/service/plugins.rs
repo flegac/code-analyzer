@@ -9,7 +9,7 @@ use zip::write::SimpleFileOptions;
 use zip::{ZipArchive, ZipWriter};
 
 use crate::lang::manifest::Manifest;
-use crate::lang::{Assets, MANIFEST_FILE, PluginError, PluginInfo, Registry};
+use crate::lang::{Assets, MANIFEST_FILE, PluginError, PluginInfo, Registry, Scope};
 use crate::server::model::PluginsError;
 use crate::server::port::PluginStore;
 
@@ -35,11 +35,17 @@ pub struct PluginFile {
 #[derive(Clone)]
 pub struct Plugins {
     store: Arc<dyn PluginStore>,
+    /// The space these plugins belong to; `None` for the ones everyone shares.
+    owner: Option<String>,
 }
 
 impl Plugins {
-    pub fn new(store: Arc<dyn PluginStore>) -> Self {
-        Self { store }
+    pub fn new(store: Arc<dyn PluginStore>, owner: Option<String>) -> Self {
+        Self { store, owner }
+    }
+
+    fn scope(&self) -> Scope<'_> {
+        self.owner.as_deref()
     }
 
     /// Loads the plugins kept from an earlier run. One that no longer loads is reported and left out.
@@ -52,25 +58,27 @@ impl Plugins {
             }
         };
         kept.into_iter()
-            .filter(|(id, assets)| match Registry::install(assets.clone()) {
-                Ok(_) => true,
-                Err(error) => {
-                    tracing::warn!("plugins: {id} not loaded: {error}");
-                    false
-                }
-            })
+            .filter(
+                |(id, assets)| match Registry::install(self.scope(), assets.clone()) {
+                    Ok(_) => true,
+                    Err(error) => {
+                        tracing::warn!("plugins: {id} not loaded: {error}");
+                        false
+                    }
+                },
+            )
             .count()
     }
 
     pub fn list(&self) -> Vec<PluginInfo> {
-        Registry::list()
+        Registry::list(self.scope())
     }
 
     pub fn detail(&self, id: &str) -> Result<PluginDetail, PluginsError> {
         let (Some(info), Some(manifest), Some(assets)) = (
-            Registry::info(id),
-            Registry::manifest(id),
-            Registry::assets(id),
+            Registry::info(self.scope(), id),
+            Registry::manifest(self.scope(), id),
+            Registry::assets(self.scope(), id),
         ) else {
             return Err(PluginError::NotFound(id.to_owned()).into());
         };
@@ -105,7 +113,7 @@ impl Plugins {
                 found,
             });
         }
-        let info = Registry::install(assets.clone())?;
+        let info = Registry::install(self.scope(), assets.clone())?;
         self.store.save(&info.id, &assets)?;
         Ok(info)
     }
@@ -113,14 +121,15 @@ impl Plugins {
     /// Removes a plugin added at run time (it no longer matches any file), or puts back the default language a
     /// plugin replaced.
     pub fn remove(&self, id: &str) -> Result<PluginInfo, PluginsError> {
-        let info = Registry::remove(id)?;
+        let info = Registry::remove(self.scope(), id)?;
         self.store.delete(id)?;
         Ok(info)
     }
 
     /// The archive of a plugin, to carry it to another server.
     pub fn archive(&self, id: &str) -> Result<Vec<u8>, PluginsError> {
-        let assets = Registry::assets(id).ok_or_else(|| PluginError::NotFound(id.to_owned()))?;
+        let assets = Registry::assets(self.scope(), id)
+            .ok_or_else(|| PluginError::NotFound(id.to_owned()))?;
         pack(&assets)
     }
 }

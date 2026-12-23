@@ -55,6 +55,7 @@ fn main() -> Result<()> {
         .unwrap_or_else(|| directory_name(&cli.root));
     let options = Options {
         walk: WalkOptions {
+            owner: None,
             langs: cli.lang.clone(),
             excludes: cli.exclude.clone(),
             respect_ignore_files: !cli.no_ignore,

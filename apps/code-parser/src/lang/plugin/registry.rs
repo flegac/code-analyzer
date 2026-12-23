@@ -25,6 +25,14 @@ pub(crate) const DEFAULT_IDS: [&str; 8] = [
     "sql",
 ];
 
+/// The position of a default language, from its id.
+pub(crate) fn default_position(id: &str) -> Option<u16> {
+    DEFAULT_IDS
+        .iter()
+        .position(|default| *default == id)
+        .map(|position| position as u16)
+}
+
 #[derive(Debug)]
 pub enum PluginError {
     Invalid(String),
@@ -61,6 +69,18 @@ struct Slot {
     plugin: Arc<Plugin>,
     /// Removed plugins stay behind (files already read keep their language) but no longer match any file.
     enabled: bool,
+    /// The one space that sees this plugin; `None` for the languages everyone shares.
+    owner: Option<Arc<str>>,
+}
+
+impl Slot {
+    fn copy(&self) -> Self {
+        Self {
+            plugin: self.plugin.clone(),
+            enabled: self.enabled,
+            owner: self.owner.clone(),
+        }
+    }
 }
 
 type Slots = Arc<Vec<Slot>>;
@@ -93,6 +113,7 @@ static SLOTS: LazyLock<RwLock<Slots>> = LazyLock::new(|| {
                     .unwrap_or_else(|error| panic!("embedded plugin {id}: {error}")),
             ),
             enabled: true,
+            owner: None,
         })
         .collect();
     RwLock::new(Arc::new(slots))
@@ -122,7 +143,31 @@ pub struct PluginInfo {
     pub enabled: bool,
 }
 
-/// The languages: lookups and changes. A [`Lang`] is a position in the set; replacing a plugin keeps its position.
+/// The plugins a space sees, in order: the shared ones, except where the space has its own of the same id.
+fn visible<'s>(slots: &'s [Slot], scope: Scope<'_>) -> impl Iterator<Item = (usize, &'s Slot)> {
+    let own: HashSet<&str> = slots
+        .iter()
+        .filter(|slot| slot.enabled && scope.is_some() && slot.owner.as_deref() == scope)
+        .map(|slot| slot.plugin.manifest.id.as_str())
+        .collect();
+    slots.iter().enumerate().filter(move |(_, slot)| {
+        let shadowed = own.contains(slot.plugin.manifest.id.as_str());
+        match slot.owner.as_deref() {
+            // a removed private plugin leaves no trace; a removed shared one is still listed, disabled
+            Some(owner) => Some(owner) == scope && slot.enabled,
+            None => !shadowed,
+        }
+    })
+}
+
+/// Whose languages are asked for: `None` for the shared ones, else those of a space on top of them.
+pub type Scope<'a> = Option<&'a str>;
+
+/// The most languages a space may add.
+const MAX_OWN_PLUGINS: usize = 20;
+
+/// The languages: lookups and changes. A [`Lang`] is a position in the set; replacing a plugin keeps its position,
+/// and a space replacing a shared one gets a position of its own.
 pub struct Registry;
 
 impl Registry {
@@ -133,19 +178,17 @@ impl Registry {
     }
 
     /// Every language currently accepting files.
-    pub fn langs() -> Vec<Lang> {
-        slots()
-            .iter()
-            .enumerate()
+    pub fn langs(scope: Scope<'_>) -> Vec<Lang> {
+        visible(&slots(), scope)
             .filter(|(_, slot)| slot.enabled)
             .map(|(index, _)| Lang(index as u16))
             .collect()
     }
 
     /// A language by id or alias, case-insensitive.
-    pub fn find(name: &str) -> Option<Lang> {
+    pub fn find(scope: Scope<'_>, name: &str) -> Option<Lang> {
         let wanted = name.to_ascii_lowercase();
-        slots().iter().enumerate().find_map(|(index, slot)| {
+        visible(&slots(), scope).find_map(|(index, slot)| {
             let manifest = &slot.plugin.manifest;
             (slot.enabled
                 && (manifest.id == wanted
@@ -158,110 +201,117 @@ impl Registry {
     }
 
     /// The language owning a file, from its name.
-    pub fn of_file(path: &Path) -> Option<Lang> {
+    pub fn of_file(scope: Scope<'_>, path: &Path) -> Option<Lang> {
         let file_name = path.file_name()?.to_str()?;
-        slots().iter().enumerate().find_map(|(index, slot)| {
+        visible(&slots(), scope).find_map(|(index, slot)| {
             (slot.enabled && slot.plugin.accepts(file_name)).then_some(Lang(index as u16))
         })
     }
 
-    pub fn list() -> Vec<PluginInfo> {
-        slots()
-            .iter()
-            .map(|slot| info(&slot.plugin, slot.enabled))
+    pub fn list(scope: Scope<'_>) -> Vec<PluginInfo> {
+        visible(&slots(), scope)
+            .map(|(_, slot)| info(&slot.plugin, slot.enabled))
             .collect()
     }
 
-    pub fn info(id: &str) -> Option<PluginInfo> {
-        slots()
-            .iter()
-            .find(|slot| slot.plugin.manifest.id == id)
-            .map(|slot| info(&slot.plugin, slot.enabled))
+    fn with<R>(scope: Scope<'_>, id: &str, read: impl FnOnce(&Slot) -> R) -> Option<R> {
+        let slots = slots();
+        visible(&slots, scope)
+            .find(|(_, slot)| slot.plugin.manifest.id == id)
+            .map(|(_, slot)| read(slot))
+    }
+
+    pub fn info(scope: Scope<'_>, id: &str) -> Option<PluginInfo> {
+        Self::with(scope, id, |slot| info(&slot.plugin, slot.enabled))
     }
 
     /// The manifest of a plugin, as it is loaded.
-    pub fn manifest(id: &str) -> Option<super::manifest::Manifest> {
-        slots()
-            .iter()
-            .find(|slot| slot.plugin.manifest.id == id)
-            .map(|slot| slot.plugin.manifest.clone())
+    pub fn manifest(scope: Scope<'_>, id: &str) -> Option<super::manifest::Manifest> {
+        Self::with(scope, id, |slot| slot.plugin.manifest.clone())
     }
 
     /// The files of a plugin, as an archive would hold them.
-    pub fn assets(id: &str) -> Option<Assets> {
-        slots()
-            .iter()
-            .find(|slot| slot.plugin.manifest.id == id)
-            .map(|slot| slot.plugin.assets().clone())
+    pub fn assets(scope: Scope<'_>, id: &str) -> Option<Assets> {
+        Self::with(scope, id, |slot| slot.plugin.assets().clone())
     }
 
     /// Adds a plugin, or replaces the one with the same id. Files already parsed keep the plugin they were read with.
-    pub fn install(assets: Assets) -> Result<PluginInfo, PluginError> {
+    pub fn install(scope: Scope<'_>, assets: Assets) -> Result<PluginInfo, PluginError> {
         let plugin = Plugin::build(assets, false).map_err(PluginError::Invalid)?;
         let id = plugin.manifest.id.clone();
         let mut guard = SLOTS
             .write()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let mut next: Vec<Slot> = guard
-            .iter()
-            .map(|slot| Slot {
-                plugin: slot.plugin.clone(),
-                enabled: slot.enabled,
-            })
-            .collect();
-        for slot in next.iter().filter(|slot| slot.enabled) {
+        let mut next: Vec<Slot> = guard.iter().map(Slot::copy).collect();
+        for (_, slot) in visible(&next, scope).filter(|(_, slot)| slot.enabled) {
             if slot.plugin.manifest.id != id {
                 claims(&slot.plugin, &plugin)?;
             }
         }
         let info = info(&plugin, true);
         let plugin = Arc::new(plugin);
-        match next.iter_mut().find(|slot| slot.plugin.manifest.id == id) {
-            Some(slot) => {
-                slot.plugin = plugin;
-                slot.enabled = true;
+        let same = |slot: &Slot| slot.owner.as_deref() == scope && slot.plugin.manifest.id == id;
+        match next.iter().position(same) {
+            Some(position) => {
+                next[position].plugin = plugin;
+                next[position].enabled = true;
             }
-            None => next.push(Slot {
-                plugin,
-                enabled: true,
-            }),
+            None => {
+                let own = next
+                    .iter()
+                    .filter(|slot| scope.is_some() && slot.owner.as_deref() == scope)
+                    .count();
+                if own >= MAX_OWN_PLUGINS || next.len() >= usize::from(u16::MAX) {
+                    return Err(PluginError::Conflict("too many plugins".to_owned()));
+                }
+                next.push(Slot {
+                    plugin,
+                    enabled: true,
+                    owner: scope.map(Arc::from),
+                });
+            }
         }
         *guard = Arc::new(next);
         Ok(info)
     }
 
-    /// Removes an added plugin; for a default language, drops what replaced it and restores the embedded one.
-    pub fn remove(id: &str) -> Result<PluginInfo, PluginError> {
+    /// Removes an added plugin; for a language it replaced, drops the replacement and restores the one below.
+    pub fn remove(scope: Scope<'_>, id: &str) -> Result<PluginInfo, PluginError> {
         let mut guard = SLOTS
             .write()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let position = guard
-            .iter()
-            .position(|slot| slot.plugin.manifest.id == id)
-            .ok_or_else(|| PluginError::NotFound(id.to_owned()))?;
-        let mut next: Vec<Slot> = guard
-            .iter()
-            .map(|slot| Slot {
-                plugin: slot.plugin.clone(),
-                enabled: slot.enabled,
-            })
-            .collect();
-        if DEFAULT_IDS.contains(&id) {
-            if next[position].plugin.builtin && next[position].enabled {
+        let mut next: Vec<Slot> = guard.iter().map(Slot::copy).collect();
+        let position = next.iter().position(|slot| {
+            slot.owner.as_deref() == scope && slot.enabled && slot.plugin.manifest.id == id
+        });
+        let Some(position) = position else {
+            return Err(
+                if visible(&next, scope).any(|(_, slot)| slot.plugin.manifest.id == id) {
+                    PluginError::Conflict(format!(
+                        "{id} is a default language and has not been replaced: nothing to remove"
+                    ))
+                } else {
+                    PluginError::NotFound(id.to_owned())
+                },
+            );
+        };
+        if scope.is_none() && DEFAULT_IDS.contains(&id) {
+            if next[position].plugin.builtin {
                 return Err(PluginError::Conflict(format!(
                     "{id} is a default language and has not been replaced: nothing to remove"
                 )));
             }
             let restored =
                 Plugin::build(embedded_assets(id), true).map_err(PluginError::Invalid)?;
-            next[position] = Slot {
-                plugin: Arc::new(restored),
-                enabled: true,
-            };
+            next[position].plugin = Arc::new(restored);
         } else {
             next[position].enabled = false;
         }
-        let info = info(&next[position].plugin, next[position].enabled);
+        // what the space sees under this id now: its own removed plugin only when nothing is below
+        let removed = info(&next[position].plugin, next[position].enabled);
+        let info = visible(&next, scope)
+            .find(|(_, slot)| slot.plugin.manifest.id == id)
+            .map_or(removed, |(_, slot)| info(&slot.plugin, slot.enabled));
         *guard = Arc::new(next);
         Ok(info)
     }

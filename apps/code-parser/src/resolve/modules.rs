@@ -134,7 +134,7 @@ impl<'a> Index<'a> {
         let has_extension = raw
             .rsplit_once('.')
             .is_some_and(|(_, extension)| C_LIKE_EXTENSIONS.contains(&extension));
-        let paths: Vec<String> = if has_extension || file.lang != Lang::Slang {
+        let paths: Vec<String> = if has_extension || file.lang.family() != Lang::Slang {
             vec![raw.to_owned()]
         } else {
             let path = raw.replace('.', "/");

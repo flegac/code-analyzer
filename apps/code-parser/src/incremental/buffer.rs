@@ -93,20 +93,6 @@ pub(super) fn validate_edits<'a>(
     Ok(ordered)
 }
 
-/// `text` with the edits applied, without touching the original.
-pub(super) fn apply_edits(
-    text: &str,
-    rel: &str,
-    edits: &[TextEdit],
-) -> Result<String, WorkspaceError> {
-    let ordered = validate_edits(text, rel, edits)?;
-    let mut result = text.to_owned();
-    for edit in ordered.into_iter().rev() {
-        result.replace_range(edit.start..edit.end, &edit.text);
-    }
-    Ok(result)
-}
-
 /// Byte range of the lines `first..=last` (one-based), trailing newline included.
 pub(super) fn line_range(text: &str, first: u32, last: u32) -> (usize, usize) {
     let mut starts = vec![0];
@@ -117,50 +103,6 @@ pub(super) fn line_range(text: &str, first: u32, last: u32) -> (usize, usize) {
         .unwrap_or(text.len());
     let end = starts.get(last as usize).copied().unwrap_or(text.len());
     (start, end.max(start))
-}
-
-pub(super) fn diagnostics(tree: &Tree, text: &str) -> Vec<Diagnostic> {
-    let mut found = Vec::new();
-    let mut cursor = tree.walk();
-    collect_problems(&mut cursor, text, &mut found);
-    found
-}
-
-pub(super) fn collect_problems(
-    cursor: &mut TreeCursor<'_>,
-    text: &str,
-    found: &mut Vec<Diagnostic>,
-) {
-    let node = cursor.node();
-    if found.len() >= MAX_DIAGNOSTICS || !node.has_error() {
-        return;
-    }
-    if node.is_missing() || node.is_error() {
-        let start = node.start_position();
-        found.push(Diagnostic {
-            line: start.row + 1,
-            column: start.column + 1,
-            message: if node.is_missing() {
-                format!("missing {}", node.kind())
-            } else {
-                "syntax error".to_owned()
-            },
-            snippet: text.lines().nth(start.row).unwrap_or_default().to_owned(),
-        });
-        // an error node holds its own symptoms: one report is enough
-        if node.is_error() {
-            return;
-        }
-    }
-    if cursor.goto_first_child() {
-        loop {
-            collect_problems(cursor, text, found);
-            if !cursor.goto_next_sibling() {
-                break;
-            }
-        }
-        cursor.goto_parent();
-    }
 }
 
 /// The smallest single edit turning `old` into `new`.

@@ -7,14 +7,16 @@ pub(super) fn open_workspace(
     source: ProjectSource,
     name: &str,
     git: &dyn GitFetcher,
+    owner: Option<&str>,
 ) -> Result<(Workspace, Option<tempfile::TempDir>), LiveError> {
     let langs = source
         .langs
         .iter()
-        .filter_map(|lang| lang.parse::<Lang>().ok())
+        .filter_map(|lang| Registry::find(owner, lang))
         .collect();
     let options = Options {
         walk: WalkOptions {
+            owner: owner.map(str::to_owned),
             langs,
             excludes: source.exclude,
             respect_ignore_files: source.gitignore,
@@ -33,8 +35,13 @@ pub(super) fn open_workspace(
         .tempdir()
         .map_err(|error| LiveError::Fetch(error.to_string()))?;
     let target = checkout.path().join("repository");
-    git.fetch(uri, source.reference.as_deref(), &target)
-        .map_err(LiveError::Fetch)?;
+    git.fetch(
+        uri,
+        source.reference.as_deref(),
+        &target,
+        source.private_network,
+    )
+    .map_err(LiveError::Fetch)?;
     Ok((Workspace::open(&target, name, options)?, Some(checkout)))
 }
 
@@ -42,7 +49,7 @@ pub(super) fn open_workspace(
 pub(super) struct NoGit;
 
 impl GitFetcher for NoGit {
-    fn fetch(&self, _: &str, _: Option<&str>, _: &Path) -> Result<(), String> {
+    fn fetch(&self, _: &str, _: Option<&str>, _: &Path, _: bool) -> Result<(), String> {
         Err("this server cannot fetch git repositories".into())
     }
 }

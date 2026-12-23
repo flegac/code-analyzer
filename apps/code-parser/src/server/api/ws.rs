@@ -1,15 +1,16 @@
-//! The WebSocket of the viewer: snapshots and deltas of the projects it follows, and the edits it makes.
+//! The WebSocket of the viewer: snapshots and deltas of the projects it follows.
 //!
 //! Client → server (JSON text frames, `type` selects the message):
-//! `subscribe {project}`, `unsubscribe {project}`, `open {project, path}`,
-//! `edit {project, path, changes: [{start, end, text}]}` (UTF-8 byte offsets), `replace {project, path, text}`.
+//! `subscribe {project}`, `unsubscribe {project}`, `open {project, path}`.
 //!
 //! Server → client: `snapshot {project, revision, graph}`, `delta {project, change}`,
-//! `file {project, path, text, revision}`, `edited {project, path, revision}`, `error {project?, message}`.
+//! `file {project, path, text, revision}`, `error {project?, message}`.
 //! A delta whose revision is not above the snapshot's is already contained in it and must be ignored.
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
+use axum::Extension;
 use axum::extract::State;
 use axum::extract::WebSocketUpgrade;
 use axum::extract::ws::{Message, WebSocket};
@@ -20,32 +21,15 @@ use tokio::sync::broadcast::error::RecvError;
 
 use super::AppState;
 use crate::graph::CodeGraph;
-use crate::incremental::{Change, TextEdit};
-use crate::server::service::{Live, LiveError, LiveEvent};
+use crate::incremental::Change;
+use crate::server::service::{Live, LiveError, LiveEvent, Space};
 
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 enum ClientMessage {
-    Subscribe {
-        project: String,
-    },
-    Unsubscribe {
-        project: String,
-    },
-    Open {
-        project: String,
-        path: String,
-    },
-    Edit {
-        project: String,
-        path: String,
-        changes: Vec<TextEdit>,
-    },
-    Replace {
-        project: String,
-        path: String,
-        text: String,
-    },
+    Subscribe { project: String },
+    Unsubscribe { project: String },
+    Open { project: String, path: String },
 }
 
 #[derive(Debug, Serialize)]
@@ -66,11 +50,6 @@ enum ServerMessage {
         text: String,
         revision: u64,
     },
-    Edited {
-        project: String,
-        path: String,
-        revision: u64,
-    },
     Error {
         #[serde(skip_serializing_if = "Option::is_none")]
         project: Option<String>,
@@ -88,6 +67,7 @@ fn error(project: Option<&str>, message: impl ToString) -> ServerMessage {
 /// Upgrades the request; a page served from a site not allowed is refused, a socket has no CORS protection.
 pub async fn handler(
     State(state): State<AppState>,
+    Extension(space): Extension<Arc<Space>>,
     headers: HeaderMap,
     upgrade: WebSocketUpgrade,
 ) -> Response {
@@ -98,7 +78,7 @@ pub async fn handler(
     if !origin_allowed {
         return (StatusCode::FORBIDDEN, "forbidden origin").into_response();
     }
-    let live = state.live.clone();
+    let live = space.live.clone();
     upgrade.on_upgrade(move |socket| session(live, socket))
 }
 
@@ -177,26 +157,6 @@ async fn handle(live: &Live, subscribed: &mut HashSet<String>, text: &str) -> Ve
             Vec::new()
         }
         ClientMessage::Open { project, path } => vec![open_file(live, project, path).await],
-        ClientMessage::Edit {
-            project,
-            path,
-            changes,
-        } => vec![
-            edit(live, project, path, move |workspace, rel| {
-                workspace.edit(rel, &changes)
-            })
-            .await,
-        ],
-        ClientMessage::Replace {
-            project,
-            path,
-            text,
-        } => vec![
-            edit(live, project, path, move |workspace, rel| {
-                workspace.replace(rel, &text)
-            })
-            .await,
-        ],
     }
 }
 
@@ -240,34 +200,5 @@ async fn open_file(live: &Live, project: String, path: String) -> ServerMessage 
             revision,
         },
         None => error(Some(&project), format!("unknown file {path:?}")),
-    }
-}
-
-async fn edit(
-    live: &Live,
-    project: String,
-    path: String,
-    work: impl FnOnce(
-        &mut crate::incremental::Workspace,
-        &str,
-    ) -> Result<Change, crate::incremental::WorkspaceError>
-    + Send
-    + 'static,
-) -> ServerMessage {
-    let handle = match live.open(&project).await {
-        Ok(handle) => handle,
-        Err(problem) => return error(Some(&project), problem),
-    };
-    let rel = path.clone();
-    match live
-        .mutate(&handle, move |workspace| work(workspace, &rel))
-        .await
-    {
-        Ok(change) => ServerMessage::Edited {
-            project,
-            path,
-            revision: change.revision,
-        },
-        Err(problem) => error(Some(&project), problem),
     }
 }

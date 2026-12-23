@@ -1,7 +1,0 @@
-name: Usage
-description: >-
-  Size and colour follow the number of users of each node, from green (few) to red (hubs), and links thicken with
-  the number of uses. Needs the usage block of the placement.
-visual:
-  mesh: { size: uses, color: fanIn, scaling: 0.6 }
-  links: { widthByCount: true }

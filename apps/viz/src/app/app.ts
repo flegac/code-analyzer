@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, effect, inject, untracked } from '@angular/core';
 
+import { AuthService } from './services/auth.service';
 import { CatalogService } from './services/catalog.service';
 import { CodeService } from './services/code.service';
 import { LiveService } from './services/live.service';
@@ -8,12 +9,13 @@ import { FilterCatalogService } from './services/filter-catalog.service';
 import { LayoutCatalogService } from './services/layout-catalog.service';
 import { StyleProfileService } from './services/style-profile.service';
 import { DockService } from './services/dock.service';
-import { GraphService } from './services/graph.service';
 import { LayoutService } from './services/layout.service';
 import { SceneService } from './services/scene.service';
 import { LayoutModeService } from './services/layout-mode.service';
 import { DockZone } from './ui/dock/dock-zone';
 import { MobileSheet } from './ui/dock/mobile-sheet';
+import { GuestBanner } from './ui/auth/guest-banner';
+import { SignIn } from './ui/auth/sign-in';
 import { ParseDialog } from './ui/catalog/parse-dialog';
 import { GraphCanvas } from './ui/canvas/graph-canvas';
 import { ContextMenu } from './ui/menu/context-menu';
@@ -36,6 +38,8 @@ import { ZoomRectangle } from './ui/toolbox/zoom-rectangle';
   imports: [
     ActivityBar,
     DockZone,
+    GuestBanner,
+    SignIn,
     ParseDialog,
     GraphCanvas,
     SelectionCard,
@@ -54,18 +58,27 @@ import { ZoomRectangle } from './ui/toolbox/zoom-rectangle';
   templateUrl: './app.html',
 })
 export class App {
+  protected readonly auth = inject(AuthService);
   protected readonly layout = inject(LayoutService);
   protected readonly report = inject(ReportService);
   protected readonly scene = inject(SceneService);
   protected readonly dock = inject(DockService);
   protected readonly mode = inject(LayoutModeService);
-  private readonly graphs = inject(GraphService);
   private readonly server = inject(ServerService);
   private readonly catalog = inject(CatalogService);
   private readonly live = inject(LiveService);
   private readonly layouts = inject(LayoutCatalogService);
   private readonly filters = inject(FilterCatalogService);
   private readonly styles = inject(StyleProfileService);
+
+  /** Reads what the space holds, once the server says who is asking. */
+  private async load(): Promise<void> {
+    await this.auth.refresh();
+    if (this.auth.signedOut()) return;
+    void this.catalog.refresh();
+    for (const catalogue of [this.layouts, this.filters, this.styles]) void catalogue.refresh();
+    this.live.reconnect();
+  }
 
   constructor() {
     // selecting a node opens its tab in the bottom zone
@@ -75,11 +88,7 @@ export class App {
     // a server reached later (started after the viewer, or at another address) fills the catalogue and brings the live graph back
     effect(() => {
       if (this.server.connections() === 0) return;
-      untracked(() => {
-        void this.catalog.refresh();
-        for (const catalogue of [this.layouts, this.filters, this.styles]) void catalogue.refresh();
-        this.live.reconnect();
-      });
+      untracked(() => void this.load());
     });
   }
 }

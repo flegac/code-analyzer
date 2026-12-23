@@ -103,16 +103,3 @@ pub(super) fn cst_node(cursor: &mut TreeCursor<'_>, source: &str, depth_left: us
         children,
     }
 }
-
-/// Writes next to the file then renames over it, so a reader never sees half a file.
-pub(super) fn write_atomically(path: &Path, text: &str) -> Result<(), WorkspaceError> {
-    let io = |error: std::io::Error| WorkspaceError::Io(format!("{}: {error}", path.display()));
-    let mut temporary = path.as_os_str().to_owned();
-    temporary.push(format!(".{}.tmp", std::process::id()));
-    let temporary = PathBuf::from(temporary);
-    fs::write(&temporary, text).map_err(io)?;
-    fs::rename(&temporary, path).map_err(|error| {
-        let _ = fs::remove_file(&temporary);
-        io(error)
-    })
-}

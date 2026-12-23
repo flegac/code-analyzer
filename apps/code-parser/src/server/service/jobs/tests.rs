@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 
 use super::*;
 use crate::server::adapter::{FileProjects, MemorySecrets};
+use crate::server::model::{Rights, Role};
 
 /// Stands for the network: "downloads" a folder prepared by the test, and remembers where it put it.
 struct Prepared {
@@ -11,7 +12,13 @@ struct Prepared {
 }
 
 impl GitFetcher for Prepared {
-    fn fetch(&self, uri: &str, reference: Option<&str>, target: &Path) -> Result<(), String> {
+    fn fetch(
+        &self,
+        uri: &str,
+        reference: Option<&str>,
+        target: &Path,
+        _: bool,
+    ) -> Result<(), String> {
         fs::create_dir_all(target).map_err(|error| error.to_string())?;
         for entry in fs::read_dir(&self.folder).map_err(|error| error.to_string())? {
             let path = entry.map_err(|error| error.to_string())?.path();
@@ -30,7 +37,7 @@ impl GitFetcher for Prepared {
 struct Unreachable;
 
 impl GitFetcher for Unreachable {
-    fn fetch(&self, _: &str, _: Option<&str>, _: &Path) -> Result<(), String> {
+    fn fetch(&self, _: &str, _: Option<&str>, _: &Path, _: bool) -> Result<(), String> {
         Err("git clone failed: could not resolve host".into())
     }
 }
@@ -46,6 +53,7 @@ fn jobs_keeping(workspace: &Path, secrets: Arc<MemorySecrets>) -> Jobs {
         Arc::new(Unreachable),
         secrets,
         Config::default(),
+        None,
     )
 }
 
@@ -60,6 +68,7 @@ fn jobs_with(workspace: &Path, git: Arc<dyn GitFetcher>) -> Jobs {
         git,
         Arc::new(MemorySecrets::default()),
         Config::default(),
+        None,
     )
 }
 
@@ -93,7 +102,9 @@ fn parses_a_folder_into_the_data_directory() {
     fs::write(sources.join("app.py"), "def run():\n    return 1\n").unwrap();
     let jobs = jobs_in(workspace.path());
 
-    let started = jobs.start(&request("sources")).unwrap();
+    let started = jobs
+        .start(&request("sources"), &Rights::of(Role::Local))
+        .unwrap();
     let job = wait(&jobs, &started.id);
 
     assert_eq!(started.name, "sources");
@@ -120,7 +131,7 @@ fn rejects_bad_requests() {
     fs::create_dir(workspace.path().join("sources")).unwrap();
     let jobs = jobs_in(workspace.path());
 
-    let invalid = |request: ParseRequest| match jobs.start(&request) {
+    let invalid = |request: ParseRequest| match jobs.start(&request, &Rights::of(Role::Local)) {
         Err(StartError::Invalid(message)) => message,
         other => panic!("expected an invalid request, got {other:?}"),
     };
@@ -155,11 +166,14 @@ fn parses_a_git_repository_in_a_temporary_folder_that_is_deleted_afterwards() {
     let jobs = jobs_with(workspace.path(), git.clone());
 
     let started = jobs
-        .start(&ParseRequest {
-            git: Some("https://example.org/team/demo-app.git".into()),
-            reference: Some("release/1.0".into()),
-            ..ParseRequest::default()
-        })
+        .start(
+            &ParseRequest {
+                git: Some("https://example.org/team/demo-app.git".into()),
+                reference: Some("release/1.0".into()),
+                ..ParseRequest::default()
+            },
+            &Rights::of(Role::Local),
+        )
         .unwrap();
     let job = wait(&jobs, &started.id);
 
@@ -188,10 +202,13 @@ fn a_repository_that_cannot_be_fetched_fails_the_job_with_the_reason() {
     let jobs = jobs_in(workspace.path());
 
     let started = jobs
-        .start(&ParseRequest {
-            git: Some("https://example.org/team/app".into()),
-            ..ParseRequest::default()
-        })
+        .start(
+            &ParseRequest {
+                git: Some("https://example.org/team/app".into()),
+                ..ParseRequest::default()
+            },
+            &Rights::of(Role::Local),
+        )
         .unwrap();
     let job = wait(&jobs, &started.id);
 
@@ -206,11 +223,14 @@ fn only_https_repositories_are_taken() {
     let jobs = jobs_in(workspace.path());
     let invalid = |git: &str, reference: Option<&str>| {
         matches!(
-            jobs.start(&ParseRequest {
-                git: Some(git.into()),
-                reference: reference.map(str::to_owned),
-                ..ParseRequest::default()
-            }),
+            jobs.start(
+                &ParseRequest {
+                    git: Some(git.into()),
+                    reference: reference.map(str::to_owned),
+                    ..ParseRequest::default()
+                },
+                &Rights::of(Role::Local)
+            ),
             Err(StartError::Invalid(_))
         )
     };
@@ -251,7 +271,10 @@ fn rejects_a_missing_scip_index() {
         ..request("sources")
     };
 
-    assert!(matches!(jobs.start(&request), Err(StartError::Invalid(_))));
+    assert!(matches!(
+        jobs.start(&request, &Rights::of(Role::Local)),
+        Err(StartError::Invalid(_))
+    ));
 }
 
 #[test]
@@ -265,11 +288,14 @@ fn reads_the_data_model_of_a_database_and_keeps_its_address_without_the_password
     let jobs = jobs_in(workspace.path());
 
     let started = jobs
-        .start(&ParseRequest {
-            database: Some("sqlite://shop.db".into()),
-            password: Some("unused".into()),
-            ..ParseRequest::default()
-        })
+        .start(
+            &ParseRequest {
+                database: Some("sqlite://shop.db".into()),
+                password: Some("unused".into()),
+                ..ParseRequest::default()
+            },
+            &Rights::of(Role::Local),
+        )
         .unwrap();
     let job = wait(&jobs, &started.id);
 
@@ -305,7 +331,10 @@ fn refuses_a_database_it_cannot_read() {
             ..ParseRequest::default()
         };
         assert!(
-            matches!(jobs.start(&request), Err(StartError::Invalid(_))),
+            matches!(
+                jobs.start(&request, &Rights::of(Role::Local)),
+                Err(StartError::Invalid(_))
+            ),
             "{address}"
         );
     }

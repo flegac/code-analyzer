@@ -1,6 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
@@ -8,7 +7,7 @@ import { unknownPaths } from '../util/paths';
 import { DEFAULT_VISUAL_CONFIG } from '../visual-config';
 import { type StyleProfile, applyProfile } from './style-profile';
 
-const dir = fileURLToPath(new URL('../../../../../code-parser/styles', import.meta.url));
+const dir = join(process.cwd(), '../code-parser/styles');
 const files = readdirSync(dir).filter((file) => file.endsWith('.yaml'));
 
 /** The profiles the server ships must only set what the viewer has a setting for. */

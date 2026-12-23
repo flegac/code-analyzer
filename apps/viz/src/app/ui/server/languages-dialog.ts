@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, output, signal } from '@angular/core';
 
+import { AuthService } from '../../services/auth.service';
 import { ApiService, type LanguagePlugin } from '../../services/api.service';
 import { ServerService } from '../../services/server.service';
 import { Dialog } from '../dialog/dialog';
@@ -68,18 +69,20 @@ import { Dialog } from '../dialog/dialog';
                 </div>
                 <span class="tag">{{ plugin.builtin ? 'built in' : 'added' }}</span>
                 <a [href]="archiveUrl(plugin)" [download]="plugin.id + '.zip'" title="Download the archive of this plugin"><button type="button">Download</button></a>
-                <button type="button" [disabled]="busy()" [title]="plugin.builtin ? 'Nothing to remove: it ships with the parser' : 'Remove this plugin'" [hidden]="plugin.builtin" (click)="remove(plugin)">Remove</button>
+                <button type="button" [disabled]="busy()" [title]="plugin.builtin ? 'Nothing to remove: it ships with the parser' : 'Remove this plugin'" [hidden]="plugin.builtin || !auth.can('settings')" (click)="remove(plugin)">Remove</button>
               </li>
             }
           </ul>
         }
-        <div>
-          <button type="button" class="primary" [disabled]="busy() || unreachable()" (click)="archive.click()">Install a plugin (zip)…</button>
-        </div>
-        <form (submit)="installUrl($event)">
-          <input type="text" aria-label="Address of a plugin archive" placeholder="https://example.org/lang-kotlin.zip" [value]="url()" (input)="url.set($any($event.target).value)" />
-          <button type="submit" [disabled]="busy() || unreachable() || url().trim() === ''">Download and install</button>
-        </form>
+        @if (auth.can('settings')) {
+          <div>
+            <button type="button" class="primary" [disabled]="busy() || unreachable()" (click)="archive.click()">Install a plugin (zip)…</button>
+          </div>
+          <form (submit)="installUrl($event)">
+            <input type="text" aria-label="Address of a plugin archive" placeholder="https://example.org/lang-kotlin.zip" [value]="url()" (input)="url.set($any($event.target).value)" />
+            <button type="submit" [disabled]="busy() || unreachable() || url().trim() === ''">Download and install</button>
+          </form>
+        }
         @if (message(); as text) {
           <p [class.error]="failed()" role="status">{{ text }}</p>
         }
@@ -97,6 +100,7 @@ export class LanguagesDialog {
   protected readonly busy = signal(false);
   protected readonly message = signal<string | null>(null);
   protected readonly failed = signal(false);
+  protected readonly auth = inject(AuthService);
   protected readonly url = signal('');
 
   constructor() {

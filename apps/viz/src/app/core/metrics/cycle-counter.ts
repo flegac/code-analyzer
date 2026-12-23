@@ -9,7 +9,7 @@ export class CycleCounter implements NodeMetrics {
   private readonly counts = new Map<string, number>();
   private readonly seen = new Set<string>();
 
-  constructor(private readonly graph: AdjacencyGraph) {
+  constructor(graph: AdjacencyGraph) {
     for (const id of Object.keys(graph)) this.counts.set(id, 0);
 
     for (const component of stronglyConnectedComponents(graph)) {

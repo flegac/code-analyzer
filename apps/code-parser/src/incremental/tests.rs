@@ -5,6 +5,7 @@ use super::*;
 fn options() -> Options {
     Options {
         walk: WalkOptions {
+            owner: None,
             langs: Vec::new(),
             excludes: Vec::new(),
             respect_ignore_files: true,
@@ -167,123 +168,9 @@ fn ignored_files_are_left_alone() {
 }
 
 #[test]
-fn an_edit_is_applied_in_memory_and_on_disk() {
+fn gives_the_source_of_a_node() {
     let dir = project();
-    let mut workspace = Workspace::open(dir.path(), "demo", options()).unwrap();
-    let start = MODEL.find("self.value += 1").unwrap();
-
-    let change = workspace
-        .edit(
-            "pkg/model.py",
-            &[TextEdit {
-                start,
-                end: start + "self.value += 1".len(),
-                text: "pass".into(),
-            }],
-        )
-        .unwrap();
-
-    let on_disk = fs::read_to_string(dir.path().join("pkg/model.py")).unwrap();
-    assert!(on_disk.contains("        pass\n"));
-    assert_eq!(workspace.source("pkg/model.py"), Some(on_disk.as_str()));
-    assert!(
-        change
-            .delta
-            .removed_edges
-            .iter()
-            .any(|edge| edge.source == "pkg.model::Counter/bump"
-                && edge.target == "pkg.model::Counter/value"
-                && edge.kind == EdgeKind::Writes)
-    );
-    let fresh = crate::analyze(dir.path(), "demo", &options()).unwrap().0;
-    assert_eq!(content(workspace.graph()), content(&fresh));
-    // the watcher reporting our own write finds nothing new
-    assert!(
-        workspace
-            .refresh(&[dir.path().join("pkg/model.py")])
-            .unwrap()
-            .is_none()
-    );
-}
-
-#[test]
-fn several_edits_apply_together_and_bad_ones_are_refused() {
-    let dir = project();
-    let mut workspace = Workspace::open(dir.path(), "demo", options()).unwrap();
-    let edits = [
-        TextEdit {
-            start: 0,
-            end: 0,
-            text: "# head\n".into(),
-        },
-        TextEdit {
-            start: MODEL.len(),
-            end: MODEL.len(),
-            text: "# tail\n".into(),
-        },
-    ];
-
-    workspace.edit("pkg/model.py", &edits).unwrap();
-    let text = workspace.source("pkg/model.py").unwrap();
-    assert!(text.starts_with("# head\nclass Counter") && text.ends_with("# tail\n"));
-
-    let outside = [TextEdit {
-        start: 0,
-        end: 10_000,
-        text: String::new(),
-    }];
-    assert!(matches!(
-        workspace.edit("pkg/model.py", &outside),
-        Err(WorkspaceError::InvalidEdit(_))
-    ));
-    let overlapping = [
-        TextEdit {
-            start: 0,
-            end: 5,
-            text: String::new(),
-        },
-        TextEdit {
-            start: 3,
-            end: 6,
-            text: String::new(),
-        },
-    ];
-    assert!(matches!(
-        workspace.edit("pkg/model.py", &overlapping),
-        Err(WorkspaceError::InvalidEdit(_))
-    ));
-    assert!(matches!(
-        workspace.edit("pkg/nope.py", &[]),
-        Err(WorkspaceError::UnknownFile(_))
-    ));
-}
-
-#[test]
-fn creates_a_file_and_refuses_bad_paths() {
-    let dir = project();
-    let mut workspace = Workspace::open(dir.path(), "demo", options()).unwrap();
-
-    let change = workspace
-        .create("pkg/new.py", "def fresh():\n    return 1\n")
-        .unwrap();
-
-    assert!(
-        change
-            .delta
-            .nodes
-            .iter()
-            .any(|node| node.id == "pkg.new::fresh")
-    );
-    assert!(dir.path().join("pkg/new.py").is_file());
-    assert!(workspace.create("pkg/new.py", "").is_err());
-    assert!(workspace.create("../escape.py", "").is_err());
-    assert!(workspace.create("pkg/readme.md", "").is_err());
-}
-
-#[test]
-fn gives_the_source_of_a_node_and_replaces_it() {
-    let dir = project();
-    let mut workspace = Workspace::open(dir.path(), "demo", options()).unwrap();
+    let workspace = Workspace::open(dir.path(), "demo", options()).unwrap();
 
     let bump = workspace.node_source("pkg.model::Counter/bump").unwrap();
     let file = workspace.node_source("pkg.model").unwrap();
@@ -300,84 +187,6 @@ fn gives_the_source_of_a_node_and_replaces_it() {
         workspace.node_source("nope"),
         Err(WorkspaceError::NotEditable(_))
     ));
-
-    let rewritten = "    def bump(self, by):\n        self.value += by\n";
-    let change = workspace
-        .replace_node("pkg.model::Counter/bump", &bump.text, rewritten)
-        .unwrap();
-
-    let on_disk = fs::read_to_string(dir.path().join("pkg/model.py")).unwrap();
-    assert!(on_disk.contains("def bump(self, by):"));
-    assert!(
-        on_disk.contains("def __init__"),
-        "the rest of the file is untouched"
-    );
-    assert_eq!(change.files, ["pkg/model.py"]);
-    assert_eq!(
-        workspace
-            .node_source("pkg.model::Counter/bump")
-            .unwrap()
-            .text,
-        rewritten
-    );
-}
-
-#[test]
-fn a_stale_node_is_not_replaced() {
-    let dir = project();
-    let mut workspace = Workspace::open(dir.path(), "demo", options()).unwrap();
-    let bump = workspace.node_source("pkg.model::Counter/bump").unwrap();
-    let changed = MODEL.replace("+= 1", "+= 2");
-    fs::write(dir.path().join("pkg/model.py"), &changed).unwrap();
-    workspace
-        .refresh(&[dir.path().join("pkg/model.py")])
-        .unwrap();
-
-    let result = workspace.replace_node("pkg.model::Counter/bump", &bump.text, "pass\n");
-
-    assert!(matches!(result, Err(WorkspaceError::Conflict(_))));
-    assert_eq!(
-        fs::read_to_string(dir.path().join("pkg/model.py")).unwrap(),
-        changed
-    );
-}
-
-#[test]
-fn checks_syntax_without_changing_anything() {
-    let dir = project();
-    let workspace = Workspace::open(dir.path(), "demo", options()).unwrap();
-    let bump = workspace.node_source("pkg.model::Counter/bump").unwrap();
-    let broken = |text: &str| {
-        workspace
-            .check(
-                "pkg/model.py",
-                &[TextEdit {
-                    start: bump.start,
-                    end: bump.end,
-                    text: text.to_owned(),
-                }],
-            )
-            .unwrap()
-    };
-
-    assert!(broken(&bump.text).is_empty());
-    let problems = broken("    def bump(self:\n        self.value += 1\n");
-    assert!(!problems.is_empty());
-    assert_eq!(problems[0].line, 5);
-    assert!(problems[0].snippet.contains("def bump"));
-    assert_eq!(workspace.source("pkg/model.py"), Some(MODEL));
-    assert!(
-        workspace
-            .check(
-                "pkg/model.py",
-                &[TextEdit {
-                    start: 0,
-                    end: 9999,
-                    text: String::new()
-                }]
-            )
-            .is_err()
-    );
 }
 
 #[test]

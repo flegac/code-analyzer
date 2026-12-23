@@ -9,7 +9,7 @@ license = "MIT"
 
 [features]
 # REST backend of the viewer (`code-parser-server`)
-server = ["database", "dep:zip", "dep:axum", "dep:notify", "dep:serde_yaml_ng", "dep:tokio", "dep:rusqlite", "dep:tempfile", "dep:tower-http", "dep:tracing", "dep:tracing-subscriber", "dep:keyring"]
+server = ["database", "dep:zip", "dep:axum", "dep:notify", "dep:serde_yaml_ng", "dep:tokio", "dep:rusqlite", "dep:tempfile", "dep:tower-http", "dep:tracing", "dep:tracing-subscriber", "dep:keyring", "dep:openidconnect", "dep:ureq", "dep:getrandom", "dep:sha2", "dep:thiserror", "dep:bcrypt"]
 # Reading the data model of a live database (PostgreSQL, MySQL/MariaDB, SQLite)
 database = ["dep:sqlx", "dep:rusqlite", "dep:tokio", "dep:url", "dep:percent-encoding"]
 
@@ -29,7 +29,7 @@ required-features = ["server"]
 [dependencies]
 anyhow = "1"
 axum = { version = "0.8", optional = true, features = ["ws"] }
-clap = { version = "4", features = ["derive"] }
+clap = { version = "4", features = ["derive", "env"] }
 ignore = "0.4"
 notify = { version = "8", optional = true }
 percent-encoding = { version = "2", optional = true }
@@ -52,7 +52,13 @@ tree-sitter = { version = "0.25", features = ["wasm"] }
 include_dir = "0.7"
 url = { version = "2", optional = true }
 streaming-iterator = "0.1"
-keyring = { version = "3", default-features = false, features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"], optional = true }
+keyring = { version = "3", default-features = false, features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust", "vendored"], optional = true }
+openidconnect = { version = "4", default-features = false, optional = true }
+ureq = { version = "3", optional = true }
+getrandom = { version = "0.3", optional = true }
+sha2 = { version = "0.10", optional = true }
+thiserror = { version = "2", optional = true }
+bcrypt = { version = "0.17", optional = true }
 
 [target.'cfg(target_env = "musl")'.dependencies]
 mimalloc = "0.1"

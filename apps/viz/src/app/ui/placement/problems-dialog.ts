@@ -3,7 +3,6 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, outpu
 import { LENS_IDS, LENS_LABELS, type LensId, type ShownFinding } from '../../core/problems/report';
 import { PROBLEM_GRADIENT, problemColor } from '../../core/problems/problem-color';
 import { ProblemFocusService } from '../../services/problem-focus.service';
-import { GraphService } from '../../services/graph.service';
 import { DockService } from '../../services/dock.service';
 import { ProblemService } from '../../services/problem.service';
 import { Dialog } from '../dialog/dialog';
@@ -164,7 +163,6 @@ export class ProblemsDialog {
   readonly closed = output<void>();
 
   protected readonly problems = inject(ProblemService);
-  private readonly graphs = inject(GraphService);
   private readonly focus = inject(ProblemFocusService);
   private readonly dock = inject(DockService);
 

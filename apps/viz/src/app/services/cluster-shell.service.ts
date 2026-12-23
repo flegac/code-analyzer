@@ -13,19 +13,16 @@ import { DrawnSpheres } from '../core/projects/drawn-spheres';
 import { ClusterNamer } from '../core/cluster/cluster-namer';
 import { boxAround, enclosing } from '../core/cluster/framing';
 import { subLabels } from '../core/render/sub-label-list';
-import { SUBSTANTIAL, type ClusterLink, clusterLinks, showsDetail, substantialLinks } from '../core/cluster/cluster-links';
+import { showsDetail } from '../core/cluster/cluster-links';
 import { CARD_LINE_IN_RADII, CARD_PX, NAME_SEPARATOR, cardReach } from '../core/graph/data-class';
 import type { GraphNode } from '../core/graph/graph-node';
 import { groupFlowColors } from '../core/cluster/group-colors';
 import { endpointId, type GraphLink } from '../core/graph/graph.model';
 import type { ProjectBlock } from '../core/cluster/project-block';
-import { holdEachOther, holdEachOtherBy } from '../core/cluster/enclosure';
-import { type ScopedLink, nestedClusterLinks } from '../core/cluster/nested-links';
-import { type Ball, ClusterLinkMeshes } from '../core/render/cluster-link-meshes';
-import type { SolarCluster } from '../core/projects/solar-system';
+import { holdEachOther } from '../core/cluster/enclosure';
+import { ClusterLinkMeshes } from '../core/render/cluster-link-meshes';
 import { ClusterShells } from '../core/render/cluster-shells';
 import { SubClusterLabels, type SubLabel } from '../core/render/sub-cluster-labels';
-import { shortName } from '../core/cluster/cluster-bounds';
 import { CameraService } from './camera.service';
 import { ClusterArrowService, type ClusterView, plainWhenHolding } from './cluster-arrow.service';
 import { ClusterFocusService } from './cluster-focus.service';
@@ -244,7 +241,6 @@ export class ClusterShellService {
   private framesLook = '';
   /** The +/− buttons over those frames and over the cards a cluster is folded into. */
   private toggles: ClusterToggles | null = null;
-  private linkMeshes: ClusterLinkMeshes | null = null;
   private subLabels: SubClusterLabels | null = null;
   private subs: { solar: unknown; frontier: unknown; list: readonly SubLabel[] } = { solar: null, frontier: null, list: [] };
   private readonly drawn = new DrawnSpheres();
@@ -286,7 +282,6 @@ export class ClusterShellService {
     const subLabels = new SubClusterLabels();
     this.subLabels = subLabels;
     this.shells = shells;
-    this.linkMeshes = linkMeshes;
     const graph = this.graphs.graph;
     graph.scene().add(shells.group, frames.group, toggles.group, linkMeshes.group, nestedMeshes.group, projectMeshes.group, subLabels.group);
 
@@ -313,7 +308,6 @@ export class ClusterShellService {
       subLabels.dispose();
       this.subLabels = null;
       this.shells = null;
-      this.linkMeshes = null;
       this.bounds = [];
       this.byKey = new Map();
       this.membership = new Map();

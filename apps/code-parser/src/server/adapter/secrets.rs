@@ -3,6 +3,7 @@
 
 #[cfg(test)]
 use std::collections::HashMap;
+use std::sync::Arc;
 #[cfg(test)]
 use std::sync::{Mutex, PoisonError};
 
@@ -45,6 +46,39 @@ impl Secrets for KeyringSecrets {
         if let Ok(entry) = Self::entry(key) {
             let _ = entry.delete_credential();
         }
+    }
+}
+
+/// The logins of one space: its own names in a store shared with the others.
+pub struct ScopedSecrets {
+    store: Arc<dyn Secrets>,
+    prefix: String,
+}
+
+impl ScopedSecrets {
+    pub fn new(store: Arc<dyn Secrets>, space: &str) -> Self {
+        Self {
+            store,
+            prefix: format!("{space}/"),
+        }
+    }
+
+    fn key(&self, key: &str) -> String {
+        format!("{}{key}", self.prefix)
+    }
+}
+
+impl Secrets for ScopedSecrets {
+    fn get(&self, key: &str) -> Option<Credentials> {
+        self.store.get(&self.key(key))
+    }
+
+    fn set(&self, key: &str, login: &Credentials) -> Result<(), String> {
+        self.store.set(&self.key(key), login)
+    }
+
+    fn delete(&self, key: &str) {
+        self.store.delete(&self.key(key));
     }
 }
 

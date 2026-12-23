@@ -120,9 +120,7 @@ pub fn plain_tokens(text: &str) -> Vec<String> {
     let mut tokens = Vec::new();
     let mut skipping = false;
     for token in text.split_whitespace() {
-        if skipping {
-            skipping = !token.ends_with(')');
-        } else if token.starts_with("pub(") {
+        if skipping || token.starts_with("pub(") {
             skipping = !token.ends_with(')');
         } else if !is_modifier(token) {
             tokens.push(token.to_owned());

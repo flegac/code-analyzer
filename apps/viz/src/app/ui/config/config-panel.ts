@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
 import { HELP, type HelpTopic } from '../../core/help/help-topics';
 import { NODE_KINDS, type NodeKind } from '../../core/graph/code-graph';

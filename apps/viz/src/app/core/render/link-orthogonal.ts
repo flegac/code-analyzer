@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 
 import type { GraphNode } from '../graph/graph-node';
-import { type ScreenAxes, type SpanSide, alongSide, linkSpan, linkSpanOn, outwardAt, sideInset } from './link-span';
+import { type ScreenAxes, type SpanSide, alongSide, linkSpan, linkSpanOn, outwardAt } from './link-span';
 
 /**
  * Where a link meets what it joins, in the axes of the screen: the point, the side of a card it stands on, and the
@@ -91,7 +91,6 @@ function sideOf(port: Port, node: GraphNode, axes: ScreenAxes): void {
   centre.set(node.x, node.y, node.z);
   const along = horizontal(port) ? centre.dot(axes.up) : centre.dot(axes.right);
   const half = horizontal(port) ? extent.height / 2 : extent.width / 2;
-  const keep = sideInset(half);
   port.low = alongSide(along - half, along, half);
   port.high = alongSide(along + half, along, half);
 }

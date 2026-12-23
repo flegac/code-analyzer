@@ -6,7 +6,7 @@ import { GraphNode } from '../graph/graph-node';
 import { KEY_TARGETS, encodeKeys } from '../graph/table-keys';
 import { VAULT_ATTRIBUTE } from '../graph/vault';
 import { ClusterEnd } from './cluster-ends';
-import { MAX_ORTHO_POINTS, ORTHO_STUB, type OrthoShape, type Port, followPolyline, jointCandidates, linkPolyline, linkPorts, linkPortsOn, linkShapes, orthoPoints, validJoint } from './link-orthogonal';
+import { MAX_ORTHO_POINTS, ORTHO_STUB, type OrthoShape, type Port, followPolyline, jointCandidates, linkPolyline, linkPorts, linkShapes, orthoPoints, validJoint } from './link-orthogonal';
 import { routeShapes } from './link-routing';
 
 const axes = { right: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0) };

@@ -7,7 +7,9 @@ import { isAnnexBlock } from '../graph/vault';
 import { type Area, type LayerBox, areaOnScreen, leavesArea, wallsAround } from './link-areas';
 import { ORTHO_STUB, type Port, linkPorts } from './link-orthogonal';
 import { type Rect, findPath } from './link-pathfind';
-import { type ScreenAxes, oneWay, startsOnRow } from './link-span';
+import { type ScreenAxes, startsOnRow } from './link-span';
+import type { GatheredWay } from './link-gathered-way';
+import { type End, curve, TURN_RADIUS, wayLength, elbows, straighten, turning } from './link-turns';
 
 /**
  * Links that reach one table are drawn as a tree rather than a sheaf: wherever two of them come close enough on their
@@ -59,48 +61,38 @@ export interface Gathering {
   bundle?: boolean;
 }
 
-/**
- * The way of a link drawn in a tree, from the border of its source to that of its target, and what it shares: the
- * pieces of the tree it runs along, from the common end (the table every link of the tree reaches) out to its own end.
- * The pieces nearest the common end are those it shares with the most links: each is drawn once, by the first link
- * that runs along it.
- */
-export interface GatheredWay {
-  points: THREE.Vector3[];
-  /** The tree: one table, one side of it, one relation. */
-  group: string;
-  /** Which end of the way is the common one: its start (the source) or its end (the target). */
-  common: 'start' | 'end';
-  /** The pieces of the tree it runs along, from the common end out, each with how far from the common end it stops. */
-  pieces: { id: string; to: number }[];
-  /** How long the longest way of the tree is: the gradients of the tree are spread over it, from the common end. */
-  span: number;
-}
-
-/** Points each piece of a curved tree is cut into. */
-const SAMPLES = 16;
 /** Room kept between a junction and the ends of the side of a layer, and between an end and the corners of its card, in node radii. */
 const EDGE_ROOM = 2;
+
 /**
  * How far the handles of a curved piece reach, as shares of the way between its ends, tried in turn: the shortest first,
  * so that a piece runs straight and turns tight at its ends (the junctions, the cards); a longer one only when the
  * straighter piece would cross a card. The shortest is at most `BEND` stubs long.
  */
 const HANDLES = [0, 0.25, 0.5];
+
 export const BEND = 3;
+
 /** What a piece of a tree in one box costs when it leaves the box: more than the cards any piece would cross. */
 const OUTSIDE = 1000;
+
 /** What a turn of a right-angled piece costs, in node radii of length, and how many it may have. */
 const TURN = 6;
+
 const MAX_TURNS = 5;
+
 /** Beyond this many pieces, the right-angled ones go by their simplest way: searching each costs too much. */
 const MAX_SEARCHED = 600;
+
 /** No junction nearer the common end than this many stubs: the links would meet only to part at once. */
 const LEAST_TRUNK = 3;
+
 /** How far towards the common end a junction stands at least, in stubs, past the ends it joins. */
 const LEAST_STEP = 2;
+
 /** Beyond this many ends in one tree, they are not joined by distance: finding the pairs costs too much. */
 const MAX_JOINED = 60;
+
 /** How near links must come to meet by default, in node radii. */
 export const DEFAULT_BUNDLE = 8;
 
@@ -140,19 +132,14 @@ interface Box {
  */
 const inDepth = (box: Box, tree: Tree, margin: number): boolean => box.depth >= tree.depth.low - box.deep - margin && box.depth <= tree.depth.high + box.deep + margin;
 
-/** Where a way leaves or reaches something: a point along the axes of the screen and the way out (±1 on one axis). */
-export interface End {
-  x: number;
-  y: number;
-  sx: number;
-  sy: number;
-}
-
 const portA: Port = { at: new THREE.Vector3(), x: 0, y: 0, sx: 0, sy: 0, sided: false, low: 0, high: 0 };
+
 const portB: Port = { at: new THREE.Vector3(), x: 0, y: 0, sx: 0, sy: 0, sided: false, low: 0, high: 0 };
-const point = new THREE.Vector3();
+
+export const point = new THREE.Vector3();
 
 const clamp = (value: number, low: number, high: number): number => (low > high ? (low + high) / 2 : Math.min(high, Math.max(low, value)));
+
 const distance = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** A point of a tree: a link's own end (a leaf), a junction, a layer's junction, or the common end (the root). */
@@ -237,9 +224,12 @@ export interface Bundles {
 
 /** The share of its temperature a settling keeps at each step. */
 const COOLING = 0.92;
+
 /** Below this temperature, or when no junction moves more than `STILL` node radii, the trees are settled. */
 const COLD = 0.02;
+
 const STILL = 1e-3;
+
 /**
  * While the trees take new shapes (lines meeting, parting, joining where they cross), the settling goes on: the
  * temperature does not fall under `REHEAT`, and the trees are not cold, so the junctions keep moving to their new
@@ -247,13 +237,18 @@ const STILL = 1e-3;
  * between. Up to `MAX_STEPS` steps in all.
  */
 const REHEAT = 0.3;
+
 /** How much less warm each new shape keeps the settling than the one before: the trees settle, however many shapes they try. */
 const REHEAT_FADE = 0.9;
+
 /** Two junctions nearer each other than this many stubs are one: the links meet there at once, rather than in turns one after the other. */
 const ONE_JUNCTION = 4;
+
 const MAX_STEPS = 400;
+
 /** How much more a line carrying more links may weigh: its weight is the number of links it carries to this power. Under 1, a shared line is cheaper per link: the links are drawn together. */
 const FLOW_POWER = 0.5;
+
 /** How much a junction moves onto the line from the middle of what it gathers to where it goes on, rather than to where the lines are shortest: the share of straightness against ink. */
 const STRAIGHTEN = 0.9;
 
@@ -438,8 +433,10 @@ function doorKnot(id: string, door: Door, near: GraphNode, flow: { x: number; y:
 
 /** How warm trees taken over from the last ones (see `carryOver`) start: they only have to follow the cards that moved. */
 const CARRIED_WARMTH = 0.04;
+
 /** How far the ends of a tree may have moved, in node radii (or the reach of the trees, if more), for its shape to be taken over. */
 const CARRY_REACH = 4;
+
 /**
  * How much more trees taken over hold to their shapes: lines meet only once this much nearer than `reach`, and take
  * another knot only when it makes them this much cheaper again. Cards moving a little do not have the trees branch anew.
@@ -655,14 +652,15 @@ function lastLook(state: Bundles, tree: Tree, stub: number): void {
   }
 }
 
-
 /** How many times the settled trees are looked over for lines still crossing. */
 const LAST_ROUNDS = 4;
 
 /** How far a junction looks round itself for lines drawn shorter, in stubs, at full temperature. */
 const ROUND_STEP = 1;
+
 /** Below this temperature, the search round a junction (`fewerTurns`) would hardly move it: it is not made. */
 const LEAST_SEARCH = 0.05;
+
 /** What a turn costs a line, in stubs of length per radian: a line that turns less is worth a longer one. */
 const TURN_COST = 16;
 
@@ -1188,8 +1186,10 @@ function setFlows(tree: Tree, orthogonal: boolean): void {
 
 /** How much a line reaching a knot from behind (against the way the knot runs on), or leaving its own knot backwards, costs: it would loop. */
 const LOOP_COST = 4;
+
 /** How far a line may go against the way it should (a share of its length, both ends counted) before it is taken for a loop. */
 const BACKWARDS = 0.2;
+
 /** How much cheaper another parent must make a line for it to be taken: no knot hesitating between two from step to step. */
 const REWIRE_GAIN = 0.9;
 
@@ -1315,7 +1315,6 @@ export function bundleWays(state: Bundles, final = state.cold): (GatheredWay | n
   const ways: (GatheredWay | null)[] = links.map(() => null);
   const stub = ORTHO_STUB * unit;
   const boxes = orthogonal && final ? state.boxes : [];
-  const margin = state.clearance * unit;
   let searched = 0;
   const spans = new Map<string, number>();
   for (const tree of state.trees) {
@@ -1528,7 +1527,8 @@ function boxOnScreen(node: GraphNode, axes: ScreenAxes): Box {
   return { node, x, y, halfWidth, halfHeight, frame: node.meshes?.isFrame === true, depth, deep: Math.max(halfWidth, halfHeight) };
 }
 
-const across = new THREE.Vector3();
+export const across = new THREE.Vector3();
+
 /** The way across the screen, away from the viewer or towards: square to both its axes. */
 const forwardOf = (axes: ScreenAxes, into: THREE.Vector3): THREE.Vector3 => into.crossVectors(axes.right, axes.up).normalize();
 
@@ -1574,248 +1574,9 @@ function leaving(knot: Knot, parent: Knot, orthogonal: boolean): End {
   return { ...start, sx: bx / half, sy: by / half };
 }
 
-/** How long a way is, in the scene. */
-const lengthOf = (points: readonly THREE.Vector3[]): number => {
-  let length = 0;
-  for (let at = 0; at + 1 < points.length; at++) length += points[at].distanceTo(points[at + 1]);
-  return length;
-};
-
 /** How long a way is, on the screen. */
 const lengthOf2 = (points: readonly { x: number; y: number }[]): number => {
   let length = 0;
   for (let at = 0; at + 1 < points.length; at++) length += distance(points[at], points[at + 1]);
   return length;
 };
-
-/** The point `t` of the way along `points` (0 at the first, 1 at the last), by length. */
-export function alongPolyline(points: readonly THREE.Vector3[], t: number, into: THREE.Vector3): THREE.Vector3 {
-  let left = Math.max(0, Math.min(1, t)) * lengthOf(points);
-  for (let at = 0; at + 1 < points.length; at++) {
-    const length = points[at].distanceTo(points[at + 1]);
-    if (left <= length || at + 2 === points.length) return into.lerpVectors(points[at], points[at + 1], length > 1e-12 ? Math.min(1, left / length) : 0);
-    left -= length;
-  }
-  return into.copy(points[0]);
-}
-
-/**
- * How far from the common end the drawing of a link starts: the pieces of its tree already drawn by the links before it
- * (`drawn`), which are those nearest the common end. Adds its own pieces to `drawn`.
- */
-export function drawnUpTo(way: GatheredWay, drawn: Set<string>): number {
-  let cut = 0;
-  for (const piece of way.pieces) {
-    if (!drawn.has(piece.id)) break;
-    cut = piece.to;
-  }
-  for (const piece of way.pieces) drawn.add(piece.id);
-  return cut;
-}
-
-/**
- * Where a link of a tree puts the point `progress` of the way along its drawing (0 at its source, 1 at its target): at
- * the distance from the common end that the same progress has on the longest way of its tree. The colour of a point of
- * the drawing follows its progress: placed so, the points of a piece stand at one place and take one colour, whichever
- * link draws it. The part of the way nearer the common end than `cut`, drawn by another link, is gathered on the point
- * at `cut`, so that each piece is drawn once.
- */
-export function gatheredPoint(way: GatheredWay, progress: number, cut: number, into: THREE.Vector3): THREE.Vector3 {
-  const length = lengthOf(way.points);
-  if (length < 1e-12) return into.copy(way.points[0]);
-  const fromCommon = (way.common === 'end' ? 1 - progress : progress) * way.span;
-  const kept = Math.min(length, Math.max(fromCommon, cut));
-  return alongPolyline(way.points, way.common === 'end' ? 1 - kept / length : kept / length, into);
-}
-
-/**
- * The points a link of a tree is drawn through, from its source to its target, and where each stands in its gradient
- * (`progress`, 0 at the source end of the longest way of its tree, 1 at its target end): the points of its way, dense
- * where it turns, from `cut` (the part nearer the common end being drawn by another link) to its own end; at most
- * `budget` + 1 of them, taken evenly among them when there are more.
- */
-export function treeVertices(way: GatheredWay, cut: number, budget: number): { points: THREE.Vector3[]; progress: number[] } {
-  const { points } = way;
-  // how far from the common end each point stands
-  const along = points.map(() => 0);
-  const fromStart = way.common === 'start';
-  for (let at = 1; at < points.length; at++) {
-    const [index, previous] = fromStart ? [at, at - 1] : [points.length - 1 - at, points.length - at];
-    along[index] = along[previous] + points[index].distanceTo(points[previous]);
-  }
-  const kept: { point: THREE.Vector3; d: number }[] = [];
-  for (let at = 0; at < points.length; at++) {
-    if (along[at] >= cut - 1e-9) kept.push({ point: points[at], d: along[at] });
-  }
-  // the point where the drawing starts, on the piece that crosses `cut`
-  if (cut > 1e-9) {
-    for (let at = 0; at + 1 < points.length; at++) {
-      const [a, b] = [along[at], along[at + 1]];
-      if ((a - cut) * (b - cut) < 0) {
-        const point = points[at].clone().lerp(points[at + 1], (cut - a) / (b - a));
-        const place = fromStart ? 0 : kept.length;
-        kept.splice(place, 0, { point, d: cut });
-        break;
-      }
-    }
-  }
-  let chosen = kept;
-  if (kept.length - 1 > budget) chosen = Array.from({ length: budget + 1 }, (_, k) => kept[Math.round((k * (kept.length - 1)) / budget)]);
-  const span = Math.max(way.span, 1e-9);
-  return { points: chosen.map(({ point }) => point), progress: chosen.map(({ d }) => (fromStart ? d / span : 1 - d / span)) };
-}
-
-/** A curve from `a` to `b`, leaving `a` across its way out and reaching `b` against its way out, its handles `reach` long, cut into `SAMPLES` pieces. */
-export function curve(a: End, b: End, reach: number, keep: { start?: boolean; end?: boolean } = {}, endReach = reach): { x: number; y: number }[] {
-  const handle = Math.max(1e-6, reach);
-  // turning one way only: a curve that would make an S runs straight, or bends once
-  const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-  const [hx, hy] = [(b.x - a.x) / length, (b.y - a.y) / length];
-  // the way through a junction or a door is that of every line meeting there: it is kept, or the lines would break there
-  const [alignA, alignB] = oneWay(a.x, a.y, b.x, b.y, a.sx, a.sy, b.sx, b.sy).map((align, at) => align && !(at === 0 ? keep.start : keep.end));
-  const [ux, uy] = alignA ? [hx, hy] : [a.sx, a.sy];
-  const [vx, vy] = alignB ? [-hx, -hy] : [b.sx, b.sy];
-  // a turn at each end, tight, and a straight line between them: the shortest way that never breaks
-  const turns = arcsAndLine(a, { x: ux, y: uy }, b, { x: -vx, y: -vy }, handle * TURN_RADIUS, Math.max(1e-6, endReach) * TURN_RADIUS);
-  if (turns) return turns;
-  // the ends too near for such turns: one smooth curve
-  const [p1x, p1y, p2x, p2y] = [a.x + ux * handle, a.y + uy * handle, b.x + vx * handle, b.y + vy * handle];
-  const points: { x: number; y: number }[] = [];
-  for (let step = 0; step <= SAMPLES; step++) {
-    const t = step / SAMPLES;
-    const u = 1 - t;
-    const [w0, w1, w2, w3] = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
-    points.push({ x: w0 * a.x + w1 * p1x + w2 * p2x + w3 * b.x, y: w0 * a.y + w1 * p1y + w2 * p2y + w3 * b.y });
-  }
-  return points;
-}
-
-/** How tight the turns of a piece are: their radius, as a share of its handles. */
-const TURN_RADIUS = 0.5;
-/** How far an arc turns between two of its points. */
-const ARC_STEP = Math.PI / 16;
-/** Beyond this much turning in all, a way of arcs and a line is a loop: the smooth curve is drawn instead. */
-const MOST_TURNING = 1.2 * Math.PI;
-
-/**
- * The shortest way from `a`, heading `from`, to `b`, heading `to` on reaching it, made of an arc of a circle of `radius`,
- * a straight line, and another arc: it turns only where it must, tightly, and runs straight in between, its heading never
- * breaking. Null when no such way turns less than `MOST_TURNING` (the ends too near for the turns).
- */
-export function arcsAndLine(a: { x: number; y: number }, from: { x: number; y: number }, b: { x: number; y: number }, to: { x: number; y: number }, radius: number, endRadius = radius): { x: number; y: number }[] | null {
-  const best = shortestTurns(a, from, b, to, radius, endRadius);
-  if (!best) return null;
-  const points: { x: number; y: number }[] = [];
-  const push = (at: { x: number; y: number }): void => {
-    const last = points[points.length - 1];
-    if (!last || Math.hypot(at.x - last.x, at.y - last.y) > 1e-9) points.push(at);
-  };
-  // along an arc round `c`, turning `side`, from heading `h` on by `arc`
-  const along = (c: { x: number; y: number }, side: number, h: number, arc: number, r: number): void => {
-    const steps = Math.max(1, Math.ceil(arc / ARC_STEP));
-    for (let step = 0; step <= steps; step++) {
-      const at = h + (side * arc * step) / steps;
-      push({ x: c.x + side * r * Math.sin(at), y: c.y - side * r * Math.cos(at) });
-    }
-  };
-  push(a);
-  along(best.c1, best.s1, best.ha, best.arc1, best.r1);
-  along(best.c2, best.s2, best.ht, best.arc2, best.r2);
-  push(b);
-  return points;
-}
-
-/** How long the way of `arcsAndLine` is, and how much it turns (in radians); null when there is none. */
-export function wayLength(a: { x: number; y: number }, from: { x: number; y: number }, b: { x: number; y: number }, to: { x: number; y: number }, radius: number): { length: number; turning: number } | null {
-  const best = shortestTurns(a, from, b, to, radius);
-  return best && { length: best.length, turning: best.turning };
-}
-
-interface Turns {
-  r1: number;
-  r2: number;
-  ha: number;
-  length: number;
-  turning: number;
-  c1: { x: number; y: number };
-  s1: number;
-  c2: { x: number; y: number };
-  s2: number;
-  ht: number;
-  arc1: number;
-  arc2: number;
-}
-
-/** The turns and the line of `arcsAndLine`: of the four ways (each turn to the left or the right), the shortest. */
-function shortestTurns(a: { x: number; y: number }, from: { x: number; y: number }, b: { x: number; y: number }, to: { x: number; y: number }, radius: number, endRadius = radius): Turns | null {
-  const [r1, r2] = [Math.max(radius, 1e-6), Math.max(endRadius, 1e-6)];
-  const heading = (v: { x: number; y: number }): number => Math.atan2(v.y, v.x);
-  // an end with no way of its own (a plain node, not a card: it may be left and reached any way) is left, or reached,
-  // straight towards the other end: never round some way picked at random
-  const chord = { x: b.x - a.x, y: b.y - a.y };
-  const free = (v: { x: number; y: number }): boolean => Math.hypot(v.x, v.y) < 1e-9;
-  const [ha, hb] = [heading(free(from) ? chord : from), heading(free(to) ? chord : to)];
-  const ccw = (angle: number): number => {
-    const turn = ((angle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-    return turn > 2 * Math.PI - 1e-9 ? 0 : turn;
-  };
-  // the centre of a turn at a point heading `h`: on its left (turning left, +1) or its right (-1)
-  const centre = (p: { x: number; y: number }, h: number, side: number, r: number) => ({ x: p.x - side * r * Math.sin(h), y: p.y + side * r * Math.cos(h) });
-  let best: Turns | null = null;
-  for (const s1 of [1, -1]) {
-    for (const s2 of [1, -1]) {
-      const [c1, c2] = [centre(a, ha, s1, r1), centre(b, hb, s2, r2)];
-      const [dx, dy] = [c2.x - c1.x, c2.y - c1.y];
-      const d = Math.hypot(dx, dy);
-      const e = heading({ x: dx, y: dy });
-      // the line touching both circles, on the side each turn takes: its heading is that from one centre to the other,
-      // tilted by how far the circles reach across it
-      const across = s1 * r1 - s2 * r2;
-      if (d < 1e-9 ? Math.abs(across) > 1e-9 : Math.abs(across) > d) continue;
-      const ht = d > 1e-9 ? e + Math.asin(across / d) : ha;
-      const [arc1, arc2] = [ccw(s1 * (ht - ha)), ccw(s2 * (hb - ht))];
-      // the straight line between the points where it leaves the first circle and meets the second
-      const p1 = { x: c1.x + s1 * r1 * Math.sin(ht), y: c1.y - s1 * r1 * Math.cos(ht) };
-      const p2 = { x: c2.x + s2 * r2 * Math.sin(ht), y: c2.y - s2 * r2 * Math.cos(ht) };
-      // the line must run forwards, from the first turn to the second
-      if ((p2.x - p1.x) * Math.cos(ht) + (p2.y - p1.y) * Math.sin(ht) < -1e-6) continue;
-      const length = r1 * arc1 + r2 * arc2 + Math.hypot(p2.x - p1.x, p2.y - p1.y);
-      if (!best || length < best.length) best = { r1, r2, ha, length, turning: arc1 + arc2, c1, s1, c2, s2, ht, arc1, arc2 };
-    }
-  }
-  return best && best.turning <= MOST_TURNING ? best : null;
-}
-
-/** The simplest right-angled way from `a` to `b`: out of the first a stub, across, and into the second a stub. */
-export function elbows(a: End, b: End, stub: number): { x: number; y: number }[] {
-  const [outX, outY] = [a.x + a.sx * stub, a.y + a.sy * stub];
-  const [inX, inY] = [b.x + b.sx * stub, b.y + b.sy * stub];
-  // leaving across a top or a bottom, the way turns on a horizontal line; across a side, on a vertical one
-  const middle = a.sx === 0 ? { x: outX, y: inY } : { x: inX, y: outY };
-  return straighten([a, { x: outX, y: outY }, middle, { x: inX, y: inY }, b]);
-}
-
-/** The points of a way with the repeated ones and those in the middle of a straight run dropped. */
-export function straighten(points: readonly { x: number; y: number }[]): { x: number; y: number }[] {
-  const kept: { x: number; y: number }[] = [];
-  for (const end of points) {
-    const last = kept[kept.length - 1];
-    if (last && Math.abs(last.x - end.x) < 1e-6 && Math.abs(last.y - end.y) < 1e-6) continue;
-    const before = kept[kept.length - 2];
-    if (before && last && ((Math.abs(before.x - last.x) < 1e-6 && Math.abs(last.x - end.x) < 1e-6) || (Math.abs(before.y - last.y) < 1e-6 && Math.abs(last.y - end.y) < 1e-6))) kept.pop();
-    kept.push({ x: end.x, y: end.y });
-  }
-  return kept;
-}
-
-/** How much a way turns, all along it: the sum of the angles between its pieces. */
-function turning(points: readonly { x: number; y: number }[]): number {
-  let total = 0;
-  for (let at = 1; at + 1 < points.length; at++) {
-    const [ux, uy] = [points[at].x - points[at - 1].x, points[at].y - points[at - 1].y];
-    const [vx, vy] = [points[at + 1].x - points[at].x, points[at + 1].y - points[at].y];
-    if (Math.hypot(ux, uy) < 1e-9 || Math.hypot(vx, vy) < 1e-9) continue;
-    total += Math.abs(Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy));
-  }
-  return total;
-}

@@ -9,7 +9,7 @@ use anyhow::{Context, Result, bail};
 
 use super::library::Library;
 use super::live::Live;
-use crate::lang::Lang;
+use crate::lang::Registry;
 use crate::server::model::{MAX_SIZE_BYTES, ProjectError};
 use crate::walk::WalkOptions;
 use crate::{Options, analyze};
@@ -18,16 +18,19 @@ use crate::{Options, analyze};
 pub struct Refresher {
     library: Library,
     live: Live,
+    /// The space whose languages apply.
+    owner: Option<String>,
     /// One lock per project: whoever comes second waits for the parse of the first, then finds it fresh.
     locks: Arc<Mutex<HashMap<String, Arc<Mutex<()>>>>>,
     running: Arc<Mutex<HashSet<String>>>,
 }
 
 impl Refresher {
-    pub fn new(library: Library, live: Live) -> Self {
+    pub fn new(library: Library, live: Live, owner: Option<String>) -> Self {
         Self {
             library,
             live,
+            owner,
             locks: Arc::default(),
             running: Arc::default(),
         }
@@ -90,10 +93,14 @@ impl Refresher {
         let langs = source
             .langs
             .iter()
-            .map(|lang| lang.parse::<Lang>().map_err(|error| anyhow::anyhow!(error)))
+            .map(|lang| {
+                Registry::find(self.owner.as_deref(), lang)
+                    .with_context(|| format!("unknown language {lang:?}"))
+            })
             .collect::<Result<Vec<_>>>()?;
         let options = Options {
             walk: WalkOptions {
+                owner: self.owner.clone(),
                 langs,
                 excludes: source.exclude.clone(),
                 respect_ignore_files: source.gitignore,
@@ -143,7 +150,7 @@ mod tests {
         let projects = Arc::new(FileProjects::new(data.path().to_path_buf()));
         let library = Library::new(projects.clone(), projects);
         let live = Live::new(library.clone());
-        let refresher = Refresher::new(library, live);
+        let refresher = Refresher::new(library, live, None);
         (data, code, refresher)
     }
 

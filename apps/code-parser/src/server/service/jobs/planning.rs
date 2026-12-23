@@ -3,6 +3,48 @@
 use super::*;
 
 impl Jobs {
+    /// Refuses what reaches further than the caller may: the files of the server, its databases.
+    pub(super) fn permitted(request: &ParseRequest, rights: &Rights) -> Result<(), StartError> {
+        let given = |value: &Option<String>| value.as_deref().is_some_and(|v| !v.trim().is_empty());
+        let refuse = |what: &str| {
+            Err(StartError::Forbidden(format!(
+                "{what} is reserved to administrators"
+            )))
+        };
+        if !rights.databases && given(&request.database) {
+            return refuse("reading a database");
+        }
+        if !rights.server_files {
+            if !request.scip.is_empty() {
+                return refuse("using a SCIP index of the server");
+            }
+            if !given(&request.git) && !given(&request.database) {
+                return refuse("parsing a folder of the server");
+            }
+        }
+        Ok(())
+    }
+
+    /// A space has a size, and some may not overwrite a project.
+    pub(super) fn within_limits(&self, plan: &Plan, rights: &Rights) -> Result<(), StartError> {
+        let exists = self.library.entry(&plan.name).is_ok();
+        if exists && !rights.delete {
+            return Err(StartError::Forbidden(format!(
+                "a project named {:?} already exists: give yours another name",
+                plan.name
+            )));
+        }
+        if let Some(most) = rights.max_projects
+            && !exists
+            && self.library.list().len() >= most
+        {
+            return Err(StartError::Forbidden(format!(
+                "this space is limited to {most} projects"
+            )));
+        }
+        Ok(())
+    }
+
     /// The address and reference of a repository to fetch, checked: only `https://` addresses are taken.
     pub(super) fn repository(request: &ParseRequest) -> Result<Option<Origin>, StartError> {
         let Some(uri) = request
@@ -43,6 +85,7 @@ impl Jobs {
         Ok(Some(Origin::Git {
             uri: uri.to_owned(),
             reference: reference.map(str::to_owned),
+            private_network: false,
         }))
     }
 
@@ -121,8 +164,8 @@ impl Jobs {
             .langs
             .iter()
             .map(|lang| {
-                lang.parse::<Lang>()
-                    .map_err(|_| StartError::Invalid(format!("unknown language {lang:?}")))
+                Registry::find(self.owner.as_deref(), lang)
+                    .ok_or_else(|| StartError::Invalid(format!("unknown language {lang:?}")))
             })
             .collect::<Result<Vec<_>, _>>()?;
         let excludes: Vec<String> = request
@@ -146,6 +189,7 @@ impl Jobs {
             name,
             options: Options {
                 walk: WalkOptions {
+                    owner: self.owner.clone(),
                     langs,
                     excludes,
                     respect_ignore_files: request.gitignore.unwrap_or(true),

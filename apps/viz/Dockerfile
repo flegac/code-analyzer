@@ -9,6 +9,7 @@ RUN bun run build
 # nginx serves them, and passes /api (its WebSocket included) to the server
 FROM nginxinc/nginx-unprivileged:stable-alpine-slim
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY nginx-server-proxy.conf /etc/nginx/server-proxy.conf
 COPY --from=build /src/dist/code-viz/browser /usr/share/nginx/html
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s \

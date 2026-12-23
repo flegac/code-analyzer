@@ -1,5 +1,4 @@
 import { ancestorIds } from '../graph/detail-cut';
-import type { Point } from '../cluster/cluster-bounds';
 
 export interface TreeUse {
   source: string;

@@ -17,7 +17,7 @@ use crate::facts::FileFacts;
 
 use self::plugin::Plugin;
 use self::plugin::manifest::Resolution;
-pub use self::plugin::{Assets, MANIFEST_FILE, PluginError, PluginInfo, Registry, manifest};
+pub use self::plugin::{Assets, MANIFEST_FILE, PluginError, PluginInfo, Registry, Scope, manifest};
 
 pub use self::id::Lang;
 
@@ -39,14 +39,19 @@ impl std::str::FromStr for Lang {
 }
 
 impl Lang {
-    /// The languages currently accepting files.
+    /// The shared languages currently accepting files.
     pub fn all() -> Vec<Lang> {
-        Registry::langs()
+        Registry::langs(None)
     }
 
-    /// A language by id or alias.
+    /// A shared language by id or alias.
     pub fn find(name: &str) -> Option<Lang> {
-        Registry::find(name)
+        Registry::find(None, name)
+    }
+
+    /// The default language this one is, or replaces; itself when it is neither. To compare with the constants.
+    pub fn family(self) -> Lang {
+        plugin::default_position(self.name()).map_or(self, Lang)
     }
 
     fn plugin(self) -> std::sync::Arc<Plugin> {
@@ -67,9 +72,9 @@ impl Lang {
         self.resolution() == Resolution::CInclude
     }
 
-    /// Language of a file, from its name. Declaration files and minified bundles are skipped.
+    /// Shared language of a file, from its name. Declaration files and minified bundles are skipped.
     pub fn from_path(path: &Path) -> Option<Self> {
-        Registry::of_file(path)
+        Registry::of_file(None, path)
     }
 
     /// Languages where a bare name inside a method may be a member of the enclosing type.
@@ -114,7 +119,7 @@ impl Lang {
 
     /// Parses one file and extracts its facts; `None` when the grammar cannot be loaded or parsing fails.
     pub fn extract(self, rel: &str, source: &[u8], root: &Path) -> Option<FileFacts> {
-        let source = if self == Lang::Sql {
+        let source = if self.family() == Lang::Sql {
             pg_dump::readable(source)
         } else if notebook::is_notebook(rel) {
             notebook::readable(source)
@@ -122,7 +127,7 @@ impl Lang {
             std::borrow::Cow::Borrowed(source)
         };
         let mut tree = self.parse(rel, &source, None)?;
-        if self == Lang::Sql {
+        if self.family() == Lang::Sql {
             tree = self.recovered(rel, &source, tree);
         }
         Some(self.facts_of(rel, &source, root, &tree))

@@ -1,0 +1,5 @@
+# The Rust the project is built and linted with: raise it on purpose, lints change from one release to the next.
+[toolchain]
+channel = "1.100.1"
+components = ["clippy", "rustfmt"]
+profile = "minimal"

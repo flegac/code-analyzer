@@ -7,7 +7,7 @@ use ignore::WalkBuilder;
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use ignore::overrides::OverrideBuilder;
 
-use crate::lang::Lang;
+use crate::lang::{Lang, Registry};
 
 /// Folders never worth parsing, even outside a git repository.
 const SKIPPED_DIRECTORIES: [&str; 14] = [
@@ -29,6 +29,8 @@ const SKIPPED_DIRECTORIES: [&str; 14] = [
 
 #[derive(Debug, Clone)]
 pub struct WalkOptions {
+    /// The space whose own languages apply on top of the shared ones.
+    pub owner: Option<String>,
     /// Empty means every supported language.
     pub langs: Vec<Lang>,
     /// Globs of paths to skip, relative to the root.
@@ -92,7 +94,7 @@ pub fn discover_in(root: &Path, start: &Path, options: &WalkOptions) -> Result<D
         if !entry.file_type().is_some_and(|kind| kind.is_file()) {
             continue;
         }
-        let Some(lang) = Lang::from_path(entry.path()) else {
+        let Some(lang) = Registry::of_file(options.owner.as_deref(), entry.path()) else {
             continue;
         };
         if !options.langs.is_empty() && !options.langs.contains(&lang) {
@@ -120,6 +122,7 @@ pub fn discover_in(root: &Path, start: &Path, options: &WalkOptions) -> Result<D
 /// Decides, file by file, what `discover` would keep: used for the files a watcher reports.
 /// Only the `.gitignore` at the root is honoured, the exclude globs and the skipped folders fully.
 pub struct WalkFilter {
+    owner: Option<String>,
     langs: Vec<Lang>,
     gitignore: Option<Gitignore>,
     excludes: Gitignore,
@@ -137,6 +140,7 @@ impl WalkFilter {
             .respect_ignore_files
             .then(|| Gitignore::new(root.join(".gitignore")).0);
         Ok(Self {
+            owner: options.owner.clone(),
             langs: options.langs.clone(),
             gitignore,
             excludes: excludes.build()?,
@@ -163,7 +167,7 @@ impl WalkFilter {
 
     /// The language of a file `discover` would have kept.
     pub fn accepts(&self, rel: &str) -> Option<Lang> {
-        let lang = Lang::from_path(Path::new(rel))?;
+        let lang = Registry::of_file(self.owner.as_deref(), Path::new(rel))?;
         let wanted = self.langs.is_empty() || self.langs.contains(&lang);
         (wanted && !self.is_ignored(rel, false)).then_some(lang)
     }

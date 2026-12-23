@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
+import { AuthService } from '../../services/auth.service';
 import { CatalogService } from '../../services/catalog.service';
 import { LayoutService } from '../../services/layout.service';
 import { SceneService } from '../../services/scene.service';
@@ -45,7 +46,9 @@ import { TabsService } from '../../services/tabs.service';
           <span class="muted">{{ entry.generatedAt | date: 'short' }}@if (entry.revision) { · {{ entry.revision }} }</span>
         }
       </button>
-      <button type="button" class="catalog-remove" title="Remove this project from the list" (click)="remove(entry.id, entry.name)">×</button>
+      @if (auth.can('delete')) {
+        <button type="button" class="catalog-remove" title="Remove this project from the list" (click)="remove(entry.id, entry.name)">×</button>
+      }
       </div>
     } @empty {
       <p class="muted">
@@ -62,6 +65,7 @@ import { TabsService } from '../../services/tabs.service';
 })
 export class CatalogPanel {
   protected readonly catalog = inject(CatalogService);
+  protected readonly auth = inject(AuthService);
   protected readonly scene = inject(SceneService);
   protected readonly tabs = inject(TabsService);
   protected readonly layout = inject(LayoutService);

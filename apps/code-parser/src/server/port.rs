@@ -7,7 +7,8 @@ use std::path::Path;
 use serde_json::{Map, Value};
 
 use super::model::{
-    CatalogEntry, DocumentError, DocumentSummary, PluginsError, ProjectError, ProjectSource,
+    CatalogEntry, DocumentError, DocumentSummary, Identity, PluginsError, ProjectError,
+    ProjectSource,
 };
 use crate::datamodel::Credentials;
 use crate::graph::CodeGraph;
@@ -83,8 +84,15 @@ pub trait PluginStore: Send + Sync {
 /// Brings the files of a git repository into a folder, so that the parser can read them.
 pub trait GitFetcher: Send + Sync {
     /// Fetches the last commit of `uri` (of `reference`, a branch or a tag, when given) into `target`, a folder that
-    /// does not exist yet. The message of the error tells what went wrong.
-    fn fetch(&self, uri: &str, reference: Option<&str>, target: &Path) -> Result<(), String>;
+    /// does not exist yet. A private or local address is refused unless `private_network`. The message of the error
+    /// tells what went wrong.
+    fn fetch(
+        &self,
+        uri: &str,
+        reference: Option<&str>,
+        target: &Path,
+        private_network: bool,
+    ) -> Result<(), String>;
 }
 
 /// Where the logins of the databases are kept so that a data model can be read again without asking for them. They are
@@ -96,4 +104,40 @@ pub trait Secrets: Send + Sync {
 
     /// Forgets a login; none of that key is not an error.
     fn delete(&self, key: &str);
+}
+
+/// An account the server holds itself, when no identity provider does.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Account {
+    pub name: String,
+    /// The bcrypt hash of the password; the password itself is never kept.
+    pub hash: String,
+    pub admin: bool,
+}
+
+/// Where the accounts of the server are kept.
+pub trait AccountStore: Send + Sync {
+    fn all(&self) -> Result<Vec<Account>, String>;
+
+    /// Keeps an account, replacing the one of the same name.
+    fn save(&self, account: &Account) -> Result<(), String>;
+}
+
+/// A sign-in under way: what to keep until the provider sends the person back.
+#[derive(Debug, Clone)]
+pub struct SignIn {
+    /// Where to send the browser.
+    pub url: String,
+    /// Comes back with the person, and ties the answer to this sign-in.
+    pub state: String,
+    pub nonce: String,
+    pub verifier: String,
+}
+
+/// Who signs people in (OpenID Connect today): the server never sees a password.
+pub trait IdentityProvider: Send + Sync {
+    fn begin(&self) -> Result<SignIn, String>;
+
+    /// Trades the code the provider sent back for the identity of the person, checked.
+    fn complete(&self, sign_in: &SignIn, code: &str) -> Result<Identity, String>;
 }

@@ -10,7 +10,7 @@ code-parser <ROOT> [--name NAME] [--out data/projects] [--lang python,rust,types
             [--exclude GLOB]... [--scip index.scip]... [--no-ignore] [--dry-run]
 ```
 
-From the repository root, `just parse path/to/code` builds and runs it.
+Run it from the repository root: `just parse path/to/code` (the options above follow).
 
 ## How it works
 
@@ -58,9 +58,8 @@ The output is deterministic, so graphs diff well in git.
 `code-parser-server` is the REST backend of the viewer (feature `server`, axum): it runs the parser on folders of the
 machine and manages the catalogue of graphs in `data/projects`.
 
-```bash
-just api                   # http://127.0.0.1:4201 (--port, --host, --data <folder>, --layouts <folder>, --profiles <folder>, --plugins <folder>)
-```
+`just api` starts it on http://127.0.0.1:4201; its flags follow the recipe: `--port`, `--host`, `--data <folder>`,
+`--layouts <folder>`, `--profiles <folder>`, `--plugins <folder>`.
 
 On startup the server lists on stderr what it is connected to: the catalogue backend (SQLite file or the project
 folders), the data folders, the vault configuration, the workspace and the allowed hosts. It then logs each call to the
@@ -84,10 +83,7 @@ default, `warn` to keep only warnings and errors, `info,code_parser::server::api
 | `GET` | `/api/live/{name}/graph` | the graph of the live project, with the revision deltas are counted from |
 | `GET` | `/api/live/{name}/source/<path>` | text of a file as the server has it |
 | `GET` | `/api/live/{name}/cst/<path>?depth=` | the concrete syntax tree of a file, kept up to date (default depth 64, max 256) |
-| `PATCH` | `/api/live/{name}/files/<path>` | edits `{changes: [{start, end, text}]}` (UTF-8 byte offsets), applied in memory and on disk |
-| `GET` `PUT` | `/api/live/{name}/node?id=<node id>` | the lines of a node (the whole file for a module): text, byte range, file; `PUT {original, text}` replaces them, `409` if they no longer read `original` |
-| `POST` | `/api/live/{name}/check` | syntax problems a file would have with `{path, changes}` applied, nothing written |
-| `PUT` `POST` | `/api/live/{name}/files/<path>` | replaces the text of a file / creates a file `{text}` |
+| `GET` | `/api/live/{name}/node?id=<node id>` | the lines of a node (the whole file for a module): text, byte range, file |
 | `GET` | `/api/ws` | WebSocket, see below |
 | `GET` | `/api/browse?path=`, `/api/places` | sub-folders of an absolute folder and the places to start from (the viewer's file explorer) |
 | `POST` | `/api/parse` | start a parse job: `{root, name?, langs?, exclude?, gitignore?, scip?}` → `202 {id, name}`; with `git` (an `https://` address, and `reference?` for a branch or tag) in place of `root`, the repository is cloned (last commit only, with the `git` program) into a temporary folder that is deleted once parsed: only the graph is kept; with `database` (and `password?`), the data model of a database is read instead (see below) |
@@ -97,10 +93,48 @@ default, `warn` to keep only warnings and errors, `info,code_parser::server::api
 | `GET` `PUT` `DELETE` | `/api/plugins/{id}` | one language and its manifest; replace it; remove it (or restore the default it replaced) |
 | `GET` | `/api/plugins/{id}/archive` | the zip archive of a language |
 | `GET` | `/api/health`, `/` | liveness, list of endpoints |
+| `GET` | `/api/auth/me` | whether one signs in, who the caller is and what they may do |
+| `POST` | `/api/auth/setup` | creates the first administrator: `{name, password, code?}`, once |
+| `POST` | `/api/auth/password` | signs in with an account of the server: `{name, password}` |
+| `GET` | `/api/auth/login`, `/api/auth/callback` | the sign-in with the identity provider |
+| `POST` | `/api/auth/guest`, `/api/auth/logout` | a guest session; the end of a session |
 
-Errors are `{"detail": message}`. One parse runs at a time (`409` otherwise); a relative `root` is resolved from the
-working directory of the server. It only answers local hosts, serves `.json` files below the data directory and sends
-no CORS headers, so other sites can neither start a parse nor read the graphs.
+Errors are `{"detail": message}`. A space runs one parse at a time (`409` otherwise); a relative `root` is resolved from
+the working directory of the server. It answers the local names and those of `--allow-host` and `--public-url`, and
+refuses a request that changes something on behalf of another site. The sources of a project are only read.
+
+## Authentication and spaces
+
+With `--auth none`, the default, whoever reaches the server is its single local user; it then only listens on this
+machine (unless `--allow-unauthenticated`), over the folders given by the flags above.
+
+With `--auth password` the server holds the accounts (`--accounts`, default `data/accounts.json`, bcrypt hashes). The
+first visit creates the administrator; a setup code written in the log is asked when the application is published
+beyond this machine. `CODE_ANALYZER_ADMIN_NAME` with `CODE_ANALYZER_ADMIN_PASSWORD` or `…_HASH` (and the same with
+`USER`) give accounts before the start instead. The administrator chooses their password
+freely, another account needs 12 characters. Eight wrong passwords block a name for five minutes.
+
+With `--auth oidc` people sign in with an OpenID Connect provider (`--oidc-issuer`, `--oidc-client-id`,
+`CODE_ANALYZER_OIDC_CLIENT_SECRET`, `--public-url`, `--admin <email>`, `--guests`; every one has a `CODE_ANALYZER_*`
+variable). The server keeps the tokens; the browser only holds an `HttpOnly` session cookie. Sessions last 12 hours and
+are kept in memory.
+
+Each user works in a **space** of their own, `data/spaces/<id>/`: projects, catalogue, layouts, filters, styles,
+language plugins, `vault.yaml`, jobs and live sessions. A new space starts from the shipped settings (and the server's
+`vault.yaml`); what is in `data/plugins` is shared by all. Nothing of a space is reachable from another, administrators
+included. The guests share one space.
+
+| Role | Server folders, databases | Change settings and plugins | Delete or overwrite a project | Projects |
+| --- | --- | --- | --- | --- |
+| guest | no | no | no | 20, removed after 7 days |
+| user | no | yes | yes | 100 |
+| administrator | yes | yes | yes | no limit |
+
+Guests and users only fetch git repositories from public addresses.
+
+In the code: the ports `AccountStore` and `IdentityProvider` (`server/port.rs`) with their adapters
+`adapter/accounts.rs` and `adapter/oidc.rs`; sessions in
+`service/access.rs`; rights in `model/access.rs`; spaces in `service/spaces.rs`, put together in `server/mod.rs`.
 
 ## Data models
 
@@ -144,7 +178,7 @@ The first time a client asks for it, the server opens it as a **live project**: 
 [tree-sitter](https://tree-sitter.github.io) and its syntax tree is kept in memory, the folder is watched with
 [notify](https://docs.rs/notify), and from then on only what changes is parsed again, from the previous tree
 (`Tree::edit` + reparse), before the graph is resolved again from the cached facts. Every change, whether it
-comes from the disk or from an edit sent to the server, becomes a **delta** broadcast to the clients.
+comes from the disk, becomes a **delta** broadcast to the clients.
 
 The WebSocket (`/api/ws`) carries JSON text frames, `type` selects the message:
 
@@ -153,23 +187,18 @@ The WebSocket (`/api/ws`) carries JSON text frames, `type` selects the message:
 | `{type: "subscribe", project}` | follow a project: answered by a `snapshot`, then `delta`s |
 | `{type: "unsubscribe", project}` | stop following |
 | `{type: "open", project, path}` | ask for the text of a file |
-| `{type: "edit", project, path, changes}` | edits, as in `PATCH` |
-| `{type: "replace", project, path, text}` | whole new text |
 
 | Server → client | Meaning |
 | --- | --- |
 | `snapshot {project, revision, graph}` | the whole graph; sent again if deltas were missed or the project was parsed again |
 | `delta {project, change: {revision, files, delta: {nodes, removedNodes, edges, removedEdges}}}` | what changed; upsert `nodes`/`edges`, delete the removed ones; ignore a revision not above the snapshot's |
-| `file`, `edited`, `error` | answers |
+| `file`, `error` | answers |
 
 The language servers (LSP) are the next step: this server would be their client, to ask `rust-analyzer`, `pyright`
-or `tsserver` for renames, code actions and refactorings, and apply the resulting edits through the same path.
+or `tsserver` for a finer resolution of the names.
 Folders are matched with the root `.gitignore` only when a file appears, whereas the first parse honours all
 ignore files.
 
 ## Development
 
-```bash
-just check                 # fmt, clippy and tests of every app
-cargo run -- . --dry-run   # from apps/code-parser
-```
+`just test-parser`, `just lint-parser` and `just fmt`, from the repository root (`just` lists every recipe).

@@ -114,6 +114,19 @@ impl ProjectService {
         self.files.document(name, relative)
     }
 
+    /// Removes the projects generated before `limit` (an RFC 3339 date): a space nobody owns does not keep them.
+    pub fn expire(&self, limit: &str) {
+        for entry in self.library.list() {
+            let old = entry
+                .generated_at
+                .as_deref()
+                .is_some_and(|generated| generated < limit);
+            if old && let Err(error) = self.delete(&entry.id) {
+                tracing::warn!("could not remove the expired {}: {error}", entry.id);
+            }
+        }
+    }
+
     /// Removes a project, closing its live session first, and forgets the login of its database when no other project
     /// reads the same one.
     pub fn delete(&self, name: &str) -> Result<(), ProjectError> {

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
 import { VAULT_COLORS } from '../../core/render/attribute-colors';
 import { CARD_ROLES } from '../../core/render/card-roles';

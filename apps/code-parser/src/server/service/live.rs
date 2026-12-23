@@ -1,4 +1,4 @@
-//! Live projects: a folder kept parsed in memory, watched on disk, editable, with every change broadcast.
+//! Live projects: a folder kept parsed in memory, watched on disk, with every change broadcast.
 
 use std::collections::HashMap;
 use std::fmt;
@@ -13,7 +13,7 @@ use tokio::sync::{broadcast, mpsc};
 use super::library::Library;
 use crate::Options;
 use crate::incremental::{Change, Workspace, WorkspaceError};
-use crate::lang::Lang;
+use crate::lang::Registry;
 use crate::server::model::{MAX_SIZE_BYTES, ProjectError, ProjectSource};
 use crate::server::port::GitFetcher;
 use crate::walk::WalkOptions;
@@ -101,21 +101,24 @@ struct Inner {
     library: Library,
     sessions: Mutex<HashMap<String, Arc<LiveProject>>>,
     git: Arc<dyn GitFetcher>,
+    /// The space whose languages apply.
+    owner: Option<String>,
     events: broadcast::Sender<Arc<LiveEvent>>,
 }
 
 impl Live {
     /// A live set of projects that cannot fetch git repositories.
     pub fn new(library: Library) -> Self {
-        Self::with_git(library, Arc::new(NoGit))
+        Self::with_git(library, Arc::new(NoGit), None)
     }
 
     /// A live set of projects that fetches the repository of a git project when its session opens.
-    pub fn with_git(library: Library, git: Arc<dyn GitFetcher>) -> Self {
+    pub fn with_git(library: Library, git: Arc<dyn GitFetcher>, owner: Option<String>) -> Self {
         Self {
             inner: Arc::new(Inner {
                 library,
                 git,
+                owner,
                 sessions: Mutex::default(),
                 events: broadcast::channel(EVENT_BACKLOG).0,
             }),
@@ -139,8 +142,9 @@ impl Live {
             .ok_or_else(|| LiveError::NoSource(name.to_owned()))?;
         let project_name = name.to_owned();
         let git = Arc::clone(&self.inner.git);
+        let owner = self.inner.owner.clone();
         let (workspace, checkout) = tokio::task::spawn_blocking(move || {
-            open_workspace(source, &project_name, git.as_ref())
+            open_workspace(source, &project_name, git.as_ref(), owner.as_deref())
         })
         .await
         .expect("blocking task panicked")?;
@@ -173,28 +177,6 @@ impl Live {
                 project: name.to_owned(),
             });
         }
-    }
-
-    /// Applies a change made through the server, then tells the subscribers.
-    pub async fn mutate(
-        &self,
-        project: &Arc<LiveProject>,
-        work: impl FnOnce(&mut Workspace) -> Result<Change, WorkspaceError> + Send + 'static,
-    ) -> Result<Change, WorkspaceError> {
-        let target = Arc::clone(project);
-        let change = tokio::task::spawn_blocking(move || {
-            let mut workspace = target.lock();
-            let change = work(&mut workspace)?;
-            target.persist(&workspace);
-            Ok::<_, WorkspaceError>(change)
-        })
-        .await
-        .expect("blocking task panicked")?;
-        self.publish(LiveEvent::Delta {
-            project: project.name.clone(),
-            change: change.clone(),
-        });
-        Ok(change)
     }
 
     fn publish(&self, event: LiveEvent) {

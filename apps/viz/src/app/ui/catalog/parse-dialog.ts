@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, model, signal, viewChild } from '@angular/core';
 
 import { type Listing, type Place, ApiService } from '../../services/api.service';
+import { AuthService } from '../../services/auth.service';
 import { AnalysisService } from '../../services/analysis.service';
 import { CatalogService } from '../../services/catalog.service';
 import { splitDatabaseAddress } from '../../services/database-address';
@@ -137,6 +138,14 @@ const databaseName = (address: string): string => {
       overflow-y: auto;
       border-top: 1px solid var(--border);
     }
+    .public {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      padding: 0.5rem 0.7rem;
+      border: 1px solid #f0c04a;
+      border-radius: 6px;
+    }
     .selection {
       margin: 0;
     }
@@ -162,9 +171,13 @@ const databaseName = (address: string): string => {
         </header>
 
         <div class="options sources">
-          <button type="button" [class.active]="source() === 'folder'" (click)="showFolders()">Folder of this machine</button>
+          @if (auth.can('serverFiles')) {
+            <button type="button" [class.active]="source() === 'folder'" (click)="showFolders()">Folder of this machine</button>
+          }
           <button type="button" [class.active]="source() === 'git'" (click)="source.set('git')">Git repository</button>
-          <button type="button" [class.active]="source() === 'database'" (click)="source.set('database')">Database</button>
+          @if (auth.can('databases')) {
+            <button type="button" [class.active]="source() === 'database'" (click)="source.set('database')">Database</button>
+          }
         </div>
 
         @if (source() === 'git') {
@@ -235,6 +248,14 @@ const databaseName = (address: string): string => {
           }
         </p>
 
+        @if (auth.guest()) {
+          <div class="public" role="alert">
+            <strong>Your project will be visible to everyone.</strong> Guests share one space: do not import private code.
+            It is removed after 7 days.
+            <cv-check label="I understand" [checked]="accepted()" (checkedChange)="accepted.set($event)" />
+          </div>
+        }
+
         @if (analysis.job(); as job) {
           <p class="muted step">
             {{ job.name }}: {{ job.status === 'running' ? 'running' : job.status === 'done' ? 'done, opened in a tab' : 'failed' }}
@@ -243,7 +264,7 @@ const databaseName = (address: string): string => {
         }
         <footer>
           <button type="button" (click)="open.set(false)">Close</button>
-          <button type="button" class="primary" [disabled]="analysis.busy() || !ready()" (click)="run()">
+          <button type="button" class="primary" [disabled]="analysis.busy() || !ready() || (auth.guest() && !accepted())" (click)="run()">
             {{ analysis.busy() ? 'Running…' : 'Run' }}
           </button>
         </footer>
@@ -257,6 +278,9 @@ const databaseName = (address: string): string => {
 })
 export class ParseDialog {
   protected readonly analysis = inject(AnalysisService);
+  protected readonly auth = inject(AuthService);
+  /** A guest has to accept that the project is public before each import. */
+  protected readonly accepted = signal(false);
   private readonly api = inject(ApiService);
   private readonly catalog = inject(CatalogService);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
@@ -320,10 +344,14 @@ export class ParseDialog {
 
   constructor() {
     effect(() => {
+      // the folders of the server are not everyone's to see
+      if (this.source() === 'folder' && !this.auth.can('serverFiles')) this.source.set('git');
+    });
+    effect(() => {
       const dialog = this.dialog().nativeElement;
       if (this.open()) {
         if (!dialog.open) dialog.showModal();
-        if (this.source() === 'folder') void this.start();
+        if (this.source() === 'folder' && this.auth.can('serverFiles')) void this.start();
       } else if (dialog.open) {
         dialog.close();
       }
@@ -355,6 +383,8 @@ export class ParseDialog {
   }
 
   protected async run(): Promise<void> {
+    if (this.auth.guest() && !this.accepted()) return;
+    this.accepted.set(false);
     if (this.source() === 'database') return this.explore();
     const folder = this.listing()?.path;
     const git = this.source() === 'git';

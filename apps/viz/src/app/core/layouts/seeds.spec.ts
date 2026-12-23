@@ -1,6 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
@@ -11,7 +10,7 @@ import { unknownPaths } from '../util/paths';
 import { DEFAULT_PHYSICS_CONFIG } from '../visual-config';
 import { applyLayout, type LayoutDocument } from './layout-document';
 
-const dir = fileURLToPath(new URL('../../../../../code-parser/layouts', import.meta.url));
+const dir = join(process.cwd(), '../code-parser/layouts');
 const files = readdirSync(dir).filter((file) => file.endsWith('.yaml'));
 
 /** The layouts the server ships must only use blocks and parameters the viewer knows. */

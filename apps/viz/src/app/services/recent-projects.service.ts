@@ -3,7 +3,7 @@ import { Injectable, signal } from '@angular/core';
 import type { ParseRequest } from './api.service';
 import { splitDatabaseAddress } from './database-address';
 
-const STORAGE_KEY = 'code-analyzer.recent-projects';
+export const RECENT_PROJECTS_KEY = 'code-analyzer.recent-projects';
 const MAX_RECENT = 12;
 
 export interface RecentProject {
@@ -47,7 +47,7 @@ export class RecentProjectsService {
   private set(projects: readonly RecentProject[]): void {
     this.projects.set(projects);
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
+      localStorage.setItem(RECENT_PROJECTS_KEY, JSON.stringify(projects));
     } catch {
       // storage can be refused: the list then lasts for the session only
     }
@@ -61,7 +61,7 @@ function withoutLogin({ user: _user, password: _password, ...request }: ParseReq
 
 function read(): readonly RecentProject[] {
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
+    const parsed: unknown = JSON.parse(localStorage.getItem(RECENT_PROJECTS_KEY) ?? '[]');
     const known = Array.isArray(parsed) ? parsed.filter((entry): entry is RecentProject => typeof entry?.name === 'string') : [];
     // what an older version kept may hold a login: it is dropped as it is read
     return known.map((entry) => (entry.source ? { ...entry, source: withoutLogin(entry.source) } : entry));

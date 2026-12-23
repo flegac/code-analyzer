@@ -25,9 +25,9 @@ enum Style {
 }
 
 fn style_of(lang: Lang) -> Style {
-    if [Lang::Rust, Lang::Python, Lang::TypeScript].contains(&lang) {
+    if [Lang::Rust, Lang::Python, Lang::TypeScript].contains(&lang.family()) {
         Style::Colon
-    } else if [Lang::Java, Lang::Cpp, Lang::Glsl, Lang::Slang].contains(&lang) {
+    } else if [Lang::Java, Lang::Cpp, Lang::Glsl, Lang::Slang].contains(&lang.family()) {
         Style::Ctype
     } else {
         Style::Plain

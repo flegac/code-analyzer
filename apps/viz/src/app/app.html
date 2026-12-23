@@ -1,3 +1,9 @@
+@if (auth.signedOut()) {
+  <cv-sign-in />
+}
+@if (auth.guest()) {
+  <cv-guest-banner />
+}
 <header class="topbar">
   <cv-menu-bar class="menubar-host" />
 </header>
@@ -59,6 +65,8 @@
     <cv-languages-dialog (closed)="layout.languagesOpen.set(false)" />
   }
 }
-@defer (when layout.parseOpen()) {
-  <cv-parse-dialog [(open)]="layout.parseOpen" />
+@if (auth.admitted()) {
+  @defer (when layout.parseOpen()) {
+    <cv-parse-dialog [(open)]="layout.parseOpen" />
+  }
 }

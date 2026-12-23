@@ -8,7 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
 use std::fs;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -24,7 +24,6 @@ use crate::walk::{self, SourceFile, WalkFilter};
 use crate::{Options, Stats, git_revision, load_scip, meta_for, resolve};
 
 const MAX_TEXT_PREVIEW: usize = 80;
-const MAX_DIAGNOSTICS: usize = 20;
 
 mod buffer;
 mod graph;
@@ -141,30 +140,6 @@ impl Workspace {
         Ok((!changed.is_empty()).then(|| self.commit(changed)))
     }
 
-    /// Edits a known file in memory and on disk.
-    pub fn edit(&mut self, rel: &str, edits: &[TextEdit]) -> Result<Change, WorkspaceError> {
-        let root = self.root.clone();
-        let buffer = self
-            .files
-            .get_mut(rel)
-            .ok_or_else(|| WorkspaceError::UnknownFile(rel.to_owned()))?;
-        buffer.apply(&root, rel, edits)?;
-        write_atomically(&root.join(rel), &buffer.text)?;
-        Ok(self.commit(vec![rel.to_owned()]))
-    }
-
-    /// Replaces the whole text of a known file.
-    pub fn replace(&mut self, rel: &str, text: &str) -> Result<Change, WorkspaceError> {
-        let root = self.root.clone();
-        let buffer = self
-            .files
-            .get_mut(rel)
-            .ok_or_else(|| WorkspaceError::UnknownFile(rel.to_owned()))?;
-        buffer.replace(&root, rel, text)?;
-        write_atomically(&root.join(rel), &buffer.text)?;
-        Ok(self.commit(vec![rel.to_owned()]))
-    }
-
     /// The source of a node: the whole file for a module, else the lines of its definition.
     pub fn node_source(&self, id: &str) -> Result<NodeSource, WorkspaceError> {
         let node = self
@@ -198,69 +173,6 @@ impl Workspace {
             end_line,
             text: buffer.text[start..end].to_owned(),
         })
-    }
-
-    /// The syntax problems the file would have once `edits` are applied; nothing is changed.
-    pub fn check(&self, rel: &str, edits: &[TextEdit]) -> Result<Vec<Diagnostic>, WorkspaceError> {
-        let buffer = self
-            .files
-            .get(rel)
-            .ok_or_else(|| WorkspaceError::UnknownFile(rel.to_owned()))?;
-        let text = apply_edits(&buffer.text, rel, edits)?;
-        let tree = buffer
-            .lang
-            .parse(rel, text.as_bytes(), None)
-            .ok_or_else(|| WorkspaceError::Other(format!("cannot parse {rel:?}")))?;
-        Ok(diagnostics(&tree, &text))
-    }
-
-    /// Replaces the source of a node by `text`, provided it still reads `original`.
-    pub fn replace_node(
-        &mut self,
-        id: &str,
-        original: &str,
-        text: &str,
-    ) -> Result<Change, WorkspaceError> {
-        let source = self.node_source(id)?;
-        if source.text != original {
-            return Err(WorkspaceError::Conflict(format!(
-                "{id:?} changed since it was read: reload it before applying"
-            )));
-        }
-        self.edit(
-            &source.path,
-            &[TextEdit {
-                start: source.start,
-                end: source.end,
-                text: text.to_owned(),
-            }],
-        )
-    }
-
-    /// Creates a new source file.
-    pub fn create(&mut self, rel: &str, text: &str) -> Result<Change, WorkspaceError> {
-        let plain_path = Path::new(rel)
-            .components()
-            .all(|part| matches!(part, Component::Normal(_)));
-        let Some(lang) = Lang::from_path(Path::new(rel)).filter(|_| plain_path) else {
-            return Err(WorkspaceError::InvalidEdit(format!(
-                "{rel:?} is not a relative path to a supported source file"
-            )));
-        };
-        let target = self.root.join(rel);
-        if self.files.contains_key(rel) || target.exists() {
-            return Err(WorkspaceError::InvalidEdit(format!(
-                "{rel:?} already exists"
-            )));
-        }
-        let buffer = Buffer::parse_new(&self.root, rel, lang, text.to_owned())
-            .ok_or_else(|| WorkspaceError::Other(format!("cannot parse {rel:?}")))?;
-        if let Some(parent) = target.parent() {
-            fs::create_dir_all(parent).map_err(|error| WorkspaceError::Io(error.to_string()))?;
-        }
-        write_atomically(&target, text)?;
-        self.files.insert(rel.to_owned(), buffer);
-        Ok(self.commit(vec![rel.to_owned()]))
     }
 
     /// Relative paths to look at: the touched files, the files of touched folders, the known files
