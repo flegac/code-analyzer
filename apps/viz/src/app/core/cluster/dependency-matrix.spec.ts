@@ -27,3 +27,9 @@ describe('dependencyMatrix, shared clusters', () => {
     expect(dependencyMatrix(pairs, (key) => key === 'app').order).toEqual(['services', 'core', 'app']);
   });
 });
+
+describe('dependencyMatrix, rows with no exchange', () => {
+  it('keeps those it is told to show', () => {
+    expect(dependencyMatrix(pairs, undefined, ['alone']).order).toContain('alone');
+  });
+});

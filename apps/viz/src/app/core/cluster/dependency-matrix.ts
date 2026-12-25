@@ -49,9 +49,13 @@ function flowOrder(uses: ReadonlyMap<string, ReadonlyMap<string, number>>): stri
   return [...first, ...last];
 }
 
-/** `last` says the clusters used from everywhere: they close the table, whatever they use in turn. */
-export function dependencyMatrix(pairs: readonly ClusterLink[], last: (key: string) => boolean = () => false): DependencyMatrix {
+/**
+ * `last` says the clusters used from everywhere: they close the table, whatever they use in turn. `shown` are rows
+ * kept even with no exchange in `pairs` (a group whose uses are all inside it).
+ */
+export function dependencyMatrix(pairs: readonly ClusterLink[], last: (key: string) => boolean = () => false, shown: Iterable<string> = []): DependencyMatrix {
   const uses = usesOf(pairs);
+  for (const key of shown) if (!uses.has(key)) uses.set(key, new Map());
   const max = Math.max(0, ...[...uses.values()].flatMap((row) => [...row.values()]));
   const flow = flowOrder(uses);
   const order = [...flow.filter((key) => !last(key)), ...flow.filter(last)];

@@ -2,7 +2,7 @@
 
 The viewer, its views, parsing options and the files of a project. Commands: run `just`.
 
-On a big graph in 3D, an element is drawn only once its text can be read, and a sub-cluster only once its name can be written; a cluster with nothing to show yet is a plain sphere, and more appears as you come closer (*Close distant clusters*, in the configuration). Pointing at a cluster, or picking it, fades everything it does not exchange with and leaves only its arrows: orange for what it uses, blue for what uses it. *Dependency matrix* (configuration) shows the same uses as a table beside the view, those that use the others first and cycles in red; a name opens the card of its cluster (main elements, what it uses, what uses it), a cell shows both ends.
+On a big graph in 3D, an element is drawn only once its text can be read, and a sub-cluster only once its name can be written; a cluster with nothing to show yet is a plain sphere, and more appears as you come closer (*Close distant clusters*, in the configuration). Pointing at a cluster, or picking it, fades everything it does not exchange with and leaves only its arrows: orange for what it uses, blue for what uses it. *Dependency matrix* (configuration) shows the same uses as a table beside the view, those that use the others first and cycles in red; with more than a dozen clusters, those that exchange most are first shown as groups (a click opens one); a name opens the card of its cluster (main elements, what it uses, what uses it), a cell shows both ends.
 
 The person icon at the top right opens the profile: name, role and what the role allows, and *Sign out* (or *Leave the guest mode*) when the server asks to sign in.
 

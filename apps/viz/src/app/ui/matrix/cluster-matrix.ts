@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { dependencyMatrix } from '../../core/cluster/dependency-matrix';
+import { type Area, areasOf, betweenItems } from '../../core/pipeline/areas';
 import { isUtilities } from '../../core/pipeline/blocks/utilities';
 import { ClusterShellService } from '../../services/cluster-shell.service';
 import { LayoutService } from '../../services/layout.service';
@@ -29,6 +30,14 @@ interface Cell {
     <header>
       <strong>Dependency matrix</strong>
       <span class="hint">A row uses a column. <span class="back">Red</span>: against the flow, part of a cycle.</span>
+      @if (areas()) {
+        <label title="Group the clusters that exchange most; a click on a group opens it">
+          <input type="checkbox" [checked]="grouped()" (change)="grouped.set(!grouped())" /> Group
+        </label>
+      }
+      @if (opened() !== null && grouped()) {
+        <button type="button" (click)="opened.set(null)">Close the group</button>
+      }
       <button type="button" title="Close" (click)="layout.matrixOpen.set(false)">×</button>
     </header>
     <div class="grid">
@@ -141,12 +150,23 @@ export class ClusterMatrix {
   protected readonly names = NAMES;
   protected readonly head = HEAD;
   protected readonly picked = signal<string | null>(null);
+  /** Many clusters are read a group at a time: the groups, and the one that is open. */
+  protected readonly grouped = signal(true);
+  protected readonly opened = signal<string | null>(null);
 
   private readonly entries = computed(() => new Map(this.shells.clusters().map((entry) => [entry.key, entry])));
-  private readonly matrix = computed(() => {
+  private readonly exchanges = computed(() => {
     this.entries();
     this.shells.linkRevision();
-    return dependencyMatrix(this.shells.exchanges(), isUtilities);
+    return this.shells.exchanges();
+  });
+  protected readonly areas = computed(() => areasOf(this.exchanges(), (key) => this.entries().get(key)?.size ?? 0));
+  /** The closed groups, by their id. */
+  private readonly closedAreas = computed((): ReadonlyMap<string, Area> => new Map(this.grouped() ? (this.areas() ?? []).filter((area) => area.id !== this.opened()).map((area) => [area.id, area]) : []));
+  private readonly matrix = computed(() => {
+    const itemOf = new Map(this.exchanges().flatMap(({ from, to }) => [[from, from], [to, to]]));
+    for (const [id, area] of this.closedAreas()) for (const member of area.members) itemOf.set(member, id);
+    return dependencyMatrix(betweenItems(this.exchanges(), itemOf), isUtilities, new Set(itemOf.values()));
   });
   protected readonly rows = computed(() => this.matrix().order.map((key) => ({ key, label: this.labelOf(key) })));
   protected readonly width = computed(() => NAMES + this.rows().length * CELL);
@@ -180,11 +200,18 @@ export class ClusterMatrix {
   });
 
   protected labelOf(key: string): string {
+    const area = this.closedAreas().get(key);
+    if (area) return `▸ ${this.labelOf(area.members[0])} +${area.members.length - 1}`;
     return this.entries().get(key)?.label ?? key.split('\u0000')[0];
   }
 
   /** Shows the card of a cluster and brings the 3D view to it. */
   protected pick(key: string): void {
+    if (this.closedAreas().has(key)) {
+      this.picked.set(null);
+      this.opened.set(key);
+      return;
+    }
     this.picked.set(key);
     this.shells.checked.set(new Set());
     this.shells.select(key);
@@ -192,8 +219,9 @@ export class ClusterMatrix {
 
   /** Shows both ends of a cell in the 3D view, with the links between them. */
   protected pickPair({ row, column }: Cell): void {
-    this.picked.set(row);
-    this.shells.checked.set(new Set([row, column]));
+    const clustersOf = (key: string): readonly string[] => this.closedAreas().get(key)?.members ?? [key];
+    this.picked.set(this.closedAreas().has(row) ? null : row);
+    this.shells.checked.set(new Set([...clustersOf(row), ...clustersOf(column)]));
     this.shells.fitChecked();
   }
 }
