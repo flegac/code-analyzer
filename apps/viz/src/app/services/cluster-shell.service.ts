@@ -650,6 +650,25 @@ export class ClusterShellService {
     return share < HOVER_MAX_SHARE ? cluster.key : null;
   }
 
+  /** Every use between the clusters drawn, for the dependency matrix. */
+  exchanges(): readonly ClusterLink[] {
+    return this.arrows.all(this.view());
+  }
+
+  /** The names of the most used elements of a cluster. */
+  mainMembers(key: string, limit: number): string[] {
+    const members = this.byKey.get(key)?.members ?? [];
+    const uses = new Map<string, number>(members.map((id) => [id, 0]));
+    for (const link of this.graphs.links()) {
+      const target = endpointId(link.target);
+      if (link.label === 'relation' && uses.has(target)) uses.set(target, uses.get(target)! + (link.count ?? 1));
+    }
+    return [...uses]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, limit)
+      .map(([id]) => (this.graphs.findNode(id)?.read<string>('name') ?? id).split('::').at(-1)!);
+  }
+
   /** What the cluster looked at (under the pointer, else picked) exchanges; null when none, or with no arrows to show it. */
   private neighbourhoodNow(): Neighbourhood | null {
     const key = this.hovered() ?? this.selected();

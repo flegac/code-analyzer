@@ -26,6 +26,8 @@ export const ACTIVITY_GROUPS: readonly (readonly Activity[])[] = [ACTIVITIES.sli
 export class LayoutService {
   /** The popup with the figures about the view. */
   readonly statsOpen = signal(false);
+  /** The dependency matrix of the clusters, beside the 3D view. */
+  readonly matrixOpen = signal(false);
   /** The popup to parse a code base. */
   readonly parseOpen = signal(false);
   /** What the parse popup reads: a folder of the machine, a git repository the server downloads, or a database. */

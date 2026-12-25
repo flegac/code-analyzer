@@ -29,6 +29,9 @@
         <cv-zoom-rectangle />
         <cv-toolbox />
         <cv-selection-card />
+        @if (layout.matrixOpen() && !physics.flatView()) {
+          <cv-cluster-matrix />
+        }
         <cv-context-menu />
       }
       @if (mode.mobile() && dock.current()) {

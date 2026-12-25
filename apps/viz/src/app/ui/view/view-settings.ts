@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 
 import type { SphereColors } from '../../core/visual-config';
 import { ClusterShellService } from '../../services/cluster-shell.service';
+import { LayoutService } from '../../services/layout.service';
 import { PhysicsService } from '../../services/physics.service';
 import { PipelineService } from '../../services/pipeline.service';
 import { CheckField } from '../fields/check-field';
@@ -30,6 +31,7 @@ import { PANEL_STYLES } from '../legend/panel-styles';
         (valueChange)="physics.patch({ constraints: { clusterSpacing: $event } })"
       />
       @if (!physics.flatView()) {
+        <button type="button" class="matrix" title="The uses between clusters as a table: who depends on whom, and the cycles" (click)="layout.matrixOpen.set(!layout.matrixOpen())">Dependency matrix</button>
         <cv-check label="Close distant clusters" help="closeDistant" [checked]="shells.detail()" (checkedChange)="shells.detail.set($event)" />
       }
       }
@@ -74,6 +76,9 @@ import { PANEL_STYLES } from '../legend/panel-styles';
       .body {
         margin-top: 0.35rem;
       }
+      .matrix {
+        margin: 0.3rem 0;
+      }
       cv-slider,
       cv-check {
         display: block;
@@ -85,6 +90,7 @@ export class ViewSettings {
   /** The settings seldom touched, instead of those of every day. */
   readonly advanced = input(false);
 
+  protected readonly layout = inject(LayoutService);
   protected readonly physics = inject(PhysicsService);
   protected readonly pipeline = inject(PipelineService);
   protected readonly shells = inject(ClusterShellService);

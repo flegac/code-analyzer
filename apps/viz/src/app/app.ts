@@ -1,3 +1,4 @@
+import { ClusterMatrix } from './ui/matrix/cluster-matrix';
 import { ChangeDetectionStrategy, Component, effect, inject, untracked } from '@angular/core';
 
 import { AuthService } from './services/auth.service';
@@ -39,7 +40,7 @@ import { UserMenu } from './ui/shell/user-menu';
 @Component({
   selector: 'cv-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
+  imports: [ClusterMatrix, 
     UserMenu,
     ActivityBar,
     ArchitectureView,
