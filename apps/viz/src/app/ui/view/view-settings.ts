@@ -31,7 +31,9 @@ import { PANEL_STYLES } from '../legend/panel-styles';
         (valueChange)="physics.patch({ constraints: { clusterSpacing: $event } })"
       />
       @if (!physics.flatView()) {
-        <button type="button" class="matrix" title="The uses between clusters as a table: who depends on whom, and the cycles" (click)="layout.matrixOpen.set(!layout.matrixOpen())">Dependency matrix</button>
+        @if (hasExchanges()) {
+          <button type="button" class="matrix" title="The uses between clusters as a table: who depends on whom, and the cycles" (click)="layout.matrixOpen.set(!layout.matrixOpen())">Dependency matrix</button>
+        }
         <cv-check label="Close distant clusters" help="closeDistant" [checked]="shells.detail()" (checkedChange)="shells.detail.set($event)" />
       }
       }
@@ -95,6 +97,12 @@ export class ViewSettings {
   protected readonly pipeline = inject(PipelineService);
   protected readonly shells = inject(ClusterShellService);
 
+  /** Whether any cluster uses another: not so when the clusters are the sub-projects. */
+  protected readonly hasExchanges = computed(() => {
+    this.shells.clusters();
+    this.shells.linkRevision();
+    return this.shells.exchanges().length > 0;
+  });
   protected readonly constraints = computed(() => this.physics.config().constraints);
   protected readonly sphereOptions: readonly { value: SphereColors; label: string }[] = [
     { value: 'white', label: 'White' },

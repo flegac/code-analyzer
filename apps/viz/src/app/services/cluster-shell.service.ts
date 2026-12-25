@@ -678,7 +678,8 @@ export class ClusterShellService {
     const hide = !this.visual.config().links.utilityArrows && !isUtilities(key);
     const pairs = this.around?.key === key && this.around.all === all && this.around.hide === hide ? this.around.pairs : hide ? all.filter((pair) => !isUtilities(pair.from) && !isUtilities(pair.to)) : all;
     if (this.around?.pairs !== pairs || this.around.key !== key) this.around = { key, all, hide, pairs, found: neighbourhood(pairs, key) };
-    return this.around.found;
+    // with nothing exchanged (the sub-projects of a view by folders), fading the rest would tell nothing
+    return this.around.found.links.length > 0 ? this.around.found : null;
   }
 
   /** The cluster drawn in front at `pointer` (in normalised device coordinates), if any. */
