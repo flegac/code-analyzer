@@ -56,6 +56,10 @@ const asNode = (node: object) => node as GraphNode;
 /** The view a project was last shown with, over the defaults: settings added since it was written take their default. */
 const storedView = (stored: unknown): SavedTabState | undefined => {
   const view = stored as StoredView | undefined;
+  // these views are drawings of their own now, or are gone: one kept from before is opened anew
+  const applied = view?.applied?.layout ?? '';
+  const drawn: Record<string, string> = { structure: 'architecture', interfaces: 'interface' };
+  if (applied === 'data-flow' || (drawn[applied] && view?.physics?.layout !== drawn[applied])) return undefined;
   return view && {
     blocks: view.blocks ?? [],
     libraries: { ...DEFAULT_LIBRARIES, ...view.libraries },
@@ -63,8 +67,8 @@ const storedView = (stored: unknown): SavedTabState | undefined => {
     visual: deepMerge(DEFAULT_VISUAL_CONFIG, view.visual),
     physics: deepMerge(DEFAULT_PHYSICS_CONFIG, view.physics),
     applied: view.applied,
-    // a view written before the tests could be left out: the data model of code leaves them out
-    hideTests: view.hideTests ?? view.applied?.filter === 'data-model-code',
+    // a view written without saying: the tests are left out
+    hideTests: view.hideTests ?? true,
   };
 };
 
@@ -422,7 +426,7 @@ export class SceneService {
     if (saved) {
       this.pipeline.blocks.set(saved.blocks);
       this.pipeline.hiddenEdgeKinds.set(new Set(saved.hiddenEdgeKinds ?? []));
-      this.pipeline.hideTests.set(saved.hideTests ?? false);
+      this.pipeline.hideTests.set(saved.hideTests ?? true);
     }
     else this.pipeline.reset(project);
     this.projects.project.set(project);

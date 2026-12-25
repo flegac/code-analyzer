@@ -96,7 +96,7 @@ export class PipelineService {
 
   /** The tests of the code (marked by the parser), and whether the view leaves them out. */
   readonly testIds = computed<ReadonlySet<string>>(() => new Set((this.scoped()?.nodes ?? []).filter(isTestNode).map((node) => node.id)));
-  readonly hideTests = signal(false);
+  readonly hideTests = signal(true);
 
   /** The blocks as a new layout will take them: the kinds of link unticked are out of the filter. */
   readonly effectiveBlocks = computed(() => (this.hiddenEdgeKinds().size === 0 ? this.blocks() : withKinds(this.blocks(), 'edge-kinds', this.shownEdgeKinds())));
@@ -164,7 +164,7 @@ export class PipelineService {
   /** The pipeline a project starts with. */
   reset(project: Project): void {
     this.hiddenEdgeKinds.set(new Set());
-    this.hideTests.set(false);
+    this.hideTests.set(true);
     this.blocks.set(seedBlocks(project.graph, project.filters));
   }
 

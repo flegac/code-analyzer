@@ -1,14 +1,7 @@
-name: Structure
+name: Architecture
 description: >-
-  The real organisation of the code: folders, files, classes and what they hold, nested as spheres. The layers of
-  a sphere are the levels of detail: files, types, operations.
-blocks:
-  - type: type-cards
+  The folders of the code as boxes in a plane, what imports above what it imports, one arrow per pair of boxes. A
+  folder opens in place; cycles are in red.
+blocks: []
 physics:
-  layout: force
-  showClusters: true
-  constraints:
-    spherical: true
-    sphericalDepth: 3
-    showSpheres: true
-    layerOf: { package: 1, module: 1, class: 2, interface: 2, enum: 2, field: 3, variable: 3, constant: 3, function: 3, method: 3 }
+  layout: architecture

@@ -1,0 +1,27 @@
+name: Structure 3D
+description: >-
+  The code as it is stored: folders, files and types as nested spheres holding the same objects as Data oriented, with
+  the same calls, reads and writes. The communities are computed to compare the two, and move nothing.
+blocks:
+  - type: objects
+  - type: usage-metrics
+    params: { hubFanIn: 8, godMembers: 25, unused: true }
+  - type: communities
+    params: { resolution: 1, subResolution: 1 }
+  - type: type-cards
+  - type: settle-loose-nodes
+  - type: line-cards
+  - type: query-cards
+# one cluster per sub-project: the folders are drawn by their spheres, and a folder may hold two languages placed apart
+cluster:
+  groupBy: attribute
+  attribute: project
+physics:
+  layout: force
+  showClusters: true
+  constraints:
+    spherical: true
+    sphericalDepth: 8
+    systems: hierarchy
+    showSpheres: true
+    layerOf: { class: 1, interface: 1, enum: 1, variable: 1, constant: 1, function: 2, method: 2 }

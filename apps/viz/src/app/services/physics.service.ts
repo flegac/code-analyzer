@@ -12,7 +12,7 @@ import { type SphereSystem, type SystemOptions, type SystemsKind, buildSystems, 
 import { endpointId } from '../core/graph/graph.model';
 import type { GraphNode } from '../core/graph/graph-node';
 import type { GraphLink } from '../core/graph/graph.model';
-import { DEFAULT_PHYSICS_CONFIG, LAYOUT_OPTIONS, type PhysicsConfig, isFlatLayout } from '../core/visual-config';
+import { DEFAULT_PHYSICS_CONFIG, LAYOUT_OPTIONS, type PhysicsConfig, drawingOf, isFlatLayout } from '../core/visual-config';
 import { type DeepPartial, deepMerge } from '../core/util/deep-merge';
 import { coneTree } from '../core/layout/cone-tree';
 import { layerTree } from '../core/layout/layer-tree';
@@ -60,6 +60,8 @@ export class PhysicsService {
   readonly config = signal<PhysicsConfig>(DEFAULT_PHYSICS_CONFIG);
   /** Whether the view lies in one plane: the cards of a data model, as they are or as a Data Vault. */
   readonly flatView = computed(() => isFlatLayout(this.config().layout));
+  /** The drawing shown over the scene, when the view is one. */
+  readonly drawing = computed(() => drawingOf(this.config().layout));
   private suspendedForces = new Map<string, unknown>();
   private removedCenter: unknown = null;
   /** True when the last layout put new nodes on their spheres. */

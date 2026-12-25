@@ -172,14 +172,8 @@ export class MenuBar {
       items: [
         { label: 'Supported languages and plugins…', run: () => this.layout.languagesOpen.set(true) },
         { label: 'Server connection…', hint: this.server.status() === 'connected' ? 'connected' : 'not connected', run: () => this.layout.serverOpen.set(true) },
-        ...this.accountItems(),
       ],
     };
-  }
-
-  private accountItems(): MenuItem[] {
-    const account = this.auth.account();
-    return account ? [SEPARATOR, { label: 'Sign out', hint: account.name, run: () => void this.auth.signOut() }] : [];
   }
 
   /** Operations that produce something from the project; each opens its result in a popup. */

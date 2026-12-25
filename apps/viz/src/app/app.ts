@@ -9,12 +9,15 @@ import { FilterCatalogService } from './services/filter-catalog.service';
 import { LayoutCatalogService } from './services/layout-catalog.service';
 import { StyleProfileService } from './services/style-profile.service';
 import { DockService } from './services/dock.service';
+import { PhysicsService } from './services/physics.service';
 import { LayoutService } from './services/layout.service';
 import { SceneService } from './services/scene.service';
 import { LayoutModeService } from './services/layout-mode.service';
 import { DockZone } from './ui/dock/dock-zone';
 import { MobileSheet } from './ui/dock/mobile-sheet';
 import { GuestBanner } from './ui/auth/guest-banner';
+import { ArchitectureView } from './ui/architecture/architecture-view';
+import { ModuleInterfaceView } from './ui/architecture/interface-view';
 import { SignIn } from './ui/auth/sign-in';
 import { ParseDialog } from './ui/catalog/parse-dialog';
 import { GraphCanvas } from './ui/canvas/graph-canvas';
@@ -31,12 +34,16 @@ import { StatusBar } from './ui/status/status-bar';
 import { TabBar } from './ui/tabs/tab-bar';
 import { Toolbox } from './ui/toolbox/toolbox';
 import { ZoomRectangle } from './ui/toolbox/zoom-rectangle';
+import { UserMenu } from './ui/shell/user-menu';
 
 @Component({
   selector: 'cv-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    UserMenu,
     ActivityBar,
+    ArchitectureView,
+    ModuleInterfaceView,
     DockZone,
     GuestBanner,
     SignIn,
@@ -58,6 +65,7 @@ import { ZoomRectangle } from './ui/toolbox/zoom-rectangle';
   templateUrl: './app.html',
 })
 export class App {
+  protected readonly physics = inject(PhysicsService);
   protected readonly auth = inject(AuthService);
   protected readonly layout = inject(LayoutService);
   protected readonly report = inject(ReportService);

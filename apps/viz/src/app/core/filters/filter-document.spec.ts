@@ -48,10 +48,10 @@ describe('hiding the tests', () => {
   const filter = { name: 'Data model', nodeKinds: ['class'], edgeKinds: ['type_of'] };
 
   it('is on only when the filter asks for it, and a filter captured keeps it', () => {
-    expect(applyFilter(filter, [], kinds).hideTests).toBe(false);
-    expect(applyFilter({ ...filter, hideTests: true }, [], kinds).hideTests).toBe(true);
+    expect(applyFilter(filter, [], kinds).hideTests).toBe(true);
+    expect(applyFilter({ ...filter, hideTests: false }, [], kinds).hideTests).toBe(false);
     const state = { blocks: applyFilter(filter, [], kinds).blocks, hierarchyLinks: false, hideTests: true, labels: { nodes: true, clusters: true } };
-    expect(captureFilter('Mine', undefined, state, kinds).hideTests).toBe(true);
-    expect(captureFilter('Mine', undefined, { ...state, hideTests: false }, kinds).hideTests).toBeUndefined();
+    expect(captureFilter('Mine', undefined, state, kinds).hideTests).toBeUndefined();
+    expect(captureFilter('Mine', undefined, { ...state, hideTests: false }, kinds).hideTests).toBe(false);
   });
 });

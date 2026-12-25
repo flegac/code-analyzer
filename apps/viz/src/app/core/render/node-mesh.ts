@@ -22,6 +22,9 @@ export class NodeMeshModel implements NodeMeshes {
 
     for (const part of [this.card, this.billboard, this.text]) if (part) this.group.add(part.mesh);
     node.meshes = this;
+    // built again when it comes back into view (a sphere opening): it takes its colour at once
+    const color = node.read<string>('color');
+    if (color !== null) this.recolor(color);
   }
 
   /** Shows or hides the label only; the node stays. */

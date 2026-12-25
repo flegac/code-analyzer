@@ -24,6 +24,9 @@ async function serverIsRunning() {
 // `ng serve` proxies /api to the code-parser server, the backend that parses and manages the catalogue
 const frontOnly = process.argv.includes('--front');
 const ngArgs = process.argv.slice(2).filter((arg) => arg !== '--front');
+// another port than Angular's 4200, when something else holds it (see .env.example)
+const port = process.env.CODE_ANALYZER_VIZ_PORT;
+if (port && !ngArgs.some((arg) => arg.startsWith('--port'))) ngArgs.push('--port', port);
 let api = null;
 if (frontOnly) {
   console.log('front only: connect to a code-parser server from Settings › Server connection');

@@ -248,23 +248,10 @@ describe('placement of several sub-projects', () => {
     expect(crosses).toBe(false);
   });
 
-  it('keeps an empty block for a project the view shows nothing of', () => {
-    const onlyApi = { ...graph, nodes: graph.nodes.filter((n) => n.attrs?.['project'] === 'api'), edges: [graph.edges[0]] };
-    const placement = placeGraph(onlyApi, { ...options, projects: [['api', ['Rust']], ['web', ['TypeScript']]] });
-    const web = placement.blocks.find((block) => block.id === 'web')!;
+  it('draws no block for a project the view shows nothing of', () => {
+    const two = graphOf([inProject('a1', 'api'), inProject('a2', 'api'), inProject('w1', 'web'), inProject('w2', 'web')], []);
+    const placement = placeGraph(two, { ...options, projects: [['api', ['Rust']], ['web', ['TypeScript']], ['docs', ['Python']]] });
 
     expect(placement.blocks.map((block) => block.id).sort()).toEqual(['api', 'web']);
-    expect(web.nodeCount).toBe(0);
-    expect(web.languages).toEqual(['TypeScript']);
-    expect(web.width).toBeGreaterThan(0);
-  });
-
-  it('folds an empty block to its title', () => {
-    const onlyApi = { ...graph, nodes: graph.nodes.filter((n) => n.attrs?.['project'] === 'api'), edges: [graph.edges[0]] };
-    const placement = placeGraph(onlyApi, { ...options, projects: [['api', ['Rust']], ['web', ['TypeScript']]] });
-    const [api, web] = ['api', 'web'].map((id) => placement.blocks.find((block) => block.id === id)!);
-
-    expect(web.height).toBeCloseTo(web.caption.band);
-    expect(web.height).toBeLessThan(api.height);
   });
 });

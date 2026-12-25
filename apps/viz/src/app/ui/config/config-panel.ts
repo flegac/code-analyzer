@@ -11,6 +11,7 @@ import { PhysicsService } from '../../services/physics.service';
 import { PipelineService } from '../../services/pipeline.service';
 import { ProjectService } from '../../services/project.service';
 import { StyleProfileService } from '../../services/style-profile.service';
+import { ViewsService } from '../../services/views.service';
 import { VisualService } from '../../services/visual.service';
 import { SliderField } from '../fields/slider-field';
 import { InfoIcon } from '../info/info-icon';
@@ -49,8 +50,34 @@ const NEUTRAL = '#8a94a6';
           }
           </select>
         </label>
-        <cv-highlight-picker />
+        @if (!physics.drawing()) {
+          <cv-highlight-picker />
+        }
       </div>
+      @if (physics.drawing()) {
+        <section>
+          @if (testCount() > 0) {
+            <label class="entry check">
+              <input type="checkbox" [checked]="testsShown()" (change)="toggleTests()" />
+              <span>Tests</span>
+              <span class="count">{{ testCount() }}</span>
+            </label>
+          }
+          @switch (physics.drawing()) {
+            @case ('architecture') {
+              <p>A box per folder, its number of files beside its name; what imports stands above what it imports.</p>
+              <p>Click a folder to open or close it, an arrow to list its imports. A red arrow is part of a cycle.</p>
+              <p>Pick a type, a field or a function in the tree to see its usages: orange writes or calls it, green reads or is called by it.</p>
+              <p>Point at a folder in the tree for its Interface button.</p>
+            }
+            @case ('interface') {
+              <p>What the rest of the code uses of a folder, who uses it, and what the folder needs.</p>
+              <p>A use the parser guessed from a name alone, without an import, is left out.</p>
+              <p>Click a neighbour to keep what it uses, a name to see who uses it.</p>
+            }
+          }
+        </section>
+      } @else {
       @if (dataModel()) {
         <cv-data-model-settings />
       } @else {
@@ -88,6 +115,19 @@ const NEUTRAL = '#8a94a6';
             <span class="count">{{ entry.count }}</span>
           </label>
         }
+        <label class="entry check">
+          <input type="checkbox" [checked]="hierarchyShown()" (change)="toggleHierarchy()" />
+          <span class="glyph line" [style.--color]="hierarchyColor()"></span>
+          <span>Contains (folder, file, class)</span>
+          <cv-info topic="contains" />
+        </label>
+      </section>
+      }
+      <details class="advanced">
+        <summary>Advanced</summary>
+        @if (!dataModel()) {
+          <section>
+            <cv-view-settings [advanced]="true" />
         <label class="entry check" title="The links from the nodes of one cluster to the nodes of another, one by one.">
           <input type="checkbox" [checked]="interClusterShown()" (change)="toggleInterCluster()" />
           <span class="glyph line" style="--color: #8fb0ff"></span>
@@ -103,22 +143,18 @@ const NEUTRAL = '#8a94a6';
         @if (betweenClustersShown()) {
           <cv-slider label="Arrow threshold" help="arrowThreshold" [min]="0.05" [max]="0.6" [step]="0.05" [value]="arrowShare()" (valueChange)="visual.patch({ links: { betweenMinShare: $event } })" />
         }
-        <label class="entry check">
-          <input type="checkbox" [checked]="hierarchyShown()" (change)="toggleHierarchy()" />
-          <span class="glyph line" [style.--color]="hierarchyColor()"></span>
-          <span>Contains (folder, file, class)</span>
-          <cv-info topic="contains" />
-        </label>
         <label class="entry check" title="The uses between two sub-projects (shown by default), in the colour of their kind; a sub-project never contains another">
           <input type="checkbox" [checked]="crossProjectShown()" (change)="toggleCrossProject()" />
           <span>Links between sub-projects</span>
         </label>
-      </section>
-      }
-      <cv-link-shape-settings />
+          </section>
+        }
+        <cv-link-shape-settings />
+      </details>
       <section>
         <cv-legend />
       </section>
+      }
       </div>
     
   `,
@@ -128,6 +164,10 @@ const NEUTRAL = '#8a94a6';
       :host {
         display: block;
         font-size: 0.78rem;
+      }
+      .advanced > summary {
+        cursor: pointer;
+        padding: 0.4rem 0;
       }
       .warn {
         color: #f4d03f;
@@ -157,6 +197,7 @@ export class ConfigPanel {
   protected readonly styles = inject(StyleProfileService);
   protected readonly layouts = inject(LayoutCatalogService);
   protected readonly pipeline = inject(PipelineService);
+  private readonly picker = inject(ViewsService);
   protected readonly filters = inject(FilterCatalogService);
   private readonly projects = inject(ProjectService);
 
@@ -251,7 +292,8 @@ export class ConfigPanel {
 
   protected toggleTests(): void {
     this.pipeline.hideTests.update((hidden) => !hidden);
-    this.filters.applied.set(null);
+    // the drawing of the folders stays the view picked
+    if (!this.physics.drawing()) this.filters.applied.set(null);
   }
 
   protected toggleInterCluster(): void {
@@ -273,12 +315,8 @@ export class ConfigPanel {
     this.filters.applied.set(null);
   }
 
-  /** Picking a view loads the placement, filter and style of that name; the highlight, apart, colours it by a problem or a measure. */
+  /** The highlight, apart, colours a view by a problem or a measure. */
   protected async chooseLayout(id: string): Promise<void> {
-    if (id === '') return;
-    await this.layouts.load(id);
-    for (const catalog of [this.filters, this.styles]) {
-      if (catalog.entries().some((entry) => entry.id === id)) await catalog.load(id);
-    }
+    if (id !== '') await this.picker.choose(id);
   }
 }

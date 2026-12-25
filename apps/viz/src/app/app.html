@@ -6,6 +6,7 @@
 }
 <header class="topbar">
   <cv-menu-bar class="menubar-host" />
+  <cv-user-menu />
 </header>
 
 <div class="workspace">
@@ -19,10 +20,17 @@
     }
     <div class="stage">
       <cv-graph-canvas />
-      <cv-zoom-rectangle />
-      <cv-toolbox />
-      <cv-selection-card />
-      <cv-context-menu />
+      @if (physics.drawing(); as drawing) {
+        @switch (drawing) {
+          @case ('architecture') { <cv-architecture /> }
+          @case ('interface') { <cv-module-interface /> }
+        }
+      } @else {
+        <cv-zoom-rectangle />
+        <cv-toolbox />
+        <cv-selection-card />
+        <cv-context-menu />
+      }
       @if (mode.mobile() && dock.current()) {
         <cv-mobile-sheet />
       }

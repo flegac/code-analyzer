@@ -14,7 +14,7 @@ const MAX_BYTES: usize = 256 * 1024;
 
 /// The revision of the shipped files, kept in the folder: bumped when they change, so that a folder made by an older
 /// program takes the new ones. Raise it with any change to the layouts, filters or styles shipped.
-pub const SEED_REVISION: u32 = 36;
+pub const SEED_REVISION: u32 = 41;
 
 /// The file of a folder telling the revision of the shipped files it holds.
 const REVISION_FILE: &str = ".seeds";
@@ -26,20 +26,24 @@ const RETIRED_SEEDS: &[&str] = &[
     "data-regroup",
     "dead-code",
     "field-affinity",
+    "data-flow",
     "api-gateway",
 ];
 
 /// A file the catalogue starts with: its id and its yaml text.
 pub type Seed = (&'static str, &'static str);
 
-/// The placements (`layouts` folder) a fresh installation starts with: the readings of code (structure, data oriented, data flow, and the interfaces between clusters) and of a database's data model (as it is, or as a Data Vault), each meant to be useful as it is.
+/// The placements (`layouts` folder) a fresh installation starts with: the readings of code (architecture, interfaces, and the data model, declared or data oriented) and of a database's data model (as it is, or as a Data Vault), each meant to be useful as it is.
 pub const LAYOUT_SEEDS: &[Seed] = &[
     (
         "data-oriented",
         include_str!("../../../layouts/data-oriented.yaml"),
     ),
     ("structure", include_str!("../../../layouts/structure.yaml")),
-    ("data-flow", include_str!("../../../layouts/data-flow.yaml")),
+    (
+        "structure-3d",
+        include_str!("../../../layouts/structure-3d.yaml"),
+    ),
     (
         "interfaces",
         include_str!("../../../layouts/interfaces.yaml"),
@@ -65,7 +69,10 @@ pub const FILTER_SEEDS: &[Seed] = &[
         include_str!("../../../filters/data-oriented.yaml"),
     ),
     ("structure", include_str!("../../../filters/structure.yaml")),
-    ("data-flow", include_str!("../../../filters/data-flow.yaml")),
+    (
+        "structure-3d",
+        include_str!("../../../filters/structure-3d.yaml"),
+    ),
     (
         "data-model",
         include_str!("../../../filters/data-model.yaml"),
@@ -83,7 +90,10 @@ pub const PROFILE_SEEDS: &[Seed] = &[
         include_str!("../../../styles/data-oriented.yaml"),
     ),
     ("structure", include_str!("../../../styles/structure.yaml")),
-    ("data-flow", include_str!("../../../styles/data-flow.yaml")),
+    (
+        "structure-3d",
+        include_str!("../../../styles/structure-3d.yaml"),
+    ),
     (
         "data-model",
         include_str!("../../../styles/data-model.yaml"),

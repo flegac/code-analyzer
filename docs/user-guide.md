@@ -2,6 +2,10 @@
 
 The viewer, its views, parsing options and the files of a project. Commands: run `just`.
 
+On a big graph in 3D, an element is drawn only once its text can be read, and a sub-cluster only once its name can be written; a cluster with nothing to show yet is a plain sphere, and more appears as you come closer (*Close distant clusters*, in the configuration).
+
+The person icon at the top right opens the profile: name, role and what the role allows, and *Sign out* (or *Leave the guest mode*) when the server asks to sign in.
+
 ## The viewer
 
 The viewer is laid out like a desktop application. A **menu bar** runs along the top: *File* (open from the
@@ -10,8 +14,8 @@ table, the statistics, the clusters panel and the renderer; fit to the screen; r
 at any time: *Placement*, *Filter* and *Style* list the templates of each axis, one click sets the view to one. Picking a placement also picks the filter and the style of the same name, so that the three lists show the same reading; picking a filter or a style changes that axis alone.
 The view has three independent axes: the **placement** (where the nodes and clusters stand in 3D), the **filter**
 (which nodes, links and labels are shown) and the **style** (colours, shapes, sizes, labels, links, as with css). Each
-axis has its own catalogue of yaml templates, with the same two readings of the code (*Hierarchy*, the state of the project: its tree and its structure, and
-*Data oriented*) so that they can be mixed: a project starts with *Hierarchy* on the three. The clusters side by side are laid out in a plane (2D) at every level. The legend holds the three
+axis has its own catalogue of yaml templates, with the same readings of the code (*Architecture*, the folders of the project and what imports what,
+*Data oriented*, *Structure 3D*, *Data model* and *Interfaces*): a project starts with *Architecture*. The clusters side by side are laid out in a plane (2D) at every level. The legend holds the three
 lists at its top.
 The **menu bar** along the top (File, and View, which opens the panels and the overlays: the toggles keep the menu open) shares its row with the tabs of the open
 graphs and a small *Live* / *Static* indicator (the graph follows the code on disk through the server, or not). The
@@ -45,7 +49,7 @@ panels open on the left from the menus, each also on a key (`(`, `é`, `"`, `'`,
    yellow and orange to red, and hovering a node lists its findings. The reading judged is that of the filter, or the one
    picked in the explanation. *View › Table of the problems* lists every finding, heaviest first, cut by level, rule or words;
    a click goes to the node. The colours of the kinds of link are the Okabe-Ito palette, kept far apart in perceived colour (a spec measures it). Click one to set the view to it (or use the *Placement* menu). **Save the current view** stores the view as it is under a name; only
-   the settings that differ from the defaults are written. The catalogue is kept small on purpose, with the same two readings of the code in the layouts, the styles and the filters, so that they can be set against one another: *Data oriented* (data and operations kept apart, the strongly coupled ones gathered in clusters named after what they hold; each cluster is just two UML-like cards, its data (the name of the cluster on top, the data listed below) and its service (the operations listed), linked by their uses; a cluster holding several groups has a numbered pair for each: a preview of the model the clusters would make, where the code could be reorganised; made by the `data-classes` block), *Hierarchy* (the state of the project, its tree and its structure: folders and files nested as spheres, each class, struct, trait, interface or enum a UML card with its kind as the language declares it (`declared`, read by the parser), its fields and its methods, so far fewer nodes are drawn; made by the `type-cards` block; imports and inheritance drawn over it); the shipped files carry a revision kept in the folder (`.seeds`): a folder made by an older program takes the new ones, the file it had changed being kept beside as `<id>.yaml.bak`. Loading keeps the filters you set unless the layout
+   the settings that differ from the defaults are written. The catalogue is kept small on purpose, with the same readings of the code in the layouts, the styles and the filters. *Architecture*, the view a project opens with: the folders as boxes in layers, one arrow per pair of boxes, cycles in red; a folder opens in place, *Collapse all* goes back to the top level. The tree beside it browses the folders, files, types and their members, or searches them: picking one shows its *usages* (what writes or calls it, what reads it or is called by it), listed under the tree and marked on the boxes, which do not move; the *Interface* button of a folder shows what it offers, who uses it and what it needs. *Data model* draws the types as cards, with their methods when *Methods on the cards* is ticked. *Data oriented* (the name refers to data-oriented design and programming) draws the types, variables, constants and functions with no file, folder or import, those used together gathered in clusters named after what they hold, which suggests how the code could be reorganised; its problems (data written from outside its type, ...) can be highlighted on the drawing and are listed in the report; *Structure 3D* holds the same objects and uses as *Data oriented*, placed as they are stored: folders, files and types as nested spheres. In both, the *Structure vs usage* highlight compares the folders with the groups the uses make: green where an element is stored in the folder holding most of its group, red where it is stored elsewhere, in between when its group has no folder of its own; the list under it names what is elsewhere, and a click goes to it. It is a hint of where to look, not a verdict: the groups ignore why code was put where it is; the shipped files carry a revision kept in the folder (`.seeds`): a folder made by an older program takes the new ones, the file it had changed being kept beside as `<id>.yaml.bak`. Loading keeps the filters you set unless the layout
    brings its own.
    The catalogue hides the details: **✎ Edit** opens a popup with the relations, the placement and the yaml of the
    layout (**⚙ Customize** opens the first two alone), and **Save this view in the layout** writes the result in its
@@ -68,7 +72,7 @@ panels open on the left from the menus, each also on a key (`(`, `é`, `"`, `'`,
      collapse depth), for the trees the distance between levels. With the **spherical** constraint, nodes sit on
      concentric spheres: choose how many, and for each kind of node (package, class, field, method...) the sphere it is
      kept on, or leave it free to be shared among the spheres by connectivity. **By role** puts the data inside, the
-     operations around it and the containers outside; the *Data oriented* layout does it with two spheres. The
+     operations around it and the containers outside. The
      spheres themselves can be drawn (blue inside, orange outside) to see which one each node sits on.
      **A solar system of the hierarchy** (the default, "Spheres for: automatic"): the clusters are nested like planets
      and their satellites. A cluster is a sphere; the nodes that are directly in it sit on spheres of their own at
@@ -142,7 +146,7 @@ panels open on the left from the menus, each also on a key (`(`, `é`, `"`, `'`,
 4. **Style** (`'`): the catalogue of styles. A style is a look of the graph (colours, shapes, sizes,
    labels, links) kept as a yaml file by the server in `data/styles` (option `--styles`), like the
    layouts. Click one to set the look to it (or use the *Style* menu). *Save the current look* stores it under a name. The folder starts with
-   the same readings: *Data oriented* (two looks only, data and operations), *Structure* (a colour and a shape per kind of object, the hierarchy, inheritance and import links standing out).
+   the same readings: *Architecture* (the folders as boxes in layers, one arrow per pair of boxes, cycles in red; a click opens a folder, or lists the imports of an arrow).
    **✎ Edit** opens a popup with the precise settings (**Settings** tab) and the yaml of the profile (**YAML** tab); **⚙ Customize** opens the settings alone.
    - *Types*: colour, shape (sphere, square, diamond, triangle, hexagon, ring) and size of each kind of object
      (package, module, class, interface, enum, field, variable, constant, function, method). Tick or untick
@@ -158,7 +162,7 @@ panels open on the left from the menus, each also on a key (`(`, `é`, `"`, `'`,
    lines of the node put forward and scrolled into view (CodeMirror: highlighting, line numbers of the file). It is read
    only: the code is never written back. The text comes from the server, and follows the file on disk.
 6. **Configuration** and **Legend**, together in one panel at the right of the graph. The configuration is what to study and show: the
-   three lists (placement, filter, style: the two readings *Hierarchy* and *Data oriented*), a checkbox for each kind
+   three lists (placement, filter, style: the readings above), a checkbox for each kind
    of node and of link (with the number that can be drawn; a link kind that joins hidden kinds of node shows its nodes when
    ticked), the particles, the summary arrows between clusters (the main lines between clusters, on by default) and the links between clusters drawn one by one (off by default)
    (thickness between the weakest and the strongest drawn, *Arrow threshold* to keep only the strongest), and the settings

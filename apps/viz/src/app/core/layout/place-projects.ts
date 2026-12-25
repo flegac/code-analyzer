@@ -133,9 +133,8 @@ export function placeWithoutTests(
         : options.projectBlocks === false
           ? new Map<string, string>()
           : projectsOfNodes(graph, (options.projects ?? []).map(([name]) => name));
-  const known = new Map(cards ? [] : (options.projects ?? []));
   // build the heart of the vault first: the other layers then settle around it when the crossings are eased
-  const projects = projectOf.size === 0 ? [] : [...new Set([...projectOf.values(), ...known.keys()])].sort(vault ? (a, b) => vaultBuildRank(layerOfBlock(a)) - vaultBuildRank(layerOfBlock(b)) || a.localeCompare(b) : undefined);
+  const projects = projectOf.size === 0 ? [] : [...new Set(projectOf.values())].sort(vault ? (a, b) => vaultBuildRank(layerOfBlock(a)) - vaultBuildRank(layerOfBlock(b)) || a.localeCompare(b) : undefined);
   const isAnnex = (project: string): boolean => vault && isAnnexBlock(project);
   // the schemas of a data model: their tables are laid out knowing where the other boxes stand, so that the links to
   // them leave the way clear. Where the boxes stand comes from a first layout, without that knowledge.
@@ -189,8 +188,7 @@ export function placeWithoutTests(
     };
     const placement = vault ? placeByZone(part, zones!, partOptions, beyond()) : schemaBlocks && !apart ? placeTableClusters(part, partOptions, outward()) : inner(part, partOptions);
     if (options.tables === true && options.groupAttribute) placement.positions = separateClusterBoxes(nodes, placement.positions, options.unit, options.groupAttribute, options.gap);
-    // a project the view shows nothing of keeps a block, empty
-    const { min, max } = nodes.length === 0 ? { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } } : vault
+    const { min, max } = vault
           ? vaultExtent(nodes, placement.positions, options.unit, options.groupAttribute)
           : options.tables
             ? cardsExtent(nodes, placement.positions, options.unit)
@@ -235,15 +233,14 @@ export function placeWithoutTests(
     const { project, nodes, min, max, margin } = part;
     // the caption has a band of its own: a small project is not smaller than its name
     const label = blockLabel(project);
-    const shownLanguages = languagesOf(graph, projectOf, project);
-    const languages = shownLanguages.length > 0 ? shownLanguages : [...(known.get(project) ?? [])];
-    // a project the view shows nothing of is folded: its title, over an empty box. A box of the annex is as wide as the
+    const languages = languagesOf(graph, projectOf, project);
+    // A box of the annex is as wide as the
     // layers it spans and its links climb into them: only its own tables ask for room, never the share of the biggest
     // layer that keeps a small box from being tiny.
     // The box of a schema of a data model is as small as its tables allow: its title, in a band of its own, keeps it readable.
     const stacked = vault && !isVaultCoreLayer(project);
     const least = isAnnex(project) || schemaBlocks ? 0 : floor;
-    const content = nodes.length === 0 ? { width: 0, height: 0 } : { width: Math.max(max.x - min.x + 2 * margin, least), height: Math.max(max.y - min.y + 2 * margin, stacked ? 2 * options.unit : schemaBlocks ? 0 : floor) };
+    const content = { width: Math.max(max.x - min.x + 2 * margin, least), height: Math.max(max.y - min.y + 2 * margin, stacked ? 2 * options.unit : schemaBlocks ? 0 : floor) };
     // in silos the box of the language says it: the title of a project does not. Cards can cover a huge area, but
     // their captions stay the size of a node like everywhere else, instead of growing with the whole box. Every vault
     // layer keeps one line at that size too, so all their title bands are as high and none wraps over its neighbours.

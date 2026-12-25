@@ -24,8 +24,14 @@ export const HELP = {
   lenses: topic(
     'Lenses',
     'A lens is a way of reading the code, with a template for each of the three lists above.',
-    'Structure: the organisation of the project, its tree of folders and files, against the way the code is used. Uses between files are green inside the structure (a file and its folder), blue between neighbours the way most uses between them go, red against it. It is the view a project opens with.',
-    'Data oriented: the real objects of the code (types, data, operations) with no file or import, as if all sat in one module; those used together are clustered.',
+    'Architecture: the folders as boxes in a plane, what imports above what it imports, one arrow per pair of boxes, cycles in red. A click opens a folder; the tree beside it shows the usages of a type, a field or a function on the drawing. It is the view a project opens with.',
+    'Interfaces: what a folder offers to the rest of the code, who uses it and what it needs.',
+    'Data model: the types of the code as cards listing their fields, and their methods when asked.',
+    'Data oriented: types, data and operations with no file or folder, those used together gathered in clusters, as a way to reorganise the code.',
+  ),
+  closeDistant: topic(
+    'Close distant clusters',
+    'On big graphs in 3D, an element is drawn only once its text can be read, and a sub-cluster only once its name can be written; a cluster with nothing to show yet is a plain sphere of its colour. Come closer (mouse wheel, or a click on a name) to see more. The arrows between clusters stay.',
   ),
   spacing: topic('Spacing', 'The room kept between clusters. More space reads better but spreads the graph wider.'),
   nodeSpacing: topic('Node spacing', 'The room kept around the nodes inside a cluster. More space shows the relations better but makes the clusters bigger.'),

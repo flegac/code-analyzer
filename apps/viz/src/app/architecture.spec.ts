@@ -44,6 +44,7 @@ const CORE_MAY_IMPORT: Record<string, readonly string[]> = {
   'core/camera': [],
   'core/catalog': [],
   'core/actions': [],
+  'core/architecture': ['core/graph', 'core/projects'],
   'core/cluster': ['core/graph'],
   'core/dock': [],
   'core/editor': [],

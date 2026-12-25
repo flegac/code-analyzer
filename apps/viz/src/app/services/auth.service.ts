@@ -11,7 +11,12 @@ export interface Rights {
   databases: boolean;
   settings: boolean;
   delete: boolean;
+  /** The most projects the space may hold; no limit when none. */
+  maxProjects?: number | null;
 }
+
+/** The rights that are a yes or a no. */
+export type Right = Exclude<keyof Rights, 'maxProjects'>;
 
 export interface Session {
   /** Whether the server asks people to sign in. */
@@ -48,7 +53,7 @@ export class AuthService {
   readonly account = computed(() => (this.session()?.guarded ? (this.session()?.user ?? null) : null));
 
   /** Everything is offered until the server says otherwise. */
-  can(right: keyof Rights): boolean {
+  can(right: Right): boolean {
     return this.session()?.rights?.[right] ?? true;
   }
 

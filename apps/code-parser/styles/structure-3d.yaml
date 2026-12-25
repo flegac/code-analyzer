@@ -1,0 +1,10 @@
+name: Structure 3D
+description: >-
+  The looks of Data oriented, the colours following the folders, so that the two views read alike.
+visual:
+  mesh: { size: uses }
+  types:
+    colorBy: group
+    merge: { data: true, transformations: true }
+  links:
+    widthByCount: true

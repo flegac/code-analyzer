@@ -1,0 +1,7 @@
+name: Structure 3D
+description: >-
+  Types, data and operations of the code, and the calls, reads and writes between them, to be placed by folder and file.
+nodeKinds: [class, interface, enum, field, variable, constant, function, method]
+edgeKinds: [calls, reads, writes]
+hierarchyLinks: false
+labels: { nodes: true, clusters: true }

@@ -1,10 +1,7 @@
-name: Structure
+name: Architecture
 description: >-
-  Folders with files, the sub-projects, files, types and operations, with what contains what, imports and inheritance.
-  Types are drawn as cards holding their data and operations.
-nodeKinds: [package, module, class, interface, enum, field, variable, constant, function, method]
-edgeKinds: [imports, extends, implements]
+  Folders, files and their imports. The drawing of the folders reads the whole graph on its own; this is what the scene
+  behind it holds.
+nodeKinds: [package, module]
+edgeKinds: [imports]
 hierarchyLinks: true
-labels: { nodes: true, clusters: true }
-blocks:
-  - type: empty-packages

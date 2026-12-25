@@ -112,6 +112,11 @@ export class SubClusterLabels {
     }
   }
 
+  /** Whether a name is written now. */
+  shows(id: string): boolean {
+    return this.sprites.get(id)?.visible === true;
+  }
+
   clear(): void {
     for (const sprite of this.sprites.values()) {
       this.group.remove(sprite);

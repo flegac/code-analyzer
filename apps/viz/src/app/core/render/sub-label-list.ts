@@ -18,16 +18,16 @@ const NEUTRAL = '#6b7a99';
 
 /**
  * The names of the clusters inside the ones being looked at (`frontier`): their centre, and the colour of the cluster
- * around them. The sub-clusters of communities are named once they are big enough on the screen.
+ * around them. The sub-clusters of communities are named once they are big enough on the screen, and `closed` gives each of those what to call it if it has no name.
  */
-export function subLabels(solar: readonly Region[], frontier: ReadonlySet<string>, communities: boolean, colorOf: (id: string) => string | undefined): SubLabel[] {
+export function subLabels(solar: readonly Region[], frontier: ReadonlySet<string>, communities: boolean, colorOf: (id: string) => string | undefined, closed: ReadonlyMap<string, string> = new Map()): SubLabel[] {
   const byId = new Map(solar.map((cluster) => [cluster.id, cluster]));
   if (communities) {
     return solar
-      .filter((cluster) => cluster.depth >= 2 && cluster.parent !== null && cluster.name !== undefined && cluster.shown !== false)
+      .filter((cluster) => cluster.depth >= 2 && cluster.parent !== null && (cluster.name !== undefined || closed.has(cluster.id)) && cluster.shown !== false)
       .map((cluster): SubLabel => ({
         id: cluster.id,
-        text: cluster.name ?? '',
+        text: cluster.name ?? closed.get(cluster.id) ?? '',
         center: cluster.center,
         radius: cluster.radius,
         tier: 3,
@@ -44,7 +44,7 @@ export function subLabels(solar: readonly Region[], frontier: ReadonlySet<string
   }
   const list: SubLabel[] = [];
   for (const cluster of solar) {
-    if (lookedAt.has(cluster.id) || cluster.shown === false || (cluster.id.startsWith('\u0000') && cluster.name === undefined)) continue;
+    if (lookedAt.has(cluster.id) || cluster.shown === false || (cluster.id.startsWith('\u0000') && cluster.name === undefined && !closed.has(cluster.id))) continue;
     let above = cluster.parent;
     let hops = 1;
     while (above !== null && !lookedAt.has(above)) {

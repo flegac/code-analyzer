@@ -129,7 +129,7 @@ parse root='.' *flags:
 api *flags:
     cargo run --quiet --release --manifest-path {{ parser }} --features server --bin code-parser-server -- {{ flags }}
 
-# Serve the 3D viewer on http://localhost:4200, with the REST server it needs
+# Serve the 3D viewer on http://localhost:4200 (or CODE_ANALYZER_VIZ_PORT), with the REST server it needs
 [group('run')]
 [working-directory: 'apps/viz']
 viz:

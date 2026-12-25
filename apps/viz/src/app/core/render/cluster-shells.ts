@@ -12,6 +12,8 @@ const SELECTED_OPACITY = 0.28;
 /** The bubbles of the sub-clusters are white and fainter, so that the colours of the clusters around them stay the only ones. */
 const SUB_COLOR = '#ffffff';
 const SUB_OPACITY = 0.07;
+/** A closed cluster stands for what it holds: fuller than the bubble around open ones, the sub-clusters more than the clusters. */
+const CLOSED_OPACITY = { cluster: 0.18, sub: 0.55 };
 /** The spheres coloured by how deep they are nested: the clusters themselves first, then each level inside. */
 const LEVEL_COLORS = ['#4f8cff', '#2ec4b6', '#ffd166', '#ff8c5a'];
 const WHITE = '#ffffff';
@@ -63,6 +65,7 @@ export class ClusterShells {
   private readonly plane = new THREE.PlaneGeometry(1, 1);
   private readonly meshes = new Map<string, THREE.Mesh>();
   private readonly subMeshes = new Map<string, THREE.Mesh>();
+  private readonly closedMeshes: THREE.Mesh[] = [];
   private readonly names = new Map<string, THREE.Sprite>();
   private readonly raycaster = new THREE.Raycaster();
 
@@ -148,6 +151,28 @@ export class ClusterShells {
     }
   }
 
+  /** The clusters drawn closed, in place of their inside; none removes them. */
+  showClosed(spheres: readonly { center: { x: number; y: number; z: number }; radius: number; depth: number; color?: string | undefined }[]): void {
+    while (this.closedMeshes.length > spheres.length) {
+      const mesh = this.closedMeshes.pop()!;
+      this.group.remove(mesh);
+      (mesh.material as THREE.Material).dispose();
+    }
+    spheres.forEach((sphere, index) => {
+      let mesh = this.closedMeshes[index];
+      if (!mesh) {
+        mesh = new THREE.Mesh(this.geometry, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
+        this.closedMeshes.push(mesh);
+        this.group.add(mesh);
+      }
+      const material = mesh.material as THREE.MeshBasicMaterial;
+      material.color.set(sphere.color ?? SUB_COLOR);
+      material.opacity = sphere.depth > 1 ? CLOSED_OPACITY.sub : CLOSED_OPACITY.cluster;
+      mesh.position.set(sphere.center.x, sphere.center.y, sphere.center.z);
+      mesh.scale.setScalar(sphere.radius);
+    });
+  }
+
   /**
    * Names are as big on the screen whatever the distance, so those of clusters that look close overlap. In the screen
    * plane they are parted a little, the bigger clusters keeping their place, then put back in the scene.
@@ -220,6 +245,7 @@ export class ClusterShells {
   clear(): void {
     this.update([], new Map(), null, new Set(), { spheres: false, sphereColors: 'white', names: false, view: { camera: new THREE.PerspectiveCamera(), width: 1, height: 1 } });
     this.showSubBubbles([], 'white');
+    this.showClosed([]);
   }
 
   dispose(): void {

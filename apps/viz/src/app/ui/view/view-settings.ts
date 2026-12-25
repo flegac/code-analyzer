@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import type { SphereColors } from '../../core/visual-config';
+import { ClusterShellService } from '../../services/cluster-shell.service';
 import { PhysicsService } from '../../services/physics.service';
 import { PipelineService } from '../../services/pipeline.service';
 import { CheckField } from '../fields/check-field';
@@ -14,8 +15,11 @@ import { PANEL_STYLES } from '../legend/panel-styles';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CheckField, InfoIcon, SliderField],
   template: `
-    <h4>View <cv-info heading="View" text="The few settings that shape the whole view: spacing, how many nodes, blocks, flat clusters, boundaries. Each one has its own ⓘ." /></h4>
+    @if (!advanced()) {
+      <h4>View <cv-info heading="View" text="What shapes the whole view. The spacing is here, the rest under Advanced. Each one has its own ⓘ." /></h4>
+    }
           <div class="body">
+      @if (!advanced()) {
       <cv-slider
         label="Spacing"
         help="spacing"
@@ -25,6 +29,11 @@ import { PANEL_STYLES } from '../legend/panel-styles';
         [value]="constraints().clusterSpacing"
         (valueChange)="physics.patch({ constraints: { clusterSpacing: $event } })"
       />
+      @if (!physics.flatView()) {
+        <cv-check label="Close distant clusters" help="closeDistant" [checked]="shells.detail()" (checkedChange)="shells.detail.set($event)" />
+      }
+      }
+      @if (advanced()) {
       <cv-slider
         label="Node spacing"
         help="nodeSpacing"
@@ -51,6 +60,7 @@ import { PANEL_STYLES } from '../legend/panel-styles';
         <span class="field-help"></span>
       </label>
       <cv-check label="Cluster boundaries" help="boundaries" [checked]="constraints().showSpheres" (checkedChange)="physics.patch({ constraints: { showSpheres: $event } })" />
+      }
       </div>
     
   `,
@@ -72,8 +82,12 @@ import { PANEL_STYLES } from '../legend/panel-styles';
   ],
 })
 export class ViewSettings {
+  /** The settings seldom touched, instead of those of every day. */
+  readonly advanced = input(false);
+
   protected readonly physics = inject(PhysicsService);
   protected readonly pipeline = inject(PipelineService);
+  protected readonly shells = inject(ClusterShellService);
 
   protected readonly constraints = computed(() => this.physics.config().constraints);
   protected readonly sphereOptions: readonly { value: SphereColors; label: string }[] = [

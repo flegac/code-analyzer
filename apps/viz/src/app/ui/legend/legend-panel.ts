@@ -66,7 +66,7 @@ import { PANEL_STYLES } from './panel-styles';
         @for (line of legend().layers; track line) {
           <div class="note">{{ line }}</div>
         }
-        @if (!dataModel()) {
+        @if (!dataModel() && !physics.flatView()) {
           <div class="note">Bubbles: the coloured ones bound the clusters, the white ones the clusters inside them</div>
           <div class="note">Name of a cluster: at the centre of its bubble; its size follows the cluster's</div>
         }
@@ -87,7 +87,7 @@ import { PANEL_STYLES } from './panel-styles';
 export class LegendPanel {
   private readonly graphs = inject(GraphService);
   private readonly visual = inject(VisualService);
-  private readonly physics = inject(PhysicsService);
+  protected readonly physics = inject(PhysicsService);
   private readonly shells = inject(ClusterShellService);
   private readonly highlight = inject(HighlightService);
   private readonly problems = inject(ProblemService);

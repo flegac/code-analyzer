@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
-import { booleanParam, numberParam } from '../../core/pipeline/block';
+import { DATABASE } from '../../core/graph/domain';
+import { booleanParam, listParam, numberParam } from '../../core/pipeline/block';
 import { foldableVaultClusters } from '../../core/pipeline/datamodel/vault-fold';
 import { REFERENCE_COLORS } from '../../core/render/edge-colors';
 import { styleOf } from '../../core/render/node-style';
@@ -15,6 +16,7 @@ import { InfoIcon } from '../info/info-icon';
 import { PANEL_STYLES } from '../legend/panel-styles';
 
 const CARDS = 'table-cards';
+const TYPE_CARDS = 'type-cards';
 const GROUPS = 'table-groups';
 
 /** What shapes the view of a data model, in the Configuration panel: the tables shown, the references drawn, how the groups are made and laid out. */
@@ -23,6 +25,7 @@ const GROUPS = 'table-groups';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CheckField, InfoIcon, SliderField],
   template: `
+    @if (database()) {
     <section>
       <h4>Tables</h4>
       @for (entry of relations(); track entry.kind) {
@@ -51,13 +54,24 @@ const GROUPS = 'table-groups';
         <cv-info topic="inferredKeys" />
         <span class="count">{{ references().inferred }}</span>
       </label>
-      <cv-slider label="Link width (px)" help="linkWidth" [min]="1" [max]="6" [step]="0.5" [value]="visual.config().links.width" (valueChange)="visual.patch({ links: { width: $event } })" />
     </section>
+    } @else {
     <section>
-      <h4>Groups</h4>
+      <h4>Cards</h4>
+      <label class="entry check">
+        <input type="checkbox" [checked]="methods()" (change)="toggleMethods()" />
+        <span>Methods on the cards</span>
+      </label>
+    </section>
+    }
+    <section>
+      <h4>Layout</h4>
+      @if (database()) {
       <cv-slider label="Resolution" help="tableGroups" [every]="400" [min]="0.1" [max]="5" [step]="0.1" [value]="groups().resolution" (valueChange)="pipeline.setParams(groupsBlock, { resolution: $event })" />
       <cv-check label="Schemas apart" help="schemasApart" [checked]="groups().bySchema" (checkedChange)="pipeline.setParams(groupsBlock, { bySchema: $event })" />
-      <cv-slider label="Room between tables" help="tableSpacing" [min]="0.5" [max]="4" [step]="0.1" [value]="physics.config().constraints.nodeSpacing" (valueChange)="physics.patch({ constraints: { nodeSpacing: $event } })" />
+      }
+      <cv-slider label="Link width (px)" help="linkWidth" [min]="1" [max]="6" [step]="0.5" [value]="visual.config().links.width" (valueChange)="visual.patch({ links: { width: $event } })" />
+      <cv-slider label="Room between cards" help="tableSpacing" [min]="0.5" [max]="4" [step]="0.1" [value]="physics.config().constraints.nodeSpacing" (valueChange)="physics.patch({ constraints: { nodeSpacing: $event } })" />
       <cv-slider label="Grid step" help="grid" [min]="0" [max]="30" [step]="1" [value]="physics.config().constraints.grid" (valueChange)="physics.patch({ constraints: { grid: $event } })" />
     </section>
     @if (vault()) {
@@ -92,9 +106,21 @@ export class DataModelSettings {
   protected readonly folds = inject(VaultFoldService);
   private readonly projects = inject(ProjectService);
 
+  /** The data model of code has neither tables, keys nor schemas. */
+  protected readonly database = computed(() => this.projects.domain() === DATABASE);
+
   protected readonly cardsBlock = CARDS;
   protected readonly groupsBlock = GROUPS;
   protected readonly colors = REFERENCE_COLORS;
+
+  protected readonly methods = computed(() => listParam(this.pipeline.paramsOf(TYPE_CARDS), 'operations').includes('method'));
+
+  /** The methods are kept by the filter and listed by the cards. */
+  protected toggleMethods(): void {
+    const shown = !this.methods();
+    if (this.pipeline.shownNodeKinds().includes('method') !== shown) this.pipeline.toggleKind('node-kinds', 'method');
+    this.pipeline.setParams(TYPE_CARDS, { operations: shown ? ['method'] : [] });
+  }
 
   protected readonly cards = computed(() => {
     const params = this.pipeline.paramsOf(CARDS);

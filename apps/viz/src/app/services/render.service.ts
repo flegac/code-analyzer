@@ -293,7 +293,9 @@ export class RenderService {
       !hidden.has(link.kind ?? '') &&
       !this.visual.hidesAcrossProjects(link) &&
       !this.clusterShells.hidesLink(link) &&
-      !this.isolation.hidesLink(link);
+      !this.isolation.hidesLink(link) &&
+      !this.clusterShells.closes(endpointId(link.source)) &&
+      !this.clusterShells.closes(endpointId(link.target));
     const inError = batched ? this.linksInError(this.graphs.links().filter(isShown)) : new Set<string>();
     const isInError = (link: GraphLink) => inError.has(linkKey(endpointId(link.source), endpointId(link.target)));
     // a vault relation is read from the table that knows to the one known, which is not always the way its key is drawn
@@ -306,7 +308,7 @@ export class RenderService {
     const drawnAlone = (link: GraphLink) => !batched || (!dataModel && isInError(link));
     this.graphs.graph
       .nodeLabel((node) => this.visual.nodeTooltip(asNode(node), this.problems.nodeVerdict(asNode(node).id)))
-      .nodeVisibility((node) => !this.isolation.hides(asNode(node)))
+      .nodeVisibility((node) => !this.isolation.hides(asNode(node)) && !this.clusterShells.closes(asNode(node).id))
       .linkCurvature(0)
       // no moving dots along the links: the gradient of a link tells which way it runs
       .linkDirectionalParticles(0)

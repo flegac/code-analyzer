@@ -4,9 +4,9 @@ import type { LensId } from '../problems/report';
 export type MetricId = 'lines' | 'dependencies' | 'dependents' | 'test-reach';
 
 /** Where the weight of a node comes from: the findings of some rules of the audit, or a figure measured on the graph. */
-export type Measure = { kind: 'audit'; lens: LensId; codes?: readonly string[] } | { kind: 'metric'; metric: MetricId };
+export type Measure = { kind: 'audit'; lens: LensId; codes?: readonly string[] } | { kind: 'metric'; metric: MetricId } | { kind: 'divergence' };
 
-export type HighlightGroup = 'Problems' | 'Metrics';
+export type HighlightGroup = 'Problems' | 'Metrics' | 'Compare';
 
 /** A way to colour the graph to point at one aspect of the code: every node goes from green (correct) to red (a problem). */
 export interface Highlight {
@@ -25,6 +25,15 @@ const audit = (lens: LensId, codes?: readonly string[]): Measure => ({ kind: 'au
 const metric = (id: MetricId): Measure => ({ kind: 'metric', metric: id });
 
 export const HIGHLIGHTS: readonly Highlight[] = [
+  {
+    id: 'divergence',
+    name: 'Structure vs usage',
+    group: 'Compare',
+    description: 'Compares the folders with the groups the uses make (those of Data oriented). Green: stored in the folder of its group. Red: stored elsewhere. In between: its group has no folder of its own.',
+    low: 'as stored',
+    high: 'differs',
+    measure: { kind: 'divergence' },
+  },
   {
     id: 'structure',
     name: 'Structure problems',
@@ -190,3 +199,9 @@ export const highlightById = (id: string): Highlight | undefined => HIGHLIGHTS.f
 
 /** Whether a highlight colours a graph of `domain` (null for code). */
 export const highlightFits = (highlight: Highlight, domain: string | null): boolean => (highlight.domain ?? null) === domain;
+
+/**
+ * The weight a node is coloured with. A card gathering members away from their classes is as wrong as they are far;
+ * every other card says 0 of that, and takes the weight of the highlight.
+ */
+export const paintedWeight = (displacement: number | null, weight: number | null): number | null => (displacement !== null && displacement > 0 ? displacement : weight);

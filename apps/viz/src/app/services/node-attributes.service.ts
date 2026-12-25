@@ -1,3 +1,4 @@
+import { paintedWeight } from '../core/highlights/highlight';
 import { Injectable, inject } from '@angular/core';
 import chroma from 'chroma-js';
 
@@ -98,7 +99,7 @@ export class NodeAttributesService {
       node.write('problemColored', enabled && displacement !== null);
       node.write('highlighted', enabled);
       if (!enabled || node.read('test') !== null) continue;
-      const weight = displacement ?? this.problems.nodeWeight(node.id);
+      const weight = paintedWeight(displacement, this.problems.nodeWeight(node.id));
       node.write('color', weight === null ? NOT_MEASURED_COLOR : problemColor(weight));
     }
   }

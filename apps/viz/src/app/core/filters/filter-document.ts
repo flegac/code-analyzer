@@ -61,7 +61,7 @@ export function applyFilter(filter: FilterDocument, current: readonly Block[], k
   return {
     blocks: withKinds(withKinds(withExtra, 'node-kinds', nodes), 'edge-kinds', edges),
     hierarchyLinks: filter.hierarchyLinks ?? false,
-    hideTests: filter.hideTests ?? false,
+    hideTests: filter.hideTests ?? true,
     labels: { nodes: filter.labels?.nodes ?? true, clusters: filter.labels?.clusters ?? true },
   };
 }
@@ -82,7 +82,7 @@ export function captureFilter(name: string, description: string | undefined, sta
     nodeKinds: [...keptKinds(state.blocks, 'node-kinds', kinds.nodes)],
     edgeKinds: [...keptKinds(state.blocks, 'edge-kinds', kinds.edges)],
     hierarchyLinks: state.hierarchyLinks,
-    ...(state.hideTests ? { hideTests: true } : {}),
+    ...(state.hideTests === false ? { hideTests: false } : {}),
     labels: state.labels,
     ...(extra.length > 0 ? { blocks: extra } : {}),
   };

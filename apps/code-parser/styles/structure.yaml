@@ -1,4 +1,4 @@
-name: Structure
+name: Architecture
 description: >-
   Each kind of object (folder, file, class, interface, function, method...) has its own colour and shape, and the
   links of the hierarchy (what contains what), inheritance and imports stand out.

@@ -1,4 +1,5 @@
 import { ROLE_EDGE_KINDS } from '../core/graph/code-graph';
+import chroma from 'chroma-js';
 import { Injectable, Injector, effect, inject, signal, untracked } from '@angular/core';
 import * as THREE from 'three';
 
@@ -9,11 +10,12 @@ import { isFlatLayout } from '../core/visual-config';
 import { ProjectFrames } from '../core/render/project-frames';
 import { ClusterToggles, type ClusterToggle, cardToggle } from '../core/render/cluster-toggles';
 import { ClusterEnd, type LinkEnds } from '../core/render/cluster-ends';
-import { DrawnSpheres } from '../core/projects/drawn-spheres';
+import { type DrawnRegion, DrawnSpheres } from '../core/projects/drawn-spheres';
 import { ClusterNamer } from '../core/cluster/cluster-namer';
 import { boxAround, enclosing } from '../core/cluster/framing';
 import { subLabels } from '../core/render/sub-label-list';
 import { showsDetail } from '../core/cluster/cluster-links';
+import { closable, closedSpheres, holders, sphereKey, unreadable } from '../core/cluster/detail-level';
 import { CARD_LINE_IN_RADII, CARD_PX, NAME_SEPARATOR, cardReach } from '../core/graph/data-class';
 import type { GraphNode } from '../core/graph/graph-node';
 import { groupFlowColors } from '../core/cluster/group-colors';
@@ -31,6 +33,9 @@ import { ancestorIds } from '../core/graph/detail-cut';
 import { clusterToken } from '../core/projects/nested-clusters';
 import { GraphService } from './graph.service';
 import { PhysicsService } from './physics.service';
+import { partWeight } from '../core/highlights/divergence';
+import { problemColor } from '../core/problems/problem-color';
+import { HighlightService } from './highlight.service';
 import { IsolationService } from './isolation.service';
 import { ProblemService } from './problem.service';
 import { VaultFoldService } from './vault-fold.service';
@@ -62,6 +67,12 @@ export interface ClusterEntry {
  * rotating goes around it. The clusters that are checked show the precise links between their nodes; those of the
  * others are left out, the link between two clusters standing for them.
  */
+/** Smaller graphs are drawn whole, whatever the distance. */
+const DETAIL_FROM = 800;
+/** How often what is closed is judged again as the view moves. */
+const DETAIL_EVERY_MS = 150;
+const mixed = (colors: readonly string[] | undefined): string | undefined => (colors ? chroma.average([...colors], 'rgb').hex() : undefined);
+
 /** Cluster bounds and colours are measured at this pace: the camera and labels still follow every frame. */
 const BOUNDS_EVERY_MS = 66;
 
@@ -182,6 +193,12 @@ export class ClusterShellService {
   readonly linkRevision = signal(0);
 
   private shells: ClusterShells | null = null;
+  /** Whether the inside of the clusters seen from afar is left out. */
+  readonly detail = signal(true);
+  private closed: ReadonlySet<string> = new Set();
+  private closedNodes: ReadonlySet<string> = new Set();
+  private held: { regions: unknown; nodes: number; spheres: readonly DrawnRegion[]; holders: ReadonlyMap<string, DrawnRegion> } = { regions: null, nodes: 0, spheres: [], holders: new Map() };
+  private judgedAt = 0;
   /** What a link to another cluster stops at, in a Data Vault: the frame of that cluster, by the key of the cluster. */
   private readonly clusterEnds = new Map<string, ClusterEnd>();
 
@@ -242,7 +259,13 @@ export class ClusterShellService {
   /** The +/− buttons over those frames and over the cards a cluster is folded into. */
   private toggles: ClusterToggles | null = null;
   private subLabels: SubClusterLabels | null = null;
-  private subs: { solar: unknown; frontier: unknown; list: readonly SubLabel[] } = { solar: null, frontier: null, list: [] };
+  private subs: { solar: unknown; frontier: unknown; closed: unknown; list: readonly SubLabel[] } = { solar: null, frontier: null, closed: null, list: [] };
+  /** The sub-clusters drawn closed, with what to call those without a name. */
+  private closedSubs: ReadonlyMap<string, string> = new Map();
+  /** Whether what is too small is being left out. */
+  private detailed = false;
+  /** The spheres holding something the isolation keeps: the communities are not told by the ids it goes by. */
+  private keptSpheres: ReadonlySet<string> = new Set();
   private readonly drawn = new DrawnSpheres();
   private bounds: readonly ClusterBounds[] = [];
   private colors: ReadonlyMap<unknown, string> = new Map();
@@ -267,6 +290,72 @@ export class ClusterShellService {
       this.checked();
       untracked(() => this.linkRevision.update((revision) => revision + 1));
     });
+  }
+
+  /** True for a node not drawn: too small to be read. */
+  closes(id: string): boolean {
+    return this.closedNodes.has(id);
+  }
+
+  /** Leaves out the nodes too small to be read, and draws plain the spheres that then have nothing to show. */
+  private judgeDetail(shells: ClusterShells, camera: THREE.PerspectiveCamera, height: number, nodes: readonly GraphNode[]): void {
+    const now = performance.now();
+    if (now - this.judgedAt < DETAIL_EVERY_MS) return;
+    this.judgedAt = now;
+    const wanted = this.detail() && nodes.length >= DETAIL_FROM && !this.boxed() && !this.graphs.revealing();
+    const regions = this.drawn.regions();
+    if (wanted && (this.held.regions !== regions || this.held.nodes !== nodes.length)) {
+      const spheres = closable(regions);
+      this.held = { regions, nodes: nodes.length, spheres, holders: holders(nodes, spheres) };
+    }
+    const pixels = height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+    const folded = wanted ? closedSpheres(this.held.spheres, camera.position, pixels, this.closed) : new Set<DrawnRegion>();
+    this.closed = new Set([...folded].map(sphereKey));
+    const hidden = wanted ? unreadable(nodes, camera.position, pixels, CARD_LINE_IN_RADII * this.visual.expectedRadius(), this.closedNodes) : new Set<string>();
+    const selected = this.graphs.selected()?.id;
+    if (selected !== undefined) hidden.delete(selected);
+    this.detailed = wanted;
+    this.showPlain(shells, wanted, folded, hidden);
+    if (hidden.size === this.closedNodes.size && [...hidden].every((id) => this.closedNodes.has(id))) return;
+    this.closedNodes = hidden;
+    this.linkRevision.update((revision) => revision + 1);
+  }
+
+  /**
+   * The spheres none of whose nodes is drawn, plain: the clusters, the sub-clusters, and deeper the ones inside a sphere
+   * big on the screen. Below the clusters, only those whose name is written: a sphere without one says nothing.
+   */
+  private showPlain(shells: ClusterShells, wanted: boolean, folded: ReadonlySet<DrawnRegion>, hidden: ReadonlySet<string>): void {
+    const isolated = this.injector.get(IsolationService).view();
+    const byId = new Map(this.held.spheres.map((sphere) => [sphere.id, sphere]));
+    const above = (sphere: DrawnRegion): DrawnRegion | undefined => byId.get(sphere.parent ?? '');
+    const live = new Set<DrawnRegion>();
+    const inside = new Map<DrawnRegion, { id: string; color: string; name: string }[]>();
+    for (const [id, holder] of wanted ? this.held.holders : []) {
+      if (!(isolated?.shown.has(id) ?? true)) continue;
+      const node = this.graphs.findNode(id);
+      const found = { id, color: node?.read<string>('color') ?? '#6b7a99', name: node?.read<string>('name') ?? id };
+      for (let sphere: DrawnRegion | undefined = holder; sphere; sphere = above(sphere)) {
+        if (!hidden.has(id)) live.add(sphere);
+        const list = inside.get(sphere);
+        if (list) list.push(found);
+        else inside.set(sphere, [found]);
+      }
+    }
+    this.keptSpheres = new Set([...inside.keys()].map((sphere) => sphere.id));
+    const plain = [...inside.keys()].filter((sphere) => !live.has(sphere) && (sphere.depth <= 2 || !folded.has(above(sphere)!)));
+    const subs = new Map(plain.filter((sphere) => sphere.depth > 1).map((sphere) => [sphere.id, inside.get(sphere)![0].name] as const));
+    if (subs.size !== this.closedSubs.size || [...subs.keys()].some((id) => !this.closedSubs.has(id))) this.closedSubs = subs;
+    const named = !this.physics.config().showClusterNames;
+    shells.showClosed(plain.filter((sphere) => sphere.depth === 1 || named || this.subLabels?.shows(sphere.id))
+      .map((sphere) => ({ center: sphere.center, radius: sphere.radius, depth: sphere.depth, color: this.closedColor(inside.get(sphere)) })));
+  }
+
+  /** The mix of what a closed sphere holds; under the comparison, how much of it differs. */
+  private closedColor(held: readonly { id: string; color: string }[] | undefined): string | undefined {
+    const highlight = this.injector.get(HighlightService);
+    if (!held || !highlight.divergence()) return mixed(held?.map((one) => one.color));
+    return problemColor(partWeight(held.flatMap((one) => highlight.metricWeight(one.id) ?? [])));
   }
 
   /** Adds the shells to the scene and starts following them; returns a function undoing it. */
@@ -311,6 +400,9 @@ export class ClusterShellService {
       this.bounds = [];
       this.byKey = new Map();
       this.membership = new Map();
+      this.closed = new Set();
+      this.closedNodes = new Set();
+      this.held = { regions: null, nodes: 0, spheres: [], holders: new Map() };
       this.dropSelection();
     };
   }
@@ -649,6 +741,13 @@ export class ClusterShellService {
         this.subLabels?.clear();
         this.toggles?.clear();
       }
+      if (this.closedNodes.size > 0) {
+        this.closed = new Set();
+        this.closedNodes = new Set();
+        this.closedSubs = new Map();
+        shells.showClosed([]);
+        this.linkRevision.update((revision) => revision + 1);
+      }
       return;
     }
 
@@ -718,10 +817,12 @@ export class ClusterShellService {
     });
     this.drawFrames(drawn);
     this.drawToggles(drawn);
-    const subs = this.subLabelsOf().filter((sub) => isolation.keepsCluster(sub.id));
-    shells.showSubBubbles(boundaries ? subs : [], this.physics.config().constraints.sphereColors);
+    this.judgeDetail(shells, camera, screen.clientHeight, nodes);
+    const subs = this.subLabelsOf().filter((sub) => isolation.keepsCluster(sub.id) || (this.detailed && this.keptSpheres.has(sub.id)));
     if (showClusterNames) this.subLabels?.update(subs, { camera, width: Math.max(1, screen.clientWidth), height: Math.max(1, screen.clientHeight), focused, reference }, this.checked());
     else this.subLabels?.clear();
+    const bubbles = this.detailed && showClusterNames ? subs.filter((one) => this.subLabels?.shows(one.id)) : subs;
+    shells.showSubBubbles(boundaries ? bubbles : [], this.physics.config().constraints.sphereColors);
     if (showClusters && this.visual.config().links.betweenClusters) linkMeshes.update(
         plainWhenHolding(this.arrows.between(this.view()), holdEachOther).filter((pair) => !isolation.active || ((drawnByKey.get(pair.from)?.members.some((id) => isolation.touches([id])) ?? false) || (drawnByKey.get(pair.to)?.members.some((id) => isolation.touches([id])) ?? false))),
         drawnByKey,
@@ -749,9 +850,9 @@ export class ClusterShellService {
   private subLabelsOf(): readonly SubLabel[] {
     const solar = this.drawn.regions();
     const frontier = this.focus.frontier();
-    if (this.subs.solar === solar && this.subs.frontier === frontier) return this.subs.list;
-    const list = subLabels(solar, frontier, this.physics.systemsKind() === 'cluster', (id) => this.colors.get(id));
-    this.subs = { solar, frontier, list };
+    if (this.subs.solar === solar && this.subs.frontier === frontier && this.subs.closed === this.closedSubs) return this.subs.list;
+    const list = subLabels(solar, frontier, this.physics.systemsKind() === 'cluster', (id) => this.colors.get(id), this.closedSubs);
+    this.subs = { solar, frontier, closed: this.closedSubs, list };
     return list;
   }
 
