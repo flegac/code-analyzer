@@ -13,6 +13,7 @@ blocks:
   - type: settle-loose-nodes
   - type: line-cards
   - type: query-cards
+  - type: set-aside-utilities
 cluster:
   groupBy: attribute
   attribute: cluster

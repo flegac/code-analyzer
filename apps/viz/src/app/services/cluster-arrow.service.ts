@@ -5,6 +5,7 @@ import type { ClusterBounds } from '../core/cluster/cluster-bounds';
 import { SUBSTANTIAL, type ClusterLink, clusterLinks, showsDetail, substantialLinks } from '../core/cluster/cluster-links';
 import { holdEachOtherBy } from '../core/cluster/enclosure';
 import { type ScopedLink, nestedClusterLinks } from '../core/cluster/nested-links';
+import { isUtilities } from '../core/pipeline/blocks/utilities';
 import type { ProjectBlock } from '../core/cluster/project-block';
 import { endpointId, type GraphLink } from '../core/graph/graph.model';
 import type { SolarCluster } from '../core/projects/solar-system';
@@ -63,7 +64,7 @@ export class ClusterArrowService {
   private projectPairs: { links: readonly GraphLink[]; nodes: ReadonlyMap<string, string>; share: number; pairs: readonly ClusterLink[] } | null = null;
   private ballsFor: { blocks: readonly ProjectBlock[]; balls: ReadonlyMap<string, Ball> } | null = null;
   private pairs: readonly ClusterLink[] = [];
-  private pairsFor: { signature: string; links: unknown; checked: ReadonlySet<string>; selected: string | null; share: number } | null = null;
+  private pairsFor: { signature: string; links: unknown; checked: ReadonlySet<string>; selected: string | null; share: number; utilities: boolean } | null = null;
 
   /**
    * The arrows between the sub-clusters of every cluster, at every level of the hierarchy, and the spheres they join;
@@ -142,15 +143,16 @@ export class ClusterArrowService {
     const links = this.linksDrawn();
     const { checked, selected } = view;
     const share = this.visual.config().links.betweenMinShare;
+    const utilities = this.visual.config().links.utilityArrows;
     const known = this.pairsFor;
-    if (known && known.signature === view.signature && known.links === links && known.checked === checked && known.selected === selected && known.share === share) return this.pairs;
+    if (known && known.signature === view.signature && known.links === links && known.checked === checked && known.selected === selected && known.share === share && known.utilities === utilities) return this.pairs;
 
     const usage = links.filter((link) => link.label === 'relation').map((link) => ({ source: endpointId(link.source), target: endpointId(link.target), weight: link.count ?? 1 }));
     // an arrow between two projects is drawn between their blocks (see linksBetweenProjects): one between clusters would cross them
     this.pairs = substantialLinks(clusterLinks(usage, view.membership, Infinity), (a, b) => showsDetail(checked, a, b) || a === selected || b === selected, { ...SUBSTANTIAL, minShare: share }).filter(
-      (pair) => !this.inOtherProjects(pair.from, pair.to, view),
+      (pair) => !this.inOtherProjects(pair.from, pair.to, view) && (utilities || !(isUtilities(pair.from) || isUtilities(pair.to))),
     );
-    this.pairsFor = { signature: view.signature, links, checked, selected, share };
+    this.pairsFor = { signature: view.signature, links, checked, selected, share, utilities };
     const weights = this.pairs.map((pair) => pair.forward + pair.backward);
     this.range.set(weights.length === 0 ? null : { min: Math.min(...weights), max: Math.max(...weights) });
     return this.pairs;

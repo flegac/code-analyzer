@@ -45,6 +45,8 @@ export interface VisualConfig {
     betweenMinShare: number;
     /** The links between nodes of two different clusters, drawn one by one, rather than only summed in arrows. */
     interCluster: boolean;
+    /** The arrows to and from the cluster of the shared utilities. */
+    utilityArrows: boolean;
     width: number;
     /** Thicker links where the code uses the target more often. */
     widthByCount: boolean;
@@ -88,6 +90,7 @@ export const DEFAULT_VISUAL_CONFIG: VisualConfig = {
     betweenClusters: true,
     betweenMinShare: 0.2,
     interCluster: false,
+    utilityArrows: false,
     width: 2,
     widthByCount: false,
     colorLow: '#00ff00',

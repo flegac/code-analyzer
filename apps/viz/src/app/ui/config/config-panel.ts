@@ -141,6 +141,10 @@ const NEUTRAL = '#8a94a6';
           <cv-info topic="betweenClusters" />
         </label>
         @if (betweenClustersShown()) {
+          <label class="entry check" title="What many clusters use is gathered apart (Data oriented); its arrows cross everything, so they are left out unless it is pointed at.">
+            <input type="checkbox" [checked]="utilityArrowsShown()" (change)="toggleUtilityArrows()" />
+            <span>Arrows of the shared utilities</span>
+          </label>
           <cv-slider label="Arrow threshold" help="arrowThreshold" [min]="0.05" [max]="0.6" [step]="0.05" [value]="arrowShare()" (valueChange)="visual.patch({ links: { betweenMinShare: $event } })" />
         }
         <label class="entry check" title="The uses between two sub-projects (shown by default), in the colour of their kind; a sub-project never contains another">
@@ -260,6 +264,7 @@ export class ConfigPanel {
   protected readonly testsShown = computed(() => !this.pipeline.hideTests());
   protected readonly testColor = computed(() => this.visual.config().tests.color);
   protected readonly interClusterShown = computed(() => this.visual.config().links.interCluster);
+  protected readonly utilityArrowsShown = computed(() => this.visual.config().links.utilityArrows);
   protected readonly arrowShare = computed(() => this.visual.config().links.betweenMinShare);
   protected readonly hierarchyShown = computed(() => this.visual.config().links.hierarchy.isVisible);
   protected readonly betweenClustersShown = computed(() => this.visual.config().links.betweenClusters);
@@ -298,6 +303,10 @@ export class ConfigPanel {
 
   protected toggleInterCluster(): void {
     this.visual.patch({ links: { interCluster: !this.interClusterShown() } });
+  }
+
+  protected toggleUtilityArrows(): void {
+    this.visual.patch({ links: { utilityArrows: !this.utilityArrowsShown() } });
   }
 
   protected toggleBetweenClusters(): void {

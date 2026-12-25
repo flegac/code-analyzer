@@ -28,6 +28,8 @@ import { SubClusterLabels, type SubLabel } from '../core/render/sub-cluster-labe
 import { CameraService } from './camera.service';
 import { ClusterArrowService, type ClusterView, plainWhenHolding } from './cluster-arrow.service';
 import { type Neighbourhood, neighbourhood } from '../core/cluster/focus';
+import type { ClusterLink } from '../core/cluster/cluster-links';
+import { isUtilities } from '../core/pipeline/blocks/utilities';
 import { ClusterFocusService } from './cluster-focus.service';
 import { ClusterService } from './cluster.service';
 import { ancestorIds } from '../core/graph/detail-cut';
@@ -200,7 +202,7 @@ export class ClusterShellService {
   /** The cluster under the pointer. */
   private readonly hovered = signal<string | null>(null);
   private hoveredAt = 0;
-  private around: { key: string; pairs: unknown; found: Neighbourhood } | null = null;
+  private around: { key: string; all: unknown; hide: boolean; pairs: readonly ClusterLink[]; found: Neighbourhood } | null = null;
   /** The cluster each sphere drawn belongs to. */
   private sphereCluster: ReadonlyMap<string, string> = new Map();
   /** Whether the inside of the clusters seen from afar is left out. */
@@ -652,8 +654,11 @@ export class ClusterShellService {
   private neighbourhoodNow(): Neighbourhood | null {
     const key = this.hovered() ?? this.selected();
     if (key === null || !this.byKey.has(key) || this.boxed() || !this.physics.config().showClusters || !this.visual.config().links.betweenClusters) return null;
-    const pairs = this.arrows.all(this.view());
-    if (this.around?.key !== key || this.around.pairs !== pairs) this.around = { key, pairs, found: neighbourhood(pairs, key) };
+    const all = this.arrows.all(this.view());
+    // the shared utilities are used from everywhere: their arrows show only when they are what is looked at
+    const hide = !this.visual.config().links.utilityArrows && !isUtilities(key);
+    const pairs = this.around?.key === key && this.around.all === all && this.around.hide === hide ? this.around.pairs : hide ? all.filter((pair) => !isUtilities(pair.from) && !isUtilities(pair.to)) : all;
+    if (this.around?.pairs !== pairs || this.around.key !== key) this.around = { key, all, hide, pairs, found: neighbourhood(pairs, key) };
     return this.around.found;
   }
 
