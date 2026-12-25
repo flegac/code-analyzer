@@ -124,6 +124,19 @@ export class ClusterArrowService {
       .slice(0, MAX_NESTED_ARROWS);
   }
 
+  private allFor: { signature: string; links: unknown; pairs: readonly ClusterLink[] } | null = null;
+
+  /** Every link between two clusters, the weak ones too: what the cluster looked at exchanges. */
+  all(view: ClusterView): readonly ClusterLink[] {
+    const links = this.linksDrawn();
+    const known = this.allFor;
+    if (known && known.signature === view.signature && known.links === links) return known.pairs;
+    const usage = links.filter((link) => link.label === 'relation').map((link) => ({ source: endpointId(link.source), target: endpointId(link.target), weight: link.count ?? 1 }));
+    const pairs = clusterLinks(usage, view.membership, Infinity);
+    this.allFor = { signature: view.signature, links, pairs };
+    return pairs;
+  }
+
   /** The links between clusters, summed per pair; worked out again only when the clusters or the links change. */
   between(view: ClusterView): readonly ClusterLink[] {
     const links = this.linksDrawn();

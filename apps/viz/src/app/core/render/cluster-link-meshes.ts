@@ -51,6 +51,9 @@ const CHECKED_COLOR = '#ff9f43';
 const IDLE_OPACITY = 0.5;
 const CHECKED_OPACITY = 0.9;
 const TINT_OPACITY = 0.85;
+/** Around the cluster looked at: the ways it uses the others, and the ways they use it. */
+export const USES_COLOR = '#ff9f43';
+export const USED_BY_COLOR = '#4dd0e1';
 const UP = new THREE.Vector3(0, 1, 0);
 
 interface Item {
@@ -77,7 +80,7 @@ export class ClusterLinkMeshes {
   constructor(private readonly bySize = false) {}
 
   /** With `byDirection`, each way of a link is coloured by how much of the traffic goes that way: green for the major one, red for the other. */
-  update(links: readonly Scoped[], bounds: ReadonlyMap<string, Ball>, checked: ReadonlySet<string>, byDirection = false): void {
+  update(links: readonly Scoped[], bounds: ReadonlyMap<string, Ball>, checked: ReadonlySet<string>, byDirection = false, focus: string | null = null): void {
     const wanted = new Set<string>();
     const median = medianRadius(bounds);
     const ranges = new Map<string | undefined, { low: number; high: number }>();
@@ -97,7 +100,7 @@ export class ClusterLinkMeshes {
       const unit = this.bySize ? (from.radius + to.radius) / 2 : median;
       const highlighted = checked.has(link.from) && checked.has(link.to);
       const ways = byDirection && !link.plain ? pairWeights(link.forward, link.backward) : null;
-      this.place(item, link, from, to, unit, highlighted, ranges.get(link.scope)!, ways);
+      this.place(item, link, from, to, unit, highlighted, ranges.get(link.scope)!, ways, focus);
     }
 
     for (const [key, item] of this.items) {
@@ -120,7 +123,7 @@ export class ClusterLinkMeshes {
     for (const tint of this.tints.values()) tint.dispose();
   }
 
-  private place(item: Item, link: ClusterLink, from: Ball, to: Ball, unit: number, highlighted: boolean, range: { low: number; high: number }, ways: { forward: number; backward: number } | null): void {
+  private place(item: Item, link: ClusterLink, from: Ball, to: Ball, unit: number, highlighted: boolean, range: { low: number; high: number }, ways: { forward: number; backward: number } | null, focus: string | null): void {
     const start = new THREE.Vector3(from.center.x, from.center.y, from.center.z);
     const end = new THREE.Vector3(to.center.x, to.center.y, to.center.z);
     const along = new THREE.Vector3().subVectors(end, start);
@@ -160,7 +163,9 @@ export class ClusterLinkMeshes {
       const edge = { x: 0, y: 0 };
       borderPoint(target, -pointing.x, -pointing.y, edge);
       const tip = new THREE.Vector3(target.center.x + edge.x, target.center.y + edge.y, target.center.z);
-      head.material = weight === null ? material : this.tint(weight);
+      // towards `to` is `from` using it
+      const user = target === to ? link.from : link.to;
+      head.material = focus !== null ? this.flat(user === focus ? USES_COLOR : USED_BY_COLOR) : weight === null ? material : this.tint(weight);
       head.position.copy(tip).addScaledVector(pointing, -size / 2);
       head.quaternion.setFromUnitVectors(UP, pointing);
       head.scale.set(radius * 3, size, radius * 3);
@@ -168,7 +173,10 @@ export class ClusterLinkMeshes {
   }
 
   private tint(weight: number): THREE.MeshBasicMaterial {
-    const color = problemColor(weight);
+    return this.flat(problemColor(weight));
+  }
+
+  private flat(color: string): THREE.MeshBasicMaterial {
     return this.tints.get(color) ?? this.tints.set(color, material(color, TINT_OPACITY)).get(color)!;
   }
 

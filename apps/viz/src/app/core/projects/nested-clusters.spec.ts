@@ -52,3 +52,12 @@ describe('nestedClusters', () => {
     for (const cluster of tops) expect(cluster.center.z).toBeCloseTo(0);
   });
 });
+
+describe('nestedClusters names', () => {
+  it('names a sub-cluster that no word tells apart after the most used thing inside', () => {
+    const nodes = ['qa', 'qb', 'qc'].map((name) => new GraphNode(`app::${name}`));
+    const usage = [{ source: 'app::qa', target: 'app::qb', weight: 5 }, { source: 'app::qc', target: 'app::qb', weight: 2 }];
+    const result = nestedClusters(nodes, () => 'c1', () => 'c1.s1', usage, options);
+    expect(result.clusters.map((cluster) => cluster.name).filter((name) => name?.startsWith('cluster '))).toEqual([]);
+  });
+});

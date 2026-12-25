@@ -17,6 +17,8 @@ const CLOSED_OPACITY = { cluster: 0.18, sub: 0.55 };
 /** The spheres coloured by how deep they are nested: the clusters themselves first, then each level inside. */
 const LEVEL_COLORS = ['#4f8cff', '#2ec4b6', '#ffd166', '#ff8c5a'];
 const WHITE = '#ffffff';
+/** Share of its opacity a faded sphere or name keeps. */
+const FADED = 0.2;
 const NAME_FONT_PX = 64;
 
 /** The colour of a sphere: its cluster's, white, or the one of its level (1 for the clusters, 2 and more for the ones inside). */
@@ -41,6 +43,8 @@ export interface ShellMode {
   reference?: number;
   /** Looking at one cluster: names stay at the middle of their sphere and the nodes in front may hide them. */
   focused?: boolean;
+  /** The clusters that stay bright while one is looked at; the others fade. */
+  lit?: ReadonlySet<string> | undefined;
   /** Whether a cluster is already named by what the screen shows of it (the card of its hub, big enough to be read). */
   namedByItself?: (cluster: ClusterBounds) => boolean;
 }
@@ -105,11 +109,14 @@ export class ClusterShells {
       const material = mesh.material as THREE.MeshBasicMaterial;
       material.color.set(sphereColor(mode.sphereColors, 1, colors.get(cluster.group)));
       material.opacity = mode.framed ? 0 : cluster.key === selected ? SELECTED_OPACITY : IDLE_OPACITY;
+      const faded = mode.lit !== undefined && !mode.lit.has(cluster.key);
+      if (faded) material.opacity *= FADED;
 
       const showName = !mode.framed && mode.names && named.has(cluster.key) && !(mode.namedByItself?.(cluster) ?? false);
       const sprite = showName ? this.nameOf(cluster, sphereColor(mode.sphereColors === 'levels' ? 'levels' : 'clusters', 1, colors.get(cluster.group)), checked.has(cluster.key)) : this.names.get(cluster.key);
       if (sprite) {
         sprite.visible = showName;
+        sprite.material.opacity = faded ? FADED : 1;
         // over everything from afar, an ordinary part of the scene once one cluster is looked at
         sprite.material.depthTest = mode.focused === true;
         // at the middle of its nodes, so that it never drifts away from them whatever the size of the sphere
@@ -152,7 +159,7 @@ export class ClusterShells {
   }
 
   /** The clusters drawn closed, in place of their inside; none removes them. */
-  showClosed(spheres: readonly { center: { x: number; y: number; z: number }; radius: number; depth: number; color?: string | undefined }[]): void {
+  showClosed(spheres: readonly { center: { x: number; y: number; z: number }; radius: number; depth: number; color?: string | undefined; faded?: boolean }[]): void {
     while (this.closedMeshes.length > spheres.length) {
       const mesh = this.closedMeshes.pop()!;
       this.group.remove(mesh);
@@ -167,7 +174,7 @@ export class ClusterShells {
       }
       const material = mesh.material as THREE.MeshBasicMaterial;
       material.color.set(sphere.color ?? SUB_COLOR);
-      material.opacity = sphere.depth > 1 ? CLOSED_OPACITY.sub : CLOSED_OPACITY.cluster;
+      material.opacity = (sphere.depth > 1 ? CLOSED_OPACITY.sub : CLOSED_OPACITY.cluster) * (sphere.faded ? FADED : 1);
       mesh.position.set(sphere.center.x, sphere.center.y, sphere.center.z);
       mesh.scale.setScalar(sphere.radius);
     });

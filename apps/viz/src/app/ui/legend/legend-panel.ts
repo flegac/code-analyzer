@@ -28,6 +28,7 @@ import { PANEL_STYLES } from './panel-styles';
           <h4>Arrows between clusters <cv-info topic="betweenClusters" /></h4>
           <div class="entry"><span class="glyph big"></span><span>A → B: nodes of A use nodes of B</span></div>
           <div class="entry"><span class="glyph big" style="--color: #ff9f43"></span><span>Both clusters are ticked</span></div>
+          <div class="note">Pointing at a cluster (or picking it) leaves only its arrows: <span style="color: #ff9f43">orange</span> for what it uses, <span style="color: #4dd0e1">blue</span> for what uses it.</div>
           <div class="note">
             Thickness: uses added up@if (arrows(); as range) {, from {{ range.min }} (thin) to {{ range.max }} (thick) }. Details: ⓘ
           </div>

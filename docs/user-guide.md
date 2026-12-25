@@ -2,7 +2,7 @@
 
 The viewer, its views, parsing options and the files of a project. Commands: run `just`.
 
-On a big graph in 3D, an element is drawn only once its text can be read, and a sub-cluster only once its name can be written; a cluster with nothing to show yet is a plain sphere, and more appears as you come closer (*Close distant clusters*, in the configuration).
+On a big graph in 3D, an element is drawn only once its text can be read, and a sub-cluster only once its name can be written; a cluster with nothing to show yet is a plain sphere, and more appears as you come closer (*Close distant clusters*, in the configuration). Pointing at a cluster, or picking it, fades everything it does not exchange with and leaves only its arrows: orange for what it uses, blue for what uses it.
 
 The person icon at the top right opens the profile: name, role and what the role allows, and *Sign out* (or *Leave the guest mode*) when the server asks to sign in.
 

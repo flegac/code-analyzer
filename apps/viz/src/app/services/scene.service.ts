@@ -194,8 +194,12 @@ export class SceneService {
     const canvas = graph.renderer().domElement;
     const onPointerMove = (event: MouseEvent) => {
       canvas.style.cursor = this.clusterShells.toggleAt(pointerOf(event)) !== null ? 'pointer' : '';
+      // turning or moving the view is not pointing at something
+      if (event.buttons === 0) this.clusterShells.hover(pointerOf(event));
     };
+    const onPointerLeave = () => this.clusterShells.hover(null);
     canvas.addEventListener('pointermove', onPointerMove);
+    canvas.addEventListener('pointerleave', onPointerLeave);
     graph.onNodeClick((node, event) => {
       const pointer = pointerOf(event);
       // the +/− buttons are over the cards: a click on one folds or opens the cluster
@@ -255,6 +259,7 @@ export class SceneService {
 
     return () => {
       canvas.removeEventListener('pointermove', onPointerMove);
+      canvas.removeEventListener('pointerleave', onPointerLeave);
       stopPivotMarker();
       stopNavigation();
       stopBatchedLinks();

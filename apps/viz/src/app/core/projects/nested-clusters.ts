@@ -23,6 +23,8 @@ const namingIds = (node: GraphNode): string[] => {
 /** How a cluster is named among the clusters of the layout. */
 export const clusterToken = (name: string): string => name.replace(/[.:/\s]+/g, '_');
 const tokenOf = clusterToken;
+/** The last parts of an id: `a.b::Mesh/update` gives `Mesh/update`. */
+const shortName = (id: string): string => id.split(/::|\./).filter(Boolean).at(-1) ?? id;
 
 /**
  * Clusters that hold sub-clusters, laid out like the folders of the hierarchy: each cluster is a sphere, its
@@ -72,6 +74,17 @@ export function nestedClusters(
   const names = new Map<string, string>();
   for (const [cluster, subs] of subMembers) {
     for (const [sub, name] of nameClusters(subs)) names.set(`${cluster}.${sub}`, name);
+  }
+  // a name that is only a number says nothing: the most used thing inside stands for the cluster
+  const degree = new Map<string, number>();
+  for (const { source, target, weight } of usage) for (const id of [source, target]) degree.set(id, (degree.get(id) ?? 0) + weight);
+  for (const [cluster, subs] of subMembers) {
+    for (const [sub, members] of subs) {
+      const id = `${cluster}.${sub}`;
+      if (!names.get(id)?.startsWith('cluster ')) continue;
+      const main = members.reduce((best, one) => ((degree.get(one) ?? 0) > (degree.get(best) ?? 0) ? one : best));
+      names.set(id, shortName(main));
+    }
   }
   for (const [id, name] of given) names.set(id, name);
   const clusters = solar.clusters.map((cluster) => ({ ...cluster, ...(names.has(cluster.id) ? { name: names.get(cluster.id) } : {}), ...(keys.has(cluster.id) ? { key: keys.get(cluster.id) } : {}) }));
