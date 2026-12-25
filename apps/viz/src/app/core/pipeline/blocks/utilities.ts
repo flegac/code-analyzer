@@ -10,8 +10,8 @@ export const isUtilities = (cluster: string): boolean => cluster.startsWith(UTIL
 const MIN_CLUSTER_SIZE = 10;
 /** With fewer clusters than this, being used by several of them says nothing either. */
 const MIN_CLUSTERS = 5;
-/** Names matched without their type (`x.length`): the parser guesses them too often. */
-const GUESSED = new Set(['length', 'len']);
+/** Names the collections of the languages have too (`x.length`): a link guessed from one says nothing. */
+const BUILT_IN = new Set(['length', 'size', 'len']);
 
 /**
  * Moves what a share of the clusters use (common types, tools) into a cluster of its own, one per sub-project: those
@@ -35,11 +35,14 @@ function setAside(graph: CodeGraph, share: number, minUsers: number): BlockOutpu
     if (cluster === null || sizes.get(cluster)! < MIN_CLUSTER_SIZE) continue;
     big.set(projectOf(node), (big.get(projectOf(node)) ?? new Set<string>()).add(cluster));
   }
+  const declared = new Map<string, number>();
+  for (const { name } of graph.nodes) declared.set(name ?? '', (declared.get(name ?? '') ?? 0) + 1);
   const users = new Map<string, Set<string>>();
-  for (const { source, target, kind } of graph.edges) {
+  for (const { source, target, kind, confidence } of graph.edges) {
     if (kind === 'contains') continue;
     const [from, to] = [byId.get(source), byId.get(target)];
-    if (!from || !to || GUESSED.has(to.name ?? '') || projectOf(from) !== projectOf(to)) continue;
+    if (!from || !to || BUILT_IN.has(to.name ?? '') || projectOf(from) !== projectOf(to)) continue;
+    if (confidence === 'heuristic' && (declared.get(to.name ?? '') ?? 0) > 1) continue;
     const [user, used] = [clusterOf(from), clusterOf(to)];
     if (user === null || used === null || user === used || sizes.get(user)! < MIN_CLUSTER_SIZE || unitOf(from) === unitOf(to)) continue;
     users.set(unitOf(to), (users.get(unitOf(to)) ?? new Set<string>()).add(user));

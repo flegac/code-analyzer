@@ -9,11 +9,12 @@ blocks:
     params: { hubFanIn: 8, godMembers: 25, unused: true }
   - type: communities
     params: { resolution: 1, subResolution: 1 }
+  # before the cards: the links still tell which were guessed from a name
+  - type: set-aside-utilities
   - type: type-cards
   - type: settle-loose-nodes
   - type: line-cards
   - type: query-cards
-  - type: set-aside-utilities
 cluster:
   groupBy: attribute
   attribute: cluster
