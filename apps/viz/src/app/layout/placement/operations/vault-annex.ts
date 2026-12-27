@@ -3,7 +3,7 @@
  * layers. Each box spans the layers it is linked to, and boxes that do not overlap share a band.
  */
 
-import type { Point } from '../../clusters/operations/cluster-bounds';
+import type { Point } from '../../clusters/operations/point';
 import type { CodeGraph, CodeNode } from '../../../graph/model/code-graph';
 import { ANNEX_LAYER, VAULT_LAYER_ATTRIBUTE, annexBlockId, isAnnexBlock } from '../../../graph/model/vault';
 import { cardSize } from './place-tables';

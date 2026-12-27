@@ -1,5 +1,5 @@
 import type { SystemsBy } from '../../../views/model/visual-config';
-import type { Point } from '../../clusters/operations/cluster-bounds';
+import type { Point } from '../../clusters/operations/point';
 import { type FlatOverrides } from '../../clusters/operations/flat-clusters';
 import type { LanguageBox, ProjectBlock } from '../../clusters/operations/project-block';
 import { type SolarCluster } from '../../clusters/spheres/solar-system';
@@ -81,4 +81,3 @@ export interface Placement {
   positionOf(id: string, closed?: boolean): Point | undefined;
 }
 
-export { placeGraph } from './place-projects';

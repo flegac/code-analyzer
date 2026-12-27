@@ -1,4 +1,4 @@
-import type { Point } from '../../clusters/operations/cluster-bounds';
+import type { Point } from '../../clusters/operations/point';
 import { CARD_LINE_IN_RADII } from '../../../graph/model/data-class';
 import type { GraphNode } from '../../../graph/model/graph-node';
 import type { SphereSystem } from '../../clusters/spheres/sphere-systems';

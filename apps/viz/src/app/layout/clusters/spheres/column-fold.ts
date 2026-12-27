@@ -1,7 +1,7 @@
 /** Lines of blocks, one under the other, folded into side-by-side columns when the stack is much taller than wide. */
 
-import type { Point } from '../operations/cluster-bounds';
-import type { BlockSize } from './project-arrange';
+import type { Point } from '../operations/point';
+import type { BlockSize } from './block-arrangement';
 
 /** A stack is folded only when it is narrower than this share of the wanted aspect. */
 export const FOLD_THRESHOLD = 0.5;

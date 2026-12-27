@@ -1,4 +1,4 @@
-import type { Point } from '../../clusters/operations/cluster-bounds';
+import type { Point } from '../../clusters/operations/point';
 import type { CodeGraph, CodeNode } from '../../../graph/model/code-graph';
 import { VAULT_ANCHOR_ATTRIBUTE, VAULT_ATTRIBUTE, isVaultCoreLayer } from '../../../graph/model/vault';
 import type { Placement } from './placement';

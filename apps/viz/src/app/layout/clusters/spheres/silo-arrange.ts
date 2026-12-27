@@ -1,7 +1,8 @@
 /** Silos of blocks: each is arranged on its own, then framed in a box, and the boxes are arranged as blocks. */
 
-import type { Point } from '../operations/cluster-bounds';
-import { type BlockArrangement, type BlockSize, arrangeLayers } from './project-arrange';
+import type { Point } from '../operations/point';
+import { arrangeLayers } from './project-arrange';
+import { type BlockArrangement, type BlockSize } from './block-arrangement';
 
 /** The blocks of one silo with their places inside it, from the middle of its own drawing. */
 export interface Silo {

@@ -1,5 +1,5 @@
 import { type FlatOverrides, isFlat } from '../operations/flat-clusters';
-import type { Point } from '../operations/cluster-bounds';
+import type { Point } from '../operations/point';
 import { type NodeLink, pairKey } from '../operations/cluster-links';
 import { idTree } from '../../../graph/operations/detail-cut';
 import type { SphereSystem } from './sphere-systems';

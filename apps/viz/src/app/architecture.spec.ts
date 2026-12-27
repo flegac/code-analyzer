@@ -81,6 +81,20 @@ describe('the structure of the front end', () => {
     expect(unexpected).toEqual([]);
   });
 
+  it('has no cycle between files, type imports included', () => {
+    const graph = new Map([...dependencies()].map(([file, imports]) => [file.replace(/\.ts$/, ''), imports]));
+    const done = new Set<string>();
+    const cycles: string[] = [];
+    const visit = (file: string, path: readonly string[]): void => {
+      if (path.includes(file)) cycles.push([...path.slice(path.indexOf(file)), file].join(' -> '));
+      if (path.includes(file) || done.has(file)) return;
+      for (const target of graph.get(file) ?? []) visit(target, [...path, file]);
+      done.add(file);
+    };
+    for (const file of graph.keys()) visit(file, []);
+    expect(cycles).toEqual([]);
+  });
+
   it('knows every domain', () => {
     const domains = [...dependencies().keys()].filter((file) => inDomain(file) && layerOf(file) === 'pure').map(domainOf);
     expect([...new Set(domains)].filter((domain) => !(domain in PURE_MAY_IMPORT))).toEqual([]);

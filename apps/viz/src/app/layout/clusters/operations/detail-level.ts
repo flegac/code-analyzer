@@ -3,7 +3,7 @@
  * those left with nothing to show are drawn plain in their place.
  */
 
-import type { Point } from './cluster-bounds';
+import type { Point } from './point';
 
 /** A cluster of the layout with the sphere it is drawn as. */
 export interface Sphere {

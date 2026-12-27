@@ -1,6 +1,6 @@
 /** Laying out one project's graph on its spheres. */
 
-import { Point } from '../../clusters/operations/cluster-bounds';
+import { Point } from '../../clusters/operations/point';
 import { NodeLink } from '../../clusters/operations/cluster-links';
 import { seedPositions } from '../forces/seed-positions';
 import { CodeGraph } from '../../../graph/model/code-graph';

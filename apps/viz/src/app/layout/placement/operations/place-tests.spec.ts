@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Point } from '../../clusters/operations/cluster-bounds';
+import type { Point } from '../../clusters/operations/point';
 import type { CodeEdge, CodeNode } from '../../../graph/model/code-graph';
 import type { SphereSystem } from '../../clusters/spheres/sphere-systems';
 import { addTests } from './place-tests';

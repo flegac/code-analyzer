@@ -11,6 +11,7 @@ pub mod facts;
 pub mod graph;
 pub mod incremental;
 pub mod lang;
+pub mod language;
 pub mod library;
 pub mod mentions;
 pub mod projects;

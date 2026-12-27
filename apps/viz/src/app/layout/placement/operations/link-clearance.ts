@@ -1,4 +1,4 @@
-import type { Point } from '../../clusters/operations/cluster-bounds';
+import type { Point } from '../../clusters/operations/point';
 
 /** A rectangle (a project block, a cluster) that may be nudged to let links pass beside it. */
 export interface ClearanceBox {

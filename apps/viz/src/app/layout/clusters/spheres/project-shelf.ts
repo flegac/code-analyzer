@@ -1,7 +1,7 @@
 /** The blocks of projects with nothing to show, set apart: listed by language below the others, out of the way of their links. */
 
-import { Point } from '../operations/cluster-bounds';
-import type { BlockArrangement, BlockSize } from './project-arrange';
+import { Point } from '../operations/point';
+import type { BlockArrangement, BlockSize } from './block-arrangement';
 
 /** The room between the drawing and its shelf, as a multiple of the gap between blocks. */
 export const SHELF_GAP = 3;

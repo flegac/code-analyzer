@@ -3,12 +3,7 @@ import * as THREE from 'three';
 import type { GraphNode } from '../../graph/model/graph-node';
 import { sideInset } from '../nodes/card-border';
 import { type ScreenAxes, facingSides, linkSpan } from './link-span';
-
-/** Where the two ends of one link stand along the sides they leave and reach. */
-export interface EndSlots {
-  source?: number;
-  target?: number;
-}
+import type { EndSlots } from './link-span';
 
 /**
  * Links leaving or reaching the same side of a card are set in the order of the ends they lead to, and just far enough

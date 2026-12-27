@@ -1,6 +1,6 @@
 /** Tests take no room in the layout: they are set afterwards, in the free places of the cluster of what they use. */
 
-import type { Point } from '../../clusters/operations/cluster-bounds';
+import type { Point } from '../../clusters/operations/point';
 import type { ProjectBlock } from '../../clusters/operations/project-block';
 import type { CodeEdge, CodeNode } from '../../../graph/model/code-graph';
 import { outerRadius, type SphereSystem } from '../../clusters/spheres/sphere-systems';

@@ -1,7 +1,8 @@
-import type { Point } from '../../clusters/operations/cluster-bounds';
+import type { Point } from '../../clusters/operations/point';
 import type { LanguageBox } from '../../clusters/operations/project-block';
 import type { CodeGraph } from '../../../graph/model/code-graph';
-import { type BlockArrangement, type BlockSize, TARGET_ASPECT, arrangeBlocks } from '../../clusters/spheres/project-arrange';
+import { TARGET_ASPECT, arrangeBlocks } from '../../clusters/spheres/project-arrange';
+import { type BlockArrangement, type BlockSize } from '../../clusters/spheres/block-arrangement';
 import { packSilos } from '../../clusters/spheres/silo-arrange';
 import { projectUses } from '../../clusters/spheres/project-blocks';
 import { languageBoxes, languageFrame } from './language-boxes';

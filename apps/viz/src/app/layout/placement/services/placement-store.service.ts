@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 
-import type { Point } from '../../clusters/operations/cluster-bounds';
+import type { Point } from '../../clusters/operations/point';
 import type { PlacementWire } from '../operations/placement-wire';
 
 const DATABASE = 'code-viewer-placements';

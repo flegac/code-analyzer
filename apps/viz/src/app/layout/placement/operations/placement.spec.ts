@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import type { CodeGraph, CodeNode } from '../../../graph/model/code-graph';
-import { type PlacementOptions, placeGraph } from './placement';
+import { type PlacementOptions } from './placement';
+import { placeGraph } from './place-projects';
 import { graphOf } from '../../../../testing/fixtures';
 
 const options: PlacementOptions = { systems: 'auto', depth: 2, unit: 2, gap: 10, minSize: 2, layerOf: {}, groupAttribute: null };

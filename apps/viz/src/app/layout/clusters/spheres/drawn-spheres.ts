@@ -1,7 +1,7 @@
 import type { GraphNode } from '../../../graph/model/graph-node';
 import type { SolarCluster } from './solar-system';
 import type { SphereSystem } from './sphere-systems';
-import type { Point } from '../operations/cluster-bounds';
+import type { Point } from '../operations/point';
 import type { Ball } from '../operations/enclosing-sphere';
 import { type DrawnCluster, drawnClusters } from '../operations/render-spheres';
 

@@ -1,4 +1,4 @@
-import type { Point } from '../../clusters/operations/cluster-bounds';
+import type { Point } from '../../clusters/operations/point';
 
 /** Points bucketed by cells as wide as the distance asked about: what is closer is in the 27 cells around. */
 export class PointGrid {

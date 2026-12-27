@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import type { Point } from '../../layout/clusters/operations/cluster-bounds';
+import type { Point } from '../../layout/clusters/operations/point';
 import { type FitItem, clampedHeight, fitLabels } from '../labels/label-fit';
 import { legible } from '../labels/contrast';
 import { SUB_NAME_PX, SUB_NAME_SHARE, SUB_NAME_WORLD, logPosition, shareAt } from '../labels/label-size';

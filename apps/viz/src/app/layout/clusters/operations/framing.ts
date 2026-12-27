@@ -1,4 +1,4 @@
-import type { Point } from './cluster-bounds';
+import type { Point } from './point';
 
 export interface Sphere {
   center: Point;

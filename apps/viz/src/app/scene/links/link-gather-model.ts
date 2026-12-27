@@ -420,3 +420,17 @@ export function leaving(knot: Knot, parent: Knot, orthogonal: boolean): End {
   const half = Math.hypot(bx, by) || 1;
   return { ...start, sx: bx / half, sy: by / half };
 }
+
+/** How much more a line carrying more links may weigh: its weight is the number of links it carries to this power. Under 1, a shared line is cheaper per link: the links are drawn together. */
+export const FLOW_POWER = 0.5;
+
+/** Two junctions nearer each other than this many stubs are one: the links meet there at once, rather than in turns one after the other. */
+export const ONE_JUNCTION = 4;
+
+/** The point of the line from `a` to `b` nearest `p`. */
+export function nearestOn(p: { x: number; y: number }, a: { x: number; y: number }, b: { x: number; y: number }): { x: number; y: number } {
+  const [dx, dy] = [b.x - a.x, b.y - a.y];
+  const length2 = dx * dx + dy * dy;
+  const t = length2 > 1e-12 ? clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / length2, 0, 1) : 0;
+  return { x: a.x + dx * t, y: a.y + dy * t };
+}

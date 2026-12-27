@@ -1,6 +1,6 @@
 /** Laying out a graph of several sub-projects as blocks. */
 
-import { Point } from '../../clusters/operations/cluster-bounds';
+import { Point } from '../../clusters/operations/point';
 import { isFlat, projectFlatKey } from '../../clusters/operations/flat-clusters';
 import { ProjectBlock } from '../../clusters/operations/project-block';
 import { CodeGraph, type CodeNode } from '../../../graph/model/code-graph';
@@ -20,7 +20,7 @@ import { arrangeBoxes, linksCost, pushApart } from './arrange-boxes';
 import { type Span, annexAims, annexSpans, layersUnder, packBands, vaultBlocksOf, wrapAnnex } from './vault-annex';
 import { bandVaultLayers, nodesByZone, orderVaultBands, stackZones, vaultComponents } from './vault-components';
 import { DATABASE, domainOf, isRelation } from '../../../graph/model/domain';
-import type { BlockArrangement } from '../../clusters/spheres/project-arrange';
+import type { BlockArrangement } from '../../clusters/spheres/block-arrangement';
 
 /** Room kept around the nodes of a block for its frame, in node radii. */
 export const FRAME_MARGIN = 4;

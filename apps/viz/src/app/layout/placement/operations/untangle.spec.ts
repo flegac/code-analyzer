@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Point } from '../../clusters/operations/cluster-bounds';
+import type { Point } from '../../clusters/operations/point';
 import { crossesBox } from '../../clusters/operations/segment-box';
 import { type Disc, untangle } from './untangle';
 

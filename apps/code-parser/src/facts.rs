@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use crate::graph::{AttrValue, EdgeKind, NodeKind};
-use crate::lang::id::Lang;
+use crate::language::Lang;
 
 /// Zero-based position of a token, columns counted in bytes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]

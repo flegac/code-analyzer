@@ -80,7 +80,7 @@ export function blockLabel(project: string): string {
 
 export { captionPieces, layoutCaption, vaultLayerCaption } from './project-captions';
 export { layerProjects, arrangeBlocks } from './project-arrange';
-export type { BlockSize, BlockArrangement } from './project-arrange';
+export type { BlockSize, BlockArrangement } from './block-arrangement';
 
 /** The block of each folder over the nodes of `projectOf`: the one all it holds is in, null when that is several. */
 export function blocksOfFolders(projectOf: ReadonlyMap<string, string>): Map<string, string | null> {

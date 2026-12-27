@@ -1,4 +1,4 @@
-import type { Point } from '../operations/cluster-bounds';
+import type { Point } from '../operations/point';
 
 export interface Disc {
   id: string;

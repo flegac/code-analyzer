@@ -1,4 +1,4 @@
-import type { Point } from '../../clusters/operations/cluster-bounds';
+import type { Point } from '../../clusters/operations/point';
 import type { GraphNode } from '../../../graph/model/graph-node';
 
 export type Fixer = (node: GraphNode, current: number, target: number, strength: number) => void;

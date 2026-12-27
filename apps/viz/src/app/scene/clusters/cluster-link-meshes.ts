@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import type { Point } from '../../layout/clusters/operations/cluster-bounds';
+import type { Point } from '../../layout/clusters/operations/point';
 import type { ClusterLink } from '../../layout/clusters/operations/cluster-links';
 import { pairKey } from '../../layout/clusters/operations/cluster-links';
 import { pairWeights } from '../../layout/clusters/operations/link-direction';

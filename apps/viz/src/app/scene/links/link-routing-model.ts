@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { GraphNode } from '../../graph/model/graph-node';
 import { type OrthoShape } from './link-orthogonal';
-import type { EndSlots } from './link-slots';
+import type { EndSlots } from './link-span';
 import { type LayerBox } from './link-areas';
 import type { Crossing } from './link-exits';
 import type { Gather } from './link-gather-model';

@@ -1,6 +1,6 @@
 import { packEnclose, packSiblings } from 'd3-hierarchy';
 
-import type { Point } from '../../clusters/operations/cluster-bounds';
+import type { Point } from '../../clusters/operations/point';
 import { type Branch, type TreeUse, buildTree, isColumn } from './tree';
 
 export interface ConeTreeOptions {

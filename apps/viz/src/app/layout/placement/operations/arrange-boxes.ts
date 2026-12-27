@@ -3,7 +3,7 @@
  * the fewest one another and go through the fewest other boxes.
  */
 
-import type { Point } from '../../clusters/operations/cluster-bounds';
+import type { Point } from '../../clusters/operations/point';
 import type { ProjectBlock } from '../../clusters/operations/project-block';
 import { crossesBox } from '../../clusters/operations/segment-box';
 import type { CodeEdge } from '../../../graph/model/code-graph';

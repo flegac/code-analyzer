@@ -1,4 +1,4 @@
-import type { Point } from '../operations/cluster-bounds';
+import type { Point } from '../operations/point';
 
 /** The key of a use between two systems: `user` uses `used`. */
 export const directedKey = (user: string, used: string): string => `${user}\u0000${used}`;

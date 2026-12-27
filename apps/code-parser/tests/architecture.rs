@@ -8,10 +8,11 @@ use std::path::{Path, PathBuf};
 /// The modules of the library, from the bottom (`graph`) to the top (`server`): each may use only those listed.
 const MAY_USE: &[(&str, &[&str])] = &[
     ("graph", &[]),
-    ("facts", &["graph", "lang"]),
+    ("language", &[]),
+    ("facts", &["graph", "language"]),
     ("scip", &["facts"]),
     ("library", &["lang"]),
-    ("lang", &["facts", "graph", "resolve"]),
+    ("lang", &["facts", "graph", "language", "resolve"]),
     ("resolve", &["facts", "graph", "lang", "library", "scip"]),
     ("walk", &["lang"]),
     ("projects", &["facts", "graph", "lang"]),

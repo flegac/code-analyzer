@@ -7,7 +7,7 @@ import { VAULT_BUILD_ORDER, layerRank, vaultBuildRank } from '../../../graph/mod
 import { blockAround, cardReachIn, placeTableClusters, placeVault, shortenLinks, spreadAlone, vaultExtent } from './place-vault';
 import { CLUSTER_BAND, CLUSTER_BOX_MARGIN, cardSize, cardsExtent } from './place-tables';
 import { CAPTION_PAD, LINE_SPACING, MIN_LINE_RADII } from '../../clusters/spheres/project-captions';
-import { placeGraph } from './placement';
+import { placeGraph } from './place-projects';
 import type { Disc } from './untangle';
 
 const card = (id: string, vault: string, cluster?: string, width = 10, height = 6): CodeNode => ({

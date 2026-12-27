@@ -4,7 +4,7 @@ import type { ProjectBlock } from '../../clusters/operations/project-block';
 import type { CodeEdge, CodeGraph, CodeNode } from '../../../graph/model/code-graph';
 import { directionsBetween, keptArrangement, placeWithoutTests } from './place-projects';
 import { placeTableClusters } from './place-vault';
-import { placeGraph } from './placement';
+import { placeGraph } from './place-projects';
 
 const table = (id: string, cluster?: string): CodeNode => ({ id, kind: 'table', name: id, attrs: { cardWidth: 10, cardHeight: 6, ...(cluster ? { cluster } : {}) } });
 const reference = (source: string, target: string): CodeEdge => ({ source, target, kind: 'references' });

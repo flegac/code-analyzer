@@ -1,4 +1,4 @@
-import type { Point } from '../../clusters/operations/cluster-bounds';
+import type { Point } from '../../clusters/operations/point';
 import type { Disc } from './untangle';
 
 /** How far, as a share of its radius, the cards of a circle may stand from where a turn of it puts them, to take it back. */

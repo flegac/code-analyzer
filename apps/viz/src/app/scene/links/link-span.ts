@@ -4,7 +4,12 @@ import type { GraphNode } from '../../graph/model/graph-node';
 import { KEY_TARGETS, type TableKey, decodeKeys, keyTowards } from '../../graph/model/table-keys';
 import { VAULT_ATTRIBUTE } from '../../graph/model/vault';
 import { alongSide, borderDistance, sideInset } from '../nodes/card-border';
-import type { EndSlots } from './link-slots';
+
+/** Where the two ends of one link stand along the sides they leave and reach. */
+export interface EndSlots {
+  source?: number;
+  target?: number;
+}
 
 export { SIDE_MARGIN, alongSide, sideInset } from '../nodes/card-border';
 

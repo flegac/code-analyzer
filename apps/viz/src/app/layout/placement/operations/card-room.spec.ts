@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { CodeNode } from '../../../graph/model/code-graph';
 import { outerRadius } from '../../clusters/spheres/sphere-systems';
-import { type PlacementOptions, placeGraph } from './placement';
+import { type PlacementOptions } from './placement';
+import { placeGraph } from './place-projects';
 import { distance, graphOf } from '../../../../testing/fixtures';
 
 const UNIT = 2;

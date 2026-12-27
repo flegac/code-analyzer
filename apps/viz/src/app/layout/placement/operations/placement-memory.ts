@@ -1,4 +1,4 @@
-import type { Point } from '../../clusters/operations/cluster-bounds';
+import type { Point } from '../../clusters/operations/point';
 import type { CodeGraph } from '../../../graph/model/code-graph';
 
 /** A short fingerprint of everything in a graph a placement depends on: its nodes, their attributes, its edges. */

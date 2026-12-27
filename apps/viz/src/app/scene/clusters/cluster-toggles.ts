@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import type { Point } from '../../layout/clusters/operations/cluster-bounds';
+import type { Point } from '../../layout/clusters/operations/point';
 
 /** One button: `−` opens the full cluster again, `+` shows its hub or link as a single card. */
 export interface ClusterToggle {

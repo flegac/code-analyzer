@@ -1,4 +1,5 @@
-import { type Point, shortName } from '../../layout/clusters/operations/cluster-bounds';
+import { shortName } from '../../layout/clusters/operations/cluster-bounds';
+import { type Point } from '../../layout/clusters/operations/point';
 import { inGroup } from '../../layout/clusters/operations/layout-bubbles';
 import type { SubLabel } from './sub-cluster-labels';
 

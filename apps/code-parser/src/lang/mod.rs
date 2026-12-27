@@ -2,8 +2,7 @@
 //! A language is a plugin (see `plugin`): data loaded by a registry.
 
 mod common;
-pub(crate) mod id;
-mod notebook;
+pub(crate) mod notebook;
 mod pg_dump;
 mod plugin;
 mod signature;
@@ -19,7 +18,7 @@ use self::plugin::Plugin;
 use self::plugin::manifest::Resolution;
 pub use self::plugin::{Assets, MANIFEST_FILE, PluginError, PluginInfo, Registry, Scope, manifest};
 
-pub use self::id::Lang;
+pub use crate::language::Lang;
 
 impl std::fmt::Debug for Lang {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

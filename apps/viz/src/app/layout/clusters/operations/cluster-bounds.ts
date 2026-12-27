@@ -1,13 +1,8 @@
 import type { GraphNode } from '../../../graph/model/graph-node';
 import { enclosingBall } from './enclosing-sphere';
+import type { Point } from './point';
 
 export type ClusterKey = string | number;
-
-export interface Point {
-  x: number;
-  y: number;
-  z: number;
-}
 
 /** A cluster as a thing of the scene: the centre of its nodes and a sphere holding them all. */
 export interface ClusterBounds {

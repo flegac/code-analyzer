@@ -1,4 +1,4 @@
-import type { Point } from './cluster-bounds';
+import type { Point } from './point';
 import { type Ball, enclosingBall, reachFrom } from './enclosing-sphere';
 
 const CENTRES_TRIED = 24;

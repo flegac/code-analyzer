@@ -1,4 +1,4 @@
-import type { Point } from '../operations/cluster-bounds';
+import type { Point } from '../operations/point';
 import { type Tie, tiesOf, untangle } from './crossings';
 import { faceFlow, flowPairs } from './flow';
 import { type Disc, fibonacciSphere, layoutOnSphere } from './system-layout';
