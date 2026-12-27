@@ -5,7 +5,8 @@ import type { LayerBox } from './link-areas';
 import { exitPaths } from './link-exits';
 import { gatherPaths } from './link-gather';
 import { linkPolyline } from './link-orthogonal';
-import { routeBends, routeShapes } from './link-routing';
+import { routeBends } from './link-bends';
+import { routeShapes } from './link-shapes';
 import { DEFAULT_CURVE, linkCurve } from './link-span';
 import { card } from '../../../testing/fixtures';
 

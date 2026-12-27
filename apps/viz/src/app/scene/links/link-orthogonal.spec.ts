@@ -7,7 +7,7 @@ import { KEY_TARGETS, encodeKeys } from '../../graph/model/table-keys';
 import { VAULT_ATTRIBUTE } from '../../graph/model/vault';
 import { ClusterEnd } from '../clusters/cluster-ends';
 import { MAX_ORTHO_POINTS, ORTHO_STUB, type OrthoShape, type Port, followPolyline, jointCandidates, linkPolyline, linkPorts, linkShapes, orthoPoints, validJoint } from './link-orthogonal';
-import { routeShapes } from './link-routing';
+import { routeShapes } from './link-shapes';
 import { card } from '../../../testing/fixtures';
 
 const axes = { right: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0) };

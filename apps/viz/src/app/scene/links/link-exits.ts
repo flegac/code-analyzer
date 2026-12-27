@@ -4,7 +4,7 @@ import type { ProjectBlock } from '../../layout/clusters/operations/project-bloc
 import { crossesBox } from '../../layout/clusters/operations/segment-box';
 import type { GraphNode } from '../../graph/model/graph-node';
 import { isAnnexBlock } from '../../graph/model/vault';
-import { BEND } from './link-gather';
+import { BEND } from './link-gather-model';
 import { type End, curve, elbows, straighten } from './link-turns';
 import { type GatheredWay } from './link-gathered-way';
 import { ORTHO_STUB, type Port, linkPortsOn } from './link-orthogonal';

@@ -5,9 +5,14 @@ import { MAX_ORTHO_POINTS, linkPolyline } from './link-orthogonal';
 import { type CurveStyle, DEFAULT_CURVE, type ScreenAxes, leftOf } from './link-span';
 import { spreadLinkSlots } from './link-slots';
 import { exitPaths } from './link-exits';
-import { type Bundles, DEFAULT_BUNDLE, bundleLinks, bundleWays, carryOver, relaxBundles } from './link-gather';
+import { type Bundles, DEFAULT_BUNDLE } from './link-gather-model';
+import { bundleLinks, carryOver } from './link-gather';
+import { bundleWays } from './link-gather-ways';
+import { relaxBundles } from './link-gather-relax';
 import type { GatheredWay } from './link-gathered-way';
-import { type Route, type RoutedEnds, type Detours, routeBends, routeShapes } from './link-routing';
+import { type Route, type RoutedEnds } from './link-routing-model';
+import { type Detours, routeBends } from './link-bends';
+import { routeShapes } from './link-shapes';
 
 /** The router of the links of a view over time. */
 

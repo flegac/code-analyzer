@@ -32,7 +32,7 @@ boxes in a row in the order the data flows, and a cluster stays in one layer. Th
 Béziers (`linkCurve` in `src/app/scene/links/link-span.ts`) as straight as they can be, leaving the row of their key
 turned only a little across the side of its card, and coming in aiming at the middle of the card they reach, stopped
 at its border; between plain nodes they stay straight. `routeBends`
-(`link-routing.ts`) bends a link aside only to go round a card in its way, by the least amount that clears it, and sets
+(`link-bends.ts`) bends a link aside only to go round a card in its way, by the least amount that clears it, and sets
 apart the links joining the same two tables; it routes again when the cards move or the view turns, the links easing
 to their new bend. The Configuration panel of a data model sets the tables shown, the two kinds of references, the groups and
 the room between tables, and the curves (their tension, the turn at the cards, the most a link bends aside, the room

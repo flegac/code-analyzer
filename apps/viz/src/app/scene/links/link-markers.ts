@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 import type { GraphNode } from '../../graph/model/graph-node';
 import { MAX_ORTHO_POINTS, followPolyline, linkPolyline } from './link-orthogonal';
-import type { Route } from './link-routing';
+import type { Route } from './link-routing-model';
 import { type CurveStyle, DEFAULT_CURVE, type ScreenAxes, headingOf, linkCurve } from './link-span';
 
 export interface MarkedLink {
