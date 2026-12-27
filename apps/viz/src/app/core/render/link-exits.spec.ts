@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { crossesBox } from '../cluster/segment-box';
+import { crossesBox } from '../../layout/clusters/operations/segment-box';
 import { type LayerBox, exitPaths } from './link-exits';
 import { card } from '../../../testing/fixtures';
 

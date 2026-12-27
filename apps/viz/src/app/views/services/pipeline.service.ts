@@ -6,7 +6,7 @@ import { isTestNode } from '../../graph/model/test-nodes';
 import type { Block, Params, PipelineResult } from '../operations/block';
 import { keptKinds, withKinds } from '../operations/filter-presets';
 import { DEFAULT_LIBRARIES, type LibraryOptions, withLibraries } from '../operations/libraries';
-import { splitLanguages } from '../../core/projects/language-split';
+import { splitLanguages } from '../../layout/clusters/spheres/language-split';
 import { foldVaultClusters } from '../operations/datamodel/vault-fold';
 import { runPipeline, withoutClosedStructure } from '../operations/pipeline';
 import { createBlock, seedBlocks } from '../operations/registry';

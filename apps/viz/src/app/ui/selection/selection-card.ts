@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
 import { type ActionTarget } from '../../core/actions/action';
-import { shortName } from '../../core/cluster/cluster-bounds';
+import { shortName } from '../../layout/clusters/operations/cluster-bounds';
 import { LEVEL_RINGS } from '../../core/render/cluster-shells';
 import { ActionService } from '../../services/actions.service';
-import { ClusterShellService } from '../../services/cluster-shell.service';
-import { PhysicsService } from '../../services/physics.service';
+import { ClusterShellService } from '../../layout/clusters/services/cluster-shell.service';
+import { PhysicsService } from '../../layout/placement/services/physics.service';
 import { SelectionService } from '../../services/selection.service';
 import { GraphService } from '../../graph/services/graph.service';
 

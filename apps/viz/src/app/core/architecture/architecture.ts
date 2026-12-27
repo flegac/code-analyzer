@@ -1,7 +1,7 @@
 /** The folders of a code base as boxes in layers, and the imports between their files added up into arrows. */
 
 import type { CodeGraph } from '../../graph/model/code-graph';
-import { arrangeLayers, components } from '../projects/project-arrange';
+import { arrangeLayers, components } from '../../layout/clusters/spheres/project-arrange';
 import { sourceFilesOf, sourcesOfImports } from './sources';
 
 export interface Sources {

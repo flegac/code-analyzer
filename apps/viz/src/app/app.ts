@@ -1,4 +1,4 @@
-import { ClusterMatrix } from './ui/matrix/cluster-matrix';
+import { ClusterMatrix } from './layout/clusters/ui/cluster-matrix';
 import { ChangeDetectionStrategy, Component, effect, inject, untracked } from '@angular/core';
 
 import { AuthService } from './services/auth.service';
@@ -10,7 +10,7 @@ import { FilterCatalogService } from './views/services/filter-catalog.service';
 import { LayoutCatalogService } from './views/services/layout-catalog.service';
 import { StyleProfileService } from './views/services/style-profile.service';
 import { DockService } from './services/dock.service';
-import { PhysicsService } from './services/physics.service';
+import { PhysicsService } from './layout/placement/services/physics.service';
 import { LayoutService } from './services/layout.service';
 import { SceneService } from './services/scene.service';
 import { LayoutModeService } from './services/layout-mode.service';

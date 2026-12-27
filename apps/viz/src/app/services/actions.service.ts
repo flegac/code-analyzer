@@ -1,17 +1,17 @@
 import { Injectable, inject } from '@angular/core';
 
 import { type Action, type ActionTarget, type TargetKind, type TargetOf, defineAction } from '../core/actions/action';
-import { projectFlatKey } from '../core/cluster/flat-clusters';
-import { type Walk, walkTree } from '../core/cluster/tree-walk';
+import { projectFlatKey } from '../layout/clusters/operations/flat-clusters';
+import { type Walk, walkTree } from '../layout/clusters/operations/tree-walk';
 import { CameraService } from './camera.service';
-import { ClusterFocusService } from './cluster-focus.service';
-import { ClusterShellService } from './cluster-shell.service';
+import { ClusterFocusService } from '../layout/clusters/services/cluster-focus.service';
+import { ClusterShellService } from '../layout/clusters/services/cluster-shell.service';
 import { CodeService } from './code.service';
 import { DocumentsService } from './documents.service';
 import { GraphService } from '../graph/services/graph.service';
 import { LayoutService } from './layout.service';
-import { IsolationService } from './isolation.service';
-import { PhysicsService } from './physics.service';
+import { IsolationService } from '../layout/clusters/services/isolation.service';
+import { PhysicsService } from '../layout/placement/services/physics.service';
 import { SelectionService } from './selection.service';
 
 /** Room around a node brought into view, in node radii. */

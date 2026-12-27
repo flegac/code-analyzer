@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 
-import type { Point } from '../cluster/cluster-bounds';
-import type { ClusterLink } from '../cluster/cluster-links';
-import { pairKey } from '../cluster/cluster-links';
-import { pairWeights } from '../cluster/link-direction';
+import type { Point } from '../../layout/clusters/operations/cluster-bounds';
+import type { ClusterLink } from '../../layout/clusters/operations/cluster-links';
+import { pairKey } from '../../layout/clusters/operations/cluster-links';
+import { pairWeights } from '../../layout/clusters/operations/link-direction';
 import { problemColor } from '../problems/problem-color';
 
 import { alongSide } from './card-border';

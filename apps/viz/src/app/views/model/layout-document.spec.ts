@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_CLUSTER_STATE } from '../../core/cluster/cluster-state';
+import { DEFAULT_CLUSTER_STATE } from '../../layout/clusters/operations/cluster-state';
 import { createBlock } from '../operations/registry';
 import { DEFAULT_PHYSICS_CONFIG } from './visual-config';
 import { applyLayout, captureLayout } from './layout-document';

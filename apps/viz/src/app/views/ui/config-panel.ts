@@ -7,7 +7,7 @@ import { EDGE_LABELS, type LegendSwatch } from '../../core/render/legend';
 import { styleOf } from '../../core/render/node-style';
 import { FilterCatalogService } from '../services/filter-catalog.service';
 import { LayoutCatalogService } from '../services/layout-catalog.service';
-import { PhysicsService } from '../../services/physics.service';
+import { PhysicsService } from '../../layout/placement/services/physics.service';
 import { PipelineService } from '../services/pipeline.service';
 import { ProjectService } from '../../services/project.service';
 import { StyleProfileService } from '../services/style-profile.service';

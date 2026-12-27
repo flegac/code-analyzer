@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
-import type { ProjectBlock } from '../cluster/project-block';
-import { crossesBox } from '../cluster/segment-box';
+import type { ProjectBlock } from '../../layout/clusters/operations/project-block';
+import { crossesBox } from '../../layout/clusters/operations/segment-box';
 import type { GraphNode } from '../../graph/model/graph-node';
 import { isAnnexBlock } from '../../graph/model/vault';
 import { BEND } from './link-gather';

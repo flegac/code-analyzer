@@ -1,5 +1,5 @@
 import { Heap } from '../../shared/util/heap';
-import { crossesBox } from '../cluster/segment-box';
+import { crossesBox } from '../../layout/clusters/operations/segment-box';
 
 /**
  * The way of a curved link round what is in its way, worked out as a path finder would: the shortest way between its

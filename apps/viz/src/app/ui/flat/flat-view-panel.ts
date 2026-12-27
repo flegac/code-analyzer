@@ -3,12 +3,12 @@ import { ChangeDetectionStrategy, Component, computed, effect, type ElementRef, 
 import { type ActionTarget } from '../../core/actions/action';
 import { CARD, type FlatCard, type FlatLink, flatViewOf, RELATIONS, type Relation } from '../../core/architecture/flat-view';
 import { sourceFilesOf } from '../../core/architecture/sources';
-import { shortName } from '../../core/cluster/cluster-bounds';
+import { shortName } from '../../layout/clusters/operations/cluster-bounds';
 import { ActionService } from '../../services/actions.service';
-import { ClusterShellService } from '../../services/cluster-shell.service';
+import { ClusterShellService } from '../../layout/clusters/services/cluster-shell.service';
 import { CodeService } from '../../services/code.service';
 import { LayoutService } from '../../services/layout.service';
-import { PhysicsService } from '../../services/physics.service';
+import { PhysicsService } from '../../layout/placement/services/physics.service';
 import { PipelineService } from '../../views/services/pipeline.service';
 import { SelectionService } from '../../services/selection.service';
 

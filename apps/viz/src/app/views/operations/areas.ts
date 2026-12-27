@@ -1,4 +1,4 @@
-import { type ClusterLink, clusterLinks } from '../../core/cluster/cluster-links';
+import { type ClusterLink, clusterLinks } from '../../layout/clusters/operations/cluster-links';
 import { WeightedGraph } from './louvain';
 
 /** A few clusters that exchange more with one another than with the rest. */

@@ -1,10 +1,10 @@
 import { Injectable, computed, inject } from '@angular/core';
 
-import { holdEachOtherBy } from '../core/cluster/enclosure';
-import { type Direction, directionWeight, directionWidth, linkDirections } from '../core/cluster/link-direction';
+import { holdEachOtherBy } from '../layout/clusters/operations/enclosure';
+import { type Direction, directionWeight, directionWidth, linkDirections } from '../layout/clusters/operations/link-direction';
 import { endpointId, linkKey } from '../graph/model/graph.model';
 import { GraphService } from '../graph/services/graph.service';
-import { PhysicsService } from './physics.service';
+import { PhysicsService } from '../layout/placement/services/physics.service';
 
 /**
  * The way each use goes among the uses between the clusters it joins, at every level of the hierarchy: what the colours

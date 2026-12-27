@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import type { SphereColors } from '../model/visual-config';
-import { ClusterShellService } from '../../services/cluster-shell.service';
+import { ClusterShellService } from '../../layout/clusters/services/cluster-shell.service';
 import { LayoutService } from '../../services/layout.service';
-import { PhysicsService } from '../../services/physics.service';
+import { PhysicsService } from '../../layout/placement/services/physics.service';
 import { PipelineService } from '../services/pipeline.service';
 import { CheckField } from '../../shared/ui/check-field';
 import { SliderField } from '../../shared/ui/slider-field';

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
 import { definitionOf } from '../operations/registry';
-import { DEFAULT_CLUSTER_STATE } from '../../core/cluster/cluster-state';
+import { DEFAULT_CLUSTER_STATE } from '../../layout/clusters/operations/cluster-state';
 import { NODE_KINDS } from '../../graph/model/code-graph';
 import { unknownPaths } from '../../shared/util/paths';
 import { DEFAULT_PHYSICS_CONFIG } from './visual-config';

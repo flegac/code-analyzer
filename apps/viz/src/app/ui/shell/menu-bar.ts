@@ -6,7 +6,7 @@ import { AuthService } from '../../services/auth.service';
 import { ExportService } from '../../services/export.service';
 import { ServerService } from '../../services/server.service';
 import { RecentProjectsService } from '../../services/recent-projects.service';
-import { ClusterShellService } from '../../services/cluster-shell.service';
+import { ClusterShellService } from '../../layout/clusters/services/cluster-shell.service';
 import { StyleProfileService } from '../../views/services/style-profile.service';
 import { ACTIVITY_GROUPS, LayoutService } from '../../services/layout.service';
 import { FilterCatalogService } from '../../views/services/filter-catalog.service';

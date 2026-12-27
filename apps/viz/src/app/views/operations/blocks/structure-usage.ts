@@ -1,4 +1,4 @@
-import { linkDirections } from '../../../core/cluster/link-direction';
+import { linkDirections } from '../../../layout/clusters/operations/link-direction';
 import type { CodeEdge, CodeGraph, CodeNode, EdgeKind } from '../../../graph/model/code-graph';
 import { type BlockDefinition, type BlockOutput, numberParam } from '../block';
 import { ancestorWhere, keepNodes, strongestEdges } from '../graph-ops';

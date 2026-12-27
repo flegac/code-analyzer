@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { type Rect, type View, type Viewport, orbited, panShift, pointUnder, zoomedOnRect } from '../core/camera/navigation';
 import { CameraService } from './camera.service';
 import { GraphService } from '../graph/services/graph.service';
-import { PhysicsService } from './physics.service';
+import { PhysicsService } from '../layout/placement/services/physics.service';
 
 export type NavigationTool = 'select' | 'orbit' | 'pan' | 'zoomBox' | 'pivot';
 

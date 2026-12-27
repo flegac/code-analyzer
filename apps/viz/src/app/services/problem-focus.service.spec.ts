@@ -5,7 +5,7 @@ import { GraphNode } from '../graph/model/graph-node';
 import { CameraService } from './camera.service';
 import { CodeService } from './code.service';
 import { GraphService } from '../graph/services/graph.service';
-import { PhysicsService } from './physics.service';
+import { PhysicsService } from '../layout/placement/services/physics.service';
 import { ProblemFocusService } from './problem-focus.service';
 import { ViewsService } from '../views/services/views.service';
 

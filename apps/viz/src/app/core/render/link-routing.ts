@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 import type { GraphNode } from '../../graph/model/graph-node';
-import { crossesBox } from '../cluster/segment-box';
+import { crossesBox } from '../../layout/clusters/operations/segment-box';
 import { ORTHO_STUB, type OrthoShape, linkPorts, linkPortsOn, linkShapes, orthoPoints, type Port, validJoint } from './link-orthogonal';
 import { roundCorners, shortestWay } from './link-detour';
 import { type Rect, findPath } from './link-pathfind';

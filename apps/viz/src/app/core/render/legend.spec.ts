@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_VISUAL_CONFIG } from '../../views/model/visual-config';
-import { FLOW_COLORS, FLOW_STOPS } from '../cluster/group-colors';
+import { FLOW_COLORS, FLOW_STOPS } from '../../layout/clusters/operations/group-colors';
 import { type LegendInput, buildLegend } from './legend';
 
 const input = (overrides: Partial<LegendInput> = {}): LegendInput => ({

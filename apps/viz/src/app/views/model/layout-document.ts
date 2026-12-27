@@ -1,4 +1,4 @@
-import { type ClusterState, DEFAULT_CLUSTER_STATE } from '../../core/cluster/cluster-state';
+import { type ClusterState, DEFAULT_CLUSTER_STATE } from '../../layout/clusters/operations/cluster-state';
 import type { Block, BlockSpec } from '../operations/block';
 import { isFilterBlock, withoutFilterPhysics } from './filter-document';
 import { createBlock } from '../operations/registry';

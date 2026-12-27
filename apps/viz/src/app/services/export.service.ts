@@ -1,14 +1,14 @@
 import { Injectable, inject } from '@angular/core';
 import * as THREE from 'three';
 
-import { shortName } from '../core/cluster/cluster-bounds';
+import { shortName } from '../layout/clusters/operations/cluster-bounds';
 import { type Figure, type FigureLink, type FigureNode, toHtml, toSvg } from '../core/export/figure';
 import { endpointId } from '../graph/model/graph.model';
 import type { GraphNode } from '../graph/model/graph-node';
 import { problemColor } from '../core/problems/problem-color';
-import { ClusterShellService } from './cluster-shell.service';
+import { ClusterShellService } from '../layout/clusters/services/cluster-shell.service';
 import { GraphService } from '../graph/services/graph.service';
-import { PhysicsService } from './physics.service';
+import { PhysicsService } from '../layout/placement/services/physics.service';
 import { ProblemService } from './problem.service';
 import { TabsService } from './tabs.service';
 import { VisualService } from '../views/services/visual.service';

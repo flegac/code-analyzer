@@ -1,6 +1,6 @@
 import type { NodeKind } from '../../graph/model/code-graph';
 import type { VisualConfig } from '../../views/model/visual-config';
-import { FLOW_COLORS, FLOW_STOPS } from '../cluster/group-colors';
+import { FLOW_COLORS, FLOW_STOPS } from '../../layout/clusters/operations/group-colors';
 import { FLOW, HEAT, VAULT_COLORS, satelliteColor } from './attribute-colors';
 import { PROBLEM_GRADIENT } from '../problems/problem-color';
 import { REFERENCE_COLORS, edgeColor } from './edge-colors';

@@ -6,9 +6,9 @@ import { type LegendGradient, type LegendSection, buildLegend } from '../../core
 import { DATABASE } from '../../graph/model/domain';
 import { VAULT_ATTRIBUTE } from '../../graph/model/vault';
 import { ProjectService } from '../../services/project.service';
-import { ClusterShellService } from '../../services/cluster-shell.service';
+import { ClusterShellService } from '../../layout/clusters/services/cluster-shell.service';
 import { GraphService } from '../../graph/services/graph.service';
-import { PhysicsService } from '../../services/physics.service';
+import { PhysicsService } from '../../layout/placement/services/physics.service';
 import { HighlightService } from '../../services/highlight.service';
 import { ProblemService } from '../../services/problem.service';
 import { VisualService } from '../services/visual.service';

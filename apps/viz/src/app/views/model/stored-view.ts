@@ -1,6 +1,6 @@
 import type { Block } from '../operations/block';
 import type { LibraryOptions } from '../operations/libraries';
-import type { ClusterState } from '../../core/cluster/cluster-state';
+import type { ClusterState } from '../../layout/clusters/operations/cluster-state';
 import type { PhysicsConfig, VisualConfig } from './visual-config';
 
 /** The entries of the catalogues the view was last set to: what the pickers say. */

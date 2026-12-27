@@ -4,7 +4,7 @@ import type { Block } from '../views/operations/block';
 import type { LibraryOptions } from '../views/operations/libraries';
 import type { AppliedViews } from '../views/model/stored-view';
 import type { PhysicsConfig, VisualConfig } from '../views/model/visual-config';
-import type { ClusterState } from './cluster.service';
+import type { ClusterState } from '../layout/clusters/services/cluster.service';
 import type { LoadedProject } from './project.service';
 
 /** What the user left behind when switching away from a tab. */

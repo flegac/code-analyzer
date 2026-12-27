@@ -6,7 +6,7 @@ import { endpointId, type GraphLink, type GraphModel } from '../model/graph.mode
 import type { GraphNode } from '../model/graph-node';
 import type { NodeKind } from '../model/code-graph';
 import { problemColor } from '../../core/problems/problem-color';
-import { groupFlowColors } from '../../core/cluster/group-colors';
+import { groupFlowColors } from '../../layout/clusters/operations/group-colors';
 import { VAULT_COLORS, colorsByValue, satelliteColor } from '../../core/render/attribute-colors';
 import { VAULT_ANCHOR_ATTRIBUTE, VAULT_ATTRIBUTE } from '../model/vault';
 import { labelPriority, labelled } from '../../core/render/label-priority';
@@ -15,10 +15,10 @@ import { shadeOf, styleKey, styleOf } from '../../core/render/node-style';
 import { ClosenessCentrality } from '../../core/metrics/closeness-centrality';
 import { CycleCounter } from '../../core/metrics/cycle-counter';
 import type { NodeMetrics } from '../../core/metrics/node-metrics';
-import { ClusterService } from '../../services/cluster.service';
+import { ClusterService } from '../../layout/clusters/services/cluster.service';
 import { FilterService } from '../../views/services/filter.service';
 import { GraphService } from './graph.service';
-import { PhysicsService } from '../../services/physics.service';
+import { PhysicsService } from '../../layout/placement/services/physics.service';
 import { ProblemService } from '../../services/problem.service';
 import { VisualService } from '../../views/services/visual.service';
 

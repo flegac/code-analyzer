@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { crossesBox } from '../cluster/segment-box';
+import { crossesBox } from '../../layout/clusters/operations/segment-box';
 import { GraphNode } from '../../graph/model/graph-node';
 import { KEY_TARGETS, encodeKeys } from '../../graph/model/table-keys';
 import { VAULT_ATTRIBUTE } from '../../graph/model/vault';

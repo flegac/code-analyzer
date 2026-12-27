@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
-import type { ProjectBlock } from '../cluster/project-block';
+import type { ProjectBlock } from '../../layout/clusters/operations/project-block';
 import { GraphNode } from '../../graph/model/graph-node';
 import { LinkRouter } from './link-router';
 import { type Route } from './link-routing';
 import { DEFAULT_CURVE } from './link-span';
 import { ORTHO_STUB } from './link-orthogonal';
-import { crossesBox } from '../cluster/segment-box';
+import { crossesBox } from '../../layout/clusters/operations/segment-box';
 import { type Gather, bundleLinks, bundleWays, carryOver, gatherLines, gatherPaths, relaxBundles } from './link-gather';
 import { type GatheredWay, drawnUpTo, gatheredPoint, treeVertices } from './link-gathered-way';
 import { arcsAndLine, curve } from './link-turns';

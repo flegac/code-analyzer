@@ -1,7 +1,7 @@
 import chroma from 'chroma-js';
 import { describe, expect, it } from 'vitest';
 
-import type { ProjectBlock } from '../cluster/project-block';
+import type { ProjectBlock } from '../../layout/clusters/operations/project-block';
 import { vaultLayerColor } from '../../graph/model/vault';
 import { boxColors } from './attribute-colors';
 import { framePalette, inBoxColors, inLayerColors } from './project-frames';

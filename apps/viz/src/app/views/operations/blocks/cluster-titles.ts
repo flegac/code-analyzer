@@ -1,4 +1,4 @@
-import { nameClusters } from '../../../core/cluster/cluster-names';
+import { nameClusters } from '../../../layout/clusters/operations/cluster-names';
 import type { CodeGraph, CodeNode } from '../../../graph/model/code-graph';
 
 /** Whether a cluster value stands for "no cluster": `isolated`, or `isolated.<project>` when the nodes are kept with their project. */

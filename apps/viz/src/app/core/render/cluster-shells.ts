@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
-import { type ClusterBounds, clusterTitle } from '../cluster/cluster-bounds';
-import type { Levels } from '../cluster/level-marks';
+import { type ClusterBounds, clusterTitle } from '../../layout/clusters/operations/cluster-bounds';
+import type { Levels } from '../../layout/clusters/operations/level-marks';
 import type { SphereColors } from '../../views/model/visual-config';
 import { type FitItem, clampedHeight, fitLabels } from './label-fit';
 import { legible } from './contrast';

@@ -5,7 +5,7 @@ import { booleanParam, listParam, numberParam } from '../operations/block';
 import { foldableVaultClusters } from '../operations/datamodel/vault-fold';
 import { REFERENCE_COLORS } from '../../core/render/edge-colors';
 import { styleOf } from '../../core/render/node-style';
-import { PhysicsService } from '../../services/physics.service';
+import { PhysicsService } from '../../layout/placement/services/physics.service';
 import { PipelineService } from '../services/pipeline.service';
 import { ProjectService } from '../../services/project.service';
 import { VaultFoldService } from '../services/vault-fold.service';

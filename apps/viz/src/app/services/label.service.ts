@@ -7,8 +7,8 @@ import type { GraphNode } from '../graph/model/graph-node';
 import { AreaLabelLayer } from '../core/render/area-labels';
 import { DEFAULT_LAYOUT_OPTIONS, type LabelCandidate, layoutLabels } from '../core/render/label-layout';
 import { GraphService } from '../graph/services/graph.service';
-import { ClusterFocusService } from './cluster-focus.service';
-import { PhysicsService } from './physics.service';
+import { ClusterFocusService } from '../layout/clusters/services/cluster-focus.service';
+import { PhysicsService } from '../layout/placement/services/physics.service';
 import { VisualService } from '../views/services/visual.service';
 
 const TICK_MS = 120;

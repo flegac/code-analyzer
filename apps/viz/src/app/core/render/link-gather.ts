@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
-import type { ProjectBlock } from '../cluster/project-block';
+import type { ProjectBlock } from '../../layout/clusters/operations/project-block';
 import type { GraphNode } from '../../graph/model/graph-node';
-import { crossesBox } from '../cluster/segment-box';
+import { crossesBox } from '../../layout/clusters/operations/segment-box';
 import { isAnnexBlock } from '../../graph/model/vault';
 import { type Area, type LayerBox, areaOnScreen, leavesArea, wallsAround } from './link-areas';
 import { ORTHO_STUB, type Port, linkPorts } from './link-orthogonal';
