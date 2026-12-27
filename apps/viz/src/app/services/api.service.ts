@@ -9,7 +9,7 @@ import type { FilterDocument } from '../core/filters/filter-document';
 import type { ProblemReport } from '../core/problems/report';
 import type { Digest } from '../core/report/digest';
 import type { LayoutDocument } from '../core/layouts/layout-document';
-import type { CatalogSummary } from '../core/util/catalog-entry';
+import type { CatalogSummary } from '../shared/util/catalog-entry';
 
 /** A language the parser knows: shipped with it, or added as a plugin. */
 export interface LanguagePlugin {

@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, output, signal } from '@angular/core';
 
 import { LEVELS, type Level } from '../../core/report/digest';
-import { textStats } from '../../core/util/text-stats';
+import { textStats } from '../../shared/util/text-stats';
 import { ReportService } from '../../services/report.service';
-import { Dialog } from '../dialog/dialog';
-import { MarkdownView } from '../text/markdown-view';
-import { TextView } from '../text/text-view';
+import { Dialog } from '../../shared/ui/dialog';
+import { MarkdownView } from '../../shared/ui/markdown-view';
+import { TextView } from '../../shared/ui/text-view';
 
 const COPIED_MS = 1500;
 type Mode = 'preview' | 'markdown';

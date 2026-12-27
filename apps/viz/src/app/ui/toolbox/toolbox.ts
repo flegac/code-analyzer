@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
-import type { IconName } from '../../core/util/icon-paths';
+import type { IconName } from '../../shared/util/icon-paths';
 import { type NavigationTool, NavigationService } from '../../services/navigation.service';
 import { ClusterShellService } from '../../services/cluster-shell.service';
 import { AnalysisService } from '../../services/analysis.service';
 import { LayoutService } from '../../services/layout.service';
 import { TabsService } from '../../services/tabs.service';
 import { ReportService } from '../../services/report.service';
-import { Icon } from '../shell/icon';
+import { Icon } from '../../shared/ui/icon';
 
 interface Tool {
   id: NavigationTool;

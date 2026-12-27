@@ -6,7 +6,7 @@ import { problemColor } from '../../core/problems/problem-color';
 import { subjectEnds, subjectLabel } from '../../core/problems/subject-label';
 import { ProblemFocusService } from '../../services/problem-focus.service';
 import { ProblemService } from '../../services/problem.service';
-import { InfoIcon } from '../info/info-icon';
+import { InfoIcon } from '../../shared/ui/info-icon';
 import { PROBLEM_STYLES } from './problem-styles';
 
 /**

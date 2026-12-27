@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, output, signal } from '@angular/core';
 
 import { ServerService } from '../../services/server.service';
-import { Dialog } from '../dialog/dialog';
+import { Dialog } from '../../shared/ui/dialog';
 
 /** Where the code-parser server is: the address is changed and joined while the viewer runs. */
 @Component({

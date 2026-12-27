@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, viewChild } from '@angular/core';
 
-import { HELP, type HelpId } from '../../core/help/help-topics';
+import { HELP, type HelpId } from '../help/help-topics';
 
 const MARGIN = 8;
 

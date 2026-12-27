@@ -10,9 +10,9 @@ import { PipelineService } from '../../services/pipeline.service';
 import { ProjectService } from '../../services/project.service';
 import { VaultFoldService } from '../../services/vault-fold.service';
 import { VisualService } from '../../services/visual.service';
-import { CheckField } from '../fields/check-field';
-import { SliderField } from '../fields/slider-field';
-import { InfoIcon } from '../info/info-icon';
+import { CheckField } from '../../shared/ui/check-field';
+import { SliderField } from '../../shared/ui/slider-field';
+import { InfoIcon } from '../../shared/ui/info-icon';
 import { PANEL_STYLES } from '../legend/panel-styles';
 
 const CARDS = 'table-cards';

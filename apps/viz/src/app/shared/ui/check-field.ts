@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import type { HelpId } from '../../core/help/help-topics';
-import { InfoIcon } from '../info/info-icon';
+import type { HelpId } from '../help/help-topics';
+import { InfoIcon } from './info-icon';
 
 @Component({
   selector: 'cv-check',

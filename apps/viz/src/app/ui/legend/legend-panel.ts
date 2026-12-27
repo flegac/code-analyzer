@@ -12,7 +12,7 @@ import { PhysicsService } from '../../services/physics.service';
 import { HighlightService } from '../../services/highlight.service';
 import { ProblemService } from '../../services/problem.service';
 import { VisualService } from '../../services/visual.service';
-import { InfoIcon } from '../info/info-icon';
+import { InfoIcon } from '../../shared/ui/info-icon';
 import { PANEL_STYLES } from './panel-styles';
 
 /** What the colours, shapes, sizes and links of the view stand for. What to show is chosen in the configuration. */

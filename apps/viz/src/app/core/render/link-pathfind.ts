@@ -1,4 +1,4 @@
-import { Heap } from '../util/heap';
+import { Heap } from '../../shared/util/heap';
 
 /**
  * The way round: a right-angled path between two cards that crosses no card and no cluster, found on the grid the

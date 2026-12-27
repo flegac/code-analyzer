@@ -13,7 +13,7 @@ import { endpointId } from '../core/graph/graph.model';
 import type { GraphNode } from '../core/graph/graph-node';
 import type { GraphLink } from '../core/graph/graph.model';
 import { DEFAULT_PHYSICS_CONFIG, LAYOUT_OPTIONS, type PhysicsConfig, drawingOf, isFlatLayout } from '../core/visual-config';
-import { type DeepPartial, deepMerge } from '../core/util/deep-merge';
+import { type DeepPartial, deepMerge } from '../shared/util/deep-merge';
 import { coneTree } from '../core/layout/cone-tree';
 import { layerTree } from '../core/layout/layer-tree';
 import type { Placement } from '../core/layout/placement';

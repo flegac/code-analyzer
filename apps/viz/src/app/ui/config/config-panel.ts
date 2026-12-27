@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
-import { HELP, type HelpTopic } from '../../core/help/help-topics';
+import { HELP, type HelpTopic } from '../../shared/help/help-topics';
 import { NODE_KINDS, type NodeKind } from '../../core/graph/code-graph';
 import { EDGE_COLORS } from '../../core/render/edge-colors';
 import { EDGE_LABELS, type LegendSwatch } from '../../core/render/legend';
@@ -13,8 +13,8 @@ import { ProjectService } from '../../services/project.service';
 import { StyleProfileService } from '../../services/style-profile.service';
 import { ViewsService } from '../../services/views.service';
 import { VisualService } from '../../services/visual.service';
-import { SliderField } from '../fields/slider-field';
-import { InfoIcon } from '../info/info-icon';
+import { SliderField } from '../../shared/ui/slider-field';
+import { InfoIcon } from '../../shared/ui/info-icon';
 import { PANEL_STYLES } from '../legend/panel-styles';
 import { LegendPanel } from '../legend/legend-panel';
 import { HighlightPicker } from '../highlight/highlight-picker';

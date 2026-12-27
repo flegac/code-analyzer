@@ -1,7 +1,7 @@
 import { computed, signal } from '@angular/core';
 
-import type { CatalogSummary } from '../core/util/catalog-entry';
-import { slugOf } from '../core/util/slug';
+import type { CatalogSummary } from '../shared/util/catalog-entry';
+import { slugOf } from '../shared/util/slug';
 import type { YamlApi } from './api.service';
 
 export interface CatalogMessage {

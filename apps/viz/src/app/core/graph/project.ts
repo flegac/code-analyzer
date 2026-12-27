@@ -1,4 +1,4 @@
-import type { DeepPartial } from '../util/deep-merge';
+import type { DeepPartial } from '../../shared/util/deep-merge';
 import type { PhysicsConfig, VisualConfig } from '../visual-config';
 import {
   type CodeGraph,

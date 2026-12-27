@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, HostListener, computed, inject, signal } from '@angular/core';
 
 import { AuthService, type Right } from '../../services/auth.service';
-import { Icon } from './icon';
+import { Icon } from '../../shared/ui/icon';
 
 const ROLES = { local: 'Local use, no sign-in', guest: 'Guest', user: 'User', admin: 'Administrator' } as const;
 

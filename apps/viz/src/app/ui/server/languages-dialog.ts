@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, output, signal } from '@ang
 import { AuthService } from '../../services/auth.service';
 import { ApiService, type LanguagePlugin } from '../../services/api.service';
 import { ServerService } from '../../services/server.service';
-import { Dialog } from '../dialog/dialog';
+import { Dialog } from '../../shared/ui/dialog';
 
 /** The languages the parser supports, and the plugins that add one: installed from an archive or an address, removed, saved. */
 @Component({

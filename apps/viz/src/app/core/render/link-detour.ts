@@ -1,4 +1,4 @@
-import { Heap } from '../util/heap';
+import { Heap } from '../../shared/util/heap';
 import { crossesBox } from '../cluster/segment-box';
 
 /**

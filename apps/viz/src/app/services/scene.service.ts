@@ -8,7 +8,7 @@ import { type GraphModel, type GraphLink, endpointId, linkId } from '../core/gra
 import { DEFAULT_CLUSTER_STATE } from '../core/cluster/cluster-state';
 import type { AppliedViews, StoredView } from '../core/layouts/stored-view';
 import { towardsReaders } from '../core/graph/read-direction';
-import { deepMerge } from '../core/util/deep-merge';
+import { deepMerge } from '../shared/util/deep-merge';
 import { DEFAULT_LIBRARIES } from '../core/pipeline/libraries';
 import { DEFAULT_PHYSICS_CONFIG, DEFAULT_VISUAL_CONFIG } from '../core/visual-config';
 import { startBillboardOrientation } from '../core/render/billboard';

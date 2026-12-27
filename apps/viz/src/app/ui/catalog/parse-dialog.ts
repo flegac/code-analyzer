@@ -6,7 +6,7 @@ import { AnalysisService } from '../../services/analysis.service';
 import { CatalogService } from '../../services/catalog.service';
 import { splitDatabaseAddress } from '../../services/database-address';
 import { LayoutService } from '../../services/layout.service';
-import { CheckField } from '../fields/check-field';
+import { CheckField } from '../../shared/ui/check-field';
 import { CatalogPanel } from './catalog-panel';
 
 const LANGUAGES = ['python', 'typescript', 'rust', 'java', 'cpp', 'glsl', 'slang', 'sql'] as const;

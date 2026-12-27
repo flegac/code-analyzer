@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 
-import { textStats } from '../../core/util/text-stats';
+import { textStats } from '../util/text-stats';
 
 const COPIED_MS = 1500;
 

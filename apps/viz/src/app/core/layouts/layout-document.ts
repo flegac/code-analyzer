@@ -2,8 +2,8 @@ import { type ClusterState, DEFAULT_CLUSTER_STATE } from '../cluster/cluster-sta
 import type { Block, BlockSpec } from '../pipeline/block';
 import { isFilterBlock, withoutFilterPhysics } from '../filters/filter-document';
 import { createBlock } from '../pipeline/registry';
-import { type DeepPartial, deepMerge } from '../util/deep-merge';
-import { diffFrom } from '../util/diff';
+import { type DeepPartial, deepMerge } from '../../shared/util/deep-merge';
+import { diffFrom } from '../../shared/util/diff';
 import { DEFAULT_PHYSICS_CONFIG, type PhysicsConfig } from '../visual-config';
 
 export type LayoutBlock = BlockSpec;

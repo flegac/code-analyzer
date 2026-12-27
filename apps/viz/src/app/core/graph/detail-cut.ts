@@ -1,4 +1,4 @@
-import { Heap } from '../util/heap';
+import { Heap } from '../../shared/util/heap';
 
 /**
  * The ids a node sits in, nearest first: `a.b.c::Class/member` is in `a.b.c::Class`, then in the file `a.b.c`,

@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
 
-import type { HelpId } from '../../core/help/help-topics';
-import { Throttle } from '../../core/util/throttle';
+import type { HelpId } from '../help/help-topics';
+import { Throttle } from '../util/throttle';
 
 /** Least time between two values given while the thumb is dragged: the view follows it without redrawing at every pixel. */
 const DRAG_EVERY_MS = 150;
-import { InfoIcon } from '../info/info-icon';
+import { InfoIcon } from './info-icon';
 
 @Component({
   selector: 'cv-slider',

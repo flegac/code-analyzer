@@ -1,6 +1,6 @@
 import { withoutFilterSettings } from '../filters/filter-document';
-import { type DeepPartial, deepMerge } from '../util/deep-merge';
-import { diffFrom } from '../util/diff';
+import { type DeepPartial, deepMerge } from '../../shared/util/deep-merge';
+import { diffFrom } from '../../shared/util/diff';
 import { DEFAULT_VISUAL_CONFIG, type VisualConfig } from '../visual-config';
 
 /**

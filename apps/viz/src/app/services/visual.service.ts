@@ -14,7 +14,7 @@ import { nodeTooltipHtml } from '../core/render/node-tooltip';
 import type { NodeVerdict } from '../core/problems/report';
 import type { NodeKind } from '../core/graph/code-graph';
 import { DEFAULT_VISUAL_CONFIG, type VisualConfig } from '../core/visual-config';
-import { type DeepPartial, deepMerge } from '../core/util/deep-merge';
+import { type DeepPartial, deepMerge } from '../shared/util/deep-merge';
 import { GraphService } from './graph.service';
 
 const MAX_NODE_SIZE = 100;

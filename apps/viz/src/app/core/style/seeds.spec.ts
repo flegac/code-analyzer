@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
-import { unknownPaths } from '../util/paths';
+import { unknownPaths } from '../../shared/util/paths';
 import { DEFAULT_VISUAL_CONFIG } from '../visual-config';
 import { type StyleProfile, applyProfile } from './style-profile';
 

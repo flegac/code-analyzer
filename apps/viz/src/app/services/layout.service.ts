@@ -1,7 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 
 import type { PanelId } from '../core/dock/dock-model';
-import type { IconName } from '../core/util/icon-paths';
+import type { IconName } from '../shared/util/icon-paths';
 
 export interface Activity {
   id: PanelId;

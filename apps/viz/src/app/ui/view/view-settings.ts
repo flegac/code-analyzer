@@ -5,9 +5,9 @@ import { ClusterShellService } from '../../services/cluster-shell.service';
 import { LayoutService } from '../../services/layout.service';
 import { PhysicsService } from '../../services/physics.service';
 import { PipelineService } from '../../services/pipeline.service';
-import { CheckField } from '../fields/check-field';
-import { SliderField } from '../fields/slider-field';
-import { InfoIcon } from '../info/info-icon';
+import { CheckField } from '../../shared/ui/check-field';
+import { SliderField } from '../../shared/ui/slider-field';
+import { InfoIcon } from '../../shared/ui/info-icon';
 import { PANEL_STYLES } from '../legend/panel-styles';
 
 /** The few settings that shape the whole view, in the Configuration panel: the room between clusters, how many nodes, flat arrangement. */

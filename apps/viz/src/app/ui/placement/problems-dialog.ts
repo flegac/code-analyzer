@@ -5,8 +5,8 @@ import { PROBLEM_GRADIENT, problemColor } from '../../core/problems/problem-colo
 import { ProblemFocusService } from '../../services/problem-focus.service';
 import { DockService } from '../../services/dock.service';
 import { ProblemService } from '../../services/problem.service';
-import { Dialog } from '../dialog/dialog';
-import { InfoIcon } from '../info/info-icon';
+import { Dialog } from '../../shared/ui/dialog';
+import { InfoIcon } from '../../shared/ui/info-icon';
 
 const WORST = 10;
 

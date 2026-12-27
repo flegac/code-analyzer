@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { ICON_PATHS, type IconName } from '../../core/util/icon-paths';
+import { ICON_PATHS, type IconName } from '../util/icon-paths';
 
 
 /** A line icon in the colour of the text around it. */

@@ -2,9 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 
 import type { VisualConfig } from '../../core/visual-config';
 import { VisualService } from '../../services/visual.service';
-import { CheckField } from '../fields/check-field';
-import { SliderField } from '../fields/slider-field';
-import { InfoIcon } from '../info/info-icon';
+import { CheckField } from '../../shared/ui/check-field';
+import { SliderField } from '../../shared/ui/slider-field';
+import { InfoIcon } from '../../shared/ui/info-icon';
 import { PANEL_STYLES } from '../legend/panel-styles';
 
 /** How the links are drawn, wherever the view draws links: one shared setting for every view. */

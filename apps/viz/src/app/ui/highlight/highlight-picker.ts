@@ -4,7 +4,7 @@ import { HIGHLIGHTS, type HighlightGroup, highlightFits } from '../../core/highl
 import { ProjectService } from '../../services/project.service';
 import { HighlightService, NO_HIGHLIGHT } from '../../services/highlight.service';
 import { DivergenceList } from './divergence-list';
-import { InfoIcon } from '../info/info-icon';
+import { InfoIcon } from '../../shared/ui/info-icon';
 import { PANEL_STYLES } from '../legend/panel-styles';
 import { ProblemsDialog } from '../placement/problems-dialog';
 
