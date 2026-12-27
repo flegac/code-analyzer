@@ -1,6 +1,6 @@
 import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 
-import { ProjectService } from '../../services/project.service';
+import { ProjectService } from '../../workspace/services/project.service';
 
 /** Which hub/link clusters are shown as one card, in the current session only. */
 @Injectable({ providedIn: 'root' })

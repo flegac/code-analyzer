@@ -11,7 +11,7 @@ import { ClusterService } from '../../clusters/services/cluster.service';
 import { FilterService } from '../../../views/services/filter.service';
 import { PipelineService } from '../../../views/services/pipeline.service';
 import { PlacementStoreService } from './placement-store.service';
-import { ProjectService } from '../../../services/project.service';
+import { ProjectService } from '../../../workspace/services/project.service';
 import { VisualService } from '../../../views/services/visual.service';
 
 /** Room between two spheres, in node radii. */

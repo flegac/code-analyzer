@@ -2,7 +2,7 @@ import { Injectable, effect, inject, untracked } from '@angular/core';
 
 import { ApiService } from './api.service';
 import { DocumentsService } from './documents.service';
-import { GraphService } from '../graph/services/graph.service';
+import { GraphService } from '../../graph/services/graph.service';
 import { LiveService } from './live.service';
 import { TabsService } from './tabs.service';
 

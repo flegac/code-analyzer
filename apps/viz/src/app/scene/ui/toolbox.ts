@@ -3,9 +3,9 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import type { IconName } from '../../shared/util/icon-paths';
 import { type NavigationTool, NavigationService } from '../services/navigation.service';
 import { ClusterShellService } from '../../layout/clusters/services/cluster-shell.service';
-import { AnalysisService } from '../../services/analysis.service';
+import { AnalysisService } from '../../workspace/services/analysis.service';
 import { LayoutService } from '../../services/layout.service';
-import { TabsService } from '../../services/tabs.service';
+import { TabsService } from '../../workspace/services/tabs.service';
 import { ReportService } from '../../analysis/services/report.service';
 import { Icon } from '../../shared/ui/icon';
 

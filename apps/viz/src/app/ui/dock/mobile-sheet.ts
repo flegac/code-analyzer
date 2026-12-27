@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 
 import { documentKey, isDocumentTab, panelTitle } from '../../core/dock/dock-model';
 import { DockService } from '../../services/dock.service';
-import { DocumentsService } from '../../services/documents.service';
+import { DocumentsService } from '../../workspace/services/documents.service';
 import { PanelView, isBare } from './panel-view';
 
 /** The panel on show on a mobile layout: it covers the graph, under a bar with its name and the way back to the graph. */

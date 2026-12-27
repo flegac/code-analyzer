@@ -6,7 +6,7 @@ import type { ModuleInterface } from '../operations/module-interface';
 import type { SourceFiles } from '../operations/sources';
 import { baseName } from '../operations/sources';
 import type { CodeGraph } from '../../graph/model/code-graph';
-import { CodeService } from '../../services/code.service';
+import { CodeService } from '../../workspace/services/code.service';
 import { ViewsService } from '../../views/services/views.service';
 import { DRAWING_STYLES } from './drawing-styles';
 

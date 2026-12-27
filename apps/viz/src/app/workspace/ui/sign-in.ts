@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
-import { AuthService } from '../../services/auth.service';
+import { AuthService } from '../services/auth.service';
 
 /**
  * The way in, over everything else, when the server asks for one: the creation of the first administrator, a name and

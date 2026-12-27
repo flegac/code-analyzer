@@ -1,15 +1,15 @@
 import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 
 import type { StoredView } from '../model/stored-view';
-import { AuthService } from '../../services/auth.service';
-import { ApiService } from '../../services/api.service';
+import { AuthService } from '../../workspace/services/auth.service';
+import { ApiService } from '../../workspace/services/api.service';
 import { ClusterService } from '../../layout/clusters/services/cluster.service';
 import { FilterCatalogService } from './filter-catalog.service';
 import { LayoutCatalogService } from './layout-catalog.service';
 import { PhysicsService } from '../../layout/placement/services/physics.service';
 import { PipelineService } from './pipeline.service';
 import { StyleProfileService } from './style-profile.service';
-import { TabsService } from '../../services/tabs.service';
+import { TabsService } from '../../workspace/services/tabs.service';
 import { VisualService } from './visual.service';
 
 /** How long the view must stay unchanged before it is written. */

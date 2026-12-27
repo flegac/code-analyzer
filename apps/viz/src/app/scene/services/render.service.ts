@@ -25,7 +25,7 @@ import { PipelineService } from '../../views/services/pipeline.service';
 import { ProblemService } from '../../analysis/services/problem.service';
 import { problemColor } from '../../analysis/operations/problem-color';
 import { DATABASE } from '../../graph/model/domain';
-import { ProjectService } from '../../services/project.service';
+import { ProjectService } from '../../workspace/services/project.service';
 import { LayoutCatalogService } from '../../views/services/layout-catalog.service';
 import { gatherLines } from '../links/link-gather';
 import { layerBoxes } from '../links/link-exits';

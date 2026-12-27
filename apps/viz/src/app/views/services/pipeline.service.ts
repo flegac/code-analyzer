@@ -10,7 +10,7 @@ import { splitLanguages } from '../../layout/clusters/spheres/language-split';
 import { foldVaultClusters } from '../operations/datamodel/vault-fold';
 import { runPipeline, withoutClosedStructure } from '../operations/pipeline';
 import { createBlock, seedBlocks } from '../operations/registry';
-import { ProjectService } from '../../services/project.service';
+import { ProjectService } from '../../workspace/services/project.service';
 import { VaultFoldService } from './vault-fold.service';
 
 /** The blocks applied, in order, to the graph of the open project, and what comes out. */

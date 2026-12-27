@@ -10,7 +10,7 @@ import { ClusterShellService } from '../../layout/clusters/services/cluster-shel
 import { GraphService } from '../../graph/services/graph.service';
 import { PhysicsService } from '../../layout/placement/services/physics.service';
 import { ProblemService } from '../../analysis/services/problem.service';
-import { TabsService } from '../../services/tabs.service';
+import { TabsService } from '../../workspace/services/tabs.service';
 import { VisualService } from '../../views/services/visual.service';
 
 const BACKGROUND = '#15171c';

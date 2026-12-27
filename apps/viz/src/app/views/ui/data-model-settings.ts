@@ -7,7 +7,7 @@ import { REFERENCE_COLORS } from '../../scene/links/edge-colors';
 import { styleOf } from '../../scene/nodes/node-style';
 import { PhysicsService } from '../../layout/placement/services/physics.service';
 import { PipelineService } from '../services/pipeline.service';
-import { ProjectService } from '../../services/project.service';
+import { ProjectService } from '../../workspace/services/project.service';
 import { VaultFoldService } from '../services/vault-fold.service';
 import { VisualService } from '../services/visual.service';
 import { CheckField } from '../../shared/ui/check-field';

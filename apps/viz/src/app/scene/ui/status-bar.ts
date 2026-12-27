@@ -2,11 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 
 import { DockService } from '../../services/dock.service';
 import { LayoutService } from '../../services/layout.service';
-import { LiveService } from '../../services/live.service';
+import { LiveService } from '../../workspace/services/live.service';
 import { PerformanceService } from '../services/performance.service';
-import { ServerService } from '../../services/server.service';
+import { ServerService } from '../../workspace/services/server.service';
 import { StatsService } from '../../analysis/services/stats.service';
-import { TabsService } from '../../services/tabs.service';
+import { TabsService } from '../../workspace/services/tabs.service';
 
 /** The thin bar along the bottom: what the view holds, how smoothly it is drawn, and the server it comes from. */
 @Component({

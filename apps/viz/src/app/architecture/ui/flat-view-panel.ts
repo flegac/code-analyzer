@@ -6,7 +6,7 @@ import { sourceFilesOf } from '../operations/sources';
 import { shortName } from '../../layout/clusters/operations/cluster-bounds';
 import { ActionService } from '../../services/actions.service';
 import { ClusterShellService } from '../../layout/clusters/services/cluster-shell.service';
-import { CodeService } from '../../services/code.service';
+import { CodeService } from '../../workspace/services/code.service';
 import { LayoutService } from '../../services/layout.service';
 import { PhysicsService } from '../../layout/placement/services/physics.service';
 import { PipelineService } from '../../views/services/pipeline.service';

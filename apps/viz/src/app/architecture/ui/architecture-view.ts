@@ -5,7 +5,7 @@ import { markedInterface, markedUsages, marksOf } from '../operations/explorer';
 import { follow } from '../operations/follow';
 import { interfaceOf } from '../operations/module-interface';
 import { isWithin, sourceFilesOf } from '../operations/sources';
-import { CodeService } from '../../services/code.service';
+import { CodeService } from '../../workspace/services/code.service';
 import { PipelineService } from '../../views/services/pipeline.service';
 import { ViewsService } from '../../views/services/views.service';
 import { ExplorerPanel } from './explorer-panel';

@@ -6,7 +6,7 @@ import { DATABASE } from '../../graph/model/domain';
 import { GraphModel } from '../../graph/model/graph.model';
 import type { Project } from '../../graph/model/project';
 import { PipelineService } from './pipeline.service';
-import { ProjectService } from '../../services/project.service';
+import { ProjectService } from '../../workspace/services/project.service';
 
 /** The relation actually displayed: the output of the pipeline, minus the nodes unticked by hand. */
 @Injectable({ providedIn: 'root' })

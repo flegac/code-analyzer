@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, afterNextRender, computed, effect, inject, input, untracked, viewChild } from '@angular/core';
 
-import { CodeEditor, type EditorLanguage, type LineRange } from '../../core/editor/code-editor';
-import { languageOf } from '../../core/editor/file-language';
-import { DocumentsService } from '../../services/documents.service';
+import { CodeEditor, type EditorLanguage, type LineRange } from '../editor/code-editor';
+import { languageOf } from '../editor/file-language';
+import { DocumentsService } from '../services/documents.service';
 
 /** The text of one file in Monaco, to read: sources are not changed from the viewer. */
 @Component({

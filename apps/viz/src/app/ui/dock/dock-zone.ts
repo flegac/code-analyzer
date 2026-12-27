@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 
 import { MIN_SIZE, type TabId, type ZoneId, documentKey, isDocumentTab, panelTitle } from '../../core/dock/dock-model';
 import { DockService } from '../../services/dock.service';
-import { DocumentsService } from '../../services/documents.service';
+import { DocumentsService } from '../../workspace/services/documents.service';
 import { PanelView, isBare } from './panel-view';
 
 /** Room a zone keeps while a panel is dragged and the zone is empty, so that it can be dropped there. */

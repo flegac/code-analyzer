@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
-import { AuthService, type Session } from '../../services/auth.service';
+import { AuthService, type Session } from '../services/auth.service';
 import { SignIn } from './sign-in';
 
 const session = (change: Partial<Session>): Session => ({ guarded: true, guests: false, user: null, rights: null, ...change });

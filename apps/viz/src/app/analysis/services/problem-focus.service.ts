@@ -5,7 +5,7 @@ import type { CodeNode } from '../../graph/model/code-graph';
 import type { Subject } from '../operations/report';
 import { subjectEnds } from '../operations/subject-label';
 import { CameraService } from '../../scene/services/camera.service';
-import { CodeService } from '../../services/code.service';
+import { CodeService } from '../../workspace/services/code.service';
 import { GraphService } from '../../graph/services/graph.service';
 import { PhysicsService } from '../../layout/placement/services/physics.service';
 import { ViewsService } from '../../views/services/views.service';

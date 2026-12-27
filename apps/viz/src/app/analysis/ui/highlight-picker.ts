@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { HIGHLIGHTS, type HighlightGroup, highlightFits } from '../operations/highlight';
-import { ProjectService } from '../../services/project.service';
+import { ProjectService } from '../../workspace/services/project.service';
 import { HighlightService, NO_HIGHLIGHT } from '../services/highlight.service';
 import { DivergenceList } from './divergence-list';
 import { InfoIcon } from '../../shared/ui/info-icon';

@@ -1,7 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { Injectable, inject, signal } from '@angular/core';
 
-import { type CodeEdge, type CodeGraph, type CodeNode, parseCodeGraph } from '../graph/model/code-graph';
+import { type CodeEdge, type CodeGraph, type CodeNode, parseCodeGraph } from '../../graph/model/code-graph';
 import { ProjectService } from './project.service';
 import { ServerService } from './server.service';
 import { TabsService } from './tabs.service';

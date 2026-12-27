@@ -6,7 +6,7 @@ import { type Highlight, highlightById, highlightFits } from '../operations/high
 import { type MeasuredNodes, measureGraph } from '../operations/measures';
 import { GraphService } from '../../graph/services/graph.service';
 import { PipelineService } from '../../views/services/pipeline.service';
-import { ProjectService } from '../../services/project.service';
+import { ProjectService } from '../../workspace/services/project.service';
 
 export const NO_HIGHLIGHT = 'none';
 

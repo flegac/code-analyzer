@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import { type DocumentTab, documentKey } from '../../core/dock/dock-model';
-import { DocumentsService, type DocumentView } from '../../services/documents.service';
+import { DocumentsService, type DocumentView } from '../services/documents.service';
 import { NodeDetails } from '../../scene/ui/node-details';
 import { CodeEditorView } from './code-editor';
 

@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, ElementRef, HostListener, computed, inject, signal, viewChild } from '@angular/core';
 
 import { DockService } from '../../services/dock.service';
-import { AnalysisService } from '../../services/analysis.service';
-import { AuthService } from '../../services/auth.service';
+import { AnalysisService } from '../../workspace/services/analysis.service';
+import { AuthService } from '../../workspace/services/auth.service';
 import { ExportService } from '../../scene/services/export.service';
-import { ServerService } from '../../services/server.service';
-import { RecentProjectsService } from '../../services/recent-projects.service';
+import { ServerService } from '../../workspace/services/server.service';
+import { RecentProjectsService } from '../../workspace/services/recent-projects.service';
 import { ClusterShellService } from '../../layout/clusters/services/cluster-shell.service';
 import { StyleProfileService } from '../../views/services/style-profile.service';
 import { ACTIVITY_GROUPS, LayoutService } from '../../services/layout.service';
@@ -13,7 +13,7 @@ import { FilterCatalogService } from '../../views/services/filter-catalog.servic
 import { LayoutCatalogService } from '../../views/services/layout-catalog.service';
 import { ReportService } from '../../analysis/services/report.service';
 import { SceneService } from '../../scene/services/scene.service';
-import { TabsService } from '../../services/tabs.service';
+import { TabsService } from '../../workspace/services/tabs.service';
 import { LayoutModeService } from '../../services/layout-mode.service';
 import { MODE_PREFERENCES, type ModePreference } from '../../core/dock/layout-mode';
 import { MobileMenu } from './mobile-menu';

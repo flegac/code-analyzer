@@ -4,7 +4,7 @@ import {
   provideBrowserGlobalErrorListeners,
   provideZonelessChangeDetection,
 } from '@angular/core';
-import { serverInterceptor } from './services/server.interceptor';
+import { serverInterceptor } from './workspace/services/server.interceptor';
 
 export const appConfig: ApplicationConfig = {
   providers: [

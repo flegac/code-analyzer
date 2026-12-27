@@ -1,9 +1,9 @@
 import { DOCUMENT } from '@angular/common';
 import { Injectable, computed, inject, signal } from '@angular/core';
 
-import { parseCodeGraph } from '../graph/model/code-graph';
-import { domainOf } from '../graph/model/domain';
-import { type Preset, Project, type ProjectConfig } from '../graph/model/project';
+import { parseCodeGraph } from '../../graph/model/code-graph';
+import { domainOf } from '../../graph/model/domain';
+import { type Preset, Project, type ProjectConfig } from '../../graph/model/project';
 import { ApiService } from './api.service';
 import { CatalogService } from './catalog.service';
 

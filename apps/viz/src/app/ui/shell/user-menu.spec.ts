@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
-import { AuthService, type Session } from '../../services/auth.service';
+import { AuthService, type Session } from '../../workspace/services/auth.service';
 import { UserMenu } from './user-menu';
 
 const rights = { serverFiles: false, databases: false, settings: true, delete: true, maxProjects: 100 };

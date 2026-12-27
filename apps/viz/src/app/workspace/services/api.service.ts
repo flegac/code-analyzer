@@ -2,14 +2,14 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { type Observable, firstValueFrom } from 'rxjs';
 
-import type { CatalogEntry } from '../core/catalog/catalog';
-import type { ProjectConfig } from '../graph/model/project';
-import type { StyleProfile } from '../views/model/style-profile';
-import type { FilterDocument } from '../views/model/filter-document';
-import type { ProblemReport } from '../analysis/operations/report';
-import type { Digest } from '../analysis/operations/digest';
-import type { LayoutDocument } from '../views/model/layout-document';
-import type { CatalogSummary } from '../shared/util/catalog-entry';
+import type { CatalogEntry } from '../model/catalog';
+import type { ProjectConfig } from '../../graph/model/project';
+import type { StyleProfile } from '../../views/model/style-profile';
+import type { FilterDocument } from '../../views/model/filter-document';
+import type { ProblemReport } from '../../analysis/operations/report';
+import type { Digest } from '../../analysis/operations/digest';
+import type { LayoutDocument } from '../../views/model/layout-document';
+import type { CatalogSummary } from '../../shared/util/catalog-entry';
 
 /** A language the parser knows: shipped with it, or added as a plugin. */
 export interface LanguagePlugin {

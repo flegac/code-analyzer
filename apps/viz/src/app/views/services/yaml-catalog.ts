@@ -2,7 +2,7 @@ import { computed, signal } from '@angular/core';
 
 import type { CatalogSummary } from '../../shared/util/catalog-entry';
 import { slugOf } from '../../shared/util/slug';
-import type { YamlApi } from '../../services/api.service';
+import type { YamlApi } from '../../workspace/services/api.service';
 
 export interface CatalogMessage {
   kind: 'ok' | 'error';

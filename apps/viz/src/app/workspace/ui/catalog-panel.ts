@@ -1,11 +1,11 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 
-import { AuthService } from '../../services/auth.service';
-import { CatalogService } from '../../services/catalog.service';
+import { AuthService } from '../services/auth.service';
+import { CatalogService } from '../services/catalog.service';
 import { LayoutService } from '../../services/layout.service';
 import { SceneService } from '../../scene/services/scene.service';
-import { TabsService } from '../../services/tabs.service';
+import { TabsService } from '../services/tabs.service';
 
 /** Lists the projects; a click opens one in a tab and closes the popup holding the list, the cross removes one. */
 @Component({

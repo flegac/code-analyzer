@@ -5,7 +5,7 @@ import { CARD_ROLES } from '../../scene/nodes/card-roles';
 import { type LegendGradient, type LegendSection, buildLegend } from '../../scene/operations/legend';
 import { DATABASE } from '../../graph/model/domain';
 import { VAULT_ATTRIBUTE } from '../../graph/model/vault';
-import { ProjectService } from '../../services/project.service';
+import { ProjectService } from '../../workspace/services/project.service';
 import { ClusterShellService } from '../../layout/clusters/services/cluster-shell.service';
 import { GraphService } from '../../graph/services/graph.service';
 import { PhysicsService } from '../../layout/placement/services/physics.service';

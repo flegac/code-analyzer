@@ -2,10 +2,10 @@ import { Injectable, computed, effect, inject, signal, untracked } from '@angula
 
 import { DATA_MODEL_LENSES, LENS_LABELS, type LensId, type NodeVerdict, ProblemIndex, type ProblemReport, isLensId } from '../operations/report';
 import { restrictReport } from '../operations/restrict';
-import { ApiService } from '../../services/api.service';
+import { ApiService } from '../../workspace/services/api.service';
 import { FilterCatalogService } from '../../views/services/filter-catalog.service';
 import { HighlightService } from './highlight.service';
-import { ProjectService } from '../../services/project.service';
+import { ProjectService } from '../../workspace/services/project.service';
 
 export type ProblemStatus = 'idle' | 'loading' | 'ready' | 'unavailable';
 

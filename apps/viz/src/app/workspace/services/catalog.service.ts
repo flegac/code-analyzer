@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
-import { type CatalogEntry, matchesQuery } from '../core/catalog/catalog';
+import { type CatalogEntry, matchesQuery } from '../model/catalog';
 import { ApiService } from './api.service';
 
 const REFRESH_POLL_MS = 2000;

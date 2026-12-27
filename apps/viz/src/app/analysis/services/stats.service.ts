@@ -3,7 +3,7 @@ import { Injectable, computed, inject } from '@angular/core';
 import { ClusterShellService } from '../../layout/clusters/services/cluster-shell.service';
 import { GraphService } from '../../graph/services/graph.service';
 import { ProblemService } from './problem.service';
-import { ProjectService } from '../../services/project.service';
+import { ProjectService } from '../../workspace/services/project.service';
 
 const BEST_KINDS = 6;
 

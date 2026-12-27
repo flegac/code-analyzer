@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { GraphNode } from '../../graph/model/graph-node';
 import { CameraService } from '../../scene/services/camera.service';
-import { CodeService } from '../../services/code.service';
+import { CodeService } from '../../workspace/services/code.service';
 import { GraphService } from '../../graph/services/graph.service';
 import { PhysicsService } from '../../layout/placement/services/physics.service';
 import { ProblemFocusService } from './problem-focus.service';

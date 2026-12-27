@@ -2,9 +2,9 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { ApiService, type ParseJob, type ParseRequest } from './api.service';
 import { CatalogService } from './catalog.service';
-import { LayoutService } from './layout.service';
+import { LayoutService } from '../../services/layout.service';
 import { RecentProjectsService } from './recent-projects.service';
-import { SceneService } from '../scene/services/scene.service';
+import { SceneService } from '../../scene/services/scene.service';
 
 const POLL_MS = 800;
 

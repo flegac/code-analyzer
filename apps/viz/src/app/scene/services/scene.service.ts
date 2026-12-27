@@ -14,7 +14,7 @@ import { DEFAULT_PHYSICS_CONFIG, DEFAULT_VISUAL_CONFIG } from '../../views/model
 import { startBillboardOrientation } from '../labels/billboard';
 import { ActionService } from '../../services/actions.service';
 import { CameraService } from './camera.service';
-import { CatalogService } from '../../services/catalog.service';
+import { CatalogService } from '../../workspace/services/catalog.service';
 import { ClusterService } from '../../layout/clusters/services/cluster.service';
 import { FilterService } from '../../views/services/filter.service';
 import { GraphService } from '../../graph/services/graph.service';
@@ -36,14 +36,14 @@ import { ClusterFocusService } from '../../layout/clusters/services/cluster-focu
 import { BatchedLinkService } from './batched-link.service';
 import { ProjectFrameService } from './project-frame.service';
 import { SphereGuideService } from './sphere-guide.service';
-import { LiveService } from '../../services/live.service';
+import { LiveService } from '../../workspace/services/live.service';
 import { PhysicsService } from '../../layout/placement/services/physics.service';
-import { RecentProjectsService } from '../../services/recent-projects.service';
+import { RecentProjectsService } from '../../workspace/services/recent-projects.service';
 import { PipelineService } from '../../views/services/pipeline.service';
 import { DATABASE } from '../../graph/model/domain';
 import { RenderService } from './render.service';
-import { type LoadedProject, ProjectService } from '../../services/project.service';
-import { type SavedTabState, TabsService } from '../../services/tabs.service';
+import { type LoadedProject, ProjectService } from '../../workspace/services/project.service';
+import { type SavedTabState, TabsService } from '../../workspace/services/tabs.service';
 import { ViewStoreService } from '../../views/services/view-store.service';
 import { VaultFoldService } from '../../views/services/vault-fold.service';
 import { VisualService } from '../../views/services/visual.service';

@@ -4,8 +4,8 @@ import type { Digest } from '../operations/digest';
 import { toMarkdown } from '../operations/markdown';
 import { toPrompt } from '../operations/prompt';
 import { DEFAULT_REPORT_FILTER, type ReportFilter, buildReport } from '../operations/report-model';
-import { ApiService } from '../../services/api.service';
-import { ProjectService } from '../../services/project.service';
+import { ApiService } from '../../workspace/services/api.service';
+import { ProjectService } from '../../workspace/services/project.service';
 
 export type ReportStatus = 'idle' | 'loading' | 'ready' | 'error';
 
