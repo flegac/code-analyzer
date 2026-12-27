@@ -7,4 +7,4 @@ description: Add or change a shipped layout, filter or style yaml (the views of 
 2. Raise `SEED_REVISION` in `apps/code-parser/src/server/adapter/yaml.rs`, or existing installs keep the old files.
 3. New file: add it to `LAYOUT_SEEDS`, `FILTER_SEEDS` or `PROFILE_SEEDS` there. A removed one goes to `RETIRED_SEEDS`.
 4. Each filter and style has a layout of the same id.
-5. `just test-parser yaml` and `just test-viz --include 'src/app/core/**/seeds.spec.ts'`.
+5. `just test-parser yaml` and `just test-viz --include 'src/app/views/**/*-seeds.spec.ts'`.

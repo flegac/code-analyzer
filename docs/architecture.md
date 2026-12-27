@@ -25,24 +25,31 @@ database ── datamodel (introspect, infer) ───────────�
 
 ## apps/viz/src/app
 
-| Path | Role |
+One folder per domain, bottom up; `app.ts` assembles them.
+
+| Domain | Role |
 | --- | --- |
-| `core/graph` | graph types and queries |
-| `core/pipeline` | blocks that turn a graph into what is shown (`blocks/`, `datamodel/`, `registry.ts`) |
-| `core/layout`, `core/forces`, `core/cluster`, `core/projects` | placement of nodes and clusters; focus and dependency matrix of the clusters |
-| `core/architecture` | folders as boxes and imports added up (the Architecture view, its usages and the interface of a folder, drawn by `ui/architecture`; the flat view of a cluster, drawn by `ui/flat`) |
-| `core/render` | three.js drawing: cards, links, labels, shells |
-| `core/filters`, `core/layouts`, `core/style` | the three yaml documents of a view |
-| `services/` | orchestration: `pipeline`, `placement`, `scene`, `render`, `api`, `live` |
-| `ui/` | panels, dialogs, shell |
+| `shared` | utilities (`util`), generic components (`ui`), help texts |
+| `graph` | the graph read from the server and its queries |
+| `analysis` | design problems, highlights, metrics, reports |
+| `views` | what a view is: the settings (`model`), the pipeline that turns a graph into what is shown, with its blocks and yaml documents (`operations`), its panels |
+| `layout` | where things are: `placement` (and its `forces`), `clusters` (tree, focus, matrix) and their `spheres` |
+| `scene` | the 3D drawing (`nodes`, `links`, `labels`, `clusters`), camera and interaction |
+| `architecture` | the views drawn in 2D: folders as boxes, usages, interface, flat view of a cluster |
+| `workspace` | projects and imports, server and sign-in, source code (`editor`) |
+| `shell` | menus, panels, actions, shortcuts |
+
+Inside a domain, the technical layers it needs: `model` (data and its rules), `operations` (pure computations),
+`services` (state and orchestration), `ui` (components). A domain or a part with few files stays flat.
 
 ## Layers
 
 A test on each side fails on a new dependency between layers; the table in the test is where the decision is written.
 
-- **Viewer** (`src/app/architecture.spec.ts`): `core` (the model) knows neither `services` nor `ui`; `services` never
-  import `ui`; each part of `core` imports only the parts its row lists (`util` and `graph` at the bottom). Two
-  interfaces keep the model clear of what is above it: `NodeMeshes` and `NodeAppearance`.
+- **Viewer** (`src/app/architecture.spec.ts`): pure code (`model`, `operations`) knows neither `services` nor `ui`;
+  `services` never import `ui`; the pure code of a domain imports only the domains its row lists. The services and
+  components of the domains read one another. Two interfaces keep the graph clear of what draws it: `NodeMeshes` and
+  `NodeAppearance`.
 - **Parser** (`tests/architecture.rs`): each module uses only the ones listed; only `server` knows `server`; in the
   server only `api/` speaks HTTP (`axum`).
 

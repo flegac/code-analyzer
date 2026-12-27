@@ -1,5 +1,5 @@
 //! What a table is in a Data Vault, and the layer it stands in. The parser writes it on the tables of a data model;
-//! the audit reads it back; the viewer uses the same words (see `core/graph/vault.ts`). This is the one place where
+//! the audit reads it back; the viewer uses the same words (see `graph/model/vault.ts`). This is the one place where
 //! the prefixes and the names of the layers are written down.
 
 use std::collections::BTreeMap;
