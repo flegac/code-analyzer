@@ -8,16 +8,10 @@ import { VAULT_ATTRIBUTE } from '../graph/vault';
 import { ClusterEnd } from './cluster-ends';
 import { MAX_ORTHO_POINTS, ORTHO_STUB, type OrthoShape, type Port, followPolyline, jointCandidates, linkPolyline, linkPorts, linkShapes, orthoPoints, validJoint } from './link-orthogonal';
 import { routeShapes } from './link-routing';
+import { card } from '../../../testing/fixtures';
 
 const axes = { right: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0) };
 
-const card = (id: string, x: number, y = 0, width = 10, height = 6): GraphNode => {
-  const node = new GraphNode(id);
-  Object.assign(node, { x, y, z: 0 });
-  node.write('radius', 1);
-  node.meshes = { setLabelVisible() {}, labelSize: () => null, recolor() {}, resize() {}, cardExtent: () => ({ width, height }) };
-  return node;
-};
 
 const port = (): Port => ({ at: new THREE.Vector3(), x: 0, y: 0, sx: 0, sy: 0, sided: false, low: 0, high: 0 });
 

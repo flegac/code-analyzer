@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CodeEdge, CodeGraph, CodeNode } from '../../graph/code-graph';
+import type { CodeEdge, CodeNode } from '../../graph/code-graph';
 import { cardTables, columnRow, shortType } from './table-cards';
 import { groupTables } from './table-groups';
 import { KEY_TARGETS, decodeKeys } from '../../graph/table-keys';
+import { graphOf as codeGraph } from '../../../../testing/fixtures';
 
 const table = (id: string, schema = 'public'): CodeNode => ({ id: `${schema}::${id}`, kind: 'table', name: id, parent: schema, attrs: { relation: 'table' } });
 const column = (table: string, name: string, attrs: CodeNode['attrs'] = {}, schema = 'public'): CodeNode => ({
@@ -14,7 +15,7 @@ const column = (table: string, name: string, attrs: CodeNode['attrs'] = {}, sche
   attrs: { type: 'integer', nullable: false, ...attrs },
 });
 const reference = (from: string, to: string): CodeEdge => ({ source: from, target: to, kind: 'references' });
-const graphOf = (nodes: CodeNode[], edges: CodeEdge[]): CodeGraph => ({ schema: 'code-graph/3', meta: { name: 'shop', domain: 'database' }, nodes, edges });
+const graphOf = (nodes: CodeNode[], edges: CodeEdge[] = []) => codeGraph(nodes, edges, { name: 'shop', domain: 'database' });
 
 const shop = graphOf(
   [

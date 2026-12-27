@@ -65,7 +65,17 @@ export class SelectionService {
   /** The nodes or clusters next to a target, inside what holds it, biggest first. */
   siblingsOf(target: ActionTarget): readonly ActionTarget[] {
     if (target.kind !== 'node' && target.kind !== 'cluster') return [];
-    if (target.kind === 'cluster' && this.physics.systemsKind() !== 'hierarchy') return this.shells.clusters().map((cluster) => ({ kind: 'cluster' as const, id: cluster.key }));
+    if (target.kind === 'cluster' && this.physics.systemsKind() !== 'hierarchy') {
+      // those of another sub-project are not beside it
+      // its id says nothing of where it is: one of its members does
+      const home = (key: string): string | null => {
+        const member = this.shells.membersOf(key)?.values().next().value;
+        const node = member === undefined ? undefined : this.graphs.findNode(member);
+        return node ? projectOf(node) : null;
+      };
+      const own = home(target.id);
+      return this.shells.clusters().filter((cluster) => home(cluster.key) === own).map((cluster) => ({ kind: 'cluster' as const, id: cluster.key }));
+    }
     const [above] = ancestorIds(target.id);
     const ids = (above === undefined ? this.focus.topLevel() : this.focus.childrenOf(above)).map((child) => child.id);
     const alike = target.kind === 'node' ? ids.filter((id) => this.graphs.findNode(id)) : ids;

@@ -63,19 +63,11 @@ const NEUTRAL = '#8a94a6';
               <span class="count">{{ testCount() }}</span>
             </label>
           }
-          @switch (physics.drawing()) {
-            @case ('architecture') {
-              <p>A box per folder, its number of files beside its name; what imports stands above what it imports.</p>
-              <p>Click a folder to open or close it, an arrow to list its imports. A red arrow is part of a cycle.</p>
-              <p>Pick a type, a field or a function in the tree to see its usages: orange writes or calls it, green reads or is called by it.</p>
-              <p>Point at a folder in the tree for its Interface button.</p>
-            }
-            @case ('interface') {
-              <p>What the rest of the code uses of a folder, who uses it, and what the folder needs.</p>
-              <p>A use the parser guessed from a name alone, without an import, is left out.</p>
-              <p>Click a neighbour to keep what it uses, a name to see who uses it.</p>
-            }
-          }
+          <p>A box per folder, its number of files beside its name; what imports stands above what it imports.</p>
+          <p>Click a folder to open or close it, an arrow to list its imports. A red arrow is part of a cycle.</p>
+          <p>Pick a type, a field or a function in the tree to see its usages: orange writes or calls it, green reads or is called by it.</p>
+          <p>Point at a folder in the tree for its Interface: who uses it (orange), what of it is used, what it needs (green).</p>
+          <p>A use the parser guessed from a name alone, without an import, is left out.</p>
         </section>
       } @else {
       @if (dataModel()) {

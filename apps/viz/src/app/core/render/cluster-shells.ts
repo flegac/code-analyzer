@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 import { type ClusterBounds, clusterTitle } from '../cluster/cluster-bounds';
+import type { Levels } from '../cluster/level-marks';
 import type { SphereColors } from '../visual-config';
 import { type FitItem, clampedHeight, fitLabels } from './label-fit';
 import { legible } from './contrast';
@@ -17,6 +18,13 @@ const CLOSED_OPACITY = { cluster: 0.18, sub: 0.55 };
 /** The spheres coloured by how deep they are nested: the clusters themselves first, then each level inside. */
 const LEVEL_COLORS = ['#4f8cff', '#2ec4b6', '#ffd166', '#ff8c5a'];
 const WHITE = '#ffffff';
+/** The rings marking the levels around the cluster looked at: colour, width as a share of the radius, opacity. */
+export const LEVEL_RINGS = {
+  current: { color: '#ffffff', width: 0.022, opacity: 0.95 },
+  parent: { color: '#ffb000', width: 0.012, opacity: 0.8 },
+  child: { color: '#4fd1ff', width: 0.014, opacity: 0.6 },
+} as const;
+type RingLevel = keyof typeof LEVEL_RINGS;
 /** Share of its opacity a faded sphere or name keeps. */
 const FADED = 0.2;
 const NAME_FONT_PX = 64;
@@ -43,6 +51,8 @@ export interface ShellMode {
   reference?: number;
   /** Looking at one cluster: names stay at the middle of their sphere and the nodes in front may hide them. */
   focused?: boolean;
+  /** A cluster whose name is written at the top of its sphere rather than at its middle. */
+  crowned?: string | null;
   /** The clusters that stay bright while one is looked at; the others fade. */
   lit?: ReadonlySet<string> | undefined;
   /** Whether a cluster is already named by what the screen shows of it (the card of its hub, big enough to be read). */
@@ -118,9 +128,12 @@ export class ClusterShells {
         sprite.visible = showName;
         sprite.material.opacity = faded ? FADED : 1;
         // over everything from afar, an ordinary part of the scene once one cluster is looked at
-        sprite.material.depthTest = mode.focused === true;
+        // with its neighbours around, their names are read as from afar
+        sprite.material.depthTest = mode.focused === true && !mode.lit;
+        sprite.renderOrder = cluster.key === selected ? NAME_RENDER_ORDER + 1 : NAME_RENDER_ORDER;
         // at the middle of its nodes, so that it never drifts away from them whatever the size of the sphere
         sprite.position.set(cluster.center.x, cluster.center.y, cluster.center.z);
+        if (mode.crowned === cluster.key) sprite.position.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(mode.view.camera.quaternion), cluster.radius);
         const position = logPosition(cluster.size, smallest, biggest);
         const reference = mode.reference ?? 0;
         const wanted =
@@ -128,10 +141,10 @@ export class ClusterShells {
             ? clampedHeight(shareAt(position, CLUSTER_NAME_WORLD) * reference, mode.view.camera.position.distanceTo(sprite.position), viewHeight, mode.view.height, CLUSTER_NAME_PX)
             : shareAt(position, CLUSTER_NAME_SHARE) * mode.view.height;
         this.size(sprite, wanted, viewHeight, mode.view.height);
-        if (showName) placed.push({ key: cluster.key, sprite, wanted, weight: cluster.size });
+        if (showName) placed.push({ key: cluster.key, sprite, wanted, weight: cluster.key === selected ? Number.MAX_SAFE_INTEGER : faded ? cluster.size * 0.001 : cluster.size });
       }
     }
-    if (!mode.focused) this.keepApart(placed, mode.view, viewHeight);
+    if (!mode.focused || mode.lit) this.keepApart(placed, mode.view, viewHeight);
   }
 
   /** The faint white bubbles around the clusters inside the clusters; none removes them. */
@@ -177,6 +190,38 @@ export class ClusterShells {
       material.opacity = (sphere.depth > 1 ? CLOSED_OPACITY.sub : CLOSED_OPACITY.cluster) * (sphere.faded ? FADED : 1);
       mesh.position.set(sphere.center.x, sphere.center.y, sphere.center.z);
       mesh.scale.setScalar(sphere.radius);
+    });
+  }
+
+  private readonly rings: { level: RingLevel; mesh: THREE.Mesh }[] = [];
+
+  /** A ring facing the camera round the cluster looked at, the one holding it and those it holds; null removes them. */
+  showLevels(levels: Levels<{ center: { x: number; y: number; z: number }; radius: number }> | null, camera: THREE.Camera): void {
+    const wanted: { level: RingLevel; center: { x: number; y: number; z: number }; radius: number }[] = levels
+      ? [
+          { level: 'current' as const, ...levels.current },
+          ...(levels.parent ? [{ level: 'parent' as const, ...levels.parent }] : []),
+          ...levels.children.map((child) => ({ level: 'child' as const, ...child })),
+        ]
+      : [];
+    while (this.rings.length > 0 && (this.rings.length > wanted.length || this.rings.some((ring, index) => ring.level !== wanted[index].level))) {
+      const { mesh } = this.rings.pop()!;
+      this.group.remove(mesh);
+      mesh.geometry.dispose();
+      (mesh.material as THREE.Material).dispose();
+    }
+    wanted.forEach(({ level, center, radius }, index) => {
+      let ring = this.rings[index];
+      if (!ring) {
+        const { color, width, opacity } = LEVEL_RINGS[level];
+        const material = new THREE.MeshBasicMaterial({ color, opacity, transparent: true, depthTest: false, depthWrite: false });
+        ring = { level, mesh: new THREE.Mesh(new THREE.RingGeometry(1 - width, 1, 96), material) };
+        this.rings.push(ring);
+        this.group.add(ring.mesh);
+      }
+      ring.mesh.position.set(center.x, center.y, center.z);
+      ring.mesh.scale.setScalar(radius);
+      ring.mesh.quaternion.copy(camera.quaternion);
     });
   }
 
@@ -253,6 +298,7 @@ export class ClusterShells {
     this.update([], new Map(), null, new Set(), { spheres: false, sphereColors: 'white', names: false, view: { camera: new THREE.PerspectiveCamera(), width: 1, height: 1 } });
     this.showSubBubbles([], 'white');
     this.showClosed([]);
+    this.showLevels(null, new THREE.PerspectiveCamera());
   }
 
   dispose(): void {

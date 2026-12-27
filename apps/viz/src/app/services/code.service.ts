@@ -27,6 +27,17 @@ export class CodeService {
     });
   }
 
+  /** Opens the code of one node of the graph, at its lines. */
+  open(id: string): void {
+    const project = this.tabs.serverProject();
+    if (project) void this.show(project, id, id, true);
+  }
+
+  /** Opens a whole file, by its path in the project. */
+  openFile(path: string): void {
+    this.documents.open({ path, range: null });
+  }
+
   /** Opens the code of the selection and brings its tab forward. */
   view(): void {
     const project = this.tabs.serverProject();

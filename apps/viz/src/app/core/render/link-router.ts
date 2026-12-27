@@ -46,6 +46,12 @@ function wayOf(points: THREE.Vector3[], id: string): GatheredWay {
   return { points, group: id, common: 'end', pieces: [{ id, to: length }], span: length };
 }
 
+/**
+ * The most links of a graph laid out in space that are routed round what is in their way. The ways are worked out for
+ * one angle of view and the graph is turned round and round: past this, they cost seconds for nothing.
+ */
+export const MOST_AVOIDING_IN_SPACE = 300;
+
 /** Scratch for the way of a link, from its source to its target. */
 export const way = new THREE.Vector3();
 
@@ -135,7 +141,9 @@ export class LinkRouter {
         const twists = new Float64Array(links.length);
         // a link with something in its way goes round it by the shortest way, turning only where it must
         const detours: Detours = { ways: [], deadline: performance.now() + DETOUR_MS_PER_FRAME, pending: [] };
-        const bends = routeBends(links, this.obstacles, axes, this.unit, this.style, twists, detours);
+        const avoid = this.flat || links.length <= MOST_AVOIDING_IN_SPACE;
+        // with nothing to avoid, the links joining the same two ends are still set apart
+        const bends = routeBends(links, avoid ? this.obstacles : [], axes, this.unit, this.style, twists, detours);
         this.detours = detours.ways.map((points, index) => (points && points.length >= 2 ? wayOf(points, `detour\u0000${index}`) : null));
         // the links not looked at in time get their ways over the next frames, bent meanwhile
         this.pending = detours.pending;

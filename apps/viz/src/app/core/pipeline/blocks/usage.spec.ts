@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { type CodeEdge, type CodeGraph, type CodeNode, type EdgeKind, type NodeKind, SCHEMA } from '../../graph/code-graph';
+import { type CodeEdge, type CodeGraph, type CodeNode, type EdgeKind, type NodeKind } from '../../graph/code-graph';
 import { createBlock } from '../registry';
 import { runPipeline } from '../pipeline';
 import { annotateUsage } from './usage';
+import { graphOf } from '../../../../testing/fixtures';
 
 const node = (id: string, kind: NodeKind, parent: string | null = null): CodeNode => ({ id, kind, name: id, parent });
 const edge = (source: string, target: string, kind: EdgeKind = 'calls', count = 1): CodeEdge => ({ source, target, kind, count });
-const graphOf = (nodes: CodeNode[], edges: CodeEdge[]): CodeGraph => ({ schema: SCHEMA, meta: { name: 't' }, nodes, edges });
 
 const OPTIONS = { hubFanIn: 3, godMembers: 4, unused: true };
 const attr = (graph: CodeGraph, id: string, key: string) => graph.nodes.find((n) => n.id === id)?.attrs?.[key];

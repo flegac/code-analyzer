@@ -235,7 +235,7 @@ interface ClusterRow {
           }
         }
       </div>
-      <p class="muted hint">← → move between clusters · Space: the whole graph · P: rotate around the last pick</p>
+      <p class="muted hint">↑ ↓ ← → walk the clusters · Space: the whole graph · P: rotate around the last pick</p>
     
   `,
 })

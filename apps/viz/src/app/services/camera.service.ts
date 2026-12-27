@@ -21,6 +21,9 @@ const FLAT_NAV_HINT = 'Left-click: move, Mouse-wheel/middle-click: zoom, Right-c
 
 /** Backing away stops when the whole scene would fit this many times over: far enough to see it all, not to lose it. */
 const ZOOM_OUT_MARGIN = 1.4;
+/** The same with the view kept on one cluster: what is around it stays off the screen. */
+const BOUND_MARGIN = 1.2;
+
 
 type Axis = 'x' | 'y' | 'z';
 
@@ -73,25 +76,33 @@ export class CameraService {
   }
 
   private sceneRadius = 0;
+  private bound: { center: { x: number; y: number; z: number }; radius: number } | null = null;
   private listening = false;
   private navHint: string | null = null;
+
+  /** Keeps the view on this sphere: no backing away to what is around it; null gives the whole scene back. */
+  limit(sphere: { center: { x: number; y: number; z: number }; radius: number } | null): void {
+    this.bound = sphere;
+  }
 
   /**
    * Keeps the scene on the screen while the camera is moved: the point looked at cannot leave the scene, and the camera
    * cannot back away further than where the whole scene is seen with some room round it. Zooming in is free.
    */
   private readonly keepInScreen = (): void => {
-    const radius = this.sceneRadius;
+    const radius = this.bound?.radius ?? this.sceneRadius;
     if (radius <= 0 || !this.graphs.ready()) return;
     const camera = this.camera as THREE.PerspectiveCamera;
     const target = this.controls.target;
-    if (target.length() > radius) {
-      const shift = target.clone().setLength(radius).sub(target);
+    const middle = new THREE.Vector3().copy(this.bound?.center ?? { x: 0, y: 0, z: 0 });
+    const off = target.clone().sub(middle);
+    if (off.length() > radius) {
+      const shift = off.clone().setLength(radius).sub(off);
       target.add(shift);
       camera.position.add(shift);
     }
     const away = camera.position.clone().sub(target);
-    const farthest = this.distanceToFit(radius) * ZOOM_OUT_MARGIN;
+    const farthest = this.distanceToFit(radius) * (this.bound ? BOUND_MARGIN : ZOOM_OUT_MARGIN);
     if (away.length() > farthest) camera.position.copy(target).add(away.setLength(farthest));
     this.target.copy(target);
   };
@@ -176,6 +187,8 @@ export class CameraService {
 
   /** Aims at `point` from where the camera is, at `distance` from it. */
   approach({ x, y, z }: { x: number; y: number; z: number }, distance: number): void {
+    // a new framing is not held by the limit of the one left; the next one is set with what is then drawn
+    this.bound = null;
     const direction = new THREE.Vector3().subVectors(this.camera.position, this.target);
     if (direction.lengthSq() === 0) direction.set(0, 0, 1);
     this.target.set(x, y, z);

@@ -12,6 +12,7 @@ import { deepMerge } from '../core/util/deep-merge';
 import { DEFAULT_LIBRARIES } from '../core/pipeline/libraries';
 import { DEFAULT_PHYSICS_CONFIG, DEFAULT_VISUAL_CONFIG } from '../core/visual-config';
 import { startBillboardOrientation } from '../core/render/billboard';
+import { ActionService } from './actions.service';
 import { CameraService } from './camera.service';
 import { CatalogService } from './catalog.service';
 import { ClusterService } from './cluster.service';
@@ -24,6 +25,7 @@ import { LabelService } from './label.service';
 import { FilterCatalogService } from './filter-catalog.service';
 import { LayoutCatalogService } from './layout-catalog.service';
 import { StyleProfileService } from './style-profile.service';
+import { ClusterFisheyeService } from './cluster-fisheye.service';
 import { ClusterShellService } from './cluster-shell.service';
 import { ContextMenuService } from './context-menu.service';
 import { NavigationService } from './navigation.service';
@@ -58,8 +60,7 @@ const storedView = (stored: unknown): SavedTabState | undefined => {
   const view = stored as StoredView | undefined;
   // these views are drawings of their own now, or are gone: one kept from before is opened anew
   const applied = view?.applied?.layout ?? '';
-  const drawn: Record<string, string> = { structure: 'architecture', interfaces: 'interface' };
-  if (applied === 'data-flow' || (drawn[applied] && view?.physics?.layout !== drawn[applied])) return undefined;
+  if (applied === 'data-flow' || applied === 'interfaces' || (applied === 'structure' && view?.physics?.layout !== 'architecture')) return undefined;
   return view && {
     blocks: view.blocks ?? [],
     libraries: { ...DEFAULT_LIBRARIES, ...view.libraries },
@@ -75,6 +76,7 @@ const storedView = (stored: unknown): SavedTabState | undefined => {
 /** Orchestrates project loading, graph (re)building and the application of visual/physics settings. */
 @Injectable({ providedIn: 'root' })
 export class SceneService {
+  private readonly actions = inject(ActionService);
   private readonly projects = inject(ProjectService);
   private readonly filter = inject(FilterService);
   private readonly graphs = inject(GraphService);
@@ -88,6 +90,7 @@ export class SceneService {
   private readonly projectFrames = inject(ProjectFrameService);
   private readonly batchedLinks = inject(BatchedLinkService);
   private readonly clusterShells = inject(ClusterShellService);
+  private readonly fisheye = inject(ClusterFisheyeService);
   private readonly focus = inject(ClusterFocusService);
   private readonly camera = inject(CameraService);
   private readonly keyboard = inject(KeyboardService);
@@ -182,7 +185,8 @@ export class SceneService {
 
     graph.onEngineStop(() => {
       // a step of a graph still appearing is not the end of the layout
-      if (this.graphs.revealing()) return;
+      // nor is a step redrawing the nodes moved to look at a cluster: their places are not those to keep
+      if (this.graphs.revealing() || this.fisheye.active) return;
       this.physics.markStopped();
       this.scheduleFit();
       this.keepPositions();
@@ -193,7 +197,8 @@ export class SceneService {
     };
     const canvas = graph.renderer().domElement;
     const onPointerMove = (event: MouseEvent) => {
-      canvas.style.cursor = this.clusterShells.toggleAt(pointerOf(event)) !== null ? 'pointer' : '';
+      const pointer = pointerOf(event);
+      canvas.style.cursor = this.clusterShells.toggleAt(pointer) !== null || this.clusterShells.overName(pointer) ? 'pointer' : '';
       // turning or moving the view is not pointing at something
       if (event.buttons === 0) this.clusterShells.hover(pointerOf(event));
     };
@@ -590,8 +595,10 @@ export class SceneService {
         x: spatial(() => this.camera.alignFrontToAxis('y')),
         c: spatial(() => this.camera.alignFrontToAxis('z')),
         ' ': () => this.clusterShells.showAll(),
-        arrowright: () => this.clusterShells.step(1),
-        arrowleft: () => this.clusterShells.step(-1),
+        arrowup: () => this.actions.walk('up'),
+        arrowdown: () => this.actions.walk('down'),
+        arrowleft: () => this.actions.walk('previous'),
+        arrowright: () => this.actions.walk('next'),
         backspace: () => this.focus.up(),
         p: spatial(() => this.pivotOnSelection()),
         escape: () => this.clusterShells.clear(),

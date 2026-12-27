@@ -30,7 +30,7 @@ database ── datamodel (introspect, infer) ───────────�
 | `core/graph` | graph types and queries |
 | `core/pipeline` | blocks that turn a graph into what is shown (`blocks/`, `datamodel/`, `registry.ts`) |
 | `core/layout`, `core/forces`, `core/cluster`, `core/projects` | placement of nodes and clusters; focus and dependency matrix of the clusters |
-| `core/architecture` | folders as boxes and imports added up (the Architecture and Interfaces views and the usages, drawn by `ui/architecture`) |
+| `core/architecture` | folders as boxes and imports added up (the Architecture view, its usages and the interface of a folder, drawn by `ui/architecture`; the flat view of a cluster, drawn by `ui/flat`) |
 | `core/render` | three.js drawing: cards, links, labels, shells |
 | `core/filters`, `core/layouts`, `core/style` | the three yaml documents of a view |
 | `services/` | orchestration: `pipeline`, `placement`, `scene`, `render`, `api`, `live` |

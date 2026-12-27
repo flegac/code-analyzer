@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CodeEdge, CodeGraph, CodeNode, NodeKind } from '../../graph/code-graph';
+import type { CodeEdge, CodeNode, NodeKind } from '../../graph/code-graph';
 import { cardTypes, occupiedBy } from './type-cards';
+import { graphOf } from '../../../../testing/fixtures';
 
 const node = (id: string, kind: NodeKind, parent: string | null, extra: Partial<CodeNode> = {}): CodeNode => ({ id, kind, name: id.split(/::|\//).pop(), parent, ...extra });
 const edge = (source: string, target: string, kind: CodeEdge['kind'], count = 1): CodeEdge => ({ source, target, kind, count });
-const graph = (nodes: CodeNode[], edges: CodeEdge[]): CodeGraph => ({ schema: 'code-graph/3', meta: { name: 't', languages: [], root: '.', generator: { name: 't', version: '0' }, generatedAt: '', format: 0 }, nodes, edges }) as CodeGraph;
 const types = new Set(['class', 'interface', 'enum']);
 const data = new Set(['field', 'variable', 'constant']);
 const operations = new Set(['function', 'method']);
 
 describe('cardTypes', () => {
-  const g = graph(
+  const g = graphOf(
     [
       node('m.rs', 'module', null),
       node('m.rs::Mesh', 'class', 'm.rs', { attrs: { declared: 'struct' } }),
@@ -54,17 +54,17 @@ describe('cardTypes', () => {
   });
 
   it('falls back on the kind of the node when the parser gave no keyword', () => {
-    const plain = graph([node('a', 'enum', null), node('a/x', 'constant', 'a')], []);
+    const plain = graphOf([node('a', 'enum', null), node('a/x', 'constant', 'a')], []);
     expect(cardTypes(plain, types, data, operations).graph.nodes[0].attrs?.['stereotype']).toBe('enum');
   });
 
   it('does nothing without types', () => {
-    const none = graph([node('f', 'function', null)], []);
+    const none = graphOf([node('f', 'function', null)], []);
     expect(cardTypes(none, types, data, operations).graph).toBe(none);
   });
 
   it('draws a file as a card when it holds data or operations of its own, and leaves the others plain', () => {
-    const files = graph(
+    const files = graphOf(
       [
         node('a.ts', 'module', null),
         node('a.ts::load', 'function', 'a.ts'),

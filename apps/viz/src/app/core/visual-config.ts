@@ -104,11 +104,11 @@ export const DEFAULT_VISUAL_CONFIG: VisualConfig = {
 };
 
 /** How the graph is laid out: free force simulation, or one of the hierarchical (DAG) layouts. */
-export type LayoutAlgorithm = 'force' | 'tree-down' | 'tree-up' | 'tree-right' | 'tree-left' | 'radial' | 'layers' | 'structure' | 'tables' | 'vault' | 'architecture' | 'interface';
+export type LayoutAlgorithm = 'force' | 'tree-down' | 'tree-up' | 'tree-right' | 'tree-left' | 'radial' | 'layers' | 'structure' | 'tables' | 'vault' | 'architecture';
 
 /** Whether a layout puts every node in one plane: the cards of a data model, as they are or as a Data Vault. */
 /** The layouts drawn apart from the scene. */
-export const drawingOf = (layout: LayoutAlgorithm): 'architecture' | 'interface' | null => (layout === 'architecture' || layout === 'interface' ? layout : null);
+export const drawingOf = (layout: LayoutAlgorithm): 'architecture' | null => (layout === 'architecture' ? layout : null);
 
 export const isFlatLayout = (layout: LayoutAlgorithm): boolean => layout === 'tables' || layout === 'vault';
 
@@ -125,7 +125,6 @@ export const LAYOUT_OPTIONS: readonly { value: LayoutAlgorithm; label: string; d
   { value: 'structure', label: 'Tree of the folders and files (3D, or a plane in 2D)', dagMode: null },
   { value: 'tables', label: 'Tables in a plane, a box per group of tables (data models)', dagMode: null },
   { value: 'architecture', label: 'Folders as boxes in layers, imports added up (a drawing of its own)', dagMode: null },
-  { value: 'interface', label: 'What a folder offers and needs (a drawing of its own)', dagMode: null },
   { value: 'vault', label: 'Data Vault in a plane, each hub and link amid its satellites (data models)', dagMode: null },
 ];
 

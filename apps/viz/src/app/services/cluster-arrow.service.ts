@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { ClusterBounds } from '../core/cluster/cluster-bounds';
 import { SUBSTANTIAL, type ClusterLink, clusterLinks, showsDetail, substantialLinks } from '../core/cluster/cluster-links';
 import { holdEachOtherBy } from '../core/cluster/enclosure';
+import { linksOfCluster } from '../core/cluster/level-links';
 import { type ScopedLink, nestedClusterLinks } from '../core/cluster/nested-links';
 import { isUtilities } from '../core/pipeline/blocks/utilities';
 import type { ProjectBlock } from '../core/cluster/project-block';
@@ -123,6 +124,20 @@ export class ClusterArrowService {
       .filter((link) => !(drawn.has(link.from) && drawn.has(link.to)) && isBig(link.scope))
       .sort((a, b) => b.forward + b.backward - (a.forward + a.backward))
       .slice(0, MAX_NESTED_ARROWS);
+  }
+
+  private ofFor: { id: string; signature: unknown; links: unknown; pairs: readonly ClusterLink[] } | null = null;
+
+  /** Every relation of a cluster below the first level; `chains` is asked for only when something changed. */
+  of(id: string, signature: unknown, chains: () => ReadonlyMap<string, readonly string[]>): readonly ClusterLink[] {
+    const links = this.linksDrawn();
+    const known = this.ofFor;
+    if (known && known.id === id && known.signature === signature && known.links === links) return known.pairs;
+    const usage = links.filter((link) => link.label === 'relation').map((link) => ({ source: endpointId(link.source), target: endpointId(link.target), weight: link.count ?? 1 }));
+    const utilities = this.visual.config().links.utilityArrows;
+    const pairs = linksOfCluster(usage, chains(), id).filter((pair) => utilities || isUtilities(id) || !(isUtilities(pair.from) || isUtilities(pair.to)));
+    this.ofFor = { id, signature, links, pairs };
+    return pairs;
   }
 
   private allFor: { signature: string; links: unknown; pairs: readonly ClusterLink[] } | null = null;

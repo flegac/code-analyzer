@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CodeEdge, CodeGraph, CodeNode, NodeKind } from '../../graph/code-graph';
+import type { CodeEdge, CodeNode, NodeKind } from '../../graph/code-graph';
 import { gatherDataClasses } from './data-classes';
+import { graphOf } from '../../../../testing/fixtures';
 
 const node = (id: string, kind: NodeKind, cluster: string, extra: Record<string, string | number> = {}): CodeNode => ({ id, kind, name: id, parent: null, attrs: { cluster, ...extra } });
 const edge = (source: string, target: string, kind: CodeEdge['kind'], count = 1): CodeEdge => ({ source, target, kind, count });
-const graph = (nodes: CodeNode[], edges: CodeEdge[]): CodeGraph => ({ schema: 'code-graph/3', meta: { name: 't', languages: [], root: '.', generator: { name: 't', version: '0' }, generatedAt: '', format: 0 }, nodes, edges }) as CodeGraph;
 const data = new Set(['field', 'variable', 'constant']);
 const operations = new Set(['function', 'method']);
 
 describe('gatherDataClasses', () => {
-  const g = graph(
+  const g = graphOf(
     [
       node('a::Mesh/vertices', 'field', '1', { uses: 5 }),
       node('a::Mesh/faces', 'field', '1', { uses: 9 }),
@@ -44,7 +44,7 @@ describe('gatherDataClasses', () => {
   });
 
   it('numbers the classes of a cluster that has several groups of data, the biggest first', () => {
-    const many = graph(
+    const many = graphOf(
       [node('x::f1', 'field', '3', { subcluster: 'a' }), node('x::f2', 'field', '3', { subcluster: 'a' }), node('x::g1', 'field', '3', { subcluster: 'b' }), node('x::op', 'function', '3')],
       [],
     );
@@ -73,7 +73,7 @@ describe('gatherDataClasses', () => {
   });
 
   it('numbers the data class and the service class of a group alike', () => {
-    const many = graph(
+    const many = graphOf(
       [node('x::f1', 'field', '3', { subcluster: 'a' }), node('x::f2', 'field', '3', { subcluster: 'a' }), node('x::op1', 'function', '3', { subcluster: 'a' }), node('x::g1', 'field', '3', { subcluster: 'b' }), node('x::op2', 'function', '3', { subcluster: 'b' })],
       [],
     );
@@ -88,13 +88,13 @@ describe('gatherDataClasses', () => {
   });
 
   it('keeps the place of its members in the flow of data', () => {
-    const staged = graph([node('a::x', 'field', '1', { stage: 0.2 }), node('a::y', 'field', '1', { stage: 0.6 }), node('a::z', 'field', '1')], []);
+    const staged = graphOf([node('a::x', 'field', '1', { stage: 0.2 }), node('a::y', 'field', '1', { stage: 0.6 }), node('a::z', 'field', '1')], []);
     const model = gatherDataClasses(staged, data).graph.nodes.find((n) => n.id === 'model.1')!;
     expect(model.attrs?.['stage']).toBeCloseTo(0.4);
   });
 
   it('tells how far a card is from the classes its members come from', () => {
-    const mixed = graph([node('a::Mesh/x', 'field', '1'), node('a::Mesh/y', 'field', '1'), node('b::Cache/z', 'field', '1'), node('c::Pool/w', 'field', '1')], []);
+    const mixed = graphOf([node('a::Mesh/x', 'field', '1'), node('a::Mesh/y', 'field', '1'), node('b::Cache/z', 'field', '1'), node('c::Pool/w', 'field', '1')], []);
     const model = gatherDataClasses(mixed, data).graph.nodes.find((n) => n.id === 'model.1')!;
     expect(model.attrs?.['displacement']).toBe(0.5);
     expect(String(model.attrs?.['dataAway']).split('\n').sort()).toEqual(['b::Cache/z', 'c::Pool/w']);
@@ -103,7 +103,7 @@ describe('gatherDataClasses', () => {
   });
 
   it('does nothing without clusters', () => {
-    const plain = graph([{ id: 'a', kind: 'field', name: 'a', parent: null }], []);
+    const plain = graphOf([{ id: 'a', kind: 'field', name: 'a', parent: null }], []);
     expect(gatherDataClasses(plain, data).graph).toBe(plain);
   });
 });

@@ -49,6 +49,9 @@ function circles(graph: CodeGraph, positions: ReadonlyMap<string, { x: number; y
   return [...groups.values()].map((nodes) => enclosingBall(nodes.map((node) => ({ center: positions.get(node.id)!, radius: cardReachIn(node, 1) }))));
 }
 
+/** These lay out dozens of tables: well over the default limit on a loaded machine. */
+const SLOW = { timeout: 30_000 };
+
 describe('blockAround', () => {
   const hub = card('hub', 'hub', 'hub', 20, 8);
   const satellites = (count: number) => Array.from({ length: count }, (_, index) => card(`s${index}`, 'satellite', 'hub', 4 + (index % 13), 3 + (index % 5)));
@@ -104,7 +107,7 @@ describe('blockAround', () => {
   });
 });
 
-describe('placeVault', () => {
+describe('placeVault', SLOW, () => {
   for (const hubs of [1, 3, 12, 40]) {
     it(`lays ${hubs} hubs out in a plane, no sphere of a cluster overlapping another`, () => {
       const graph = vaultOf(hubs);
@@ -227,7 +230,7 @@ describe('the order vault layers are built in', () => {
   });
 });
 
-describe('placeGraph, a Data Vault in layers', () => {
+describe('placeGraph, a Data Vault in layers', SLOW, () => {
   const inLayer = (node: CodeNode, layer: string): CodeNode => ({ ...node, attrs: { ...node.attrs, vaultLayer: layer } });
   const graph: CodeGraph = {
     schema: 'code-graph/3',
@@ -560,7 +563,7 @@ describe('spreadAlone', () => {
   });
 });
 
-describe('the rectangles round the clusters', () => {
+describe('the rectangles round the clusters', SLOW, () => {
   /** The rectangle the viewer draws round a cluster: its cards and the margin round them. */
   const boxes = (graph: CodeGraph, positions: ReadonlyMap<string, { x: number; y: number; z: number }>) => {
     const groups = new Map<string, CodeNode[]>();

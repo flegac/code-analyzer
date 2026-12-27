@@ -1,9 +1,14 @@
 import { Injectable, inject } from '@angular/core';
 
+import { isFollowed } from '../core/architecture/follow';
+import type { CodeNode } from '../core/graph/code-graph';
 import type { Subject } from '../core/problems/report';
 import { subjectEnds } from '../core/problems/subject-label';
 import { CameraService } from './camera.service';
+import { CodeService } from './code.service';
 import { GraphService } from './graph.service';
+import { PhysicsService } from './physics.service';
+import { ViewsService } from './views.service';
 
 /** Brings what a design problem is about into view: its node, or the two ends of its link. */
 @Injectable({ providedIn: 'root' })
@@ -11,8 +16,13 @@ export class ProblemFocusService {
   private readonly graphs = inject(GraphService);
   private readonly camera = inject(CameraService);
 
+  private readonly physics = inject(PhysicsService);
+  private readonly views = inject(ViewsService);
+  private readonly code = inject(CodeService);
+
   /** Selects the node (the user, for a link) and aims the camera at it, or at the middle of the link. False when it is not in the view. */
   focus(subject: Subject): boolean {
+    if (this.physics.drawing()) return this.read(subjectEnds(subject)[0]);
     if (subject.kind === 'node') {
       const node = this.graphs.findNode(subject.id);
       if (!node) return false;
@@ -27,6 +37,16 @@ export class ProblemFocusService {
     const middle = { x: (user.x + used.x) / 2, y: (user.y + used.y) / 2, z: (user.z + used.z) / 2 };
     const reach = Math.hypot(user.x - used.x, user.y - used.y, user.z - used.z) / 2;
     this.camera.fitSphere(middle, Math.max(reach, MIN_REACH));
+    return true;
+  }
+
+  /** On a drawing there is no node to aim at: the code is opened, and the usages shown for what has some. */
+  private read(id: string): boolean {
+    const node = this.graphs.findNode(id);
+    if (!node) return false;
+    const kind = node.read<CodeNode['kind']>('kind');
+    if (kind && isFollowed(kind)) this.views.select(id);
+    this.code.open(id);
     return true;
   }
 

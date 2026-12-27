@@ -3,18 +3,17 @@ import { describe, expect, it } from 'vitest';
 import type { CodeEdge, CodeGraph, CodeNode, NodeKind } from '../../graph/code-graph';
 import { segregate } from './client-sets';
 import { proposeInterfaces } from './interfaces';
+import { graphOf } from '../../../../testing/fixtures';
 
 const node = (id: string, cluster: string | null, kind: NodeKind = 'function'): CodeNode => ({ id, kind, name: id, parent: null, attrs: cluster === null ? {} : { cluster } });
 const call = (source: string, target: string, count = 1): CodeEdge => ({ source, target, kind: 'calls', count });
-const graph = (nodes: CodeNode[], edges: CodeEdge[]): CodeGraph =>
-  ({ schema: 'code-graph/3', meta: { name: 't', languages: [], root: '.', generator: { name: 't', version: '0' }, generatedAt: '', format: 0 }, nodes, edges }) as CodeGraph;
 
 const options = { memberKinds: new Set(['function']), useKinds: new Set(['calls']), minMembers: 1, onlyInterfaceLinks: false };
 
 // c2 uses a and b of c1, c3 uses b and c; d of c1 is only used inside c1
 const nodes = [node('a', 'c1'), node('b', 'c1'), node('c', 'c1'), node('d', 'c1'), node('p', 'c2'), node('q', 'c2'), node('r', 'c3')];
 const calls = [call('p', 'a', 2), call('q', 'b'), call('r', 'b', 3), call('r', 'c'), call('a', 'd')];
-const g = graph(nodes, calls);
+const g = graphOf(nodes, calls);
 
 const card = (result: CodeGraph, id: string) => result.nodes.find((candidate) => candidate.id === id);
 const link = (result: CodeGraph, source: string, target: string) => result.edges.find((edge) => edge.source === source && edge.target === target);
@@ -40,12 +39,12 @@ describe('proposeInterfaces', () => {
   });
 
   it('drops the other links when only the interface links are wanted', () => {
-    const only = proposeInterfaces(graph(nodes, [...calls, call('p', 'q')]), { ...options, onlyInterfaceLinks: true });
+    const only = proposeInterfaces(graphOf(nodes, [...calls, call('p', 'q')]), { ...options, onlyInterfaceLinks: true });
     expect(link(only.graph, 'p', 'q')).toBeUndefined();
   });
 
   it('leaves a graph without uses across clusters as it is', () => {
-    const inside = graph(nodes, [call('a', 'd')]);
+    const inside = graphOf(nodes, [call('a', 'd')]);
     expect(proposeInterfaces(inside, options).graph).toBe(inside);
   });
 });

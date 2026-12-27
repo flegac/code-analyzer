@@ -1,10 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, model, signal } from '@angular/core';
 
 import { rowsOf, type Row } from '../../core/architecture/explorer';
 import { type Element, elementsOf, type Followed, mostUsed } from '../../core/architecture/follow';
+import type { ModuleInterface } from '../../core/architecture/module-interface';
 import type { SourceFiles } from '../../core/architecture/sources';
 import { baseName } from '../../core/architecture/sources';
 import type { CodeGraph } from '../../core/graph/code-graph';
+import { CodeService } from '../../services/code.service';
 import { ViewsService } from '../../services/views.service';
 import { DRAWING_STYLES } from './drawing-styles';
 
@@ -38,6 +40,8 @@ const SHOWN = 60;
             </button>
             @if (row.kind === 'folder') {
               <button type="button" class="action" title="What the rest of the code uses of this folder, and what it needs" (click)="views.showInterface(row.id)">Interface</button>
+            } @else {
+              <button type="button" class="action" title="Open the code" (click)="openRow(row)">Code</button>
             }
           </div>
         }
@@ -46,7 +50,10 @@ const SHOWN = 60;
     @if (followed(); as usages) {
       <header class="selected">
         <strong [title]="usages.center.file"><span class="kind">{{ usages.center.kind }}</span> {{ usages.center.name }}</strong>
-        <button type="button" title="Close the usages" (click)="views.clear()">×</button>
+        <span class="buttons">
+          <button type="button" title="Open the code" (click)="code.open(usages.center.id)">Code</button>
+          <button type="button" title="Close the usages" (click)="views.clear()">×</button>
+        </span>
       </header>
       <div class="bar">
         @if (views.history().length > 0) {
@@ -66,14 +73,56 @@ const SHOWN = 60;
           @for (level of side.levels; track $index) {
             @if ($index > 0) { <h5>… through {{ $index }} more</h5> }
             @for (one of level.slice(0, shown); track one.id) {
-              <button type="button" class="item" [title]="one.file" (click)="pick(one.id)">
-                <span class="kind">{{ one.kind }}</span>{{ one.name }}<span class="note">{{ short(one.file) }}</span>
-              </button>
+              <div class="row">
+                <button type="button" class="item" [title]="one.file" (click)="pick(one.id)">
+                  <span class="kind">{{ one.kind }}</span>{{ one.name }}<span class="note">{{ short(one.file) }}</span>
+                </button>
+                <button type="button" class="item go" title="Open the code" (click)="code.open(one.id)">Code</button>
+              </div>
             }
             @if (level.length > shown) { <p class="note">and {{ level.length - shown }} more</p> }
           } @empty {
             <p class="note">Nothing found in the graph.</p>
           }
+        }
+      </div>
+    } @else if (reading(); as folder) {
+      <header class="selected">
+        <strong [title]="module()!"><span class="kind">folder</span> {{ module() }}</strong>
+        <button type="button" title="Close the interface" (click)="views.module.set(null)">×</button>
+      </header>
+      <div class="list usages">
+        <h4 class="before">Used by ({{ folder.usedBy.length }})</h4>
+        @for (side of folder.usedBy; track side.id) {
+          <button type="button" class="item" [class.on]="side.id === neighbour()" title="Keep only what it uses" (click)="pickNeighbour(side.id)">
+            {{ side.id }}<span class="note">uses {{ side.symbols.length }}</span>
+          </button>
+        } @empty {
+          <p class="note">Nothing outside uses it.</p>
+        }
+        <h4>Used from outside ({{ offered().length }})</h4>
+        @for (symbol of offered().slice(0, shown); track symbol.id) {
+          <div class="row">
+            <button type="button" class="item" [title]="symbol.file" (click)="pick(symbol.id)">
+              <span class="kind">{{ symbol.kind }}</span>{{ symbol.name }}<span class="note">{{ short(symbol.file) }}</span>
+            </button>
+            <button type="button" class="item go" title="Open the code" (click)="code.open(symbol.id)">Code</button>
+          </div>
+        }
+        @if (offered().length > shown) { <p class="note">and {{ offered().length - shown }} more</p> }
+        <h4 class="after">Depends on ({{ folder.dependsOn.length }})</h4>
+        @for (side of folder.dependsOn; track side.id) {
+          <h5>{{ side.id }}</h5>
+          @for (symbol of side.symbols.slice(0, shown); track symbol.id) {
+            <div class="row">
+              <button type="button" class="item" [title]="symbol.file" (click)="pick(symbol.id)">
+                <span class="kind">{{ symbol.kind }}</span>{{ symbol.name }}
+              </button>
+              <button type="button" class="item go" title="Open the code" (click)="code.open(symbol.id)">Code</button>
+            </div>
+          }
+        } @empty {
+          <p class="note">It needs nothing else.</p>
         }
       </div>
     } @else if (!query()) {
@@ -105,6 +154,11 @@ const SHOWN = 60;
       .line .name { flex: 1; min-width: 0; text-align: left; overflow-wrap: anywhere; }
       .line .action { flex: none; color: #8a94a6; font-size: 0.72rem; visibility: hidden; }
       .line:hover .action, .line .action:focus-visible { visibility: visible; }
+      .row { display: flex; align-items: baseline; }
+      .row .item:first-child { flex: 1; min-width: 0; }
+      .row .go { flex: none; width: auto; color: #8a94a6; font-size: 0.72rem; visibility: hidden; }
+      .row:hover .go, .row .go:focus-visible { visibility: visible; }
+      .buttons { display: flex; gap: 0.25rem; align-items: start; }
       .selected { display: flex; justify-content: space-between; gap: 0.5rem; padding: 0.5rem 0.9rem 0; border-top: 1px solid #2c3a66; overflow-wrap: anywhere; }
       h4.before { color: #ffa94d; }
       h4.after { color: #51cf66; }
@@ -116,7 +170,18 @@ export class ExplorerPanel {
   readonly sources = input.required<SourceFiles | null>();
   readonly followed = input.required<Followed | null>();
 
+  /** The folder whose interface is shown when no element is, what it offers and needs, and the neighbour kept. */
+  readonly module = input.required<string | null>();
+  readonly reading = input.required<ModuleInterface | null>();
+  readonly neighbour = model<string | null>(null);
+
   protected readonly views = inject(ViewsService);
+  protected readonly code = inject(CodeService);
+  /** What is offered, only what the picked neighbour uses. */
+  protected readonly offered = computed(() => {
+    const reading = this.reading();
+    return reading?.usedBy.find((side) => side.id === this.neighbour())?.symbols ?? reading?.offered ?? [];
+  });
   protected readonly shown = SHOWN;
   protected readonly short = baseName;
   protected readonly query = signal('');
@@ -144,6 +209,16 @@ export class ExplorerPanel {
     if (!followed) return [];
     return (['before', 'after'] as const).map((key) => ({ key, title: followed.titles[key], levels: followed[key] }));
   });
+
+  protected pickNeighbour(id: string): void {
+    this.neighbour.set(this.neighbour() === id ? null : id);
+  }
+
+  /** A file is opened whole, an element at its lines. */
+  protected openRow(row: Row): void {
+    if (row.kind === 'file') this.code.openFile(this.sources()!.stored(row.id));
+    else this.code.open(row.id);
+  }
 
   protected pick(id: string): void {
     this.views.select(id);

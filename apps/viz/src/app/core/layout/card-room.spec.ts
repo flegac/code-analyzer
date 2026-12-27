@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Point } from '../cluster/cluster-bounds';
-import type { CodeGraph, CodeNode } from '../graph/code-graph';
+import type { CodeNode } from '../graph/code-graph';
 import { outerRadius } from '../projects/sphere-systems';
 import { type PlacementOptions, placeGraph } from './placement';
+import { distance, graphOf } from '../../../testing/fixtures';
 
 const UNIT = 2;
 const options: PlacementOptions = { systems: 'cluster', depth: 2, unit: UNIT, gap: 10, minSize: 2, layerOf: { model: 1, interface: 1, function: 2 }, groupAttribute: 'cluster' };
 const card = (id: string, kind: CodeNode['kind'], cluster: string, width: number, height: number): CodeNode => ({ id, kind, attrs: { cluster, cardWidth: width, cardHeight: height, occupies: 6 } });
 const point = (id: string, cluster: string): CodeNode => ({ id, kind: 'function', attrs: { cluster } });
-const graphOf = (nodes: CodeNode[]): CodeGraph => ({ schema: 'code-graph/3', meta: {} as never, nodes, edges: [], views: [] });
 
 const cluster = (name: string): CodeNode[] => [
   card(`model.${name}`, 'model', name, 9, 8),
@@ -18,7 +17,6 @@ const cluster = (name: string): CodeNode[] => [
 ];
 const graph = graphOf([...cluster('1'), ...cluster('2'), ...cluster('3')]);
 const reachOf = (node: CodeNode) => (node.attrs?.['cardWidth'] ? Math.hypot(Number(node.attrs['cardWidth']), Number(node.attrs['cardHeight'])) / 2 * UNIT : 0);
-const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 describe('the room of the cards', () => {
   const placement = placeGraph(graph, options);

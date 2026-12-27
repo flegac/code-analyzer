@@ -7,6 +7,7 @@ import { type Blocker, roundCorners, shortestWay } from './link-detour';
 import { LinkRouter } from './link-router';
 import { type Route } from './link-routing';
 import { DEFAULT_CURVE, linkCurve } from './link-span';
+import { card as sized } from '../../../testing/fixtures';
 
 type Point = { x: number; y: number };
 const length = (way: readonly Point[]): number => way.slice(1).reduce((sum, at, index) => sum + Math.hypot(at.x - way[index].x, at.y - way[index].y), 0);
@@ -72,13 +73,7 @@ describe('roundCorners', () => {
 });
 
 /** A card 12 by 8 at (`x`, `y`). */
-const card = (id: string, x: number, y: number): GraphNode => {
-  const node = new GraphNode(id);
-  Object.assign(node, { x, y, z: 0 });
-  node.write('radius', 1);
-  node.meshes = { setLabelVisible() {}, labelSize: () => null, recolor() {}, resize() {}, cardExtent: () => ({ width: 12, height: 8 }), rowOffset: () => null };
-  return node;
-};
+const card = (id: string, x: number, y: number) => sized(id, x, y, 12, 8);
 const axes = { right: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0) };
 
 describe('the curved links of a graph of cards, routed', () => {

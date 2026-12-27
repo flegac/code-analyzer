@@ -31,6 +31,12 @@ export function copyOf(node: GraphNode, copy: number): GraphNode {
 export const isUse = (kind: string): boolean => kind !== 'contains';
 
 /**
+ * The surface a sphere needs for each unit of surface of the cards on it: seen from any side it shows a disc of a
+ * quarter of its surface, here twice the cards, for those of its far side not to hide behind those of the near one.
+ */
+const CARD_SPREAD = 8;
+
+/**
  * Lays a graph out on spheres without any simulation. The clusters are the nested parts of the hierarchy (a solar
  * system) or the communities of the relations, each a system of concentric spheres; a node sits on the sphere its
  * kind is bound to, the most used ones on the inner spheres, evenly spread in the order of their ids.
@@ -55,11 +61,13 @@ export function placeWhole(graph: CodeGraph, options: PlacementOptions): Placeme
   const byId = new Map(nodes.map((node) => [node.id, node] as const));
   const reachOf = (node: GraphNode): number => (gathered.has(node.id) ? 0 : (cardReach(node) ?? 0) * options.unit);
   const roomOf = (members: readonly GraphNode[]): SystemRoom => {
-    const cards = members.filter((node) => reachOf(node) > 0).map((node) => ({ reach: reachOf(node), layer: layerOfNode(options.layerOf, node) }));
+    const cards = members.filter((node) => reachOf(node) > 0).map((node) => ({ reach: reachOf(node), layer: layerOfNode(options.layerOf, node), area: node.read<number>('cardWidth')! * node.read<number>('cardHeight')! * options.unit ** 2 }));
     return {
       // a card on a free layer may land on any of them
       reach: (layer, layers) => cards.reduce((far, card) => (card.layer < 1 || Math.min(card.layer, layers) - 1 === layer ? Math.max(far, card.reach) : far), 0),
       core: classGrid(members.filter((node) => gathered.has(node.id)), options.unit).reach,
+      // a card on a free layer counts for its share of each
+      spread: (layer, layers) => CARD_SPREAD * cards.reduce((area, card) => area + (card.layer < 1 ? card.area / layers : Math.min(card.layer, layers) - 1 === layer ? card.area : 0), 0),
     };
   };
   const footprint = { roomOf: (ids: readonly string[]) => roomOf(ids.flatMap((id) => byId.get(id) ?? [])) };

@@ -35,6 +35,11 @@ A server may already be running on 4200/4201: check before starting one.
 - A visible change of the viewer needs a look with `just viz`, not only unit tests.
 - `docs/user-guide.md` is long: `grep` it. Skip `target/`, `node_modules/`, `dist/`, `*.wasm`.
 
+## Tests
+
+- Viewer: one spec file costs more to start than to run; add to the spec of the module rather than create another.
+- Layout and tree tests settle dozens of cases: give such a `describe` the `SLOW` timeout, and share what several tests compute.
+
 ## Skills of this project
 
 In `.agents/skills/`, prefixed `ca-`.

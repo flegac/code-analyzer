@@ -2,19 +2,12 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { crossesBox } from '../cluster/segment-box';
-import { GraphNode } from '../graph/graph-node';
 import { type LayerBox, exitPaths } from './link-exits';
+import { card } from '../../../testing/fixtures';
 
 const axes = { right: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0) };
 
 /** A card `width` by `height` whose middle is at (`x`, `y`). */
-const card = (id: string, x: number, y: number, width = 10, height = 6): GraphNode => {
-  const node = new GraphNode(id);
-  Object.assign(node, { x, y, z: 0 });
-  node.write('radius', 1);
-  node.meshes = { setLabelVisible() {}, labelSize: () => null, recolor() {}, resize() {}, cardExtent: () => ({ width, height }), rowOffset: () => null };
-  return node;
-};
 
 // three layers side by side, 20 apart
 const staging: LayerBox = { left: -50, right: 0, top: 60, bottom: -60 };

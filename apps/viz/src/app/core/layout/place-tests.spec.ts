@@ -5,6 +5,7 @@ import type { CodeEdge, CodeNode } from '../graph/code-graph';
 import type { SphereSystem } from '../projects/sphere-systems';
 import { addTests } from './place-tests';
 import type { Placement } from './placement';
+import { distance } from '../../../testing/fixtures';
 
 const system = (id: string, x: number): SphereSystem => ({ id, center: { x, y: 0, z: 0 }, radii: [5, 8], nodeCount: 4 });
 const left = system('left', 0);
@@ -24,7 +25,6 @@ const base: Placement = {
 };
 const test = (id: string): CodeNode => ({ id, kind: 'function', attrs: { test: true } });
 const calls = (source: string, target: string): CodeEdge => ({ source, target, kind: 'calls' });
-const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 describe('addTests', () => {
   const placed = addTests(base, [test('t1'), test('t2'), test('helper')], [calls('t1', 'a'), calls('t2', 'b'), calls('t2', 'helper')], 1);

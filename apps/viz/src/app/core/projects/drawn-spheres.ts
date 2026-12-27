@@ -26,6 +26,9 @@ export class DrawnSpheres {
     systemOf: (node: GraphNode) => SphereSystem | undefined,
     extentOf: (node: GraphNode) => number,
     now: number,
+    apart = true,
+    /** A cluster drawn as this sphere whatever its nodes: the one everything looked at stays in. */
+    pin: { id: string; center: Point; radius: number } | null = null,
   ): readonly DrawnCluster<SolarCluster>[] {
     const signature = signatureOf(nodes);
     const fresh = solar === this.solar && (signature === this.signature || now - this.at < REFRESH_MS);
@@ -41,11 +44,19 @@ export class DrawnSpheres {
       keyOfNode.set(node.id, key);
       own.set(key, [...(own.get(key) ?? []), { center: { x: node.x, y: node.y, z: node.z }, radius }]);
     }
-    this.list = drawnClusters(solar, (cluster) => own.get(keyOf(cluster.id, cluster.center)) ?? [], 0);
+    this.list = drawnClusters(solar, (cluster) => own.get(keyOf(cluster.id, cluster.center)) ?? [], 0, apart).map((one) =>
+      pin && one.cluster.id === pin.id ? { ...one, ball: { center: pin.center, radius: pin.radius } } : one,
+    );
     const byKey = new Map(this.list.map((one) => [keyOf(one.cluster.id, one.cluster.center), one]));
     this.nodeCluster = new Map([...keyOfNode].flatMap(([id, key]) => (byKey.has(key) ? [[id, byKey.get(key)!] as const] : [])));
     this.regionList = this.list.map(({ cluster, ball, shown }) => ({ ...cluster, center: ball.center, radius: ball.radius, shown }));
     return this.list;
+  }
+
+  /** Has them worked out again at the next call, whatever the time since the last one. */
+  invalidate(): void {
+    this.at = -Infinity;
+    this.signature = Number.NaN;
   }
 
   /** The cluster of the layout a node is laid out in, with its drawn sphere. */

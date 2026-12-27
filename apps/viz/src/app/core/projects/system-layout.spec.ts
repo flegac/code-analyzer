@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { type Disc, fibonacciSphere, layoutOnSphere } from './system-layout';
+import { distance } from '../../../testing/fixtures';
 
-const distance = (a: { x: number; y: number; z: number }, b: typeof a) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const discs = (count: number, radius = 10): Disc[] => Array.from({ length: count }, (_, i) => ({ id: `c${i}`, radius }));
 const key = (a: string, b: string) => (a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`);
 

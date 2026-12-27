@@ -61,11 +61,19 @@ export function closedSpheres<T extends Sphere>(spheres: readonly T[], eye: Poin
  * The nodes whose text is too small to be read from `eye`. `line` is the height of a line of text in the scene, `pixels`
  * the size on the screen of a length of 1 seen from a distance of 1, `before` the nodes left out last time.
  */
-export function unreadable(nodes: readonly ({ id: string } & Point)[], eye: Point, pixels: number, line: number, before: ReadonlySet<string>): Set<string> {
+export function unreadable<N extends { id: string } & Point>(nodes: readonly N[], eye: Point, pixels: number, line: number, before: ReadonlySet<string>, zoom: (node: N) => number = () => 1): Set<string> {
   const found = new Set<string>();
   for (const node of nodes) {
-    const size = (line * pixels) / Math.max(distance(eye, node), 1e-6);
+    const size = (line * zoom(node) * pixels) / Math.max(distance(eye, node), 1e-6);
     if (size < (before.has(node.id) ? TEXT_SHOW_PX : TEXT_HIDE_PX)) found.add(node.id);
   }
   return found;
+}
+
+/**
+ * Hides the nodes built but left out, and shows the others. They are kept rather than dropped: building them again is
+ * what made opening a cluster slow.
+ */
+export function drawOnly<T extends { meshes: { setDrawn?(drawn: boolean): void } | null }>(nodes: readonly T[], isOut: (node: T) => boolean): void {
+  for (const node of nodes) node.meshes?.setDrawn?.(!isOut(node));
 }

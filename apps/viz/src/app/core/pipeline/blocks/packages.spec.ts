@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CodeEdge, CodeGraph, CodeNode, NodeKind } from '../../graph/code-graph';
+import type { CodeEdge, CodeNode, NodeKind } from '../../graph/code-graph';
 import { withoutEmptyPackages } from './packages';
+import { graphOf } from '../../../../testing/fixtures';
 
 const node = (id: string, kind: NodeKind, parent: string | null, extra: Partial<CodeNode> = {}): CodeNode => ({ id, kind, name: id, parent, ...extra });
 const contains = (source: string, target: string): CodeEdge => ({ source, target, kind: 'contains' });
-const graph = (nodes: CodeNode[], edges: CodeEdge[]): CodeGraph => ({ schema: 'code-graph/3', meta: { name: 't', languages: [], root: '.', generator: { name: 't', version: '0' }, generatedAt: '', format: 0 }, nodes, edges }) as CodeGraph;
 
 describe('withoutEmptyPackages', () => {
-  const g = graph(
+  const g = graphOf(
     [
       node('apps', 'package', null),
       node('apps.viz', 'package', 'apps'),
@@ -37,7 +37,7 @@ describe('withoutEmptyPackages', () => {
   });
 
   it('keeps a folder closed by the level of detail, which stands for what it holds', () => {
-    const closed = graph([node('a', 'package', null, { attrs: { collapsed: true } })], []);
+    const closed = graphOf([node('a', 'package', null, { attrs: { collapsed: true } })], []);
     expect(withoutEmptyPackages(closed).removed).toBe(0);
   });
 });

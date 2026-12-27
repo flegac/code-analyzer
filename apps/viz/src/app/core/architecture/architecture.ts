@@ -2,7 +2,7 @@
 
 import type { CodeGraph } from '../graph/code-graph';
 import { arrangeLayers, components } from '../projects/project-arrange';
-import { sourceFilesOf } from './sources';
+import { sourceFilesOf, sourcesOfImports } from './sources';
 
 export interface Sources {
   files: readonly string[];
@@ -51,14 +51,8 @@ const TOO_MANY_BOXES = 16;
 
 /** The files of the code and what each imports. */
 export function sourcesOf(graph: CodeGraph, skip: ReadonlySet<string> = new Set()): Sources {
-  const { files, fileOf } = sourceFilesOf(graph, skip);
-  const imports = new Map<string, readonly [string, string]>();
-  for (const edge of graph.edges) {
-    if (edge.kind !== 'imports' || skip.has(edge.source) || skip.has(edge.target)) continue;
-    const [from, to] = [fileOf(edge.source), fileOf(edge.target)];
-    if (from && to && from !== to) imports.set(`${from}\u0000${to}`, [from, to]);
-  }
-  return { files, imports: [...imports.values()] };
+  const source = sourceFilesOf(graph, skip);
+  return { files: source.files, imports: sourcesOfImports(graph, source, skip) };
 }
 
 export interface Folder {

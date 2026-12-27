@@ -53,8 +53,8 @@ export interface SystemOptions {
  */
 export function buildSystems(counts: ReadonlyMap<string | null, number>, { depth, unit, gap, fixedLayers, spacing, arrangement = 'ring', flat = false, roomOf = () => POINTS }: SystemOptions): SphereSystem[] {
   const origin = { x: 0, y: 0, z: 0 };
-  const make = (id: string | null, count: number, center: Point, { reach, core } = roomOf(id)): SphereSystem => {
-    const radii = ownLayers(count, core, { depth, unit, fixedLayers, spacing, reach });
+  const make = (id: string | null, count: number, center: Point, { reach, core, spread } = roomOf(id)): SphereSystem => {
+    const radii = ownLayers(count, core, { depth, unit, fixedLayers, spacing, reach, ...(spread ? { spread } : {}) });
     const beyond = outerReach(radii, reach);
     return { id, center, radii, nodeCount: count, ...(beyond > 0 ? { reach: beyond } : {}) };
   };
@@ -65,7 +65,7 @@ export function buildSystems(counts: ReadonlyMap<string | null, number>, { depth
     const total = [...counts.values()].reduce((sum, count) => sum + count, 0);
     const rooms = [...counts.keys()].map(roomOf);
     const reach = (layer: number, layers: number) => Math.max(...rooms.map((room) => room.reach(layer, layers)));
-    return [make(null, total, origin, { reach, core: Math.max(...rooms.map((room) => room.core)) })];
+    return [make(null, total, origin, { reach, core: Math.max(...rooms.map((room) => room.core)), spread: (layer: number, layers: number) => rooms.reduce((sum, room) => sum + (room.spread?.(layer, layers) ?? 0), 0) })];
   }
 
   named.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));

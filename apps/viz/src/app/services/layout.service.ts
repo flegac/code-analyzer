@@ -28,6 +28,8 @@ export class LayoutService {
   readonly statsOpen = signal(false);
   /** The dependency matrix of the clusters, beside the 3D view. */
   readonly matrixOpen = signal(false);
+  /** What the cluster looked at holds is laid flat over the scene. */
+  readonly flatOpen = signal(false);
   /** The popup to parse a code base. */
   readonly parseOpen = signal(false);
   /** What the parse popup reads: a folder of the machine, a git repository the server downloads, or a database. */

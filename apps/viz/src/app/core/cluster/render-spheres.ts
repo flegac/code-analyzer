@@ -31,7 +31,7 @@ const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y
  * layout gave it, where it cannot. A cluster that is only an envelope (one sub-cluster and a few nodes around it) would
  * be a sphere around the same thing: its sub-cluster is not shown.
  */
-export function drawnClusters<C extends LayoutCluster>(clusters: readonly C[], nodesOf: (cluster: C) => readonly Ball[], pad: number): DrawnCluster<C>[] {
+export function drawnClusters<C extends LayoutCluster>(clusters: readonly C[], nodesOf: (cluster: C) => readonly Ball[], pad: number, apart = true): DrawnCluster<C>[] {
   const parentOf = parents(clusters);
   const children = new Map<C | null, C[]>();
   for (const cluster of clusters) children.set(parentOf.get(cluster)!, [...(children.get(parentOf.get(cluster)!) ?? []), cluster]);
@@ -42,7 +42,7 @@ export function drawnClusters<C extends LayoutCluster>(clusters: readonly C[], n
   const measure = (cluster: C): void => {
     const subs = children.get(cluster) ?? [];
     subs.forEach(measure);
-    separate(subs, balls, contents, pad);
+    if (apart) separate(subs, balls, contents, pad);
     const own = nodesOf(cluster);
     if (subs.length === 1 && own.length <= FOLD_UP_TO) folded.add(subs[0]);
     const content = [...own, ...subs.map((sub) => balls.get(sub)!)];
@@ -52,7 +52,7 @@ export function drawnClusters<C extends LayoutCluster>(clusters: readonly C[], n
   };
   const tops = children.get(null) ?? [];
   tops.forEach(measure);
-  separate(tops, balls, contents, pad);
+  if (apart) separate(tops, balls, contents, pad);
 
   const drawnParent = (cluster: C): C | null => {
     let above = parentOf.get(cluster)!;

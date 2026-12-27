@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 
+import { inkOn } from './ink';
 import { CARD_LINES, CARD_LINE_IN_RADII, CARD_PX, NAME_SEPARATOR, cardPixels } from '../graph/data-class';
 import type { GraphNode, NodeMeshes } from '../graph/graph-node';
 import { CARD_ROLES, roleColor } from './card-roles';
@@ -151,7 +152,7 @@ export class ClassCard implements NodeMeshes {
     context.fill();
 
     context.textBaseline = 'middle';
-    context.fillStyle = '#0d1117';
+    context.fillStyle = inkOn(toned ? color : (role ?? color));
     let y = 3;
     if (stereotype) {
       context.font = small;

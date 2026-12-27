@@ -1,9 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
 
 import { type ArchArrow, type ArchBox, architectureOf, initiallyOpen, sourcesOf } from '../../core/architecture/architecture';
-import { marksOf } from '../../core/architecture/explorer';
+import { markedInterface, markedUsages, marksOf } from '../../core/architecture/explorer';
 import { follow } from '../../core/architecture/follow';
-import { sourceFilesOf } from '../../core/architecture/sources';
+import { interfaceOf } from '../../core/architecture/module-interface';
+import { isWithin, sourceFilesOf } from '../../core/architecture/sources';
+import { CodeService } from '../../services/code.service';
 import { PipelineService } from '../../services/pipeline.service';
 import { ViewsService } from '../../services/views.service';
 import { ExplorerPanel } from './explorer-panel';
@@ -48,7 +50,7 @@ function bendOf(start: { x: number; y: number }, end: { x: number; y: number }, 
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ExplorerPanel],
   template: `
-    <cv-explorer [graph]="pipeline.scoped()" [sources]="files()" [followed]="followed()" />
+    <cv-explorer [graph]="pipeline.scoped()" [sources]="files()" [followed]="followed()" [module]="module()" [reading]="reading()" [(neighbour)]="neighbour" />
     <div class="map">
     <svg [attr.viewBox]="viewBox()" (wheel)="zoom($event)" (pointerdown)="startPan($event)" (pointermove)="pan($event)" (pointerup)="endPan()" (pointerleave)="endPan()">
       <defs>
@@ -58,7 +60,7 @@ function bendOf(start: { x: number; y: number }, end: { x: number; y: number }, 
       </defs>
       @for (box of layout().boxes; track box.id) {
         @let mark = marks().get(box.id);
-        <g class="box" [class.open]="box.open" [class.folder]="box.folder" [class.center]="mark?.center" [class.before]="mark?.before" [class.after]="mark?.after" [class.dimmed]="followed() && !box.open && !mark" (click)="toggle(box)" (pointerenter)="hovered.set(box.id)" (pointerleave)="hovered.set(null)">
+        <g class="box" [class.open]="box.open" [class.folder]="box.folder" [class.center]="mark?.center" [class.before]="mark?.before" [class.after]="mark?.after" [class.dimmed]="marking() && !box.open && !mark" (click)="toggle(box)" (pointerenter)="hovered.set(box.id)" (pointerleave)="hovered.set(null)">
           <rect [attr.x]="box.x" [attr.y]="box.y" [attr.width]="box.width" [attr.height]="box.height" rx="8" />
           <text [attr.x]="box.x + box.width / 2" [attr.y]="box.y + (box.open ? 24 : box.height / 2 + 5)">
             {{ box.name }}@if (box.folder) { <tspan class="count"> {{ box.count }}</tspan> }
@@ -92,7 +94,7 @@ function bendOf(start: { x: number; y: number }, end: { x: number; y: number }, 
         </header>
         <ul>
           @for (pair of arrow.imports; track pair[0] + ' ' + pair[1]) {
-            <li>{{ short(pair[0], arrow.from) }} → {{ short(pair[1], arrow.to) }}</li>
+            <li><button type="button" title="Open the importing file" (click)="openFile(pair[0])">{{ short(pair[0], arrow.from) }} → {{ short(pair[1], arrow.to) }}</button></li>
           }
         </ul>
       </aside>
@@ -129,6 +131,8 @@ function bendOf(start: { x: number; y: number }, end: { x: number; y: number }, 
       .empty { position: absolute; top: 40%; width: 100%; text-align: center; }
       aside { position: absolute; top: 0.75rem; right: 0.75rem; max-width: 32rem; max-height: 70%; overflow: auto; padding: 0.5rem 0.75rem; font-size: 0.78rem; }
       aside header { display: flex; justify-content: space-between; gap: 1rem; }
+      li button { border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+      li button:hover { text-decoration: underline; }
       ul { margin: 0.4rem 0 0; padding-left: 1rem; }
     `,
   ],
@@ -136,6 +140,7 @@ function bendOf(start: { x: number; y: number }, end: { x: number; y: number }, 
 export class ArchitectureView {
   protected readonly pipeline = inject(PipelineService);
   private readonly views = inject(ViewsService);
+  private readonly code = inject(CodeService);
 
   protected readonly files = computed(() => {
     const graph = this.pipeline.scoped();
@@ -151,9 +156,25 @@ export class ArchitectureView {
   });
   private readonly opened = computed<ReadonlySet<string>>(() => this.views.opened()?.boxes ?? new Set());
   protected readonly layout = computed(() => architectureOf(this.sources(), this.opened()));
+  /** The folder whose interface is shown: an element picked takes its place until it is closed. */
+  protected readonly module = computed(() => {
+    const [files, asked] = [this.files(), this.views.module()];
+    return files && asked !== null && files.files.some((file) => isWithin(file, asked)) ? asked : null;
+  });
+  protected readonly reading = computed(() => {
+    const [graph, files, module] = [this.pipeline.scoped(), this.files(), this.module()];
+    return graph && files && module !== null ? interfaceOf(graph, files, module) : null;
+  });
+  protected readonly neighbour = linkedSignal<string | null, string | null>({ source: this.module, computation: () => null });
+  private readonly marked = computed(() => {
+    const [followed, module, reading, files] = [this.followed(), this.module(), this.reading(), this.files()];
+    if (followed) return markedUsages(followed);
+    return module !== null && reading && files ? markedInterface(files.files, module, reading, this.neighbour()) : null;
+  });
+  protected readonly marking = computed(() => this.marked() !== null);
   protected readonly marks = computed(() => {
-    const followed = this.followed();
-    return followed ? marksOf(this.layout().boxes, followed) : new Map<string, never>();
+    const marked = this.marked();
+    return marked ? marksOf(this.layout().boxes, marked) : new Map<string, never>();
   });
   protected readonly hovered = signal<string | null>(null);
   protected readonly picked = signal<ArchArrow | null>(null);
@@ -194,6 +215,10 @@ export class ArchitectureView {
         this.views.opened.set({ files: key, boxes, rows: new Set(boxes) });
       });
     });
+  }
+
+  protected openFile(file: string): void {
+    this.code.openFile(this.files()!.stored(file));
   }
 
   protected toggle(box: ArchBox): void {

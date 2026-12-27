@@ -109,8 +109,8 @@ export function startBillboardOrientation(
   let frame = 0;
   const loop = () => {
     const target = cameraPosition();
-    scene().traverse((object) => {
-      if (object.visible && object.userData['isBillboard']) object.lookAt(target);
+    scene().traverseVisible((object) => {
+      if (object.userData['isBillboard']) object.lookAt(target);
     });
     frame = requestAnimationFrame(loop);
   };

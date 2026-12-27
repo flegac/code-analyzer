@@ -1,18 +1,10 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { GraphNode } from '../graph/graph-node';
 import { LinkMarkers } from './link-markers';
+import { drawn } from '../../../testing/fixtures';
 
-const at = (id: string, x: number, card?: { width: number; height: number }): GraphNode => {
-  const node = new GraphNode(id);
-  node.x = x;
-  node.y = 0;
-  node.z = 0;
-  node.write('radius', 1);
-  if (card) node.meshes = { setLabelVisible() {}, labelSize: () => null, recolor() {}, resize() {}, cardExtent: () => card };
-  return node;
-};
+const at = (id: string, x: number, card?: { width: number; height: number }) => drawn(id, x, 0, card);
 
 const camera = () => {
   const view = new THREE.PerspectiveCamera();

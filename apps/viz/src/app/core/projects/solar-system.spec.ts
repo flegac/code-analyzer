@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { outerRadius } from './sphere-systems';
 import { solarSystem } from './solar-system';
+import { distance } from '../../../testing/fixtures';
 
 const options = { depth: 2, unit: 1, gap: 4, minSize: 3 };
-const distance = (a: { x: number; y: number; z: number }, b: typeof a) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 /** `organism` with `core` (files a and b, six functions each), `web` (file c, six functions) and a lone `util` function. */
 const ids = [

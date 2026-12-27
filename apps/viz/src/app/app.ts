@@ -18,11 +18,11 @@ import { DockZone } from './ui/dock/dock-zone';
 import { MobileSheet } from './ui/dock/mobile-sheet';
 import { GuestBanner } from './ui/auth/guest-banner';
 import { ArchitectureView } from './ui/architecture/architecture-view';
-import { ModuleInterfaceView } from './ui/architecture/interface-view';
 import { SignIn } from './ui/auth/sign-in';
 import { ParseDialog } from './ui/catalog/parse-dialog';
 import { GraphCanvas } from './ui/canvas/graph-canvas';
 import { ContextMenu } from './ui/menu/context-menu';
+import { FlatViewPanel } from './ui/flat/flat-view-panel';
 import { SelectionCard } from './ui/selection/selection-card';
 import { ActivityBar } from './ui/shell/activity-bar';
 import { MenuBar } from './ui/shell/menu-bar';
@@ -44,13 +44,12 @@ import { UserMenu } from './ui/shell/user-menu';
     UserMenu,
     ActivityBar,
     ArchitectureView,
-    ModuleInterfaceView,
     DockZone,
     GuestBanner,
     SignIn,
     ParseDialog,
     GraphCanvas,
-    SelectionCard,
+    SelectionCard, FlatViewPanel,
     ContextMenu,
     MenuBar,
     MobileSheet,

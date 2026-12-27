@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import type { CodeGraph, CodeNode, EdgeKind } from '../graph/code-graph';
 import { architectureOf } from './architecture';
-import { marksOf, rowsOf } from './explorer';
+import { markedInterface, markedUsages, marksOf, rowsOf } from './explorer';
 import { follow, mostUsed, elementsOf } from './follow';
-import { interfaceOf, mostUsedFolder } from './module-interface';
+import { interfaceOf } from './module-interface';
 import { sourceFilesOf } from './sources';
 
 const file = (path: string): CodeNode => ({ id: path, kind: 'module', loc: { file: path, line: 1 } });
@@ -34,8 +34,14 @@ describe('the interface of a module', () => {
     expect(result.dependsOn).toMatchObject([{ id: 'app/util', symbols: [{ name: 'log', users: ['app/core/store.ts'] }] }]);
   });
 
-  it('starts from the folder the rest uses the most', () => {
-    expect(mostUsedFolder(['app/core', 'app/ui'], sources.files, [['app/ui/view.ts', 'app/core/store.ts']])).toBe('app/core');
+});
+
+describe('the file of a node', () => {
+  it('keeps its path on disk when a Rust module is drawn inside its folder', () => {
+    const rust = sourceFilesOf({ ...graph, nodes: [file('src/a.rs'), file('src/a/b.rs')], edges: [] });
+
+    expect(rust.files).toEqual(['src/a/a.rs', 'src/a/b.rs']);
+    expect(rust.stored('src/a/a.rs')).toBe('src/a.rs');
   });
 });
 
@@ -88,9 +94,19 @@ describe('the tree beside the drawing', () => {
   it('places the usages of an element on the closed boxes that hold them', () => {
     const boxes = architectureOf({ files: sources.files, imports: [] }, new Set()).boxes;
 
-    const marks = marksOf(boxes, follow(graph, sources, 'items', 1)!);
+    const marks = marksOf(boxes, markedUsages(follow(graph, sources, 'items', 1)!));
 
     expect(marks.get('app/core')).toMatchObject({ center: true, before: 1 });
     expect(marks.get('app/ui')).toMatchObject({ center: false, after: 1 });
+  });
+
+  it('places the neighbours of a folder round it', () => {
+    const boxes = architectureOf({ files: sources.files, imports: [] }, new Set(['app'])).boxes;
+
+    const marks = marksOf(boxes, markedInterface(sources.files, 'app/core', interfaceOf(graph, sources, 'app/core'), null));
+
+    expect(marks.get('app/core')).toMatchObject({ center: true });
+    expect(marks.get('app/ui')).toMatchObject({ before: 1, after: 0 });
+    expect(marks.get('app/util')).toMatchObject({ before: 0, after: 1 });
   });
 });

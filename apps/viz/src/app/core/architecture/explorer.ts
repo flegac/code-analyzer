@@ -2,6 +2,7 @@
 
 import { type ArchBox, type Folder, treeOf } from './architecture';
 import type { Element, Followed } from './follow';
+import type { ModuleInterface } from './module-interface';
 import { baseName, isWithin, type SourceFiles } from './sources';
 
 export interface Row {
@@ -50,23 +51,44 @@ export interface Mark {
   after: number;
 }
 
-/** The boxes of the drawing holding the element followed or its usages: a closed folder stands for what it holds. */
-export function marksOf(boxes: readonly ArchBox[], followed: Followed): Map<string, Mark> {
+/** What is shown on the drawing: the files of the thing looked at, and those on each side of it. */
+export interface Marked {
+  /** The files of the thing looked at. */
+  centerFiles: readonly string[];
+  before: readonly string[];
+  after: readonly string[];
+}
+
+export const markedUsages = (followed: Followed): Marked => ({
+  centerFiles: [followed.center.file],
+  before: followed.before.flat().map((one) => one.file),
+  after: followed.after.flat().map((one) => one.file),
+});
+
+/** A folder: what uses it on one side, what it needs on the other; only the neighbour picked, when one is. */
+export const markedInterface = (files: readonly string[], module: string, reading: ModuleInterface, neighbour: string | null): Marked => {
+  const within = (sides: ModuleInterface['usedBy']): string[] => sides.filter((side) => neighbour === null || side.id === neighbour).flatMap((side) => side.files);
+  return { centerFiles: files.filter((file) => isWithin(file, module)), before: within(reading.usedBy), after: within(reading.dependsOn) };
+};
+
+/** The boxes of the drawing holding what is marked: a closed folder stands for what it holds. */
+export function marksOf(boxes: readonly ArchBox[], marked: Marked): Map<string, Mark> {
   const shown = boxes.filter((box) => !box.open);
   const marks = new Map<string, Mark>();
-  const at = (file: string): Mark | null => {
-    const box = shown.find((one) => isWithin(file, one.id));
-    if (!box) return null;
+  const at = (box: ArchBox): Mark => {
     const mark = marks.get(box.id) ?? { center: false, before: 0, after: 0 };
     marks.set(box.id, mark);
     return mark;
   };
-  const center = at(followed.center.file);
-  if (center) center.center = true;
+  const holding = (file: string): ArchBox | undefined => shown.find((box) => isWithin(file, box.id));
+  for (const file of marked.centerFiles) {
+    const box = holding(file);
+    if (box) at(box).center = true;
+  }
   for (const side of ['before', 'after'] as const) {
-    for (const one of followed[side].flat()) {
-      const mark = at(one.file);
-      if (mark) mark[side]++;
+    for (const file of marked[side]) {
+      const box = holding(file);
+      if (box) at(box)[side]++;
     }
   }
   return marks;

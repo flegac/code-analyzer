@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import type { CodeGraph, CodeNode } from '../graph/code-graph';
 import { type PlacementOptions, placeGraph } from './placement';
+import { graphOf } from '../../../testing/fixtures';
 
 const options: PlacementOptions = { systems: 'auto', depth: 2, unit: 2, gap: 10, minSize: 2, layerOf: {}, groupAttribute: null };
 
 const node = (id: string, kind: CodeNode['kind'] = 'function', attrs: CodeNode['attrs'] = {}): CodeNode => ({ id, kind, attrs });
-const graphOf = (nodes: CodeNode[], edges: CodeGraph['edges'] = []): CodeGraph => ({ schema: 'code-graph/3', meta: {} as never, nodes, edges, views: [] });
 
 /** Two folders of three functions each. */
 const folders = () => {

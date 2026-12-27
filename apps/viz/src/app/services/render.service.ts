@@ -7,6 +7,7 @@ import { flipsVaultArrow } from '../core/graph/vault-direction';
 import { type RenderStep, physicsSteps, visualSteps } from '../core/render/config-diff';
 import { NodeMeshModel } from '../core/render/node-mesh';
 import { type PhysicsConfig, type VisualConfig, isFlatLayout } from '../core/visual-config';
+import { drawOnly } from '../core/cluster/detail-level';
 import { BatchedLinkService } from './batched-link.service';
 import { CameraService } from './camera.service';
 import { ClusterService } from './cluster.service';
@@ -306,9 +307,12 @@ export class RenderService {
     };
     // a data model is not simulated: a link drawn alone would stay where it was first put, so those in error stay batched, thicker
     const drawnAlone = (link: GraphLink) => !batched || (!dataModel && isInError(link));
+    // a node left out is not built; once built it is only hidden, building it again being slow
+    const isOut = (node: GraphNode) => this.isolation.hides(node) || this.clusterShells.closes(node.id);
+    drawOnly(this.graphs.nodes(), isOut);
     this.graphs.graph
       .nodeLabel((node) => this.visual.nodeTooltip(asNode(node), this.problems.nodeVerdict(asNode(node).id)))
-      .nodeVisibility((node) => !this.isolation.hides(asNode(node)) && !this.clusterShells.closes(asNode(node).id))
+      .nodeVisibility((node) => asNode(node).meshes != null || !isOut(asNode(node)))
       .linkCurvature(0)
       // no moving dots along the links: the gradient of a link tells which way it runs
       .linkDirectionalParticles(0)

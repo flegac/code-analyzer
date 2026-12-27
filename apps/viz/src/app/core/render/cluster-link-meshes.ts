@@ -41,9 +41,31 @@ export function borderPoint(ball: Ball, x: number, y: number, into: { x: number;
   }
 }
 
+/**
+ * Where the line between two balls starts and stops: on their borders, so that a head stands at each end of it. Balls
+ * that reach into each other give up part of their radius, for the ends to stay apart and in order.
+ */
+export function linkEnds(from: Ball, to: Ball): { from: Point; to: Point } {
+  const [dx, dy, dz] = [to.center.x - from.center.x, to.center.y - from.center.y, to.center.z - from.center.z];
+  const length = Math.hypot(dx, dy, dz);
+  if (length < 1e-6) return { from: from.center, to: to.center };
+  const [x, y, z] = [dx / length, dy / length, dz / length];
+  const end = (ball: Ball, way: 1 | -1, share: number): Point => {
+    const edge = { x: 0, y: 0 };
+    borderPoint(ball, way * x, way * y, edge);
+    return { x: ball.center.x + edge.x * share, y: ball.center.y + edge.y * share, z: ball.center.z + (ball.half ? 0 : way * z * ball.radius * share) };
+  };
+  const taken = reach(from, x, y) + reach(to, x, y);
+  const share = Math.min(1, (length * MAX_INSIDE_SHARE) / Math.max(taken, 1e-9));
+  return { from: end(from, 1, share), to: end(to, -1, share) };
+}
+
 /** A link that belongs to a cluster of its own: its thickness is told from the others of that cluster. */
 type Scoped = ClusterLink & { scope?: string };
 
+/** The most of the way between two middles that lies inside their balls, and the most of a line one head takes. */
+const MAX_INSIDE_SHARE = 0.6;
+const MAX_HEAD_SHARE = 0.35;
 const MIN_RADIUS = 0.02;
 const MAX_RADIUS = 0.07;
 const IDLE_COLOR = '#8fb0ff';
@@ -63,7 +85,7 @@ interface Item {
 }
 
 /**
- * One link between two clusters, from the middle of one to the middle of the other (under their labels), as thick
+ * One link between two clusters, from the border of one to the border of the other, as thick
  * as the links it stands for are many, with an arrow at the end of each way it is used. With `bySize`, the arrows are
  * as thick as the clusters they join are big (clusters of every level at once), and each `scope` has a range of its own.
  */
@@ -126,18 +148,10 @@ export class ClusterLinkMeshes {
   private place(item: Item, link: ClusterLink, from: Ball, to: Ball, unit: number, highlighted: boolean, range: { low: number; high: number }, ways: { forward: number; backward: number } | null, focus: string | null): void {
     const start = new THREE.Vector3(from.center.x, from.center.y, from.center.z);
     const end = new THREE.Vector3(to.center.x, to.center.y, to.center.z);
+    const { from: tail, to: tip } = linkEnds(from, to);
+    start.set(tail.x, tail.y, tail.z);
+    end.set(tip.x, tip.y, tip.z);
     const along = new THREE.Vector3().subVectors(end, start);
-    // between rectangles the line runs from border to border, not through them
-    if (from.half && to.half && along.lengthSq() > 1e-12) {
-      const unit = along.clone().normalize();
-      const fromEdge = { x: 0, y: 0 };
-      const toEdge = { x: 0, y: 0 };
-      borderPoint(from, unit.x, unit.y, fromEdge);
-      borderPoint(to, -unit.x, -unit.y, toEdge);
-      start.set(from.center.x + fromEdge.x, from.center.y + fromEdge.y, from.center.z);
-      end.set(to.center.x + toEdge.x, to.center.y + toEdge.y, to.center.z);
-      along.subVectors(end, start);
-    }
     const length = along.length();
     const visible = length > 1e-6;
     const direction = visible ? along.clone().divideScalar(length) : UP.clone();
@@ -146,29 +160,27 @@ export class ClusterLinkMeshes {
     const material = highlighted ? this.active : this.idle;
     const turned = new THREE.Quaternion().setFromUnitVectors(UP, direction);
 
+    // a head at each end used, the two never meeting; the line stops where a head starts
+    const size = Math.min(radius * 7, length * MAX_HEAD_SHARE);
+    const before = link.backward > 0 ? size : 0;
+    const shaft = length - before - (link.forward > 0 ? size : 0);
     item.body.visible = visible;
     item.body.material = ways ? this.tint(majorWeight(link, ways)) : material;
-    item.body.position.copy(start).addScaledVector(direction, length / 2);
+    item.body.position.copy(start).addScaledVector(direction, before + shaft / 2);
     item.body.quaternion.copy(turned);
-    item.body.scale.set(radius, length, radius);
+    item.body.scale.set(radius, shaft, radius);
 
-    const arrows: [THREE.Mesh, boolean, THREE.Vector3, Ball, number | null][] = [
-      [item.heads[1], link.forward > 0, direction, to, ways?.forward ?? null],
-      [item.heads[0], link.backward > 0, direction.clone().negate(), from, ways?.backward ?? null],
+    const arrows: [THREE.Mesh, boolean, THREE.Vector3, THREE.Vector3, string, number | null][] = [
+      [item.heads[1], link.forward > 0, direction, end, link.from, ways?.forward ?? null],
+      [item.heads[0], link.backward > 0, direction.clone().negate(), start, link.to, ways?.backward ?? null],
     ];
-    for (const [head, used, pointing, target, weight] of arrows) {
+    for (const [head, used, pointing, point, user, weight] of arrows) {
       head.visible = visible && used;
       if (!head.visible) continue;
-      const size = radius * 7;
-      const edge = { x: 0, y: 0 };
-      borderPoint(target, -pointing.x, -pointing.y, edge);
-      const tip = new THREE.Vector3(target.center.x + edge.x, target.center.y + edge.y, target.center.z);
-      // towards `to` is `from` using it
-      const user = target === to ? link.from : link.to;
       head.material = focus !== null ? this.flat(user === focus ? USES_COLOR : USED_BY_COLOR) : weight === null ? material : this.tint(weight);
-      head.position.copy(tip).addScaledVector(pointing, -size / 2);
+      head.position.copy(point).addScaledVector(pointing, -size / 2);
       head.quaternion.setFromUnitVectors(UP, pointing);
-      head.scale.set(radius * 3, size, radius * 3);
+      head.scale.set(Math.min(radius * 3, size * 0.45), size, Math.min(radius * 3, size * 0.45));
     }
   }
 

@@ -200,8 +200,8 @@ function size(built: Built, options: SolarOptions, uses: Uses): void {
   const pull = uses.pull.get(built.id) ?? new Map<string, number>();
   const flow = uses.flow.get(built.id);
   const direct = built.direct.length;
-  const { reach, core } = direct > 0 && options.roomOf ? options.roomOf(built.direct) : POINTS;
-  const layered = { ...options, reach };
+  const { reach, core, spread } = direct > 0 && options.roomOf ? options.roomOf(built.direct) : POINTS;
+  const layered = { ...options, reach, ...(spread ? { spread } : {}) };
   const extent = (layers: readonly number[]) => (layers.length > 0 ? layers[layers.length - 1] + outerReach(layers, reach) : 0);
 
   if (discs.length === 0) {

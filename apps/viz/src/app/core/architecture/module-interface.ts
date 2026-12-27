@@ -16,6 +16,8 @@ export interface Neighbour {
   /** The folder or file beside the module, at the level where their paths part. */
   id: string;
   symbols: readonly UsedSymbol[];
+  /** The files outside the module that make up this side of the border. */
+  files: readonly string[];
 }
 
 export interface ModuleInterface {
@@ -47,6 +49,7 @@ export function interfaceOf(graph: CodeGraph, sources: SourceFiles, module: stri
   const needed: Uses = new Map();
   const users = new Map<string, Set<string>>();
   const needs = new Map<string, Set<string>>();
+  const outside = new Map<string, Set<string>>();
   const add = (map: Map<string, Set<string>>, key: string, value: string): void => {
     map.set(key, (map.get(key) ?? new Set()).add(value));
   };
@@ -62,10 +65,12 @@ export function interfaceOf(graph: CodeGraph, sources: SourceFiles, module: stri
       const side = besides(from, module);
       add(offered, edge.target, side);
       add(users, side, edge.target);
+      add(outside, side, from);
     } else {
       const side = besides(to, module);
       add(needed, edge.target, from);
       add(needs, side, edge.target);
+      add(outside, side, to);
     }
   }
   const symbol = (id: string, uses: Uses): UsedSymbol => {
@@ -74,18 +79,6 @@ export function interfaceOf(graph: CodeGraph, sources: SourceFiles, module: stri
   };
   const ordered = (ids: Iterable<string>, uses: Uses): UsedSymbol[] => [...ids].map((id) => symbol(id, uses)).sort((a, b) => b.users.length - a.users.length || a.name.localeCompare(b.name));
   const neighbours = (sides: ReadonlyMap<string, ReadonlySet<string>>, uses: Uses): Neighbour[] =>
-    [...sides].map(([id, ids]) => ({ id, symbols: ordered(ids, uses) })).sort((a, b) => b.symbols.length - a.symbols.length || a.id.localeCompare(b.id));
+    [...sides].map(([id, ids]) => ({ id, symbols: ordered(ids, uses), files: [...outside.get(id)!].sort() })).sort((a, b) => b.symbols.length - a.symbols.length || a.id.localeCompare(b.id));
   return { offered: ordered(offered.keys(), offered), usedBy: neighbours(users, offered), dependsOn: neighbours(needs, needed) };
-}
-
-/** The folder to show first: the one the rest imports the most, without being most of the code. */
-export function mostUsedFolder(folders: readonly string[], files: readonly string[], imports: readonly (readonly [string, string])[]): string | null {
-  let best: string | null = null;
-  let most = -1;
-  for (const folder of folders) {
-    if (files.filter((file) => isWithin(file, folder)).length > files.length / 2) continue;
-    const count = imports.filter(([from, to]) => isWithin(to, folder) && !isWithin(from, folder)).length;
-    if (count > most) [best, most] = [folder, count];
-  }
-  return best ?? folders[0] ?? null;
 }

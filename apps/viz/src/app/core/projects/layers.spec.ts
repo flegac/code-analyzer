@@ -20,4 +20,12 @@ describe('ownLayers', () => {
 
     expect(first).toBeGreaterThanOrEqual(10 + 3);
   });
+
+  it('grows the spheres until each layer holds its own cards', () => {
+    const spread = (layer: number) => (layer === 0 ? 20000 : 0);
+    const [first] = ownLayers(10, 0, { ...options, spread });
+
+    expect(4 * Math.PI * first ** 2).toBeGreaterThanOrEqual(20000);
+    expect(ownLayers(10, 0, { ...options, spread: () => 0 })).toEqual(ownLayers(10, 0, options));
+  });
 });

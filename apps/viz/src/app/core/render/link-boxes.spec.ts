@@ -1,24 +1,17 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { GraphNode } from '../graph/graph-node';
 import type { LayerBox } from './link-areas';
 import { exitPaths } from './link-exits';
 import { gatherPaths } from './link-gather';
 import { linkPolyline } from './link-orthogonal';
 import { routeBends, routeShapes } from './link-routing';
 import { DEFAULT_CURVE, linkCurve } from './link-span';
+import { card } from '../../../testing/fixtures';
 
 const axes = { right: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0) };
 
 /** A card `width` by `height` whose middle is at (`x`, `y`). */
-const card = (id: string, x: number, y: number, width = 10, height = 6): GraphNode => {
-  const node = new GraphNode(id);
-  Object.assign(node, { x, y, z: 0 });
-  node.write('radius', 1);
-  node.meshes = { setLabelVisible() {}, labelSize: () => null, recolor() {}, resize() {}, cardExtent: () => ({ width, height }), rowOffset: () => null };
-  return node;
-};
 const inside = (points: readonly { x: number; y: number }[], box: LayerBox): boolean =>
   points.every((at) => at.x >= box.left - 1e-6 && at.x <= box.right + 1e-6 && at.y >= box.bottom - 1e-6 && at.y <= box.top + 1e-6);
 

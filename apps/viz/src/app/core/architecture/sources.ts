@@ -7,6 +7,8 @@ export interface SourceFiles {
   /** The file of a node as it is drawn; nothing for a library, a test or a file left out. */
   fileOf(id: string): string | undefined;
   byId: ReadonlyMap<string, CodeNode>;
+  /** The path a drawn file has on disk: the two differ for the Rust module of a folder. */
+  stored(file: string): string;
 }
 
 export const baseName = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
@@ -39,7 +41,19 @@ export function sourceFilesOf(graph: CodeGraph, skip: ReadonlySet<string> = new 
     }
     return undefined;
   };
-  return { files: [...kept].map(placed).sort(), fileOf, byId };
+  const onDisk = new Map([...kept].map((file) => [placed(file!), file!] as const));
+  return { files: [...onDisk.keys()].sort(), fileOf, byId, stored: (file) => onDisk.get(file) ?? file };
+}
+
+/** One entry per pair of files of which the first imports the second; `skip` are nodes whose imports do not count. */
+export function sourcesOfImports(graph: CodeGraph, { fileOf }: SourceFiles, skip: ReadonlySet<string> = new Set()): (readonly [string, string])[] {
+  const imports = new Map<string, readonly [string, string]>();
+  for (const edge of graph.edges) {
+    if (edge.kind !== 'imports' || skip.has(edge.source) || skip.has(edge.target)) continue;
+    const [from, to] = [fileOf(edge.source), fileOf(edge.target)];
+    if (from && to && from !== to) imports.set(`${from}\u0000${to}`, [from, to]);
+  }
+  return [...imports.values()];
 }
 
 /** Members the collections of the languages all have: a guess from such a name says nothing. */

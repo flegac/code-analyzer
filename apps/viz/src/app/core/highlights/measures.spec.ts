@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CodeEdge, CodeGraph, CodeNode } from '../graph/code-graph';
+import type { CodeEdge, CodeNode } from '../graph/code-graph';
 import { measureGraph } from './measures';
+import { graphOf } from '../../../testing/fixtures';
 
 const node = (id: string, kind: CodeNode['kind'], extra: Partial<CodeNode> = {}): CodeNode => ({ id, kind, ...extra });
 const edge = (source: string, target: string, kind: CodeEdge['kind']): CodeEdge => ({ source, target, kind });
-const graph = (nodes: CodeNode[], edges: CodeEdge[]): CodeGraph => ({ schema: 'code-graph/3', meta: { name: 'test' }, nodes, edges });
+const graph = (nodes: CodeNode[], edges: CodeEdge[] = []) => graphOf(nodes, edges, { name: 'test' });
 
 describe('measureGraph', () => {
   it('weighs the lines of an operation against what is read at a glance', () => {

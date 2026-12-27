@@ -30,9 +30,11 @@ const element = (id: string, sources: SourceFiles): Element | null => {
   return node && file ? { id, name: symbolName(node, sources.byId), kind: node.kind, file } : null;
 };
 
+export const isFollowed = (kind: CodeNode['kind']): boolean => DATA.has(kind) || TYPES.has(kind) || CODE.has(kind);
+
 /** The types, data and operations that can be followed. */
 export function elementsOf(graph: CodeGraph, sources: SourceFiles): Element[] {
-  return graph.nodes.filter((node) => DATA.has(node.kind) || TYPES.has(node.kind) || CODE.has(node.kind)).flatMap((node) => element(node.id, sources) ?? []);
+  return graph.nodes.filter((node) => isFollowed(node.kind)).flatMap((node) => element(node.id, sources) ?? []);
 }
 
 /** The elements used from the most places: where to start when nothing is picked. */

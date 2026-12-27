@@ -23,13 +23,16 @@
       @if (physics.drawing(); as drawing) {
         @switch (drawing) {
           @case ('architecture') { <cv-architecture /> }
-          @case ('interface') { <cv-module-interface /> }
         }
       } @else {
-        <cv-zoom-rectangle />
-        <cv-toolbox />
-        <cv-selection-card />
-        @if (layout.matrixOpen() && !physics.flatView()) {
+        @if (layout.flatOpen()) {
+          <cv-flat-view />
+        } @else {
+          <cv-zoom-rectangle />
+          <cv-toolbox />
+          <cv-selection-card />
+        }
+        @if (layout.matrixOpen() && !physics.flatView() && !layout.flatOpen()) {
           <cv-cluster-matrix />
         }
         <cv-context-menu />

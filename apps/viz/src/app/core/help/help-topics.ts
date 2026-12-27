@@ -34,7 +34,7 @@ export const HELP = {
     'On big graphs in 3D, an element is drawn only once its text can be read, and a sub-cluster only once its name can be written; a cluster with nothing to show yet is a plain sphere of its colour. Come closer (mouse wheel, or a click on a name) to see more. The arrows between clusters stay.',
   ),
   spacing: topic('Spacing', 'The room kept between clusters. More space reads better but spreads the graph wider.'),
-  nodeSpacing: topic('Node spacing', 'The room kept around the nodes inside a cluster. More space shows the relations better but makes the clusters bigger.'),
+  nodeSpacing: topic('Node spacing', 'The room kept around the nodes inside a cluster. More space shows the relations better but makes the clusters bigger. In the cluster looked at, it is the repulsion between the cards: lower it to show them bigger.'),
   maxNodes: topic(
     'Max nodes',
     'The most nodes drawn at once. Beyond it the folders, files and classes that hold the detail stay closed, so a big project stays readable and fast. 0 removes the limit.',

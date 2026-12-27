@@ -1,20 +1,13 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { GraphNode } from '../graph/graph-node';
 import { KEY_TARGETS, encodeKeys } from '../graph/table-keys';
 import { BatchedLinks, CURVE_SEGMENTS } from './batched-links';
 import { DEFAULT_CURVE, facingSides, headingOf, linkCurve, oneWay } from './link-span';
+import { drawn as at } from '../../../testing/fixtures';
 
 const axes = { right: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0) };
 
-const at = (id: string, x: number, y = 0, card?: { width: number; height: number; rows?: Record<string, number> }): GraphNode => {
-  const node = new GraphNode(id);
-  Object.assign(node, { x, y, z: 0 });
-  node.write('radius', 1);
-  if (card) node.meshes = { setLabelVisible() {}, labelSize: () => null, recolor() {}, resize() {}, cardExtent: () => card, rowOffset: (member) => card.rows?.[member] ?? null };
-  return node;
-};
 
 const newCurve = () => new THREE.CubicBezierCurve3(new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3());
 

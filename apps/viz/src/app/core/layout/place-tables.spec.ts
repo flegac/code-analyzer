@@ -3,10 +3,11 @@ import { describe, expect, it } from 'vitest';
 import type { CodeEdge, CodeGraph, CodeNode } from '../graph/code-graph';
 import { placeGraph, placeWithoutTests } from './place-projects';
 import { CLUSTER_BOX_MARGIN, cardSize, cardsExtent, compactClusterBoxes, orderInGrid, packZones, placeClusterGrid, placeTables, separateClusterBoxes } from './place-tables';
+import { graphOf as codeGraph } from '../../../testing/fixtures';
 
 const card = (id: string, cluster: string): CodeNode => ({ id, kind: 'table', name: id, attrs: { cluster, cardWidth: 8, cardHeight: 4 } });
 const reference = (source: string, target: string): CodeEdge => ({ source, target, kind: 'references' });
-const graphOf = (nodes: CodeNode[], edges: CodeEdge[]): CodeGraph => ({ schema: 'code-graph/3', meta: { name: 'db', domain: 'database' }, nodes, edges });
+const graphOf = (nodes: CodeNode[], edges: CodeEdge[] = []) => codeGraph(nodes, edges, { name: 'db', domain: 'database' });
 
 const shop = graphOf(
   [card('orders', 'sales'), card('customer', 'sales'), card('line', 'sales'), card('setting', 'sales'), card('stock', 'goods'), card('product', 'goods')],

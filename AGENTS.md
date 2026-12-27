@@ -9,7 +9,9 @@ A folder may have its own `AGENTS.md`: read it before editing there.
 ## Work
 
 - Change what the task needs, nothing more. Match the style around you.
-- Behaviour changes come with a test.
+- Behaviour changes come with a test: as few as protect the behaviour. Extend an existing one before adding one, test
+  what is seen from outside (not the wiring or private structure), no wall-clock limits, and drop the scaffolding
+  written while searching.
 - Architecture boundaries (layers, allowed dependencies) are decisions: ask before loosening one.
 - Update the documentation that describes what you changed.
 - Comments are short and say what a thing is for.
@@ -38,6 +40,7 @@ Procedures in `.agents/skills/<name>/SKILL.md`: read the one that matches the ta
 | --- | --- |
 | `verify` | before reporting work as done |
 | `fix-bug` | something behaves wrongly |
+| `clean-tests` | tests are too many, slow, flaky or repetitive |
 | `add-by-example` | a new item of a family that already exists (rule, route, plugin, component…) |
 | `change-contract` | an API, a data format or a schema that several parts rely on |
 

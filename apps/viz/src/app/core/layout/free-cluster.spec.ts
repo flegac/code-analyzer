@@ -33,7 +33,7 @@ const crossings = (positions: ReadonlyMap<string, { x: number; y: number }>, edg
 };
 
 /** Lays out hundreds of cards: slow when the whole suite runs at once. */
-const SLOW = 30_000;
+const SLOW = { timeout: 30_000 };
 
 describe('freeLayouts', () => {
   it('keeps every two cards apart, the room for the links between them kept', () => {
@@ -53,7 +53,7 @@ describe('freeLayouts', () => {
   });
 });
 
-describe('a big component of a data model, laid out', () => {
+describe('a big component of a data model, laid out', SLOW, () => {
   it('crosses its links far less than on a grid, in not much more room', () => {
     const graph = component(120, 12);
     const { positions } = placeClusterGrid(graph, { unit: 1, spacing: 1, gap: 3, groupAttribute: 'cluster' });
@@ -78,5 +78,5 @@ describe('a big component of a data model, laid out', () => {
     const [xs, ys] = [[...positions.values()].map((at) => at.x), [...positions.values()].map((at) => at.y)];
     // the grid of these cards: some 300 by 310
     expect((Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys))).toBeLessThan(2.5 * 300 * 310);
-  }, SLOW);
+  });
 });

@@ -6,6 +6,9 @@ import { Billboard } from './billboard';
 import { ClassCard } from './class-card';
 import { TextSprite } from './text-sprite';
 
+/** A layer neither the camera nor the pointer looks at. */
+const HIDDEN_LAYER = 1;
+
 export class NodeMeshModel implements NodeMeshes {
   readonly group = new THREE.Group();
   private readonly billboard: Billboard | null;
@@ -21,10 +24,25 @@ export class NodeMeshModel implements NodeMeshes {
     this.text = !gathered && visual.visibleText(node) ? new TextSprite(node, visual) : null;
 
     for (const part of [this.card, this.billboard, this.text]) if (part) this.group.add(part.mesh);
+    // built again for a new style: what was hidden stays hidden
+    const before = node.meshes;
     node.meshes = this;
+    this.setZoom(node.read<number>('zoom') ?? 1);
+    if (before instanceof NodeMeshModel && !before.group.visible) this.setDrawn(false);
     // built again when it comes back into view (a sphere opening): it takes its colour at once
     const color = node.read<string>('color');
     if (color !== null) this.recolor(color);
+  }
+
+  setDrawn(drawn: boolean): void {
+    if (drawn === this.group.visible) return;
+    this.group.visible = drawn;
+    // the pointer looks through hidden objects too: they are moved off the layer it tests
+    this.group.traverse((part) => part.layers.set(drawn ? 0 : HIDDEN_LAYER));
+  }
+
+  setZoom(zoom: number): void {
+    this.group.scale.setScalar(zoom);
   }
 
   /** Shows or hides the label only; the node stays. */

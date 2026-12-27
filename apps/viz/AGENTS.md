@@ -7,3 +7,5 @@
 - Data comes from the REST API only (`services/api.service.ts`); the viewer never reads project files.
 - Strict TypeScript and templates. Specs are Vitest, beside the file (`x.spec.ts`).
 - Use `bun` (`just pm=npm` otherwise).
+- Specs build their graphs and placed nodes with `src/testing/fixtures.ts`: extend it rather than copy a builder.
+  Use `it.each` only when knowing which case failed matters; else one test naming the offenders.

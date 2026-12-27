@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { CodeGraph, CodeNode } from '../graph/code-graph';
 import { splitLanguages } from './language-split';
+import { graphOf } from '../../../testing/fixtures';
 
 const node = (id: string, file: string | undefined, project = 'server', parent: string | null = null): CodeNode => ({
   id,
@@ -11,7 +12,6 @@ const node = (id: string, file: string | undefined, project = 'server', parent: 
   attrs: { project },
 });
 const many = (prefix: string, file: string, count: number): CodeNode[] => Array.from({ length: count }, (_, index) => node(`${prefix}${index}`, file));
-const graphOf = (nodes: CodeNode[]): CodeGraph => ({ schema: 'code-graph/3', meta: { name: 't' }, nodes, edges: [] }) as unknown as CodeGraph;
 const projectOf = (graph: CodeGraph, id: string): unknown => graph.nodes.find((candidate) => candidate.id === id)?.attrs?.['project'];
 
 describe('splitLanguages', () => {

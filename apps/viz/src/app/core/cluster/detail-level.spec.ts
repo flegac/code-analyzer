@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type Sphere, closable, closedSpheres, holders, sphereKey, unreadable } from './detail-level';
+import { type Sphere, closable, closedSpheres, holders, sphereKey, unreadable, drawOnly } from './detail-level';
 
 const sphere = (radius: number, depth: number, x = 0): Sphere => ({ id: `${radius}`, parent: null, center: { x, y: 0, z: 0 }, radius, depth });
 const project = sphere(100, 0);
@@ -43,5 +43,14 @@ describe('the detail shown of the clusters', () => {
     expect([at(100), at(200)]).toEqual([false, true]);
     // 6 pixels: drawn if it was, not if it was not
     expect([at(166), at(166, new Set(['a']))]).toEqual([false, true]);
+  });
+});
+
+describe('drawOnly', () => {
+  it('hides the built nodes left out, shows the others, and builds none', () => {
+    const drawn: [string, boolean][] = [];
+    const built = (id: string) => ({ id, meshes: { setDrawn: (on: boolean) => drawn.push([id, on]) } });
+    drawOnly([built('near'), built('far'), { id: 'unbuilt', meshes: null }], (node) => node.id !== 'near');
+    expect(drawn).toEqual([['near', true], ['far', false]]);
   });
 });

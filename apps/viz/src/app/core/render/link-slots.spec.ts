@@ -1,18 +1,12 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { GraphNode } from '../graph/graph-node';
 import { spreadLinkSlots } from './link-slots';
+import { card as sized } from '../../../testing/fixtures';
 
 const axes = { right: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0) };
 
-const card = (id: string, x: number, y: number): GraphNode => {
-  const node = new GraphNode(id);
-  Object.assign(node, { x, y, z: 0 });
-  node.write('radius', 1);
-  node.meshes = { setLabelVisible() {}, labelSize: () => null, recolor() {}, resize() {}, cardExtent: () => ({ width: 10, height: 10 }) };
-  return node;
-};
+const card = (id: string, x: number, y: number) => sized(id, x, y, 10, 10);
 
 describe('spreadLinkSlots', () => {
   it('sets several links leaving one side in the order of the cards they reach, apart along the side', () => {

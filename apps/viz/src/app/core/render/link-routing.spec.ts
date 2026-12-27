@@ -6,18 +6,12 @@ import { KEY_TARGETS, encodeKeys } from '../graph/table-keys';
 import { ClusterEnd } from './cluster-ends';
 import { linkPolyline } from './link-orthogonal';
 import { crossesBox, type Route, routeBends, routeShapes } from './link-routing';
-import { LinkRouter } from './link-router';
+import { LinkRouter, MOST_AVOIDING_IN_SPACE } from './link-router';
 import { DEFAULT_CURVE, linkCurve } from './link-span';
+import { card } from '../../../testing/fixtures';
 
 const axes = { right: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0) };
 
-const card = (id: string, x: number, y = 0, width = 10, height = 6): GraphNode => {
-  const node = new GraphNode(id);
-  Object.assign(node, { x, y, z: 0 });
-  node.write('radius', 1);
-  node.meshes = { setLabelVisible() {}, labelSize: () => null, recolor() {}, resize() {}, cardExtent: () => ({ width, height }) };
-  return node;
-};
 
 /** The least distance from the middle of `box` to the curve of the link, bent by `bend`, along the vertical. */
 function clears(source: GraphNode, target: GraphNode, bend: number, box: GraphNode): boolean {
@@ -168,5 +162,22 @@ describe('routeBends, styled', () => {
       const extent = box.meshes!.cardExtent!()!;
       expect(points.slice(1).some((point, index) => crossesBox(points[index].x, points[index].y, point.x, point.y, { x: box.x, y: box.y, halfWidth: extent.width / 2, halfHeight: extent.height / 2 }, 0))).toBe(false);
     }
+  });
+});
+
+describe('LinkRouter in space', () => {
+  it('goes round the cards of a small graph, and no longer of a large one', () => {
+    const bent = (count: number, flat: boolean): boolean => {
+      const [a, b, between] = [card('a', 0), card('b', 80), card('c', 40)];
+      const links = Array.from({ length: count }, () => ({ source: a, target: b, route: { bend: 0, target: 0 } as Route }));
+      const router = new LinkRouter();
+      router.set([links[0], ...links.slice(1).map((link) => ({ ...link, source: card('far', 0, 500), target: card('off', 80, 500) }))], [a, b, between], 1, DEFAULT_CURVE, flat);
+      router.update(axes, 0);
+      return links[0].route.target !== 0 || !!links[0].route.gathered;
+    };
+
+    expect(bent(1, false)).toBe(true);
+    expect(bent(MOST_AVOIDING_IN_SPACE + 1, false)).toBe(false);
+    expect(bent(MOST_AVOIDING_IN_SPACE + 1, true)).toBe(true);
   });
 });

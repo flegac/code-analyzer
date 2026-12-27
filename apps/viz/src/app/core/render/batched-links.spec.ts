@@ -1,19 +1,12 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { GraphNode } from '../graph/graph-node';
 import { KEY_TARGETS, encodeKeys } from '../graph/table-keys';
 import { BatchedLinks, CURVE_SEGMENTS, SOURCE_SHARE, STEEP_SHARE, TREE_SEGMENTS } from './batched-links';
+import { drawn as at } from '../../../testing/fixtures';
 
 const axes = { right: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0) };
 
-const at = (id: string, x: number, y = 0, card?: { width: number; height: number; rows?: Record<string, number> }): GraphNode => {
-  const node = new GraphNode(id);
-  Object.assign(node, { x, y, z: 0 });
-  node.write('radius', 1);
-  if (card) node.meshes = { setLabelVisible() {}, labelSize: () => null, recolor() {}, resize() {}, cardExtent: () => card, rowOffset: (member) => card.rows?.[member] ?? null };
-  return node;
-};
 
 const segment = (links: BatchedLinks, index = 0): number[] => {
   const start = links.object.geometry.getAttribute('instanceStart') as THREE.InterleavedBufferAttribute;

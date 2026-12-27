@@ -15,6 +15,7 @@ import { ClusterNamer } from '../core/cluster/cluster-namer';
 import { boxAround, enclosing } from '../core/cluster/framing';
 import { subLabels } from '../core/render/sub-label-list';
 import { showsDetail } from '../core/cluster/cluster-links';
+import { MAX_KEPT, type Scope, keptWhole, levelsAround, scopeAround, scopeInside, seenSpheres } from '../core/cluster/level-marks';
 import { closable, closedSpheres, holders, sphereKey, unreadable } from '../core/cluster/detail-level';
 import { CARD_LINE_IN_RADII, CARD_PX, NAME_SEPARATOR, cardReach } from '../core/graph/data-class';
 import type { GraphNode } from '../core/graph/graph-node';
@@ -22,12 +23,14 @@ import { groupFlowColors } from '../core/cluster/group-colors';
 import { endpointId, type GraphLink } from '../core/graph/graph.model';
 import type { ProjectBlock } from '../core/cluster/project-block';
 import { holdEachOther } from '../core/cluster/enclosure';
-import { ClusterLinkMeshes } from '../core/render/cluster-link-meshes';
+import { type Ball, ClusterLinkMeshes } from '../core/render/cluster-link-meshes';
 import { ClusterShells } from '../core/render/cluster-shells';
 import { SubClusterLabels, type SubLabel } from '../core/render/sub-cluster-labels';
+import { belowCluster, ranksBeside, type TreeStep, walkTree } from '../core/cluster/tree-walk';
+import { ClusterFisheyeService, type Look } from './cluster-fisheye.service';
 import { CameraService } from './camera.service';
 import { ClusterArrowService, type ClusterView, plainWhenHolding } from './cluster-arrow.service';
-import { type Neighbourhood, neighbourhood } from '../core/cluster/focus';
+import { type Neighbourhood, contextOf, neighbourhood, radiusAround } from '../core/cluster/focus';
 import type { ClusterLink } from '../core/cluster/cluster-links';
 import { isUtilities } from '../core/pipeline/blocks/utilities';
 import { ClusterFocusService } from './cluster-focus.service';
@@ -91,6 +94,7 @@ function positionsSum(nodes: readonly { x?: number; y?: number; z?: number }[]):
   });
   return sum;
 }
+
 
 /** Height on the screen from which the card of a hub reads as the name of its cluster, in pixels. */
 const LEGIBLE_CARD_PX = 70;
@@ -182,10 +186,12 @@ export class ClusterShellService {
   /** A card reaches half its diagonal from its place, a point its radius: the spheres hold the cards whole. */
   private readonly extentOf = (node: GraphNode): number => {
     const card = cardReach(node);
-    return card === null ? (node.read<number>('radius') ?? 0) : card * this.visual.expectedRadius();
+    const reach = card === null ? (node.read<number>('radius') ?? 0) : card * this.visual.expectedRadius();
+    return reach * (node.read<number>('zoom') ?? 1);
   };
   private readonly problems = inject(ProblemService);
   private readonly arrows = inject(ClusterArrowService);
+  private readonly fisheye = inject(ClusterFisheyeService);
 
   /** The clusters in the scene, biggest first; refreshed a few times a second. */
   readonly clusters = signal<readonly ClusterEntry[]>([]);
@@ -202,7 +208,10 @@ export class ClusterShellService {
   /** The cluster under the pointer. */
   private readonly hovered = signal<string | null>(null);
   private hoveredAt = 0;
-  private around: { key: string; all: unknown; hide: boolean; pairs: readonly ClusterLink[]; found: Neighbourhood } | null = null;
+  private around: { key: string; pairs: readonly ClusterLink[]; found: Neighbourhood } | null = null;
+  private kept: { all: unknown; hide: boolean; pairs: readonly ClusterLink[] } | null = null;
+  /** The cluster framed with its neighbours, to tell a second request from the first. */
+  private withContext: string | null = null;
   /** The cluster each sphere drawn belongs to. */
   private sphereCluster: ReadonlyMap<string, string> = new Map();
   /** Whether the inside of the clusters seen from afar is left out. */
@@ -310,6 +319,144 @@ export class ClusterShellService {
     return this.closedNodes.has(id);
   }
 
+  /** The element the keys went to and the cluster holding it, which stays in view around it. */
+  private readonly entered = signal<{ node: string; holder: string } | null>(null);
+  /** What the project frames show: all of them (undefined), none (null) or that of one sub-project. */
+  readonly framedProject = signal<string | null | undefined>(undefined);
+
+  private holderOfEntered(): string | null {
+    const entered = this.entered();
+    return entered && this.graphs.selected()?.id === entered.node ? entered.holder : null;
+  }
+
+  /** Stays inside `holder` with its element `node` picked, the holder filling the view. */
+  enter(node: string, holder: string): void {
+    this.entered.set({ node, holder });
+    const sphere = this.levelsNow()?.current;
+    if (sphere && !this.fisheye.active) this.camera.fitSphere(sphere.center, sphere.radius * FIT_PADDING);
+  }
+
+  private seenOf: readonly DrawnRegion[] | null = null;
+  private seenNow: readonly DrawnRegion[] = [];
+
+  /** The drawn spheres that are levels of their own. */
+  private seen(): readonly DrawnRegion[] {
+    const regions = this.drawn.regions();
+    if (regions !== this.seenOf) [this.seenOf, this.seenNow] = [regions, seenSpheres(regions)];
+    return this.seenNow;
+  }
+
+  /** The sphere of the cluster looked at, with the one around it and those inside; null with no cluster, or with frames. */
+  private levelsNow() {
+    const key = this.region() ?? this.holderOfEntered();
+    if (key === null || this.boxed()) return null;
+    const regions = this.seen();
+    const direct = levelsAround(regions, key);
+    if (direct) return direct;
+    // in the communities a cluster of the first level is not keyed as its sphere is: found by one of its nodes
+    const parents = new Map(regions.map((sphere) => [sphere.id, sphere] as const));
+    const starts = new Set(
+      this.graphs.nodes().filter((node) => this.membership.get(node.id) === key).map((node) => {
+        let id = this.physics.systemOf(node)?.id ?? null;
+        while (id !== null && (parents.get(id)?.depth ?? 0) > 1) id = parents.get(id)!.parent;
+        return id;
+      }),
+    );
+    // a whole sub-project starts apart, in its folders: none of them stands for it
+    const [id] = starts;
+    return starts.size !== 1 || id === null ? null : levelsAround(regions, id);
+  }
+
+  /**
+   * With a cluster looked at, what is left in view: its parent, itself, those beside it and those inside it. The
+   * spheres of the first level are not keyed as their clusters in the communities: both are listed.
+   */
+  private scopeNow(): Scope | null {
+    const region = this.region();
+    const key = region ?? this.holderOfEntered();
+    if (key === null || this.boxed()) return null;
+    const inputs = [key, region === null, this.membershipSignature, this.graphs.nodes().length, this.physics.solarClusters()];
+    if (inputs.every((value, index) => value === this.scopedFrom[index])) return this.scoped;
+    this.scopedFrom = inputs;
+    const project = new Map(this.graphs.nodes().map((node) => [node.id, node.read<string>('project')] as const));
+    const paths = this.treePaths();
+    const home = paths.find((path) => path.some((step) => step.id === key));
+    // the clusters of another sub-project are not beside this one
+    const own = home ? paths.filter((path) => project.get(path.at(-1)!.id) === project.get(home.at(-1)!.id)) : [];
+    const found = home ? (region === null ? scopeInside : scopeAround)(own, key) : null;
+    if (!found) return (this.scoped = null);
+    const solar = new Map(this.physics.solarClusters().map((sphere) => [sphere.id, sphere.parent] as const));
+    const clusters = new Set(found.clusters);
+    // the sphere of the holder, which in the communities is not keyed as its cluster is
+    const holders = new Set(found.holder === null ? [] : [found.holder]);
+    for (const node of this.graphs.nodes()) {
+      const top = this.membership.get(node.id);
+      if (top === undefined || !found.clusters.has(top)) continue;
+      let id = this.physics.systemOf(node)?.id ?? null;
+      while (id !== null && solar.get(id) != null && solar.get(solar.get(id)!) != null) id = solar.get(id)!;
+      if (id !== null) clusters.add(id);
+      if (id !== null && top === found.holder) holders.add(id);
+    }
+    // several: a whole sub-project, whose folders are what is inside it, not itself
+    if (holders.size > 2) for (const id of holders) if (id !== found.holder) holders.delete(id);
+    this.scopedHolders = holders;
+    this.scopedProject = home && found.holder === null ? (project.get(home.at(-1)!.id) ?? null) : null;
+    return (this.scoped = { clusters, nodes: found.nodes, holder: found.holder });
+  }
+
+  private scopedFrom: readonly unknown[] = [];
+  private scoped: Scope | null = null;
+  private scopedHolders: ReadonlySet<string> = new Set();
+  private scopedProject: string | null = null;
+
+  /** The sphere looked at and the one holding it, when its nodes can be moved: they are placed by the layout alone. */
+  private lookNow(): Look | null {
+    if (this.graphs.revealing() || this.graphs.graph.cooldownTicks() > 0) return null;
+    const current = this.levelsNow()?.current;
+    // with an element walked to, the nodes the holder has of its own are the ones looked at
+    if (this.region() === null) {
+      const holder = this.holderOfEntered();
+      const around = current?.id ?? (holder === null ? null : this.outermostOf(holder));
+      const first = (): TreeStep | null => walkTree(this.treePaths(), { kind: 'cluster', id: holder! }, 'down');
+      return around === null ? null : { current: '', holder: around, ranks: () => this.ranksOf(first()) };
+    }
+    const region = this.region()!;
+    return current?.parent == null ? null : { current: current.id, holder: current.parent, ranks: () => this.ranksOf({ kind: 'cluster', id: region }) };
+  }
+
+  private ranksOf(step: TreeStep | null): ReadonlyMap<string, number> {
+    return step ? ranksBeside(this.treePaths(), step) : new Map();
+  }
+
+  /** The sphere around the whole sub-project of a cluster of the first level. */
+  private outermostOf(cluster: string): string | null {
+    const node = this.graphs.nodes().find((candidate) => this.membership.get(candidate.id) === cluster);
+    const parents = new Map(this.physics.solarClusters().map((sphere) => [sphere.id, sphere.parent] as const));
+    let id = node ? (this.physics.systemOf(node)?.id ?? null) : null;
+    while (id !== null && parents.get(id) != null) id = parents.get(id)!;
+    return id;
+  }
+
+  /** The spheres the arrows between sub-clusters join: where they are drawn, when some have been moved. */
+  private nestedBalls(): ReadonlyMap<string, Ball> {
+    if (!this.fisheye.active) return this.arrows.nested().balls;
+    return new Map(this.drawn.regions().map((sphere) => [sphere.id, sphere] as const));
+  }
+
+  /** The cluster holding the one looked at, when it is one. */
+  private holderCluster(): string | null {
+    const current = this.levelsNow()?.current;
+    if (!current) return null;
+    // with an element walked to, its cluster is the one holding what is looked at
+    const holder = this.region() === null ? current.id : current.parent;
+    if (holder === null) return null;
+    const own = this.sphereCluster.get(holder);
+    if (own !== undefined) return own;
+    // the sphere of a whole sub-project is no key of its own: it is a cluster when all it holds is of that one
+    const held = new Set(this.seen().flatMap((sphere) => (sphere.parent === holder ? [this.sphereCluster.get(sphere.id) ?? []].flat() : [])));
+    return held.size === 1 ? [...held][0] : null;
+  }
+
   /** Leaves out the nodes too small to be read, and draws plain the spheres that then have nothing to show. */
   private judgeDetail(shells: ClusterShells, camera: THREE.PerspectiveCamera, height: number, nodes: readonly GraphNode[], lit: ReadonlySet<string> | undefined): void {
     const now = performance.now();
@@ -318,18 +465,24 @@ export class ClusterShellService {
     this.judgedLit = lit;
     const wanted = this.detail() && nodes.length >= DETAIL_FROM && !this.boxed() && !this.graphs.revealing();
     const regions = this.drawn.regions();
-    if (wanted && (this.held.regions !== regions || this.held.nodes !== nodes.length)) {
+    const scope = this.scopeNow();
+    if ((wanted || scope) && (this.held.regions !== regions || this.held.nodes !== nodes.length)) {
       const spheres = closable(regions);
       this.held = { regions, nodes: nodes.length, spheres, holders: holders(nodes, spheres) };
     }
     const pixels = height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     const folded = wanted ? closedSpheres(this.held.spheres, camera.position, pixels, this.closed) : new Set<DrawnRegion>();
     this.closed = new Set([...folded].map(sphereKey));
-    const hidden = wanted ? unreadable(nodes, camera.position, pixels, CARD_LINE_IN_RADII * this.visual.expectedRadius(), this.closedNodes) : new Set<string>();
+    const hidden = wanted ? unreadable(nodes, camera.position, pixels, CARD_LINE_IN_RADII * this.visual.expectedRadius(), this.closedNodes, (node) => this.graphs.findNode(node.id)?.read<number>('zoom') ?? 1) : new Set<string>();
     const selected = this.graphs.selected()?.id;
     if (selected !== undefined) hidden.delete(selected);
+    // the cluster looked at is seen whole: coming close enough to read it would leave most of it out of the view
+    const current = this.region();
+    if (wanted && current !== null) for (const id of keptWhole(this.treePaths(), current)) hidden.delete(id);
+    if (wanted && current === null && scope && scope.nodes.size <= MAX_KEPT) for (const id of scope.nodes) hidden.delete(id);
+    if (scope) for (const node of nodes) if (!scope.nodes.has(node.id) && node.id !== selected) hidden.add(node.id);
     this.detailed = wanted;
-    this.showPlain(shells, wanted, folded, hidden, lit);
+    this.showPlain(shells, wanted || scope !== null, folded, hidden, lit, scope);
     if (hidden.size === this.closedNodes.size && [...hidden].every((id) => this.closedNodes.has(id))) return;
     this.closedNodes = hidden;
     this.linkRevision.update((revision) => revision + 1);
@@ -339,14 +492,14 @@ export class ClusterShellService {
    * The spheres none of whose nodes is drawn, plain: the clusters, the sub-clusters, and deeper the ones inside a sphere
    * big on the screen. Below the clusters, only those whose name is written: a sphere without one says nothing.
    */
-  private showPlain(shells: ClusterShells, wanted: boolean, folded: ReadonlySet<DrawnRegion>, hidden: ReadonlySet<string>, lit: ReadonlySet<string> | undefined): void {
+  private showPlain(shells: ClusterShells, wanted: boolean, folded: ReadonlySet<DrawnRegion>, hidden: ReadonlySet<string>, lit: ReadonlySet<string> | undefined, scope: Scope | null): void {
     const isolated = this.injector.get(IsolationService).view();
     const byId = new Map(this.held.spheres.map((sphere) => [sphere.id, sphere]));
     const above = (sphere: DrawnRegion): DrawnRegion | undefined => byId.get(sphere.parent ?? '');
     const live = new Set<DrawnRegion>();
     const inside = new Map<DrawnRegion, { id: string; color: string; name: string }[]>();
     for (const [id, holder] of wanted ? this.held.holders : []) {
-      if (!(isolated?.shown.has(id) ?? true)) continue;
+      if (!scope && !(isolated?.shown.has(id) ?? true)) continue;
       const node = this.graphs.findNode(id);
       const found = { id, color: node?.read<string>('color') ?? '#6b7a99', name: node?.read<string>('name') ?? id };
       for (let sphere: DrawnRegion | undefined = holder; sphere; sphere = above(sphere)) {
@@ -358,12 +511,14 @@ export class ClusterShellService {
     }
     this.keptSpheres = new Set([...inside.keys()].map((sphere) => sphere.id));
     this.sphereCluster = new Map([...inside].map(([sphere, held]) => [sphere.id, this.membership.get(held[0].id) ?? ''] as const));
-    const plain = [...inside.keys()].filter((sphere) => !live.has(sphere) && (sphere.depth <= 2 || !folded.has(above(sphere)!)));
+    const plain = [...inside.keys()].filter((sphere) => !live.has(sphere)
+      && (scope ? scope.clusters.has(sphere.id) && sphere.id !== this.region() : sphere.depth <= 2 || !folded.has(above(sphere)!)));
     const subs = new Map(plain.filter((sphere) => sphere.depth > 1).map((sphere) => [sphere.id, inside.get(sphere)![0].name] as const));
     if (subs.size !== this.closedSubs.size || [...subs.keys()].some((id) => !this.closedSubs.has(id))) this.closedSubs = subs;
     const named = !this.physics.config().showClusterNames;
-    shells.showClosed(plain.filter((sphere) => sphere.depth === 1 || named || this.subLabels?.shows(sphere.id))
-      .map((sphere) => ({ center: sphere.center, radius: sphere.radius, depth: sphere.depth, color: this.closedColor(inside.get(sphere)), faded: lit !== undefined && !lit.has(this.sphereCluster.get(sphere.id) ?? '') })));
+    // with a cluster looked at, the closed spheres in front of it would hide what it holds: all of them fade
+    shells.showClosed(plain.filter((sphere) => sphere.depth === 1 || scope !== null || named || this.subLabels?.shows(sphere.id))
+      .map((sphere) => ({ center: sphere.center, radius: sphere.radius, depth: sphere.depth, color: this.closedColor(inside.get(sphere)), faded: !this.fisheye.active && (this.region() !== null ? this.sphereCluster.get(sphere.id) !== this.region() : lit !== undefined && !lit.has(this.sphereCluster.get(sphere.id) ?? '')) })));
   }
 
   /** The mix of what a closed sphere holds; under the comparison, how much of it differs. */
@@ -426,9 +581,23 @@ export class ClusterShellService {
     const cluster = this.byKey.get(key);
     if (!cluster) return;
     this.graphs.select(null);
+    // asked for again while shown with its neighbours: the cluster alone, closer
+    const alone = this.selected() === key && this.withContext === key;
     this.selected.set(key);
     this.region.set(key);
-    this.camera.fitSphere(cluster.center, cluster.radius * FIT_PADDING);
+    this.withContext = alone ? null : key;
+    const inView = this.scopeNow()?.clusters;
+    this.fisheye.frame();
+    // at the outermost level, what holds the cluster is its sub-project: all the clusters of it are framed, the same
+    // view from one to the next; deeper, the fisheye frames the sphere holding the cluster
+    if (inView && !alone) {
+      const { center, radius } = enclosing(this.bounds.filter((other) => inView.has(other.key)));
+      this.camera.fitSphere(center, radius * FIT_PADDING);
+    } else {
+      // rectangles in a plane: the cluster with those it exchanges most with
+      const around = alone ? [] : contextOf(this.arrowsAround(key), key).flatMap((other) => this.byKey.get(other) ?? []);
+      this.camera.fitSphere(cluster.center, radiusAround(cluster, around) * FIT_PADDING);
+    }
   }
 
   /** The nodes of a cluster drawn at the level being looked at; null for another one. */
@@ -447,6 +616,8 @@ export class ClusterShellService {
   private dropSelection(): void {
     this.selected.set(null);
     this.region.set(null);
+    this.withContext = null;
+    this.entered.set(null);
   }
 
   /** Drops the selection; the camera stays where it is. */
@@ -479,13 +650,33 @@ export class ClusterShellService {
     else this.showAll();
   }
 
-  /** Moves to the next cluster of the list (the previous one for -1), wrapping round. */
-  step(direction: 1 | -1): void {
-    const entries = this.clusters();
-    if (entries.length === 0) return;
-    const current = entries.findIndex((entry) => entry.key === this.selected());
-    const next = current < 0 ? (direction > 0 ? 0 : entries.length - 1) : (current + direction + entries.length) % entries.length;
-    this.select(entries[next].key);
+  /**
+   * The way down to every node drawn: its cluster of the level looked at, the spheres inside it, the node itself. A
+   * node that is in no cluster is left out.
+   */
+  treePaths(): TreeStep[][] {
+    const parents = new Map(this.physics.solarClusters().map((solar) => [solar.id, solar.parent] as const));
+    const passed = new Set(this.drawn.regions().filter((sphere) => sphere.depth > 0 && !sphere.shown).map((sphere) => sphere.id));
+    const elements = this.graphs.nodes().flatMap((node) => {
+      const top = this.membership.get(node.id);
+      if (top === undefined) return [];
+      const chain: string[] = [];
+      // the outermost sphere holds everything: it is not a level
+      for (let id = this.physics.systemOf(node)?.id ?? null; id !== null && (parents.get(id) ?? null) !== null; id = parents.get(id)!) chain.unshift(id);
+      return [{ node, top, chain }];
+    });
+    const below = belowCluster(elements);
+    const uses = new Map<string, number>();
+    for (const link of this.graphs.links()) {
+      if (link.label !== 'relation') continue;
+      const target = endpointId(link.target);
+      uses.set(target, (uses.get(target) ?? 0) + (link.count ?? 1));
+    }
+    return elements.map(({ node, top }, index) => {
+      const inside = below[index].filter((id) => id !== node.id && !passed.has(id));
+      const home = node.read<string>('project');
+      return [...[top, ...inside].map((id): TreeStep => ({ id, kind: 'cluster', home })), { id: node.id, kind: 'node' as const, uses: uses.get(node.id) ?? 0 }];
+    });
   }
 
   /** Moves the camera to the checked clusters together. */
@@ -554,8 +745,13 @@ export class ClusterShellService {
     // a sub-cluster is a sphere of its own, whatever it is made of
     const region = this.physics.solarClusters().find((solar) => solar.id === id) ?? this.regionOf(id);
     if (!region) return;
+    const alone = this.region() === id && this.withContext === id;
     this.mark(id);
-    this.camera.fitSphere(region.center, region.radius * FIT_PADDING);
+    this.withContext = alone ? null : id;
+    const holder = alone ? undefined : this.levelsNow()?.parent;
+    const framed = holder ?? region;
+    this.camera.fitSphere(framed.center, framed.radius * FIT_PADDING);
+    this.fisheye.frame();
   }
 
   toggleChecked(key: string): void {
@@ -669,17 +865,43 @@ export class ClusterShellService {
       .map(([id]) => (this.graphs.findNode(id)?.read<string>('name') ?? id).split('::').at(-1)!);
   }
 
+  /** The exchanges a cluster is shown with: the shared utilities are used from everywhere, and left out unless it is one. */
+  private arrowsAround(key: string): readonly ClusterLink[] {
+    const all = this.arrows.all(this.view());
+    const hide = !this.visual.config().links.utilityArrows && !isUtilities(key);
+    if (this.kept?.all !== all || this.kept.hide !== hide) this.kept = { all, hide, pairs: hide ? all.filter((pair) => !isUtilities(pair.from) && !isUtilities(pair.to)) : all };
+    return this.kept.pairs;
+  }
+
   /** What the cluster looked at (under the pointer, else picked) exchanges; null when none, or with no arrows to show it. */
   private neighbourhoodNow(): Neighbourhood | null {
     const key = this.hovered() ?? this.selected();
     if (key === null || !this.byKey.has(key) || this.boxed() || !this.physics.config().showClusters || !this.visual.config().links.betweenClusters) return null;
-    const all = this.arrows.all(this.view());
-    // the shared utilities are used from everywhere: their arrows show only when they are what is looked at
-    const hide = !this.visual.config().links.utilityArrows && !isUtilities(key);
-    const pairs = this.around?.key === key && this.around.all === all && this.around.hide === hide ? this.around.pairs : hide ? all.filter((pair) => !isUtilities(pair.from) && !isUtilities(pair.to)) : all;
-    if (this.around?.pairs !== pairs || this.around.key !== key) this.around = { key, all, hide, pairs, found: neighbourhood(pairs, key) };
+    const pairs = this.arrowsAround(key);
+    if (this.around?.pairs !== pairs || this.around.key !== key) this.around = { key, pairs, found: neighbourhood(pairs, key) };
     // with nothing exchanged (the sub-projects of a view by folders), fading the rest would tell nothing
     return this.around.found.links.length > 0 ? this.around.found : null;
+  }
+
+  /** The relations of the picked cluster when it is below the first level, with the spheres their arrows join. */
+  private relationsBelow(top: ReadonlyMap<string, Ball>): { key: string; links: readonly ClusterLink[]; balls: ReadonlyMap<string, Ball> } | null {
+    const key = this.region();
+    if (key === null || this.byKey.has(key) || this.boxed() || !this.physics.config().showClusters || !this.visual.config().links.betweenClusters) return null;
+    const links = this.arrows.of(key, `${this.membershipSignature}#${this.graphs.nodes().length}`, () => new Map(this.treePaths().map((path) => [path.at(-1)!.id, path.slice(0, -1).map((step) => step.id)])));
+    if (links.length === 0) return null;
+    const spheres = this.nestedBalls();
+    const balls = new Map(links.flatMap(({ from, to }) => [from, to]).flatMap((id) => {
+      const ball = top.get(id) ?? spheres.get(id);
+      return ball ? [[id, ball] as const] : [];
+    }));
+    return { key, links, balls };
+  }
+
+  /** Whether a cluster name is under `pointer`: it can be clicked. */
+  overName(pointer: { x: number; y: number }): boolean {
+    if (!this.shells || !this.graphs.ready()) return false;
+    const camera = this.graphs.graph.camera();
+    return this.shells.nameAt(pointer, camera) !== null || (this.subLabels?.nameAt(pointer, camera) ?? null) !== null;
   }
 
   /** The cluster drawn in front at `pointer` (in normalised device coordinates), if any. */
@@ -823,6 +1045,11 @@ export class ClusterShellService {
 
     const nodes = this.graphs.revealing() ? this.graphs.nodes().filter((node) => Number.isFinite(node.x + node.y + node.z)) : this.graphs.nodes();
     const now = performance.now();
+    if (this.fisheye.update(this.lookNow(), this.seen(), now)) {
+      // spheres and names follow the nodes at every frame while they move
+      this.drawn.invalidate();
+      this.measuredAt = -Infinity;
+    }
     // measured again only when something they are measured from has changed: the places of the nodes, the settings,
     // the links, the systems and blocks of the placement. A turn of the view changes none of them
     const inputs = [positionsSum(nodes), nodes.length, this.physics.config(), this.visual.config(), this.graphs.links(), this.physics.solarClusters(), this.physics.blocks(), this.graphs.revealing()];
@@ -841,7 +1068,8 @@ export class ClusterShellService {
               // the clusters of cards in a plane (data model, Data Vault) are rectangles round their cards
               ...(this.boxed() ? { boxOf: (node: GraphNode) => footprintOf(node, this.visual.expectedRadius()), boxMargin: CLUSTER_BOX_MARGIN * this.visual.expectedRadius(), boxAbove: this.framed() ? CLUSTER_BAND * this.visual.expectedRadius() : 0 } : {}),
             }),
-            this.drawn.of(this.physics.solarClusters(), nodes, (node) => this.physics.systemOf(node), this.extentOf, now),
+            // moved spheres are apart already: they must not be put back in the room of the layout
+            this.drawn.of(this.physics.solarClusters(), nodes, (node) => this.physics.systemOf(node), this.extentOf, now, !this.fisheye.active, this.fisheye.pinned),
             (id) => this.drawn.clusterOf(id),
           ),
           this.physics.blocks(),
@@ -867,8 +1095,13 @@ export class ClusterShellService {
     }
 
     const isolation = this.injector.get(IsolationService);
-    const drawn = isolation.active ? this.bounds.filter((cluster) => isolation.showsAny(cluster.members)) : this.bounds;
-    const drawnByKey = isolation.active ? new Map(drawn.map((cluster) => [cluster.key, cluster] as const)) : this.byKey;
+    const scope = this.scopeNow();
+    const inScope = (id: string): boolean => scope?.clusters.has(id) ?? true;
+    const drawn = scope
+      ? this.bounds.filter((cluster) => inScope(cluster.key))
+      : isolation.active ? this.bounds.filter((cluster) => isolation.showsAny(cluster.members)) : this.bounds;
+    const drawnByKey = scope || isolation.active ? new Map(drawn.map((cluster) => [cluster.key, cluster] as const)) : this.byKey;
+    this.camera.limit(scope && !this.boxed() && drawn.length > 0 ? enclosing(drawn) : null);
     const camera = this.graphs.graph.camera() as THREE.PerspectiveCamera;
     const screen = this.graphs.graph.renderer().domElement;
     const focused = this.selected() !== null || this.focus.scope().length > 0;
@@ -884,6 +1117,8 @@ export class ClusterShellService {
       sphereColors: this.physics.config().constraints.sphereColors,
       names: showClusterNames,
       framed: this.framed(),
+      // the name of the one holding the cluster looked at would be written over it: it goes to its edge
+      crowned: this.fisheye.active ? this.holderCluster() : null,
       view: { camera, width: Math.max(1, screen.clientWidth), height: Math.max(1, screen.clientHeight) },
       focused,
       reference,
@@ -891,31 +1126,44 @@ export class ClusterShellService {
     this.drawFrames(drawn);
     this.drawToggles(drawn);
     this.judgeDetail(shells, camera, screen.clientHeight, nodes, lit);
-    const subs = this.subLabelsOf().filter((sub) => isolation.keepsCluster(sub.id) || (this.detailed && this.keptSpheres.has(sub.id)))
-      .filter((sub) => !lit || lit.has(this.sphereCluster.get(sub.id) ?? ''));
+    const levels = this.levelsNow();
+    // around an element walked to, what holds its cluster is out of the view: no ring for it
+    shells.showLevels(levels && this.region() === null ? { ...levels, parent: null } : levels, camera);
+    this.framedProject.set(scope ? this.scopedProject : undefined);
+    const subs = scope
+      ? this.subLabelsOf().filter((sub) => inScope(sub.id))
+      : this.subLabelsOf().filter((sub) => isolation.keepsCluster(sub.id) || (this.detailed && this.keptSpheres.has(sub.id)))
+        .filter((sub) => !lit || lit.has(this.sphereCluster.get(sub.id) ?? ''));
     if (showClusterNames) this.subLabels?.update(subs, { camera, width: Math.max(1, screen.clientWidth), height: Math.max(1, screen.clientHeight), focused, reference }, this.checked());
     else this.subLabels?.clear();
-    const bubbles = this.detailed && showClusterNames ? subs.filter((one) => this.subLabels?.shows(one.id)) : subs;
+    const bubbles = !scope && this.detailed && showClusterNames ? subs.filter((one) => this.subLabels?.shows(one.id)) : subs;
     shells.showSubBubbles(boundaries ? bubbles : [], this.physics.config().constraints.sphereColors);
-    if (around) linkMeshes.update(around.links, drawnByKey, this.checked(), false, around.key);
+    const below = around ? null : this.relationsBelow(drawnByKey);
+    // only between what the holder holds: no arrow reaches the holder itself, nor beyond it
+    const isEnd = (id: string): boolean => inScope(id) && !(scope !== null && this.scopedHolders.has(id));
+    const both = <T extends { from: string; to: string }>(links: readonly T[]): T[] => links.filter((link) => isEnd(link.from) && isEnd(link.to));
+    if (around) linkMeshes.update(both(around.links), drawnByKey, this.checked(), false, around.key);
+    else if (below) linkMeshes.update(both(below.links), below.balls, new Set(), false, below.key);
     else if (showClusters && this.visual.config().links.betweenClusters) linkMeshes.update(
-        plainWhenHolding(this.arrows.between(this.view()), holdEachOther).filter((pair) => !isolation.active || ((drawnByKey.get(pair.from)?.members.some((id) => isolation.touches([id])) ?? false) || (drawnByKey.get(pair.to)?.members.some((id) => isolation.touches([id])) ?? false))),
+        both(plainWhenHolding(this.arrows.between(this.view()), holdEachOther)).filter((pair) => !isolation.active || ((drawnByKey.get(pair.from)?.members.some((id) => isolation.touches([id])) ?? false) || (drawnByKey.get(pair.to)?.members.some((id) => isolation.touches([id])) ?? false))),
         drawnByKey,
         this.checked(), this.problems.judgesDirections());
     else linkMeshes.clear();
-    if (!around && showClusters && this.visual.config().links.betweenClusters) {
-      const { links, balls } = this.arrows.nested();
-      nestedMeshes.update(plainWhenHolding(this.arrows.visible(links, balls, camera, screen.clientHeight, this.byKey), this.arrows.nestedHold()).filter((link) => isolation.keepsCluster(link.from) && isolation.keepsCluster(link.to)), balls, new Set(), this.problems.judgesDirections());
+    if (!around && !below && showClusters && this.visual.config().links.betweenClusters) {
+      const { links } = this.arrows.nested();
+      const balls = this.nestedBalls();
+      nestedMeshes.update(both(plainWhenHolding(this.arrows.visible(links, balls, camera, screen.clientHeight, this.byKey), this.arrows.nestedHold())).filter((link) => scope !== null || (isolation.keepsCluster(link.from) && isolation.keepsCluster(link.to))), balls, new Set(), this.problems.judgesDirections());
     } else nestedMeshes.clear();
 
     const blocks = this.physics.blocks();
-    if (!around && showClusters && this.visual.config().links.betweenClusters && blocks.length > 0) {
+    if (!around && !scope && showClusters && this.visual.config().links.betweenClusters && blocks.length > 0) {
       projectMeshes.update(this.arrows.betweenProjects(this.view()).filter(() => !isolation.active), this.arrows.blockBalls(blocks), new Set(), this.problems.judgesDirections());
     } else projectMeshes.clear();
 
     const selected = this.byKey.get(this.selected() ?? '');
-    if (selected) this.camera.follow(selected.center);
-    else if (this.selected() !== null) this.dropSelection();
+    if (!selected) {
+      if (this.selected() !== null) this.dropSelection();
+    } else if (!scope) this.camera.follow(selected.center);
   }
 
   /**

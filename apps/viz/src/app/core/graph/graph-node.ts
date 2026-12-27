@@ -2,6 +2,10 @@ import type { Raycaster } from 'three';
 
 /** What the scene keeps of a node, as the graph sees it: the render layer provides it. */
 export interface NodeMeshes {
+  /** Takes the node out of the drawing, or puts it back, its objects being kept. */
+  setDrawn?(drawn: boolean): void;
+  /** Scales what is drawn, for a node shown bigger or smaller than it is. */
+  setZoom?(zoom: number): void;
   setLabelVisible(visible: boolean): void;
   labelSize(): { width: number; height: number } | null;
   /** Draws the label bigger (the name of a landmark) or back at its usual size. */

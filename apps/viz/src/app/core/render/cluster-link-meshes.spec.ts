@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type Ball, borderPoint, reach } from './cluster-link-meshes';
+import { type Ball, borderPoint, linkEnds, reach } from './cluster-link-meshes';
 
 const at = { x: 0, y: 0, z: 0 };
 
@@ -34,5 +34,19 @@ describe('borderPoint', () => {
     borderPoint(sphere, 0.6, 0.8, point);
     expect(point.x).toBeCloseTo(3);
     expect(point.y).toBeCloseTo(4);
+  });
+});
+
+describe('linkEnds', () => {
+  const sphere = (z: number, radius: number): Ball => ({ center: { x: 0, y: 0, z }, radius });
+
+  it('runs from the border of one ball to the border of the other', () => {
+    expect(linkEnds(sphere(0, 2), sphere(10, 3))).toEqual({ from: { x: 0, y: 0, z: 2 }, to: { x: 0, y: 0, z: 7 } });
+  });
+
+  it('keeps the ends apart and in order when the balls reach into each other', () => {
+    const { from, to } = linkEnds(sphere(0, 8), sphere(10, 8));
+    expect(from.z).toBeCloseTo(3);
+    expect(to.z).toBeCloseTo(7);
   });
 });

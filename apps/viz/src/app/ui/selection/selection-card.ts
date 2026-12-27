@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 
 import { type ActionTarget } from '../../core/actions/action';
 import { shortName } from '../../core/cluster/cluster-bounds';
+import { LEVEL_RINGS } from '../../core/render/cluster-shells';
 import { ActionService } from '../../services/actions.service';
 import { ClusterShellService } from '../../services/cluster-shell.service';
 import { PhysicsService } from '../../services/physics.service';
@@ -52,6 +53,21 @@ import { GraphService } from '../../services/graph.service';
       text-overflow: ellipsis;
       white-space: nowrap;
       opacity: 0.65;
+    }
+    .rings {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 4px;
+      font-size: 0.68rem;
+      opacity: 0.75;
+    }
+    .rings i {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      margin-right: 3px;
+      border: 2px solid;
+      border-radius: 50%;
     }
     .actions {
       display: flex;
@@ -109,6 +125,13 @@ import { GraphService } from '../../services/graph.service';
         </div>
       }
       <div class="sub">{{ selection.subtitle }}</div>
+      @if (selection.target.kind === 'cluster') {
+        <div class="rings">
+          @for (ring of rings; track ring.label) {
+            <span><i [style.border-color]="ring.color"></i>{{ ring.label }}</span>
+          }
+        </div>
+      }
       <div class="actions">
         @for (action of selection.actions; track action.id) {
           @if (action.checked === null) {
@@ -130,6 +153,13 @@ export class SelectionCard {
   private readonly physics = inject(PhysicsService);
   private readonly graphs = inject(GraphService);
 
+  /** What the rings drawn in the view stand for. */
+  protected readonly rings = [
+    { label: 'current', color: LEVEL_RINGS.current.color },
+    { label: 'parent', color: LEVEL_RINGS.parent.color },
+    { label: 'inside', color: LEVEL_RINGS.child.color },
+  ];
+
   protected readonly selection = computed(() => {
     const target = this.selections.current();
     if (!target) return null;
@@ -150,7 +180,9 @@ export class SelectionCard {
       }
       case 'cluster': {
         const cluster = this.shells.clusters().find((entry) => entry.key === target.id);
-        return { title: cluster?.label ?? shortName(target.id), subtitle: cluster ? `cluster · ${cluster.size} nodes` : 'cluster', color: this.shells.colorFor(target.id) };
+        // a sub-cluster of a community is named by the layout, its id saying nothing
+        const sphere = cluster ? undefined : this.physics.solarClusters().find((solar) => solar.id === target.id);
+        return { title: cluster?.label ?? sphere?.name ?? shortName(target.id), subtitle: cluster ? `cluster · ${cluster.size} nodes` : 'cluster', color: this.shells.colorFor(target.id) };
       }
       case 'project': {
         const block = this.physics.blocks().find((candidate) => candidate.id === target.id);

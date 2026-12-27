@@ -1,6 +1,0 @@
-name: Interfaces
-description: >-
-  What a folder offers and needs: who uses it, what of it is used from outside, what it depends on.
-blocks: []
-physics:
-  layout: interface

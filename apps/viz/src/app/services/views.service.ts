@@ -27,9 +27,10 @@ export class ViewsService {
     }
   }
 
-  showInterface(module: string): Promise<void> {
+  /** Shows what a folder offers and needs, in place of the usages of an element. */
+  showInterface(module: string): void {
+    this.clear();
     this.module.set(module);
-    return this.choose('interfaces');
   }
 
   select(element: string): void {
@@ -47,10 +48,5 @@ export class ViewsService {
   clear(): void {
     this.element.set(null);
     this.history.set([]);
-  }
-
-  showUsages(element: string): Promise<void> {
-    this.select(element);
-    return this.choose('structure');
   }
 }

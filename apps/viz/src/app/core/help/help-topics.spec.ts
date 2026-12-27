@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { HELP } from './help-topics';
 
 describe('help topics', () => {
-  it.each(Object.entries(HELP))('%s has a title and something to read', (_id, topic) => {
-    expect(topic.title.length).toBeGreaterThan(2);
-    expect(topic.paragraphs.length).toBeGreaterThan(0);
-    for (const paragraph of topic.paragraphs) expect(paragraph.length).toBeGreaterThan(20);
+  it('each have a title and something to read', () => {
+    const thin = Object.entries(HELP).filter(([, { title, paragraphs }]) => title.length <= 2 || paragraphs.length === 0 || paragraphs.some((paragraph) => paragraph.length <= 20));
+
+    expect(thin.map(([id]) => id)).toEqual([]);
   });
 });
