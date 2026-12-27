@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { GraphNode } from '../graph/graph-node';
+import { GraphNode } from '../../graph/model/graph-node';
 import { clusterBounds, clusterLabel, fitInRooms, clusterTitle, footprintOf, shortName, smallestHit } from './cluster-bounds';
 
 const node = (id: string, group: string | number | null, x: number, y = 0, z = 0, radius = 0): GraphNode => {

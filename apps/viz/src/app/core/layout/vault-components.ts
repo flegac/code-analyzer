@@ -1,6 +1,6 @@
 import type { Point } from '../cluster/cluster-bounds';
-import type { CodeGraph, CodeNode } from '../graph/code-graph';
-import { VAULT_ANCHOR_ATTRIBUTE, VAULT_ATTRIBUTE, isVaultCoreLayer } from '../graph/vault';
+import type { CodeGraph, CodeNode } from '../../graph/model/code-graph';
+import { VAULT_ANCHOR_ATTRIBUTE, VAULT_ATTRIBUTE, isVaultCoreLayer } from '../../graph/model/vault';
 import type { Placement } from './placement';
 import { cardSize } from './place-tables';
 import { vaultExtent } from './place-vault';

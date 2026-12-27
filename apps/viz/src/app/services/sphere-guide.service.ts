@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { systemLabel } from '../core/projects/sphere-systems';
 import { ClusterShellService } from './cluster-shell.service';
 import { SphereGuides } from '../core/render/sphere-guides';
-import { GraphService } from './graph.service';
+import { GraphService } from '../graph/services/graph.service';
 import { PhysicsService } from './physics.service';
 
 /** Names the sub-projects over their systems of spheres in the scene. */

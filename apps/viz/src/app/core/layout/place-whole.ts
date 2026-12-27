@@ -3,10 +3,10 @@
 import { Point } from '../cluster/cluster-bounds';
 import { NodeLink } from '../cluster/cluster-links';
 import { seedPositions } from '../forces/seed-positions';
-import { CodeGraph } from '../graph/code-graph';
-import { CLUSTER_CARD_KINDS, cardReach } from '../graph/data-class';
-import { idTree } from '../graph/detail-cut';
-import { GraphNode } from '../graph/graph-node';
+import { CodeGraph } from '../../graph/model/code-graph';
+import { CLUSTER_CARD_KINDS, cardReach } from '../../graph/model/data-class';
+import { idTree } from '../../graph/operations/detail-cut';
+import { GraphNode } from '../../graph/model/graph-node';
 import { clusterSystems } from '../projects/cluster-systems';
 import { nestedClusters } from '../projects/nested-clusters';
 import { SolarCluster, solarSystem } from '../projects/solar-system';

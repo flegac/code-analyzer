@@ -1,6 +1,6 @@
 /** What a cluster holds, laid flat: a card for each thing directly inside it, and one kind of relation between them. */
 
-import type { CodeGraph } from '../graph/code-graph';
+import type { CodeGraph } from '../../graph/model/code-graph';
 import { arrangeLayers } from '../projects/project-arrange';
 import { baseName, type SourceFiles, sourcesOfImports, usesOf } from './sources';
 

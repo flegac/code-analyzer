@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { GraphNode } from '../graph/graph-node';
-import { KEY_TARGETS, encodeKeys } from '../graph/table-keys';
+import { GraphNode } from '../../graph/model/graph-node';
+import { KEY_TARGETS, encodeKeys } from '../../graph/model/table-keys';
 import { ClusterEnd } from './cluster-ends';
 import { linkPolyline } from './link-orthogonal';
 import { crossesBox, type Route, routeBends, routeShapes } from './link-routing';

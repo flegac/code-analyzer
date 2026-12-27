@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CodeGraph } from '../../graph/code-graph';
+import type { CodeGraph } from '../../../graph/model/code-graph';
 import { UTILITY_BLOCKS, isUtilities } from './utilities';
 
 const node = (id: string, cluster: string, kind = 'function', parent: string | null = null) => ({ id, kind, name: id, parent, attrs: { cluster, subcluster: `${cluster}.s1` } });

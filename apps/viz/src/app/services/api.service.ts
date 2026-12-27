@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { type Observable, firstValueFrom } from 'rxjs';
 
 import type { CatalogEntry } from '../core/catalog/catalog';
-import type { ProjectConfig } from '../core/graph/project';
+import type { ProjectConfig } from '../graph/model/project';
 import type { StyleProfile } from '../core/style/style-profile';
 import type { FilterDocument } from '../core/filters/filter-document';
 import type { ProblemReport } from '../core/problems/report';

@@ -1,11 +1,11 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
-import { ancestorIds } from '../core/graph/detail-cut';
-import type { GraphNode } from '../core/graph/graph-node';
-import { type GraphLink, endpointId } from '../core/graph/graph.model';
+import { ancestorIds } from '../graph/operations/detail-cut';
+import type { GraphNode } from '../graph/model/graph-node';
+import { type GraphLink, endpointId } from '../graph/model/graph.model';
 import { projectOf } from '../core/projects/sphere-systems';
 import { ClusterShellService } from './cluster-shell.service';
-import { GraphService } from './graph.service';
+import { GraphService } from '../graph/services/graph.service';
 import { SelectionService } from './selection.service';
 
 interface Isolated {

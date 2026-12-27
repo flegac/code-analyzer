@@ -8,7 +8,7 @@ import {
 import { HierarchyClusterStrategy } from '../core/cluster/cluster-tree';
 import { WardClusterStrategy } from '../core/cluster/ward-cluster-strategy';
 import { type ClusterState, DEFAULT_CLUSTER_STATE } from '../core/cluster/cluster-state';
-import { GraphService } from './graph.service';
+import { GraphService } from '../graph/services/graph.service';
 
 export type { ClusterState };
 

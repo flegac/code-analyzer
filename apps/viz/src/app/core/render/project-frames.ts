@@ -2,7 +2,7 @@ import chroma from 'chroma-js';
 import * as THREE from 'three';
 
 import type { LanguageBox, ProjectBlock } from '../cluster/project-block';
-import { layerOfBlock, vaultLayerColor } from '../graph/vault';
+import { layerOfBlock, vaultLayerColor } from '../../graph/model/vault';
 import { boxColors } from './attribute-colors';
 
 type Framed = Pick<ProjectBlock, 'center' | 'width' | 'height' | 'caption'>;

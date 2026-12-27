@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { GraphNode } from '../graph/graph-node';
-import { GraphNode as Node } from '../graph/graph-node';
+import type { GraphNode } from '../../graph/model/graph-node';
+import { GraphNode as Node } from '../../graph/model/graph-node';
 import { Fixers, assignRadii, sphericalConstraint } from './spherical-constraint-force';
 
 const radii = [10, 20];

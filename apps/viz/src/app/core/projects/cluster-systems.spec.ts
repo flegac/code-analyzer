@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { pairKey } from '../cluster/cluster-links';
-import { GraphNode } from '../graph/graph-node';
+import { GraphNode } from '../../graph/model/graph-node';
 import { clusterSystems } from './cluster-systems';
 
 const node = (id: string, group: string | number | null) => {

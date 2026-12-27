@@ -1,4 +1,4 @@
-import type { GraphNode } from '../graph/graph-node';
+import type { GraphNode } from '../../graph/model/graph-node';
 
 export interface ClusterStrategy {
   apply(node: GraphNode): string | number | null;

@@ -1,4 +1,4 @@
-import type { GraphNode } from '../graph/graph-node';
+import type { GraphNode } from '../../graph/model/graph-node';
 import { fibonacciSphere } from '../projects/system-layout';
 import type { SphereSystem } from '../projects/sphere-systems';
 import { relaxedOnSphere } from './relax-cache';

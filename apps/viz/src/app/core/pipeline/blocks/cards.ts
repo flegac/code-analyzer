@@ -1,4 +1,4 @@
-import type { AttrValue, CodeNode } from '../../graph/code-graph';
+import type { AttrValue, CodeNode } from '../../../graph/model/code-graph';
 import { listing, sizing } from './data-classes';
 import { occupiedBy } from './type-cards';
 

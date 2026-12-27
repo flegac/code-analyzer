@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
-import type { GraphNode } from '../graph/graph-node';
-import { KEY_TARGETS, type TableKey, decodeKeys, keyTowards } from '../graph/table-keys';
-import { VAULT_ATTRIBUTE } from '../graph/vault';
+import type { GraphNode } from '../../graph/model/graph-node';
+import { KEY_TARGETS, type TableKey, decodeKeys, keyTowards } from '../../graph/model/table-keys';
+import { VAULT_ATTRIBUTE } from '../../graph/model/vault';
 import { alongSide, borderDistance, sideInset } from './card-border';
 import type { EndSlots } from './link-slots';
 

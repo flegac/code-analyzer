@@ -1,4 +1,4 @@
-import type { CodeEdge, CodeGraph, CodeNode } from '../../graph/code-graph';
+import type { CodeEdge, CodeGraph, CodeNode } from '../../../graph/model/code-graph';
 import { type BlockDefinition, type BlockOutput } from '../block';
 
 /**

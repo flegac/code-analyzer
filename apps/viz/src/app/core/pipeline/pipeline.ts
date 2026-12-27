@@ -1,4 +1,4 @@
-import type { CodeGraph } from '../graph/code-graph';
+import type { CodeGraph } from '../../graph/model/code-graph';
 import type { Block, BlockOutput, PipelineResult, StepResult } from './block';
 import { keepNodes } from './graph-ops';
 import { definitionOf } from './registry';

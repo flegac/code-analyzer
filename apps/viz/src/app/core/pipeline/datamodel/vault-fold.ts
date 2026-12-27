@@ -1,7 +1,7 @@
-import type { CodeGraph, CodeNode } from '../../graph/code-graph';
-import { NAME_SEPARATOR, cardSizeInRadii, dataName, sectionRows } from '../../graph/data-class';
-import { KEY_TARGETS, decodeKeys, encodeKeys, type TableKey } from '../../graph/table-keys';
-import { VAULT_ANCHOR_ATTRIBUTE, VAULT_ATTRIBUTE } from '../../graph/vault';
+import type { CodeGraph, CodeNode } from '../../../graph/model/code-graph';
+import { NAME_SEPARATOR, cardSizeInRadii, dataName, sectionRows } from '../../../graph/model/data-class';
+import { KEY_TARGETS, decodeKeys, encodeKeys, type TableKey } from '../../../graph/model/table-keys';
+import { VAULT_ANCHOR_ATTRIBUTE, VAULT_ATTRIBUTE } from '../../../graph/model/vault';
 import { mergeNodes } from '../graph-ops';
 import { occupiedBy } from '../blocks/type-cards';
 

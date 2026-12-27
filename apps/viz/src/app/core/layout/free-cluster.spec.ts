@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CodeGraph, CodeNode } from '../graph/code-graph';
+import type { CodeGraph, CodeNode } from '../../graph/model/code-graph';
 import { freeLayouts } from './free-cluster';
 import { cardSize, placeClusterGrid } from './place-tables';
 

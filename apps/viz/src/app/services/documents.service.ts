@@ -5,7 +5,7 @@ import { type LineRange, forgetFile } from '../core/editor/code-editor';
 import { shortName } from '../core/render/node-tooltip';
 import { ApiService } from './api.service';
 import { DockService } from './dock.service';
-import { GraphService } from './graph.service';
+import { GraphService } from '../graph/services/graph.service';
 import { TabsService } from './tabs.service';
 
 export type DocumentView = 'code' | 'node';

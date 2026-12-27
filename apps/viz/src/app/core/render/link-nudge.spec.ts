@@ -39,7 +39,7 @@ describe('laneRibbon', () => {
 describe('routeShapes ribbons', () => {
   it('runs the links of one corridor on evenly spaced, distinct lines', async () => {
     const THREE = await import('three');
-    const { GraphNode } = await import('../graph/graph-node');
+    const { GraphNode } = await import('../../graph/model/graph-node');
     const { routeShapes } = await import('./link-routing');
     const card = (id: string, x: number, y: number) => {
       const node = new GraphNode(id);

@@ -2,7 +2,7 @@
 
 import type { Point } from '../cluster/cluster-bounds';
 import type { ProjectBlock } from '../cluster/project-block';
-import type { CodeEdge, CodeNode } from '../graph/code-graph';
+import type { CodeEdge, CodeNode } from '../../graph/model/code-graph';
 import { outerRadius, type SphereSystem } from '../projects/sphere-systems';
 import { isUse, middles } from './place-whole';
 import type { Placement } from './placement';

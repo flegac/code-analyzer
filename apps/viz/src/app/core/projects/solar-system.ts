@@ -1,7 +1,7 @@
 import { type FlatOverrides, isFlat } from '../cluster/flat-clusters';
 import type { Point } from '../cluster/cluster-bounds';
 import { type NodeLink, pairKey } from '../cluster/cluster-links';
-import { idTree } from '../graph/detail-cut';
+import { idTree } from '../../graph/operations/detail-cut';
 import type { SphereSystem } from './sphere-systems';
 import { roomBetween } from './cluster-room';
 import { directedKey } from './flow';

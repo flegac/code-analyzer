@@ -1,6 +1,6 @@
 import chroma from 'chroma-js';
 
-import type { NodeKind } from '../graph/code-graph';
+import type { NodeKind } from '../../graph/model/code-graph';
 
 export const NODE_SHAPES = ['sphere', 'square', 'diamond', 'triangle', 'hexagon', 'ring'] as const;
 export type NodeShape = (typeof NODE_SHAPES)[number];

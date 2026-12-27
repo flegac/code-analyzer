@@ -1,10 +1,10 @@
-import type { AttrValue, CodeEdge, CodeGraph, CodeNode } from '../../graph/code-graph';
-import { NAME_SEPARATOR, cardSizeInRadii, sectionRows } from '../../graph/data-class';
+import type { AttrValue, CodeEdge, CodeGraph, CodeNode } from '../../../graph/model/code-graph';
+import { NAME_SEPARATOR, cardSizeInRadii, sectionRows } from '../../../graph/model/data-class';
 import { type BlockDefinition, type BlockOutput, booleanParam } from '../block';
 import { mergeNodes } from '../graph-ops';
 import { occupiedBy } from '../blocks/type-cards';
-import { isRelation } from '../../graph/domain';
-import { KEY_TARGETS, type TableKey, encodeKeys } from '../../graph/table-keys';
+import { isRelation } from '../../../graph/model/domain';
+import { KEY_TARGETS, type TableKey, encodeKeys } from '../../../graph/model/table-keys';
 
 /** Upper case for what the database declares, lower case for a reference read from the names of the columns. */
 const KEY_MARK = { both: 'PF', bothInferred: 'Pf', primary: 'PK', foreign: 'FK', inferred: 'fk', none: '  ' } as const;

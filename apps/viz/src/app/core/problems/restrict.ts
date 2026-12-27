@@ -1,4 +1,4 @@
-import { linkKey } from '../graph/graph.model';
+import { linkKey } from '../../graph/model/graph.model';
 import type { Finding, ProblemReport } from './report';
 
 const heaviest = (weights: Map<string, number>, id: string, weight: number): void => void weights.set(id, Math.max(weights.get(id) ?? 0, weight));

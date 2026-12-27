@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CodeEdge, CodeGraph, CodeNode } from '../../graph/code-graph';
+import type { CodeEdge, CodeGraph, CodeNode } from '../../../graph/model/code-graph';
 import { DEFAULT_PREFIXES, markDataVault, prefixList, vaultKindOf, vaultLayerOf } from './data-vault';
 
 const table = (name: string): CodeNode => ({ id: `db::public.${name}`, kind: 'table', name, parent: 'db::public' });

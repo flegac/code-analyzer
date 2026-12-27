@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ProjectBlock } from '../cluster/project-block';
-import type { CodeEdge } from '../graph/code-graph';
+import type { CodeEdge } from '../../graph/model/code-graph';
 import { arrangeBoxes, pushApart } from './arrange-boxes';
 
 const block = (id: string, x: number, y: number, size = 10): ProjectBlock =>

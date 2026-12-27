@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type CodeGraph, type CodeNode, SCHEMA } from '../graph/code-graph';
+import { type CodeGraph, type CodeNode, SCHEMA } from '../../graph/model/code-graph';
 import { placeGraph } from './placement';
 
 const node = (id: string, project: string, file: string): CodeNode => ({ id, kind: 'function', name: id, loc: { file, line: 1 }, attrs: { project } }) as unknown as CodeNode;

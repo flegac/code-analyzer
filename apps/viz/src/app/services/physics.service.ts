@@ -9,9 +9,9 @@ import { type SolarCluster, type SolarSystem, solarSystem } from '../core/projec
 import { layerOfNode } from '../core/layout/layer';
 import { clusterSystems } from '../core/projects/cluster-systems';
 import { type SphereSystem, type SystemOptions, type SystemsKind, buildSystems, countSystems, projectOf, systemLookup } from '../core/projects/sphere-systems';
-import { endpointId } from '../core/graph/graph.model';
-import type { GraphNode } from '../core/graph/graph-node';
-import type { GraphLink } from '../core/graph/graph.model';
+import { endpointId } from '../graph/model/graph.model';
+import type { GraphNode } from '../graph/model/graph-node';
+import type { GraphLink } from '../graph/model/graph.model';
 import { DEFAULT_PHYSICS_CONFIG, LAYOUT_OPTIONS, type PhysicsConfig, drawingOf, isFlatLayout } from '../core/visual-config';
 import { type DeepPartial, deepMerge } from '../shared/util/deep-merge';
 import { coneTree } from '../core/layout/cone-tree';
@@ -19,7 +19,7 @@ import { layerTree } from '../core/layout/layer-tree';
 import type { Placement } from '../core/layout/placement';
 import type { LanguageBox, ProjectBlock } from '../core/cluster/project-block';
 import { ClusterService } from './cluster.service';
-import { GraphService } from './graph.service';
+import { GraphService } from '../graph/services/graph.service';
 import { PlacementService } from './placement.service';
 import { VisualService } from './visual.service';
 

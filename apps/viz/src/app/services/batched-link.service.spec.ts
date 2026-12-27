@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 
-import { GraphNode } from '../core/graph/graph-node';
-import type { GraphLink } from '../core/graph/graph.model';
+import { GraphNode } from '../graph/model/graph-node';
+import type { GraphLink } from '../graph/model/graph.model';
 import { BatchedLinkService } from './batched-link.service';
 
 const node = (id: string): GraphNode => new GraphNode(id);

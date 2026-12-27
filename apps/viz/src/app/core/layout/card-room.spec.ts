@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CodeNode } from '../graph/code-graph';
+import type { CodeNode } from '../../graph/model/code-graph';
 import { outerRadius } from '../projects/sphere-systems';
 import { type PlacementOptions, placeGraph } from './placement';
 import { distance, graphOf } from '../../../testing/fixtures';

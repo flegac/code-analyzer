@@ -1,6 +1,6 @@
 /** The source files of a graph, and the file each node stands in. */
 
-import type { CodeEdge, CodeGraph, CodeNode } from '../graph/code-graph';
+import type { CodeEdge, CodeGraph, CodeNode } from '../../graph/model/code-graph';
 
 export interface SourceFiles {
   files: readonly string[];

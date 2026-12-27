@@ -1,6 +1,6 @@
 import { DEFAULT_MIN_SIZE } from '../cluster/cluster-bounds';
 import { type NodeLink, clusterLinks, pairKey } from '../cluster/cluster-links';
-import type { GraphNode } from '../graph/graph-node';
+import type { GraphNode } from '../../graph/model/graph-node';
 import { directedKey } from './flow';
 
 /** The clusters that get spheres of their own, and how related they are. */

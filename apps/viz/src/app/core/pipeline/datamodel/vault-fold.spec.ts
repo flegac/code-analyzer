@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CodeEdge, CodeGraph, CodeNode } from '../../graph/code-graph';
-import { NAME_SEPARATOR } from '../../graph/data-class';
-import { KEY_TARGETS, decodeKeys, encodeKeys } from '../../graph/table-keys';
+import type { CodeEdge, CodeGraph, CodeNode } from '../../../graph/model/code-graph';
+import { NAME_SEPARATOR } from '../../../graph/model/data-class';
+import { KEY_TARGETS, decodeKeys, encodeKeys } from '../../../graph/model/table-keys';
 import { foldVaultClusters, foldableVaultClusters } from './vault-fold';
 
 const table = (id: string, kind: string, cluster: string, rows: string[]): CodeNode => ({

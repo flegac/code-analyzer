@@ -1,4 +1,4 @@
-import type { CodeEdge, CodeGraph, CodeNode } from '../graph/code-graph';
+import type { CodeEdge, CodeGraph, CodeNode } from '../../graph/model/code-graph';
 
 const SEPARATOR = '\u0000';
 

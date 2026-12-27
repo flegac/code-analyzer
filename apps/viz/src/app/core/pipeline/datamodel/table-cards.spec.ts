@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CodeEdge, CodeNode } from '../../graph/code-graph';
+import type { CodeEdge, CodeNode } from '../../../graph/model/code-graph';
 import { cardTables, columnRow, shortType } from './table-cards';
 import { groupTables } from './table-groups';
-import { KEY_TARGETS, decodeKeys } from '../../graph/table-keys';
+import { KEY_TARGETS, decodeKeys } from '../../../graph/model/table-keys';
 import { graphOf as codeGraph } from '../../../../testing/fixtures';
 
 const table = (id: string, schema = 'public'): CodeNode => ({ id: `${schema}::${id}`, kind: 'table', name: id, parent: schema, attrs: { relation: 'table' } });

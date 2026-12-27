@@ -1,7 +1,7 @@
 /** What several specs build the same way. */
 
-import type { CodeEdge, CodeGraph, CodeGraphMeta, CodeNode } from '../app/core/graph/code-graph';
-import { GraphNode } from '../app/core/graph/graph-node';
+import type { CodeEdge, CodeGraph, CodeGraphMeta, CodeNode } from '../app/graph/model/code-graph';
+import { GraphNode } from '../app/graph/model/graph-node';
 
 interface At {
   x: number;

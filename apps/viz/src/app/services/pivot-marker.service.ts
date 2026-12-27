@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import * as THREE from 'three';
 
-import { GraphService } from './graph.service';
+import { GraphService } from '../graph/services/graph.service';
 import { NavigationService } from './navigation.service';
 
 /** Size of the marker, as a share of the distance to the camera: it keeps the same size on the screen. */

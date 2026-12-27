@@ -1,4 +1,4 @@
-import type { NodeKind } from '../graph/code-graph';
+import type { NodeKind } from '../../graph/model/code-graph';
 import type { VisualConfig } from '../visual-config';
 import { FLOW_COLORS, FLOW_STOPS } from '../cluster/group-colors';
 import { FLOW, HEAT, VAULT_COLORS, satelliteColor } from './attribute-colors';

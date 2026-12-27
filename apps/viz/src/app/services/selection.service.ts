@@ -1,11 +1,11 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 
 import type { ActionTarget } from '../core/actions/action';
-import { ancestorIds } from '../core/graph/detail-cut';
+import { ancestorIds } from '../graph/operations/detail-cut';
 import { projectOf } from '../core/projects/sphere-systems';
 import { ClusterShellService } from './cluster-shell.service';
 import { ClusterFocusService } from './cluster-focus.service';
-import { GraphService } from './graph.service';
+import { GraphService } from '../graph/services/graph.service';
 import { PhysicsService } from './physics.service';
 
 /** How many levels above a selection are offered to select instead. */

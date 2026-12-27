@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ProjectBlock } from '../cluster/project-block';
-import type { CodeEdge, CodeGraph, CodeNode } from '../graph/code-graph';
+import type { CodeEdge, CodeGraph, CodeNode } from '../../graph/model/code-graph';
 import { directionsBetween, keptArrangement, placeWithoutTests } from './place-projects';
 import { placeTableClusters } from './place-vault';
 import { placeGraph } from './placement';

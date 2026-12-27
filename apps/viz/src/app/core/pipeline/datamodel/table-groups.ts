@@ -1,7 +1,7 @@
-import type { CodeGraph, CodeNode } from '../../graph/code-graph';
+import type { CodeGraph, CodeNode } from '../../../graph/model/code-graph';
 import { type BlockDefinition, type BlockOutput, booleanParam, numberParam } from '../block';
 import { WeightedGraph } from '../louvain';
-import { isRelation } from '../../graph/domain';
+import { isRelation } from '../../../graph/model/domain';
 
 /** The key of the group of the tables that refer to nothing and that nothing refers to, in a schema. */
 const STANDALONE = 'standalone';

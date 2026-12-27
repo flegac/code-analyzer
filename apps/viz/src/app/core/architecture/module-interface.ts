@@ -1,6 +1,6 @@
 /** What a folder offers to the rest of the code and what it needs from it, told from the uses that cross its border. */
 
-import type { CodeGraph, CodeNode } from '../graph/code-graph';
+import type { CodeGraph, CodeNode } from '../../graph/model/code-graph';
 import { baseName, isWithin, type SourceFiles, usesOf } from './sources';
 
 export interface UsedSymbol {

@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 
-import type { GraphLink } from '../core/graph/graph.model';
-import { endpointId, linkId } from '../core/graph/graph.model';
+import type { GraphLink } from '../graph/model/graph.model';
+import { endpointId, linkId } from '../graph/model/graph.model';
 import * as THREE from 'three';
 
 import { BatchedLinks, type LinkEnds } from '../core/render/batched-links';
@@ -11,10 +11,10 @@ import { LinkRouter } from '../core/render/link-router';
 import { type Route } from '../core/render/link-routing';
 import type { Door, Gather } from '../core/render/link-gather';
 import type { Crossing, LayerBox } from '../core/render/link-exits';
-import { ANNEX_LAYER, VAULT_LAYER_ATTRIBUTE } from '../core/graph/vault';
-import type { GraphNode } from '../core/graph/graph-node';
+import { ANNEX_LAYER, VAULT_LAYER_ATTRIBUTE } from '../graph/model/vault';
+import type { GraphNode } from '../graph/model/graph-node';
 import type { EndsAt } from '../core/render/cluster-ends';
-import { GraphService } from './graph.service';
+import { GraphService } from '../graph/services/graph.service';
 
 /** How far out of its box the door of a box stands, at most, in node radii. */
 const DOOR_OUT = 4;

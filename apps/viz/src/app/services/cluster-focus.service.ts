@@ -1,7 +1,7 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 
 import { denseClustersOf, frontierOf, pathTo, upScope } from '../core/cluster/cluster-tree';
-import { idTree } from '../core/graph/detail-cut';
+import { idTree } from '../graph/operations/detail-cut';
 import { ClusterService } from './cluster.service';
 import { PhysicsService } from './physics.service';
 import { PipelineService } from './pipeline.service';

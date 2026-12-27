@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CodeGraph } from '../../graph/code-graph';
+import type { CodeGraph } from '../../../graph/model/code-graph';
 import { OBJECT_BLOCKS } from './objects';
 
 const graph = {

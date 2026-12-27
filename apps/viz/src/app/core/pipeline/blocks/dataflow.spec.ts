@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type CodeEdge, type CodeGraph, type CodeNode, type EdgeKind, type NodeKind, SCHEMA } from '../../graph/code-graph';
+import { type CodeEdge, type CodeGraph, type CodeNode, type EdgeKind, type NodeKind, SCHEMA } from '../../../graph/model/code-graph';
 import { annotateFlow } from './dataflow';
 
 const node = (id: string, kind: NodeKind, extra: Partial<CodeNode> = {}): CodeNode => ({ id, kind, name: id, parent: null, ...extra });

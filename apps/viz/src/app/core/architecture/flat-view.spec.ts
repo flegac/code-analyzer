@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CodeEdge, CodeGraph, CodeNode } from '../graph/code-graph';
+import type { CodeEdge, CodeGraph, CodeNode } from '../../graph/model/code-graph';
 import { flatViewOf, type FlatStep, type Relation } from './flat-view';
 import { sourceFilesOf } from './sources';
 

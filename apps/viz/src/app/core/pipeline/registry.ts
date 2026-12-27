@@ -1,4 +1,4 @@
-import type { CodeGraph } from '../graph/code-graph';
+import type { CodeGraph } from '../../graph/model/code-graph';
 import { COMPONENT_BLOCKS } from './blocks/components';
 import { CLUSTER_BLOCKS } from './blocks/clustering';
 import { FILTER_BLOCKS } from './blocks/filters';

@@ -1,4 +1,4 @@
-import type { CodeGraph, CodeNode, EdgeKind, NodeKind } from '../graph/code-graph';
+import type { CodeGraph, CodeNode, EdgeKind, NodeKind } from '../../graph/model/code-graph';
 import type { MetricId } from './highlight';
 
 /** What a metric says of a node: the figure, its sentence, and where it stands from 0.0 (correct) to 1.0 (a problem). */

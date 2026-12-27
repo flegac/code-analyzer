@@ -1,4 +1,4 @@
-import type { CodeGraph } from '../graph/code-graph';
+import type { CodeGraph } from '../../graph/model/code-graph';
 
 export type ParamValue = number | boolean | string | string[] | Record<string, string[]>;
 export type Params = Record<string, ParamValue>;

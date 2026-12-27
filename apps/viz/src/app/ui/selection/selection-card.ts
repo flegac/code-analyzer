@@ -7,7 +7,7 @@ import { ActionService } from '../../services/actions.service';
 import { ClusterShellService } from '../../services/cluster-shell.service';
 import { PhysicsService } from '../../services/physics.service';
 import { SelectionService } from '../../services/selection.service';
-import { GraphService } from '../../services/graph.service';
+import { GraphService } from '../../graph/services/graph.service';
 
 /** What is selected in the view, and what can be done with it: a small card in a corner, out of the way. */
 @Component({

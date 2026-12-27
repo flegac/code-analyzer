@@ -3,10 +3,10 @@
 import { Point } from '../cluster/cluster-bounds';
 import { isFlat, projectFlatKey } from '../cluster/flat-clusters';
 import { ProjectBlock } from '../cluster/project-block';
-import { CodeGraph, type CodeNode } from '../graph/code-graph';
+import { CodeGraph, type CodeNode } from '../../graph/model/code-graph';
 import { blockLabel, BlockSize, captionPieces, languagesOf, layoutCaption, projectsOfNodes, blocksOfFolders, vaultLayerCaption } from '../projects/project-blocks';
 import { outerRadius, SphereSystem } from '../projects/sphere-systems';
-import { splitTests } from '../graph/test-nodes';
+import { splitTests } from '../../graph/model/test-nodes';
 import { arrangeParts, LANGUAGE_GAP_FACTOR } from './arrange-parts';
 import { addTests } from './place-tests';
 import { placeTreeGraph } from './place-tree';
@@ -15,11 +15,11 @@ import { Placement, PlacementOptions } from './placement';
 import { CLUSTER_BAND, CLUSTER_BOX_MARGIN, cardsExtent, placeClusterGrid, placeTables, separateClusterBoxes } from './place-tables';
 import { placeTableClusters, placeVault, vaultExtent } from './place-vault';
 import type { UntangledLink } from './untangle';
-import { isAnnexBlock, isVaultCoreLayer, layerOfBlock, layerRank, vaultBuildRank } from '../graph/vault';
+import { isAnnexBlock, isVaultCoreLayer, layerOfBlock, layerRank, vaultBuildRank } from '../../graph/model/vault';
 import { arrangeBoxes, linksCost, pushApart } from './arrange-boxes';
 import { type Span, annexAims, annexSpans, layersUnder, packBands, vaultBlocksOf, wrapAnnex } from './vault-annex';
 import { bandVaultLayers, nodesByZone, orderVaultBands, stackZones, vaultComponents } from './vault-components';
-import { DATABASE, domainOf, isRelation } from '../graph/domain';
+import { DATABASE, domainOf, isRelation } from '../../graph/model/domain';
 import type { BlockArrangement } from '../projects/project-arrange';
 
 /** Room kept around the nodes of a block for its frame, in node radii. */

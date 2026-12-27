@@ -1,4 +1,4 @@
-import type { CodeGraph, CodeNode } from '../../graph/code-graph';
+import type { CodeGraph, CodeNode } from '../../../graph/model/code-graph';
 import { type BlockDefinition, type BlockOutput, numberParam } from '../block';
 import { isIsolated } from './cluster-titles';
 

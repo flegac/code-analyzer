@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type CodeEdge, type CodeGraph, type CodeNode, SCHEMA } from '../../graph/code-graph';
+import { type CodeEdge, type CodeGraph, type CodeNode, SCHEMA } from '../../../graph/model/code-graph';
 import { definitionOf } from '../registry';
 
 const node = (id: string): CodeNode => ({ id, kind: 'class', name: id, parent: null });

@@ -1,21 +1,21 @@
 import { Injectable, inject, signal } from '@angular/core';
 import chroma from 'chroma-js';
 
-import type { GraphNode } from '../core/graph/graph-node';
-import { type GraphLink, endpointId } from '../core/graph/graph.model';
+import type { GraphNode } from '../graph/model/graph-node';
+import { type GraphLink, endpointId } from '../graph/model/graph.model';
 import { REFERENCE_COLORS, edgeColor } from '../core/render/edge-colors';
 import { VAULT_COLORS, faintLinkColor, vaultLayerColor } from '../core/render/attribute-colors';
-import { VAULT_ATTRIBUTE, VAULT_LAYER_ATTRIBUTE } from '../core/graph/vault';
-import { arrowLayer } from '../core/graph/vault-direction';
-import { KEY_TARGETS, decodeKeys, keyTowards } from '../core/graph/table-keys';
+import { VAULT_ATTRIBUTE, VAULT_LAYER_ATTRIBUTE } from '../graph/model/vault';
+import { arrowLayer } from '../graph/model/vault-direction';
+import { KEY_TARGETS, decodeKeys, keyTowards } from '../graph/model/table-keys';
 import { isReached } from '../core/render/node-appearance';
 import { styleOf } from '../core/render/node-style';
 import { nodeTooltipHtml } from '../core/render/node-tooltip';
 import type { NodeVerdict } from '../core/problems/report';
-import type { NodeKind } from '../core/graph/code-graph';
+import type { NodeKind } from '../graph/model/code-graph';
 import { DEFAULT_VISUAL_CONFIG, type VisualConfig } from '../core/visual-config';
 import { type DeepPartial, deepMerge } from '../shared/util/deep-merge';
-import { GraphService } from './graph.service';
+import { GraphService } from '../graph/services/graph.service';
 
 const MAX_NODE_SIZE = 100;
 

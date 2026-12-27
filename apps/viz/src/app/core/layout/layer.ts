@@ -1,4 +1,4 @@
-import type { GraphNode } from '../graph/graph-node';
+import type { GraphNode } from '../../graph/model/graph-node';
 
 /**
  * The sphere a node is bound to (1 = innermost, 0 when free): the one of its kind, and for what nothing uses the

@@ -12,7 +12,7 @@ const PALETTES: Readonly<Record<string, readonly string[]>> = { stage: FLOW };
 /** The colours of a Data Vault, as it is usually drawn: hubs blue, links red, satellites yellow, the rest grey. */
 export const VAULT_COLORS: Readonly<Record<string, string>> = { hub: '#4f8cff', link: '#ff5c7a', pit: '#a78bfa', bridge: '#f59e0b', satellite: '#ffd166', other: '#7f8c9a' };
 
-export { VAULT_LAYER_COLORS, vaultLayerColor } from '../graph/vault';
+export { VAULT_LAYER_COLORS, vaultLayerColor } from '../../graph/model/vault';
 
 /**
  * The colours of the boxes of a data model (its schemas), in the order of their names: ten far apart from one another

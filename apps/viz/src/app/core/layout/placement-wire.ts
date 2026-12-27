@@ -1,5 +1,5 @@
 import type { Point } from '../cluster/cluster-bounds';
-import type { CodeGraph } from '../graph/code-graph';
+import type { CodeGraph } from '../../graph/model/code-graph';
 import type { SphereSystem } from '../projects/sphere-systems';
 import { middles } from './place-whole';
 import type { Placement } from './placement';

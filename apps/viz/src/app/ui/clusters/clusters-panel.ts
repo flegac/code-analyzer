@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal, untracked } from '@angular/core';
 
-import { ancestorIds } from '../../core/graph/detail-cut';
+import { ancestorIds } from '../../graph/operations/detail-cut';
 import { shortName } from '../../core/cluster/cluster-bounds';
 import { type ActionTarget } from '../../core/actions/action';
 import { ActionService } from '../../services/actions.service';

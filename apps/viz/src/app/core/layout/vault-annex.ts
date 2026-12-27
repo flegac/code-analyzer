@@ -4,8 +4,8 @@
  */
 
 import type { Point } from '../cluster/cluster-bounds';
-import type { CodeGraph, CodeNode } from '../graph/code-graph';
-import { ANNEX_LAYER, VAULT_LAYER_ATTRIBUTE, annexBlockId, isAnnexBlock } from '../graph/vault';
+import type { CodeGraph, CodeNode } from '../../graph/model/code-graph';
+import { ANNEX_LAYER, VAULT_LAYER_ATTRIBUTE, annexBlockId, isAnnexBlock } from '../../graph/model/vault';
 import { cardSize } from './place-tables';
 import { cardOfNodes } from './vault-components';
 

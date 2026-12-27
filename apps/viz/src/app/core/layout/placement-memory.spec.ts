@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CodeGraph } from '../graph/code-graph';
+import type { CodeGraph } from '../../graph/model/code-graph';
 import { graphHash, moved } from './placement-memory';
 
 const graph = (width: number): CodeGraph => ({

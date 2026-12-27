@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { GraphNode } from '../graph/graph-node';
+import { GraphNode } from '../../graph/model/graph-node';
 import { ClosenessCentrality } from './closeness-centrality';
 import { CycleCounter } from './cycle-counter';
 

@@ -1,6 +1,6 @@
 import type { Point } from '../cluster/cluster-bounds';
 import type { LanguageBox } from '../cluster/project-block';
-import type { CodeGraph } from '../graph/code-graph';
+import type { CodeGraph } from '../../graph/model/code-graph';
 import { type BlockArrangement, type BlockSize, TARGET_ASPECT, arrangeBlocks } from '../projects/project-arrange';
 import { packSilos } from '../projects/silo-arrange';
 import { projectUses } from '../projects/project-blocks';

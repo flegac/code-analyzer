@@ -1,4 +1,4 @@
-import type { GraphNode } from '../graph/graph-node';
+import type { GraphNode } from '../../graph/model/graph-node';
 import type { ClusterStrategy } from './cluster-strategy';
 
 /** Agglomerative clustering on the k-nearest-neighbour graph of the current node positions. */

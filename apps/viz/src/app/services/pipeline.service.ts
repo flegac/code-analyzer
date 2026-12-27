@@ -1,8 +1,8 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
-import type { CodeGraph } from '../core/graph/code-graph';
-import type { Project } from '../core/graph/project';
-import { isTestNode } from '../core/graph/test-nodes';
+import type { CodeGraph } from '../graph/model/code-graph';
+import type { Project } from '../graph/model/project';
+import { isTestNode } from '../graph/model/test-nodes';
 import type { Block, Params, PipelineResult } from '../core/pipeline/block';
 import { keptKinds, withKinds } from '../core/pipeline/filter-presets';
 import { DEFAULT_LIBRARIES, type LibraryOptions, withLibraries } from '../core/pipeline/libraries';

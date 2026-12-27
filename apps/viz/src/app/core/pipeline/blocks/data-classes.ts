@@ -1,7 +1,7 @@
 import { isIsolated } from './cluster-titles';
 import { nameClusters } from '../../cluster/cluster-names';
-import type { AttrValue, CodeGraph, CodeNode, NodeKind } from '../../graph/code-graph';
-import { CLUSTER_CARD_KINDS, NAME_SEPARATOR, cardSizeInRadii, dataName, displacementOf, operationName, sectionRows } from '../../graph/data-class';
+import type { AttrValue, CodeGraph, CodeNode, NodeKind } from '../../../graph/model/code-graph';
+import { CLUSTER_CARD_KINDS, NAME_SEPARATOR, cardSizeInRadii, dataName, displacementOf, operationName, sectionRows } from '../../../graph/model/data-class';
 import { type BlockDefinition, type BlockOutput, listParam } from '../block';
 import { mergeNodes } from '../graph-ops';
 

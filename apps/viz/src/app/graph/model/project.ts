@@ -1,5 +1,5 @@
 import type { DeepPartial } from '../../shared/util/deep-merge';
-import type { PhysicsConfig, VisualConfig } from '../visual-config';
+import type { PhysicsConfig, VisualConfig } from '../../core/visual-config';
 import {
   type CodeGraph,
   type SelectedEdges,
@@ -8,7 +8,7 @@ import {
   featuresOf,
   selectEdges,
 } from './code-graph';
-import type { FilterConfig } from './graph-filter';
+import type { FilterConfig } from '../operations/graph-filter';
 
 /** label -> (node id -> value) */
 export type FeatureMap = Record<string, unknown>;

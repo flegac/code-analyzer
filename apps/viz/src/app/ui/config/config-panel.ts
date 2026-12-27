@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
 import { HELP, type HelpTopic } from '../../shared/help/help-topics';
-import { NODE_KINDS, type NodeKind } from '../../core/graph/code-graph';
+import { NODE_KINDS, type NodeKind } from '../../graph/model/code-graph';
 import { EDGE_COLORS } from '../../core/render/edge-colors';
 import { EDGE_LABELS, type LegendSwatch } from '../../core/render/legend';
 import { styleOf } from '../../core/render/node-style';
@@ -21,7 +21,7 @@ import { HighlightPicker } from '../highlight/highlight-picker';
 import { ViewSettings } from '../view/view-settings';
 import { DataModelSettings } from '../view/data-model-settings';
 import { LinkShapeSettings } from '../view/link-shape-settings';
-import { DATABASE } from '../../core/graph/domain';
+import { DATABASE } from '../../graph/model/domain';
 import { isFlatLayout } from '../../core/visual-config';
 
 /** The colour of a swatch when the view does not colour by type. */

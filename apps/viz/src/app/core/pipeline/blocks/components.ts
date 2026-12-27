@@ -1,4 +1,4 @@
-import type { CodeEdge, CodeGraph, CodeNode } from '../../graph/code-graph';
+import type { CodeEdge, CodeGraph, CodeNode } from '../../../graph/model/code-graph';
 import { type BlockDefinition, type BlockOutput, textParam } from '../block';
 
 /** The kinds of link written as a comma separated list of `type_of`. */

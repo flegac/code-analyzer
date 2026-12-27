@@ -1,4 +1,4 @@
-import type { AdjacencyGraph } from './graph.model';
+import type { AdjacencyGraph } from '../model/graph.model';
 
 export interface FilterConfig {
   selected?: string[];

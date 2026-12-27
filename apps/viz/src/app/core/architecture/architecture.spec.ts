@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CodeGraph, CodeNode } from '../graph/code-graph';
+import type { CodeGraph, CodeNode } from '../../graph/model/code-graph';
 import { architectureOf, initiallyOpen, sourcesOf } from './architecture';
 
 const file = (path: string): CodeNode => ({ id: path, kind: 'module', loc: { file: path, line: 1 } });

@@ -1,4 +1,4 @@
-import type { GraphNode } from '../graph/graph-node';
+import type { GraphNode } from '../../graph/model/graph-node';
 import { type SphereSystem, outerRadius } from '../projects/sphere-systems';
 
 /** Where a kind of node stands in the height of its system, from the top (1) to the bottom (-1): the API on top, the data below. */

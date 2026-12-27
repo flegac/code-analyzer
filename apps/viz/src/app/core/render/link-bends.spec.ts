@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { GraphNode } from '../graph/graph-node';
+import { GraphNode } from '../../graph/model/graph-node';
 import { ClusterEnd } from './cluster-ends';
 import { LinkRouter } from './link-router';
 import { type Route, routeBends } from './link-routing';

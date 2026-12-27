@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type CodeEdge, type CodeGraph, type CodeNode, SCHEMA } from '../../graph/code-graph';
+import { type CodeEdge, type CodeGraph, type CodeNode, SCHEMA } from '../../../graph/model/code-graph';
 import { settleLooseNodes } from './settle';
 
 const node = (id: string, cluster: string): CodeNode => ({ id, kind: 'function', name: id, parent: null, attrs: { cluster, subcluster: `${cluster}.s1` } });

@@ -6,7 +6,7 @@
 import type { Point } from '../cluster/cluster-bounds';
 import type { ProjectBlock } from '../cluster/project-block';
 import { crossesBox } from '../cluster/segment-box';
-import type { CodeEdge } from '../graph/code-graph';
+import type { CodeEdge } from '../../graph/model/code-graph';
 
 /** A box: its middle and its size. */
 export interface BoxAt {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CodeEdge, CodeGraph, CodeNode } from '../graph/code-graph';
+import type { CodeEdge, CodeGraph, CodeNode } from '../../graph/model/code-graph';
 import { placeGraph, placeWithoutTests } from './place-projects';
 import { CLUSTER_BOX_MARGIN, cardSize, cardsExtent, compactClusterBoxes, orderInGrid, packZones, placeClusterGrid, placeTables, separateClusterBoxes } from './place-tables';
 import { graphOf as codeGraph } from '../../../testing/fixtures';

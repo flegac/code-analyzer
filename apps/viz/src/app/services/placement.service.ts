@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 
-import type { CodeGraph } from '../core/graph/code-graph';
+import type { CodeGraph } from '../graph/model/code-graph';
 import { languagesOf } from '../core/projects/project-blocks';
 import { type Placement, type PlacementOptions } from '../core/layout/placement';
 import { PlacementClient } from '../core/layout/placement-client';

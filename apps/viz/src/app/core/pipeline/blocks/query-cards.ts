@@ -1,5 +1,5 @@
-import type { CodeGraph, CodeNode } from '../../graph/code-graph';
-import { NAME_SEPARATOR, cardSizeInRadii, sectionRows } from '../../graph/data-class';
+import type { CodeGraph, CodeNode } from '../../../graph/model/code-graph';
+import { NAME_SEPARATOR, cardSizeInRadii, sectionRows } from '../../../graph/model/data-class';
 import type { BlockDefinition, BlockOutput } from '../block';
 import { occupiedBy } from './type-cards';
 

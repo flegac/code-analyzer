@@ -1,4 +1,4 @@
-import type { CodeGraph, CodeNode, NodeKind } from '../../graph/code-graph';
+import type { CodeGraph, CodeNode, NodeKind } from '../../../graph/model/code-graph';
 import { type BlockDefinition, type BlockOutput, numberParam } from '../block';
 import { keepNodes } from '../graph-ops';
 

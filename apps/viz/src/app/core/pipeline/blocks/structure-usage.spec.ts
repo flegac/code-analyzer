@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CodeEdge, CodeGraph, CodeNode, NodeKind } from '../../graph/code-graph';
+import type { CodeEdge, CodeGraph, CodeNode, NodeKind } from '../../../graph/model/code-graph';
 import { classifyStructureUsage } from './structure-usage';
 
 const node = (id: string, kind: NodeKind, parent: string | null): CodeNode => ({ id, kind, name: id, parent, attrs: {} });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { GraphFilter, reduceNodes } from './graph-filter';
+import { GraphFilter, reduceNodes } from '../operations/graph-filter';
 import { GraphModel, linkKey } from './graph.model';
 
 describe('GraphModel', () => {

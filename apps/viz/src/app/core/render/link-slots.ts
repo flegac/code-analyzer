@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import type { GraphNode } from '../graph/graph-node';
+import type { GraphNode } from '../../graph/model/graph-node';
 import { sideInset } from './card-border';
 import { type ScreenAxes, facingSides, linkSpan } from './link-span';
 

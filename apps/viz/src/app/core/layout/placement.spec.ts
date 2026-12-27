@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CodeGraph, CodeNode } from '../graph/code-graph';
+import type { CodeGraph, CodeNode } from '../../graph/model/code-graph';
 import { type PlacementOptions, placeGraph } from './placement';
 import { graphOf } from '../../../testing/fixtures';
 

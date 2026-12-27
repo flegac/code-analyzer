@@ -3,7 +3,7 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 
-import type { GraphNode } from '../graph/graph-node';
+import type { GraphNode } from '../../graph/model/graph-node';
 import { drawnUpTo, treeVertices } from './link-gathered-way';
 import { MAX_ORTHO_POINTS, followPolyline, linkPolyline } from './link-orthogonal';
 import type { Route } from './link-routing';

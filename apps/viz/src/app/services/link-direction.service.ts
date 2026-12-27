@@ -2,8 +2,8 @@ import { Injectable, computed, inject } from '@angular/core';
 
 import { holdEachOtherBy } from '../core/cluster/enclosure';
 import { type Direction, directionWeight, directionWidth, linkDirections } from '../core/cluster/link-direction';
-import { endpointId, linkKey } from '../core/graph/graph.model';
-import { GraphService } from './graph.service';
+import { endpointId, linkKey } from '../graph/model/graph.model';
+import { GraphService } from '../graph/services/graph.service';
 import { PhysicsService } from './physics.service';
 
 /**

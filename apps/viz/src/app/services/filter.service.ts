@@ -1,10 +1,10 @@
 import { Injectable, computed, inject, linkedSignal } from '@angular/core';
 
-import { defaultSelection } from '../core/graph/code-graph';
-import { GraphFilter } from '../core/graph/graph-filter';
-import { DATABASE } from '../core/graph/domain';
-import { GraphModel } from '../core/graph/graph.model';
-import type { Project } from '../core/graph/project';
+import { defaultSelection } from '../graph/model/code-graph';
+import { GraphFilter } from '../graph/operations/graph-filter';
+import { DATABASE } from '../graph/model/domain';
+import { GraphModel } from '../graph/model/graph.model';
+import type { Project } from '../graph/model/project';
 import { PipelineService } from './pipeline.service';
 import { ProjectService } from './project.service';
 

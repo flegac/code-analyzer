@@ -5,7 +5,7 @@ import { type Element, elementsOf, type Followed, mostUsed } from '../../core/ar
 import type { ModuleInterface } from '../../core/architecture/module-interface';
 import type { SourceFiles } from '../../core/architecture/sources';
 import { baseName } from '../../core/architecture/sources';
-import type { CodeGraph } from '../../core/graph/code-graph';
+import type { CodeGraph } from '../../graph/model/code-graph';
 import { CodeService } from '../../services/code.service';
 import { ViewsService } from '../../services/views.service';
 import { DRAWING_STYLES } from './drawing-styles';

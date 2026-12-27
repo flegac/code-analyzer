@@ -1,6 +1,6 @@
-import { EDGE_KINDS, NODE_KINDS, ROLE_EDGE_KINDS, type CodeNode } from '../../graph/code-graph';
-import { CLUSTER_CARD_KINDS } from '../../graph/data-class';
-import { GraphFilter } from '../../graph/graph-filter';
+import { EDGE_KINDS, NODE_KINDS, ROLE_EDGE_KINDS, type CodeNode } from '../../../graph/model/code-graph';
+import { CLUSTER_CARD_KINDS } from '../../../graph/model/data-class';
+import { GraphFilter } from '../../../graph/operations/graph-filter';
 import {
   type BlockDefinition,
   booleanParam,

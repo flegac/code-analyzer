@@ -1,4 +1,4 @@
-import type { GraphNode } from '../graph/graph-node';
+import type { GraphNode } from '../../graph/model/graph-node';
 import { type ClusterStrategy, groupNodes } from '../cluster/cluster-strategy';
 
 /** d3 force pulling together (or pushing apart) nodes of the same cluster so that they do not overlap. */

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { KEY_TARGETS, encodeKeys } from '../graph/table-keys';
+import { KEY_TARGETS, encodeKeys } from '../../graph/model/table-keys';
 import { BatchedLinks, CURVE_SEGMENTS, SOURCE_SHARE, STEEP_SHARE, TREE_SEGMENTS } from './batched-links';
 import { drawn as at } from '../../../testing/fixtures';
 

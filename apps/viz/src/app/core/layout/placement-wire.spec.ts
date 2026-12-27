@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CodeGraph } from '../graph/code-graph';
+import type { CodeGraph } from '../../graph/model/code-graph';
 import type { SphereSystem } from '../projects/sphere-systems';
 import type { Placement } from './placement';
 import { fromWire, toWire } from './placement-wire';

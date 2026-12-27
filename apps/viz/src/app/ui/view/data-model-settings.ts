@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
-import { DATABASE } from '../../core/graph/domain';
+import { DATABASE } from '../../graph/model/domain';
 import { booleanParam, listParam, numberParam } from '../../core/pipeline/block';
 import { foldableVaultClusters } from '../../core/pipeline/datamodel/vault-fold';
 import { REFERENCE_COLORS } from '../../core/render/edge-colors';

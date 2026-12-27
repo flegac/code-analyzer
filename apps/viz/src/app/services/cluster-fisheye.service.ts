@@ -3,10 +3,10 @@ import * as THREE from 'three';
 
 import { type Group, type Plane, type Round, type Vec, carried, fisheye, heldBy } from '../core/cluster/fisheye';
 import { reachOf, settleCards } from '../core/cluster/settle-cards';
-import type { GraphNode } from '../core/graph/graph-node';
-import { endpointId } from '../core/graph/graph.model';
+import type { GraphNode } from '../graph/model/graph-node';
+import { endpointId } from '../graph/model/graph.model';
 import { CameraService } from './camera.service';
-import { GraphService } from './graph.service';
+import { GraphService } from '../graph/services/graph.service';
 import { PhysicsService } from './physics.service';
 import { VisualService } from './visual.service';
 

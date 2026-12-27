@@ -1,5 +1,5 @@
-import type { CodeGraph } from '../graph/code-graph';
-import { splitTests } from '../graph/test-nodes';
+import type { CodeGraph } from '../../graph/model/code-graph';
+import { splitTests } from '../../graph/model/test-nodes';
 import { addTests } from './place-tests';
 import { placeWithoutTests } from './place-projects';
 import type { Placement, PlacementOptions } from './placement';

@@ -1,5 +1,5 @@
 import { nameClusters } from '../../cluster/cluster-names';
-import type { CodeGraph, CodeNode } from '../../graph/code-graph';
+import type { CodeGraph, CodeNode } from '../../../graph/model/code-graph';
 
 /** Whether a cluster value stands for "no cluster": `isolated`, or `isolated.<project>` when the nodes are kept with their project. */
 export const isIsolated = (cluster: string): boolean => cluster === 'isolated' || cluster.startsWith('isolated.');

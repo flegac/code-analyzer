@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import type { GraphNode } from '../graph/graph-node';
+import type { GraphNode } from '../../graph/model/graph-node';
 import { NODE_SHAPES, type NodeShape } from './node-style';
 
 const VERTEX_SHADER = /* glsl */ `

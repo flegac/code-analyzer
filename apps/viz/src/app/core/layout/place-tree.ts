@@ -1,7 +1,7 @@
 import { coneTree } from './cone-tree';
 import { layerTree } from './layer-tree';
 import type { Placement, PlacementOptions } from './placement';
-import type { CodeGraph } from '../graph/code-graph';
+import type { CodeGraph } from '../../graph/model/code-graph';
 
 /** Hangs the folders, files and types of a graph from the top, the brothers in the order of their uses: nothing is simulated. */
 export function placeTreeGraph(graph: CodeGraph, options: PlacementOptions): Placement {

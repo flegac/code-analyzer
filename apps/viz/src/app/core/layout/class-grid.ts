@@ -1,6 +1,6 @@
 import type { Point } from '../cluster/cluster-bounds';
-import { CARD_LINE_IN_RADII } from '../graph/data-class';
-import type { GraphNode } from '../graph/graph-node';
+import { CARD_LINE_IN_RADII } from '../../graph/model/data-class';
+import type { GraphNode } from '../../graph/model/graph-node';
 import type { SphereSystem } from '../projects/sphere-systems';
 
 const groupOf = (node: GraphNode): string => node.id.slice(node.id.indexOf('.') + 1);

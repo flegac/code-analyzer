@@ -1,4 +1,4 @@
-import { ancestorIds } from '../graph/detail-cut';
+import { ancestorIds } from '../../graph/operations/detail-cut';
 
 export interface TreeUse {
   source: string;

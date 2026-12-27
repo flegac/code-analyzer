@@ -1,4 +1,4 @@
-import type { CodeGraph, CodeNode } from '../../graph/code-graph';
+import type { CodeGraph, CodeNode } from '../../../graph/model/code-graph';
 import { type BlockDefinition, type BlockOutput, booleanParam, listParam, numberParam } from '../block';
 import { mergeNodes } from '../graph-ops';
 import { cardAttrs } from './cards';

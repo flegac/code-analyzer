@@ -1,7 +1,7 @@
 import { Injectable, computed, inject } from '@angular/core';
 
 import { ClusterShellService } from './cluster-shell.service';
-import { GraphService } from './graph.service';
+import { GraphService } from '../graph/services/graph.service';
 import { ProblemService } from './problem.service';
 import { ProjectService } from './project.service';
 

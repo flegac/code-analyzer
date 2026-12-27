@@ -1,12 +1,12 @@
 import { Injectable, inject } from '@angular/core';
 
 import { isFollowed } from '../core/architecture/follow';
-import type { CodeNode } from '../core/graph/code-graph';
+import type { CodeNode } from '../graph/model/code-graph';
 import type { Subject } from '../core/problems/report';
 import { subjectEnds } from '../core/problems/subject-label';
 import { CameraService } from './camera.service';
 import { CodeService } from './code.service';
-import { GraphService } from './graph.service';
+import { GraphService } from '../graph/services/graph.service';
 import { PhysicsService } from './physics.service';
 import { ViewsService } from './views.service';
 

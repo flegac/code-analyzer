@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CodeEdge, CodeNode } from '../graph/code-graph';
+import type { CodeEdge, CodeNode } from '../../graph/model/code-graph';
 import { measureGraph } from './measures';
 import { graphOf } from '../../../testing/fixtures';
 

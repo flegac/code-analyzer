@@ -1,6 +1,6 @@
-import type { CodeGraph, CodeNode } from '../../graph/code-graph';
-import { isRelation } from '../../graph/domain';
-import { VAULT_ANCHOR_ATTRIBUTE, VAULT_ATTRIBUTE, VAULT_CONFIDENCE_ATTRIBUTE, VAULT_KINDS, VAULT_LAYER_ATTRIBUTE, VAULT_LAYERS, type VaultKind, type VaultLayer } from '../../graph/vault';
+import type { CodeGraph, CodeNode } from '../../../graph/model/code-graph';
+import { isRelation } from '../../../graph/model/domain';
+import { VAULT_ANCHOR_ATTRIBUTE, VAULT_ATTRIBUTE, VAULT_CONFIDENCE_ATTRIBUTE, VAULT_KINDS, VAULT_LAYER_ATTRIBUTE, VAULT_LAYERS, type VaultKind, type VaultLayer } from '../../../graph/model/vault';
 import type { BlockDefinition, BlockOutput, Params } from '../block';
 
 /** The prefixes of the names of each kind of table, lower case. */

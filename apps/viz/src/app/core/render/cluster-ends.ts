@@ -1,4 +1,4 @@
-import { GraphNode } from '../graph/graph-node';
+import { GraphNode } from '../../graph/model/graph-node';
 
 /** The ends a link is drawn between: the nodes it joins, or what stands for them. */
 export interface LinkEnds {

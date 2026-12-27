@@ -3,11 +3,11 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { VAULT_COLORS } from '../../core/render/attribute-colors';
 import { CARD_ROLES } from '../../core/render/card-roles';
 import { type LegendGradient, type LegendSection, buildLegend } from '../../core/render/legend';
-import { DATABASE } from '../../core/graph/domain';
-import { VAULT_ATTRIBUTE } from '../../core/graph/vault';
+import { DATABASE } from '../../graph/model/domain';
+import { VAULT_ATTRIBUTE } from '../../graph/model/vault';
 import { ProjectService } from '../../services/project.service';
 import { ClusterShellService } from '../../services/cluster-shell.service';
-import { GraphService } from '../../services/graph.service';
+import { GraphService } from '../../graph/services/graph.service';
 import { PhysicsService } from '../../services/physics.service';
 import { HighlightService } from '../../services/highlight.service';
 import { ProblemService } from '../../services/problem.service';

@@ -1,5 +1,5 @@
 import type { MetricName } from './metrics/node-metrics';
-import { NODE_KINDS } from './graph/code-graph';
+import { NODE_KINDS } from '../graph/model/code-graph';
 import type { SystemsBy } from './projects/sphere-systems';
 import { DEFAULT_TYPES, type TypesConfig } from './render/node-style';
 

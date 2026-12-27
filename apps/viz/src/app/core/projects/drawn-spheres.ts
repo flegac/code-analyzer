@@ -1,4 +1,4 @@
-import type { GraphNode } from '../graph/graph-node';
+import type { GraphNode } from '../../graph/model/graph-node';
 import type { SolarCluster } from './solar-system';
 import type { SphereSystem } from './sphere-systems';
 import type { Point } from '../cluster/cluster-bounds';

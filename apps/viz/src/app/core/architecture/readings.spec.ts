@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CodeGraph, CodeNode, EdgeKind } from '../graph/code-graph';
+import type { CodeGraph, CodeNode, EdgeKind } from '../../graph/model/code-graph';
 import { architectureOf } from './architecture';
 import { markedInterface, markedUsages, marksOf, rowsOf } from './explorer';
 import { follow, mostUsed, elementsOf } from './follow';

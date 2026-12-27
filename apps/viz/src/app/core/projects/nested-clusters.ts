@@ -1,7 +1,7 @@
 import { nameClusters } from '../cluster/cluster-names';
 import type { NodeLink } from '../cluster/cluster-links';
-import { NAME_SEPARATOR } from '../graph/data-class';
-import type { GraphNode } from '../graph/graph-node';
+import { NAME_SEPARATOR } from '../../graph/model/data-class';
+import type { GraphNode } from '../../graph/model/graph-node';
 import { type SolarCluster, type SolarOptions, solarSystem } from './solar-system';
 import type { SphereSystem } from './sphere-systems';
 

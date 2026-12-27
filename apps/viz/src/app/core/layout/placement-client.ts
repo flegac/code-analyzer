@@ -1,4 +1,4 @@
-import type { CodeGraph } from '../graph/code-graph';
+import type { CodeGraph } from '../../graph/model/code-graph';
 import type { Placement, PlacementOptions } from './placement';
 import type { PlacementRunner } from './placement-runner';
 import { type PlacementWire, fromWire } from './placement-wire';

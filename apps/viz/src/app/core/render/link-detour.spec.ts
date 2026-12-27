@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { crossesBox } from '../cluster/segment-box';
-import { GraphNode } from '../graph/graph-node';
+import { GraphNode } from '../../graph/model/graph-node';
 import { type Blocker, roundCorners, shortestWay } from './link-detour';
 import { LinkRouter } from './link-router';
 import { type Route } from './link-routing';

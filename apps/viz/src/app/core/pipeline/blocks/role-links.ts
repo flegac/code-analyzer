@@ -1,4 +1,4 @@
-import type { CodeEdge } from '../../graph/code-graph';
+import type { CodeEdge } from '../../../graph/model/code-graph';
 
 const key = (...parts: string[]): string => parts.join('\u0000');
 

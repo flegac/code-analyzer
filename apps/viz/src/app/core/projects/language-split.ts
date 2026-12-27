@@ -1,4 +1,4 @@
-import type { CodeGraph, CodeNode } from '../graph/code-graph';
+import type { CodeGraph, CodeNode } from '../../graph/model/code-graph';
 
 /** The language of the files with each extension, one name for the languages one parser reads. */
 const LANGUAGE_OF_EXTENSION: Readonly<Record<string, string>> = {

@@ -1,10 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 
-import { GraphNode } from '../core/graph/graph-node';
+import { GraphNode } from '../graph/model/graph-node';
 import { CameraService } from './camera.service';
 import { CodeService } from './code.service';
-import { GraphService } from './graph.service';
+import { GraphService } from '../graph/services/graph.service';
 import { PhysicsService } from './physics.service';
 import { ProblemFocusService } from './problem-focus.service';
 import { ViewsService } from './views.service';

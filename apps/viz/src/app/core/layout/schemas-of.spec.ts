@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CodeGraph, CodeNode } from '../graph/code-graph';
+import type { CodeGraph, CodeNode } from '../../graph/model/code-graph';
 import { schemasOf } from './place-projects';
 
 const node = (id: string, kind: CodeNode['kind'], parent?: string, name = id): CodeNode => ({ id, kind, name, ...(parent ? { parent } : {}), attrs: {} });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type CodeGraph, SCHEMA } from '../../graph/code-graph';
+import { type CodeGraph, SCHEMA } from '../../../graph/model/code-graph';
 import { lineCards } from './line-cards';
 
 const graph: CodeGraph = {

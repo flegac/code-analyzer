@@ -1,5 +1,5 @@
-import { ancestorIds } from '../graph/detail-cut';
-import { linkKey } from '../graph/graph.model';
+import { ancestorIds } from '../../graph/operations/detail-cut';
+import { linkKey } from '../../graph/model/graph.model';
 
 /**
  * The `problem-report/1` document the parser writes (`docs/problem-report-format.md`) and the view of it the viewer needs.

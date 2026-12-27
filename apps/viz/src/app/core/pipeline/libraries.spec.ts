@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type CodeGraph, SCHEMA } from '../graph/code-graph';
+import { type CodeGraph, SCHEMA } from '../../graph/model/code-graph';
 import { DEFAULT_LIBRARIES, summarizeLibraries, withLibraries } from './libraries';
 
 const graph: CodeGraph = {

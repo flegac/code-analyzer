@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { enclosingBall } from '../cluster/enclosing-sphere';
 import { crossesBox } from '../cluster/segment-box';
-import type { CodeEdge, CodeGraph, CodeNode } from '../graph/code-graph';
-import { VAULT_BUILD_ORDER, layerRank, vaultBuildRank } from '../graph/vault';
+import type { CodeEdge, CodeGraph, CodeNode } from '../../graph/model/code-graph';
+import { VAULT_BUILD_ORDER, layerRank, vaultBuildRank } from '../../graph/model/vault';
 import { blockAround, cardReachIn, placeTableClusters, placeVault, shortenLinks, spreadAlone, vaultExtent } from './place-vault';
 import { CLUSTER_BAND, CLUSTER_BOX_MARGIN, cardSize, cardsExtent } from './place-tables';
 import { CAPTION_PAD, LINE_SPACING, MIN_LINE_RADII } from '../projects/project-captions';

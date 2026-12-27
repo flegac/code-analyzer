@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CodeEdge, CodeGraph, CodeNode } from '../graph/code-graph';
-import { VAULT_ANCHOR_ATTRIBUTE, VAULT_ATTRIBUTE } from '../graph/vault';
+import type { CodeEdge, CodeGraph, CodeNode } from '../../graph/model/code-graph';
+import { VAULT_ANCHOR_ATTRIBUTE, VAULT_ATTRIBUTE } from '../../graph/model/vault';
 import { LOOSE_ZONE, bandVaultLayers, orderVaultBands, vaultComponents, type BandedLayer } from './vault-components';
 import type { Placement } from './placement';
 

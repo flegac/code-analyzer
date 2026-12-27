@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import type { GraphNode } from '../graph/graph-node';
+import type { GraphNode } from '../../graph/model/graph-node';
 import { MAX_ORTHO_POINTS, linkPolyline } from './link-orthogonal';
 import { type CurveStyle, DEFAULT_CURVE, type ScreenAxes, leftOf } from './link-span';
 import { spreadLinkSlots } from './link-slots';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type CodeGraph, type CodeNode, SCHEMA } from '../../graph/code-graph';
+import { type CodeGraph, type CodeNode, SCHEMA } from '../../../graph/model/code-graph';
 import { createBlock } from '../registry';
 import { runPipeline } from '../pipeline';
 

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
-import { NODE_KINDS } from '../graph/code-graph';
+import { NODE_KINDS } from '../../graph/model/code-graph';
 import { definitionOf } from '../pipeline/registry';
 import { type FilterDocument, applyFilter } from './filter-document';
 

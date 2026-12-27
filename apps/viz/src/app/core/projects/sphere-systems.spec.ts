@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { GraphNode } from '../graph/graph-node';
+import { GraphNode } from '../../graph/model/graph-node';
 import { buildSystems, countProjects, countSystems, outerRadius, regularIntervals, systemLabel, systemLookup } from './sphere-systems';
 
 const options = { depth: 2, unit: 1, gap: 10 };

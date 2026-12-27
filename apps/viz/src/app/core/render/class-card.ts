@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
 import { inkOn } from './ink';
-import { CARD_LINES, CARD_LINE_IN_RADII, CARD_PX, NAME_SEPARATOR, cardPixels } from '../graph/data-class';
-import type { GraphNode, NodeMeshes } from '../graph/graph-node';
+import { CARD_LINES, CARD_LINE_IN_RADII, CARD_PX, NAME_SEPARATOR, cardPixels } from '../../graph/model/data-class';
+import type { GraphNode, NodeMeshes } from '../../graph/model/graph-node';
 import { CARD_ROLES, roleColor } from './card-roles';
 import type { NodeAppearance } from './node-appearance';
 import { LABEL_RENDER_ORDER } from './text-sprite';

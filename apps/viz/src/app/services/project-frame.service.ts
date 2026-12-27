@@ -4,7 +4,7 @@ import { CameraService } from './camera.service';
 import { ClusterShellService } from './cluster-shell.service';
 import { ProjectFrames, inBoxColors, inLayerColors } from '../core/render/project-frames';
 import { IsolationService } from './isolation.service';
-import { GraphService } from './graph.service';
+import { GraphService } from '../graph/services/graph.service';
 import { PhysicsService } from './physics.service';
 
 /** Draws a frame and a caption around each sub-project when the graph has several; a click on a caption brings the project into view. */

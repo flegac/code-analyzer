@@ -1,6 +1,6 @@
 import { Injectable, NgZone, inject, signal } from '@angular/core';
 
-import { GraphService } from './graph.service';
+import { GraphService } from '../graph/services/graph.service';
 
 const WINDOW_MS = 500;
 

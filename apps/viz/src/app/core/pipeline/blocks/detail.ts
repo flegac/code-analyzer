@@ -1,8 +1,8 @@
 import { isIsolated } from './cluster-titles';
-import type { CodeNode } from '../../graph/code-graph';
+import type { CodeNode } from '../../../graph/model/code-graph';
 import { type BlockDefinition, type BlockOutput, listParam, numberParam } from '../block';
 import { DEFAULT_DETAIL } from '../detail';
-import { ancestorIds, detailCut } from '../../graph/detail-cut';
+import { ancestorIds, detailCut } from '../../../graph/operations/detail-cut';
 import { keepEdges, keepNodes, mergeNodes, strongestEdges } from '../graph-ops';
 
 /** The cluster most of what each closed node stands for belongs to: a folder stays with its content, not in no cluster. */

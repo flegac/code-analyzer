@@ -2,7 +2,7 @@ import { Injectable, effect, inject } from '@angular/core';
 import * as THREE from 'three';
 
 import { outerRadius } from '../core/projects/sphere-systems';
-import { GraphService } from './graph.service';
+import { GraphService } from '../graph/services/graph.service';
 import { PhysicsService } from './physics.service';
 
 const DEG_TO_RAD = Math.PI / 180;

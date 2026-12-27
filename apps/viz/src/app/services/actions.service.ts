@@ -8,7 +8,7 @@ import { ClusterFocusService } from './cluster-focus.service';
 import { ClusterShellService } from './cluster-shell.service';
 import { CodeService } from './code.service';
 import { DocumentsService } from './documents.service';
-import { GraphService } from './graph.service';
+import { GraphService } from '../graph/services/graph.service';
 import { LayoutService } from './layout.service';
 import { IsolationService } from './isolation.service';
 import { PhysicsService } from './physics.service';

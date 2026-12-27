@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { GraphNode } from '../graph/graph-node';
+import { GraphNode } from '../../graph/model/graph-node';
 import { seedPositions } from './seed-positions';
 
 const nodes = (count: number, prefix = 'n') => Array.from({ length: count }, (_, index) => new GraphNode(`${prefix}${String(index).padStart(3, '0')}`));

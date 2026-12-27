@@ -4,7 +4,7 @@ import { sourceFilesOf } from '../core/architecture/sources';
 import { type Divergence, type Member, divergenceOf } from '../core/highlights/divergence';
 import { type Highlight, highlightById, highlightFits } from '../core/highlights/highlight';
 import { type MeasuredNodes, measureGraph } from '../core/highlights/measures';
-import { GraphService } from './graph.service';
+import { GraphService } from '../graph/services/graph.service';
 import { PipelineService } from './pipeline.service';
 import { ProjectService } from './project.service';
 

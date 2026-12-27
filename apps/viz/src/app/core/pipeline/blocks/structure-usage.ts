@@ -1,5 +1,5 @@
 import { linkDirections } from '../../cluster/link-direction';
-import type { CodeEdge, CodeGraph, CodeNode, EdgeKind } from '../../graph/code-graph';
+import type { CodeEdge, CodeGraph, CodeNode, EdgeKind } from '../../../graph/model/code-graph';
 import { type BlockDefinition, type BlockOutput, numberParam } from '../block';
 import { ancestorWhere, keepNodes, strongestEdges } from '../graph-ops';
 import { addLink } from './role-links';

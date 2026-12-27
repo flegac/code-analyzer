@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type CodeGraph, type CodeNode, SCHEMA } from '../graph/code-graph';
+import { type CodeGraph, type CodeNode, SCHEMA } from '../../graph/model/code-graph';
 import { packSilos } from './silo-arrange';
 import { arrangeBlocks, blockLabel, captionPieces, layerProjects, layoutCaption, projectUses, projectsOfNodes, blocksOfFolders, vaultLayerCaption } from './project-blocks';
 import { CAPTION_PAD, LINE_SPACING, MIN_LINE_RADII } from './project-captions';

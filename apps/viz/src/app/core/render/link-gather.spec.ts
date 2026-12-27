@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
 import type { ProjectBlock } from '../cluster/project-block';
-import { GraphNode } from '../graph/graph-node';
+import { GraphNode } from '../../graph/model/graph-node';
 import { LinkRouter } from './link-router';
 import { type Route } from './link-routing';
 import { DEFAULT_CURVE } from './link-span';

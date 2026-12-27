@@ -1,7 +1,7 @@
 import type { Point } from '../cluster/cluster-bounds';
 import { type Ball, enclosingBall } from '../cluster/enclosing-sphere';
-import type { CodeGraph, CodeNode } from '../graph/code-graph';
-import { VAULT_ATTRIBUTE } from '../graph/vault';
+import type { CodeGraph, CodeNode } from '../../graph/model/code-graph';
+import { VAULT_ATTRIBUTE } from '../../graph/model/vault';
 import { type ClearanceBox, type ClearanceLink, clearLinks } from './link-clearance';
 import { CLUSTER_BAND, CLUSTER_BOX_MARGIN, cardSize, cardsExtent, compactClusterBoxes, placeTables, separateClusterBoxes } from './place-tables';
 import type { Placement, PlacementOptions } from './placement';

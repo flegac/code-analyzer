@@ -1,5 +1,5 @@
-import type { AdjacencyGraph } from '../graph/graph.model';
-import type { GraphNode } from '../graph/graph-node';
+import type { AdjacencyGraph } from '../../graph/model/graph.model';
+import type { GraphNode } from '../../graph/model/graph-node';
 import type { NodeMetrics } from './node-metrics';
 
 export class ClosenessCentrality implements NodeMetrics {

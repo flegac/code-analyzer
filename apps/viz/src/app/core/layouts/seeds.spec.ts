@@ -5,7 +5,7 @@ import { parse } from 'yaml';
 
 import { definitionOf } from '../pipeline/registry';
 import { DEFAULT_CLUSTER_STATE } from '../cluster/cluster-state';
-import { NODE_KINDS } from '../graph/code-graph';
+import { NODE_KINDS } from '../../graph/model/code-graph';
 import { unknownPaths } from '../../shared/util/paths';
 import { DEFAULT_PHYSICS_CONFIG } from '../visual-config';
 import { applyLayout, type LayoutDocument } from './layout-document';

@@ -1,5 +1,5 @@
-import type { CodeGraph, CodeNode } from '../../graph/code-graph';
-import { cardSizeInRadii } from '../../graph/data-class';
+import type { CodeGraph, CodeNode } from '../../../graph/model/code-graph';
+import { cardSizeInRadii } from '../../../graph/model/data-class';
 import { type BlockDefinition, type BlockOutput, listParam } from '../block';
 import { occupiedBy } from './type-cards';
 

@@ -1,6 +1,6 @@
 /** One element of the code followed through it: what feeds it on one side, what takes from it on the other. */
 
-import type { CodeGraph, CodeNode, EdgeKind } from '../graph/code-graph';
+import type { CodeGraph, CodeNode, EdgeKind } from '../../graph/model/code-graph';
 import { symbolName } from './module-interface';
 import { type SourceFiles, usesOf } from './sources';
 

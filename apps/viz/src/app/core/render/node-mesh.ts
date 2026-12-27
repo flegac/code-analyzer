@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import type { GraphNode, NodeMeshes } from '../graph/graph-node';
+import type { GraphNode, NodeMeshes } from '../../graph/model/graph-node';
 import type { NodeAppearance } from './node-appearance';
 import { Billboard } from './billboard';
 import { ClassCard } from './class-card';

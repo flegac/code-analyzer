@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 import chroma from 'chroma-js';
 
-import type { GraphNode } from '../graph/graph-node';
+import type { GraphNode } from '../../graph/model/graph-node';
 import type { NodeAppearance } from './node-appearance';
 
 /** After everything the nodes and links are drawn with; the area labels come next. */

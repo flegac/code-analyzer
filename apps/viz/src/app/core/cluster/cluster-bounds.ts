@@ -1,4 +1,4 @@
-import type { GraphNode } from '../graph/graph-node';
+import type { GraphNode } from '../../graph/model/graph-node';
 import { enclosingBall } from './enclosing-sphere';
 
 export type ClusterKey = string | number;

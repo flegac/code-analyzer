@@ -1,4 +1,4 @@
-import { type CodeEdge, type CodeGraph, type CodeNode, TYPE_KINDS } from '../../graph/code-graph';
+import { type CodeEdge, type CodeGraph, type CodeNode, TYPE_KINDS } from '../../../graph/model/code-graph';
 import { type BlockDefinition, type BlockOutput, numberParam, textParam } from '../block';
 import { isIsolated } from './cluster-titles';
 import { ancestorWhere, mergeNodes } from '../graph-ops';

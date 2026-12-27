@@ -1,4 +1,4 @@
-import type { CodeGraph } from '../graph/code-graph';
+import type { CodeGraph } from '../../graph/model/code-graph';
 import { keepNodes } from './graph-ops';
 
 /** What to do with the code that is not part of the parsed project: libraries and the standard library. */

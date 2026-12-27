@@ -1,5 +1,5 @@
 import type { Point } from '../cluster/cluster-bounds';
-import type { CodeGraph } from '../graph/code-graph';
+import type { CodeGraph } from '../../graph/model/code-graph';
 
 /** A short fingerprint of everything in a graph a placement depends on: its nodes, their attributes, its edges. */
 export function graphHash(graph: CodeGraph): string {

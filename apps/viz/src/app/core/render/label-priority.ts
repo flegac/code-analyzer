@@ -1,4 +1,4 @@
-import type { NodeKind } from '../graph/code-graph';
+import type { NodeKind } from '../../graph/model/code-graph';
 
 const KIND_RANK: Record<NodeKind, number> = {
   package: 6,

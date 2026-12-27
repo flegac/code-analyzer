@@ -2,8 +2,8 @@ import * as THREE from 'three';
 
 import type { ProjectBlock } from '../cluster/project-block';
 import { crossesBox } from '../cluster/segment-box';
-import type { GraphNode } from '../graph/graph-node';
-import { isAnnexBlock } from '../graph/vault';
+import type { GraphNode } from '../../graph/model/graph-node';
+import { isAnnexBlock } from '../../graph/model/vault';
 import { BEND } from './link-gather';
 import { type End, curve, elbows, straighten } from './link-turns';
 import { type GatheredWay } from './link-gathered-way';

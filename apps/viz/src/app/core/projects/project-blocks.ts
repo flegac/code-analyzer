@@ -1,5 +1,5 @@
-import type { CodeGraph } from '../graph/code-graph';
-import { ancestorIds } from '../graph/detail-cut';
+import type { CodeGraph } from '../../graph/model/code-graph';
+import { ancestorIds } from '../../graph/operations/detail-cut';
 import { languageOfFile } from './language-split';
 
 /**

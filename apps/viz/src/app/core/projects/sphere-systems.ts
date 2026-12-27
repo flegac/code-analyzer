@@ -1,5 +1,5 @@
 import type { Point } from '../cluster/cluster-bounds';
-import type { GraphNode } from '../graph/graph-node';
+import type { GraphNode } from '../../graph/model/graph-node';
 import { MARGIN, POINTS, type SystemRoom, outerReach, ownLayers } from './layers';
 import { packSpheres } from './system-pack';
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CodeGraph, CodeNode } from '../graph/code-graph';
+import type { CodeGraph, CodeNode } from '../../graph/model/code-graph';
 import { packBands, vaultBlocksOf, wrapAnnex } from './vault-annex';
 
 const card = (id: string, layer: string, width = 10, height = 6): CodeNode => ({ id, kind: 'table', name: id, attrs: { vaultLayer: layer, cardWidth: width, cardHeight: height } });

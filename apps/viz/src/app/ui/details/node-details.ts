@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input
 import { problemColor } from '../../core/problems/problem-color';
 import type { ShownFinding } from '../../core/problems/report';
 import { nodeFacts, shortName } from '../../core/render/node-tooltip';
-import { GraphService } from '../../services/graph.service';
+import { GraphService } from '../../graph/services/graph.service';
 import { ProblemFocusService } from '../../services/problem-focus.service';
 import { ProblemService } from '../../services/problem.service';
 

@@ -1,12 +1,12 @@
 import { Injectable, inject } from '@angular/core';
 import * as THREE from 'three';
 
-import type { NodeKind } from '../core/graph/code-graph';
+import type { NodeKind } from '../graph/model/code-graph';
 import { labelPriority } from '../core/render/label-priority';
-import type { GraphNode } from '../core/graph/graph-node';
+import type { GraphNode } from '../graph/model/graph-node';
 import { AreaLabelLayer } from '../core/render/area-labels';
 import { DEFAULT_LAYOUT_OPTIONS, type LabelCandidate, layoutLabels } from '../core/render/label-layout';
-import { GraphService } from './graph.service';
+import { GraphService } from '../graph/services/graph.service';
 import { ClusterFocusService } from './cluster-focus.service';
 import { PhysicsService } from './physics.service';
 import { VisualService } from './visual.service';

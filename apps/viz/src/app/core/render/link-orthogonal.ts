@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 
-import type { GraphNode } from '../graph/graph-node';
+import type { GraphNode } from '../../graph/model/graph-node';
 import { type ScreenAxes, type SpanSide, alongSide, linkSpan, linkSpanOn, outwardAt } from './link-span';
 
 /**

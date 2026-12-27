@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CodeEdge, CodeGraph, CodeNode } from '../../graph/code-graph';
+import type { CodeEdge, CodeGraph, CodeNode } from '../../../graph/model/code-graph';
 import { groupTables } from './table-groups';
 
 const table = (name: string): CodeNode => ({ id: `db::public.${name}`, kind: 'table', name, parent: 'db::public' });
