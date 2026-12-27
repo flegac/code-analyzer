@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, HostListener, computed,
 import { DockService } from '../../services/dock.service';
 import { AnalysisService } from '../../services/analysis.service';
 import { AuthService } from '../../services/auth.service';
-import { ExportService } from '../../services/export.service';
+import { ExportService } from '../../scene/services/export.service';
 import { ServerService } from '../../services/server.service';
 import { RecentProjectsService } from '../../services/recent-projects.service';
 import { ClusterShellService } from '../../layout/clusters/services/cluster-shell.service';
@@ -12,7 +12,7 @@ import { ACTIVITY_GROUPS, LayoutService } from '../../services/layout.service';
 import { FilterCatalogService } from '../../views/services/filter-catalog.service';
 import { LayoutCatalogService } from '../../views/services/layout-catalog.service';
 import { ReportService } from '../../services/report.service';
-import { SceneService } from '../../services/scene.service';
+import { SceneService } from '../../scene/services/scene.service';
 import { TabsService } from '../../services/tabs.service';
 import { LayoutModeService } from '../../services/layout-mode.service';
 import { MODE_PREFERENCES, type ModePreference } from '../../core/dock/layout-mode';

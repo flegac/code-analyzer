@@ -5,7 +5,7 @@ import { shortName } from '../operations/cluster-bounds';
 import { type ActionTarget } from '../../../core/actions/action';
 import { ActionService } from '../../../services/actions.service';
 import { ContextMenuService } from '../../../services/context-menu.service';
-import { SelectionService } from '../../../services/selection.service';
+import { SelectionService } from '../../../scene/services/selection.service';
 import { ClusterFocusService } from '../services/cluster-focus.service';
 import { ClusterShellService } from '../services/cluster-shell.service';
 import { ClusterService } from '../services/cluster.service';

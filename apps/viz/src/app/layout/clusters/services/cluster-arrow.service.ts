@@ -10,7 +10,7 @@ import { isUtilities } from '../../../views/operations/blocks/utilities';
 import type { ProjectBlock } from '../operations/project-block';
 import { endpointId, type GraphLink } from '../../../graph/model/graph.model';
 import type { SolarCluster } from '../spheres/solar-system';
-import type { Ball } from '../../../core/render/cluster-link-meshes';
+import type { Ball } from '../../../scene/clusters/cluster-link-meshes';
 import { GraphService } from '../../../graph/services/graph.service';
 import { PipelineService } from '../../../views/services/pipeline.service';
 import { PhysicsService } from '../../placement/services/physics.service';

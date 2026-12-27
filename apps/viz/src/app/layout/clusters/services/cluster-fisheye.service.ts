@@ -5,7 +5,7 @@ import { type Group, type Plane, type Round, type Vec, carried, fisheye, heldBy 
 import { reachOf, settleCards } from '../operations/settle-cards';
 import type { GraphNode } from '../../../graph/model/graph-node';
 import { endpointId } from '../../../graph/model/graph.model';
-import { CameraService } from '../../../services/camera.service';
+import { CameraService } from '../../../scene/services/camera.service';
 import { GraphService } from '../../../graph/services/graph.service';
 import { PhysicsService } from '../../placement/services/physics.service';
 import { VisualService } from '../../../views/services/visual.service';

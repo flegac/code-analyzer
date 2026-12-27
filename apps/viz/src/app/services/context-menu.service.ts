@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 
 import type { ActionTarget } from '../core/actions/action';
-import { SelectionService } from './selection.service';
+import { SelectionService } from '../scene/services/selection.service';
 
 export interface ContextMenuState {
   readonly target: ActionTarget;

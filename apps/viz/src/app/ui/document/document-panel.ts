@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 
 import { type DocumentTab, documentKey } from '../../core/dock/dock-model';
 import { DocumentsService, type DocumentView } from '../../services/documents.service';
-import { NodeDetails } from '../details/node-details';
+import { NodeDetails } from '../../scene/ui/node-details';
 import { CodeEditorView } from './code-editor';
 
 /** One tab of the bottom zone: a file or a node, as text or, when it is a node, as what is known of it. */

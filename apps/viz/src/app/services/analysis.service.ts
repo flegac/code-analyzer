@@ -4,7 +4,7 @@ import { ApiService, type ParseJob, type ParseRequest } from './api.service';
 import { CatalogService } from './catalog.service';
 import { LayoutService } from './layout.service';
 import { RecentProjectsService } from './recent-projects.service';
-import { SceneService } from './scene.service';
+import { SceneService } from '../scene/services/scene.service';
 
 const POLL_MS = 800;
 

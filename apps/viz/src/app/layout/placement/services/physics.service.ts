@@ -2,7 +2,7 @@ import { isFlat, withFlat } from '../../clusters/operations/flat-clusters';
 import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { clusterForce } from '../forces/cluster-force';
-import { renderTier } from '../../../core/render/render-tier';
+import { renderTier } from '../../../scene/operations/render-tier';
 import { seedPositions } from '../forces/seed-positions';
 import { Fixers, sphericalConstraint } from '../forces/spherical-constraint-force';
 import { type SolarCluster, type SolarSystem, solarSystem } from '../../clusters/spheres/solar-system';

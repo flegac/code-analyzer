@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
-import type { LayerBox } from './link-areas';
-import { exitPaths } from './link-exits';
-import { gatherPaths } from './link-gather';
-import { linkPolyline } from './link-orthogonal';
-import { routeBends, routeShapes } from './link-routing';
-import { DEFAULT_CURVE, linkCurve } from './link-span';
+import type { LayerBox } from '../../scene/links/link-areas';
+import { exitPaths } from '../../scene/links/link-exits';
+import { gatherPaths } from '../../scene/links/link-gather';
+import { linkPolyline } from '../../scene/links/link-orthogonal';
+import { routeBends, routeShapes } from '../../scene/links/link-routing';
+import { DEFAULT_CURVE, linkCurve } from '../../scene/links/link-span';
 import { card } from '../../../testing/fixtures';
 
 const axes = { right: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0) };

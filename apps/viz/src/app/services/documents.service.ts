@@ -2,7 +2,7 @@ import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 
 import { documentTab } from '../core/dock/dock-model';
 import { type LineRange, forgetFile } from '../core/editor/code-editor';
-import { shortName } from '../core/render/node-tooltip';
+import { shortName } from '../scene/nodes/node-tooltip';
 import { ApiService } from './api.service';
 import { DockService } from './dock.service';
 import { GraphService } from '../graph/services/graph.service';

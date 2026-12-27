@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, output } from '@angular/core';
 
-import { PerformanceService } from '../../services/performance.service';
+import { PerformanceService } from '../../scene/services/performance.service';
 import { StatsService } from '../../services/stats.service';
 import { Dialog } from '../../shared/ui/dialog';
 

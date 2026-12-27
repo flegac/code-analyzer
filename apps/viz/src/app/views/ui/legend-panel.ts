@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
-import { VAULT_COLORS } from '../../core/render/attribute-colors';
-import { CARD_ROLES } from '../../core/render/card-roles';
-import { type LegendGradient, type LegendSection, buildLegend } from '../../core/render/legend';
+import { VAULT_COLORS } from '../../scene/nodes/attribute-colors';
+import { CARD_ROLES } from '../../scene/nodes/card-roles';
+import { type LegendGradient, type LegendSection, buildLegend } from '../../scene/operations/legend';
 import { DATABASE } from '../../graph/model/domain';
 import { VAULT_ATTRIBUTE } from '../../graph/model/vault';
 import { ProjectService } from '../../services/project.service';

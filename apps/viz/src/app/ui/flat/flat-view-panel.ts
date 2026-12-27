@@ -10,7 +10,7 @@ import { CodeService } from '../../services/code.service';
 import { LayoutService } from '../../services/layout.service';
 import { PhysicsService } from '../../layout/placement/services/physics.service';
 import { PipelineService } from '../../views/services/pipeline.service';
-import { SelectionService } from '../../services/selection.service';
+import { SelectionService } from '../../scene/services/selection.service';
 
 /** The actions of the selection offered above the drawing: moving around, and reading the code. */
 const OFFERED = /\.(parent|previous|next|code)$/;

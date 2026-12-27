@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
-import { SceneService } from '../../services/scene.service';
+import { SceneService } from '../../scene/services/scene.service';
 import { TabsService } from '../../services/tabs.service';
 
 /** Editor-style strip of the open graphs: click to switch, × or middle click to close. */

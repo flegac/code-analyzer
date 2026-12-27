@@ -6,7 +6,7 @@ import { type GraphLink, endpointId } from '../../../graph/model/graph.model';
 import { projectOf } from '../spheres/sphere-systems';
 import { ClusterShellService } from './cluster-shell.service';
 import { GraphService } from '../../../graph/services/graph.service';
-import { SelectionService } from '../../../services/selection.service';
+import { SelectionService } from '../../../scene/services/selection.service';
 
 interface Isolated {
   /** The nodes of the selected cluster or project. */

@@ -1,7 +1,7 @@
 import type { MetricName } from '../../core/metrics/node-metrics';
 import { NODE_KINDS } from '../../graph/model/code-graph';
 import type { SystemsBy } from '../../layout/clusters/spheres/sphere-systems';
-import { DEFAULT_TYPES, type TypesConfig } from '../../core/render/node-style';
+import { DEFAULT_TYPES, type TypesConfig } from '../../scene/nodes/node-style';
 
 export type SphereColors = 'clusters' | 'white' | 'levels';
 

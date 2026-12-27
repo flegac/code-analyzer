@@ -4,7 +4,7 @@ import { isFollowed } from '../core/architecture/follow';
 import type { CodeNode } from '../graph/model/code-graph';
 import type { Subject } from '../core/problems/report';
 import { subjectEnds } from '../core/problems/subject-label';
-import { CameraService } from './camera.service';
+import { CameraService } from '../scene/services/camera.service';
 import { CodeService } from './code.service';
 import { GraphService } from '../graph/services/graph.service';
 import { PhysicsService } from '../layout/placement/services/physics.service';
