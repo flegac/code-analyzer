@@ -3,7 +3,7 @@ import { Injectable, computed, effect, inject, signal, untracked } from '@angula
 import { DATA_MODEL_LENSES, LENS_LABELS, type LensId, type NodeVerdict, ProblemIndex, type ProblemReport, isLensId } from '../core/problems/report';
 import { restrictReport } from '../core/problems/restrict';
 import { ApiService } from './api.service';
-import { FilterCatalogService } from './filter-catalog.service';
+import { FilterCatalogService } from '../views/services/filter-catalog.service';
 import { HighlightService } from './highlight.service';
 import { ProjectService } from './project.service';
 

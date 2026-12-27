@@ -1,5 +1,5 @@
 import type { DeepPartial } from '../../shared/util/deep-merge';
-import type { PhysicsConfig, VisualConfig } from '../../core/visual-config';
+import type { PhysicsConfig, VisualConfig } from '../../views/model/visual-config';
 import {
   type CodeGraph,
   type SelectedEdges,

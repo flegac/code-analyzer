@@ -1,9 +1,9 @@
 import { Injectable, computed, signal } from '@angular/core';
 
-import type { Block } from '../core/pipeline/block';
-import type { LibraryOptions } from '../core/pipeline/libraries';
-import type { AppliedViews } from '../core/layouts/stored-view';
-import type { PhysicsConfig, VisualConfig } from '../core/visual-config';
+import type { Block } from '../views/operations/block';
+import type { LibraryOptions } from '../views/operations/libraries';
+import type { AppliedViews } from '../views/model/stored-view';
+import type { PhysicsConfig, VisualConfig } from '../views/model/visual-config';
 import type { ClusterState } from './cluster.service';
 import type { LoadedProject } from './project.service';
 

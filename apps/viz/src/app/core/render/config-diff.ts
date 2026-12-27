@@ -1,4 +1,4 @@
-import type { PhysicsConfig, VisualConfig } from '../visual-config';
+import type { PhysicsConfig, VisualConfig } from '../../views/model/visual-config';
 import type { TypesConfig } from './node-style';
 
 /** What has to be redone on screen after a configuration change, from the cheapest to the dearest. */

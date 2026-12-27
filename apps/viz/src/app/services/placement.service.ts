@@ -6,13 +6,13 @@ import { type Placement, type PlacementOptions } from '../core/layout/placement'
 import { PlacementClient } from '../core/layout/placement-client';
 import { fromWire, wireOf } from '../core/layout/placement-wire';
 import { graphHash } from '../core/layout/placement-memory';
-import type { PhysicsConfig } from '../core/visual-config';
+import type { PhysicsConfig } from '../views/model/visual-config';
 import { ClusterService } from './cluster.service';
-import { FilterService } from './filter.service';
-import { PipelineService } from './pipeline.service';
+import { FilterService } from '../views/services/filter.service';
+import { PipelineService } from '../views/services/pipeline.service';
 import { PlacementStoreService } from './placement-store.service';
 import { ProjectService } from './project.service';
-import { VisualService } from './visual.service';
+import { VisualService } from '../views/services/visual.service';
 
 /** Room between two spheres, in node radii. */
 const GAP = 1.5;

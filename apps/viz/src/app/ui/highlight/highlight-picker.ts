@@ -5,7 +5,7 @@ import { ProjectService } from '../../services/project.service';
 import { HighlightService, NO_HIGHLIGHT } from '../../services/highlight.service';
 import { DivergenceList } from './divergence-list';
 import { InfoIcon } from '../../shared/ui/info-icon';
-import { PANEL_STYLES } from '../legend/panel-styles';
+import { PANEL_STYLES } from '../../views/ui/panel-styles';
 import { ProblemsDialog } from '../placement/problems-dialog';
 
 const GROUPS: readonly HighlightGroup[] = ['Compare', 'Problems', 'Metrics'];

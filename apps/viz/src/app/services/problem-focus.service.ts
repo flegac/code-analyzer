@@ -8,7 +8,7 @@ import { CameraService } from './camera.service';
 import { CodeService } from './code.service';
 import { GraphService } from '../graph/services/graph.service';
 import { PhysicsService } from './physics.service';
-import { ViewsService } from './views.service';
+import { ViewsService } from '../views/services/views.service';
 
 /** Brings what a design problem is about into view: its node, or the two ends of its link. */
 @Injectable({ providedIn: 'root' })

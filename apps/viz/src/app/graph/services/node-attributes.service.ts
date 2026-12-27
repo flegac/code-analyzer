@@ -16,11 +16,11 @@ import { ClosenessCentrality } from '../../core/metrics/closeness-centrality';
 import { CycleCounter } from '../../core/metrics/cycle-counter';
 import type { NodeMetrics } from '../../core/metrics/node-metrics';
 import { ClusterService } from '../../services/cluster.service';
-import { FilterService } from '../../services/filter.service';
+import { FilterService } from '../../views/services/filter.service';
 import { GraphService } from './graph.service';
 import { PhysicsService } from '../../services/physics.service';
 import { ProblemService } from '../../services/problem.service';
-import { VisualService } from '../../services/visual.service';
+import { VisualService } from '../../views/services/visual.service';
 
 const FALLBACK_COLOR = '#cccccc';
 const DIMMED_COLOR = '#2a2d34';

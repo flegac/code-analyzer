@@ -4,7 +4,7 @@ import { denseClustersOf, frontierOf, pathTo, upScope } from '../core/cluster/cl
 import { idTree } from '../graph/operations/detail-cut';
 import { ClusterService } from './cluster.service';
 import { PhysicsService } from './physics.service';
-import { PipelineService } from './pipeline.service';
+import { PipelineService } from '../views/services/pipeline.service';
 
 /**
  * Looks at the clusters level by level. The clusters of a level are the parts of the hierarchy (folders, then files,

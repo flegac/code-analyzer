@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_VISUAL_CONFIG } from '../visual-config';
+import { DEFAULT_VISUAL_CONFIG } from '../../views/model/visual-config';
 import { FLOW_COLORS, FLOW_STOPS } from '../cluster/group-colors';
 import { type LegendInput, buildLegend } from './legend';
 

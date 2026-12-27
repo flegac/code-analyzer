@@ -5,7 +5,7 @@ import { type Divergence, type Member, divergenceOf } from '../core/highlights/d
 import { type Highlight, highlightById, highlightFits } from '../core/highlights/highlight';
 import { type MeasuredNodes, measureGraph } from '../core/highlights/measures';
 import { GraphService } from '../graph/services/graph.service';
-import { PipelineService } from './pipeline.service';
+import { PipelineService } from '../views/services/pipeline.service';
 import { ProjectService } from './project.service';
 
 export const NO_HIGHLIGHT = 'none';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_PHYSICS_CONFIG, DEFAULT_VISUAL_CONFIG, type PhysicsConfig, type VisualConfig } from '../visual-config';
+import { DEFAULT_PHYSICS_CONFIG, DEFAULT_VISUAL_CONFIG, type PhysicsConfig, type VisualConfig } from '../../views/model/visual-config';
 import { physicsSteps, visualSteps } from './config-diff';
 
 const visual = (patch: (config: VisualConfig) => void): VisualConfig => {

@@ -11,7 +11,7 @@ import { GraphService } from '../graph/services/graph.service';
 import { PhysicsService } from './physics.service';
 import { ProblemService } from './problem.service';
 import { TabsService } from './tabs.service';
-import { VisualService } from './visual.service';
+import { VisualService } from '../views/services/visual.service';
 
 const BACKGROUND = '#15171c';
 const CLUSTER_COLOR = '#6b7a99';

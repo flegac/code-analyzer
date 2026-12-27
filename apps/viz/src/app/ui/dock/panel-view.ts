@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 
 import { type TabId, isDocumentTab } from '../../core/dock/dock-model';
 import { ClustersPanel } from '../clusters/clusters-panel';
-import { ConfigPanel } from '../config/config-panel';
+import { ConfigPanel } from '../../views/ui/config-panel';
 import { DocumentPanel } from '../document/document-panel';
 import { ProblemsPanel } from '../problems/problems-panel';
 

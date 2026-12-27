@@ -9,7 +9,7 @@ import { ClusterShellService } from '../../services/cluster-shell.service';
 import { CodeService } from '../../services/code.service';
 import { LayoutService } from '../../services/layout.service';
 import { PhysicsService } from '../../services/physics.service';
-import { PipelineService } from '../../services/pipeline.service';
+import { PipelineService } from '../../views/services/pipeline.service';
 import { SelectionService } from '../../services/selection.service';
 
 /** The actions of the selection offered above the drawing: moving around, and reading the code. */

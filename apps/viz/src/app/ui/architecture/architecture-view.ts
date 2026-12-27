@@ -6,8 +6,8 @@ import { follow } from '../../core/architecture/follow';
 import { interfaceOf } from '../../core/architecture/module-interface';
 import { isWithin, sourceFilesOf } from '../../core/architecture/sources';
 import { CodeService } from '../../services/code.service';
-import { PipelineService } from '../../services/pipeline.service';
-import { ViewsService } from '../../services/views.service';
+import { PipelineService } from '../../views/services/pipeline.service';
+import { ViewsService } from '../../views/services/views.service';
 import { ExplorerPanel } from './explorer-panel';
 
 const MARGIN = 40;

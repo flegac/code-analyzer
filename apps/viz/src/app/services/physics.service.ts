@@ -12,7 +12,7 @@ import { type SphereSystem, type SystemOptions, type SystemsKind, buildSystems, 
 import { endpointId } from '../graph/model/graph.model';
 import type { GraphNode } from '../graph/model/graph-node';
 import type { GraphLink } from '../graph/model/graph.model';
-import { DEFAULT_PHYSICS_CONFIG, LAYOUT_OPTIONS, type PhysicsConfig, drawingOf, isFlatLayout } from '../core/visual-config';
+import { DEFAULT_PHYSICS_CONFIG, LAYOUT_OPTIONS, type PhysicsConfig, drawingOf, isFlatLayout } from '../views/model/visual-config';
 import { type DeepPartial, deepMerge } from '../shared/util/deep-merge';
 import { coneTree } from '../core/layout/cone-tree';
 import { layerTree } from '../core/layout/layer-tree';
@@ -21,7 +21,7 @@ import type { LanguageBox, ProjectBlock } from '../core/cluster/project-block';
 import { ClusterService } from './cluster.service';
 import { GraphService } from '../graph/services/graph.service';
 import { PlacementService } from './placement.service';
-import { VisualService } from './visual.service';
+import { VisualService } from '../views/services/visual.service';
 
 /** Room between the spheres of two sub-projects, in node radii. */
 const PROJECT_GAP = 12;

@@ -10,7 +10,7 @@ import { ClusterFocusService } from '../../services/cluster-focus.service';
 import { ClusterShellService } from '../../services/cluster-shell.service';
 import { ClusterService } from '../../services/cluster.service';
 import { PhysicsService } from '../../services/physics.service';
-import { PipelineService } from '../../services/pipeline.service';
+import { PipelineService } from '../../views/services/pipeline.service';
 
 interface ClusterRow {
   id: string;

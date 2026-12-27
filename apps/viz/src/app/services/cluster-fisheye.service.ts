@@ -8,7 +8,7 @@ import { endpointId } from '../graph/model/graph.model';
 import { CameraService } from './camera.service';
 import { GraphService } from '../graph/services/graph.service';
 import { PhysicsService } from './physics.service';
-import { VisualService } from './visual.service';
+import { VisualService } from '../views/services/visual.service';
 
 /** The time a change of the cluster looked at takes. */
 const MOVE_MS = 450;

@@ -9,7 +9,7 @@ import { DEFAULT_LAYOUT_OPTIONS, type LabelCandidate, layoutLabels } from '../co
 import { GraphService } from '../graph/services/graph.service';
 import { ClusterFocusService } from './cluster-focus.service';
 import { PhysicsService } from './physics.service';
-import { VisualService } from './visual.service';
+import { VisualService } from '../views/services/visual.service';
 
 const TICK_MS = 120;
 /** A label under this height on screen cannot be read: the area labels speak for it. */

@@ -7,7 +7,7 @@ import { CodeService } from './code.service';
 import { GraphService } from '../graph/services/graph.service';
 import { PhysicsService } from './physics.service';
 import { ProblemFocusService } from './problem-focus.service';
-import { ViewsService } from './views.service';
+import { ViewsService } from '../views/services/views.service';
 
 describe('a finding clicked on a drawing', () => {
   it('opens the code of its node, and shows the usages of what has some', () => {

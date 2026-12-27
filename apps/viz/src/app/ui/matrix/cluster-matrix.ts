@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { dependencyMatrix } from '../../core/cluster/dependency-matrix';
-import { type Area, areasOf, betweenItems } from '../../core/pipeline/areas';
-import { isUtilities } from '../../core/pipeline/blocks/utilities';
+import { type Area, areasOf, betweenItems } from '../../views/operations/areas';
+import { isUtilities } from '../../views/operations/blocks/utilities';
 import { ClusterShellService } from '../../services/cluster-shell.service';
 import { LayoutService } from '../../services/layout.service';
 

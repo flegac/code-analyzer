@@ -7,7 +7,7 @@ import type { SourceFiles } from '../../core/architecture/sources';
 import { baseName } from '../../core/architecture/sources';
 import type { CodeGraph } from '../../graph/model/code-graph';
 import { CodeService } from '../../services/code.service';
-import { ViewsService } from '../../services/views.service';
+import { ViewsService } from '../../views/services/views.service';
 import { DRAWING_STYLES } from './drawing-styles';
 
 /** The most names a list shows. */

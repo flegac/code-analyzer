@@ -1,5 +1,5 @@
 import type { GraphNode } from '../../graph/model/graph-node';
-import type { VisualConfig } from '../visual-config';
+import type { VisualConfig } from '../../views/model/visual-config';
 
 /** What the meshes of a node need to know of how the nodes are drawn: the visual service provides it. */
 export interface NodeAppearance {

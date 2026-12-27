@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 import { type ClusterBounds, clusterTitle } from '../cluster/cluster-bounds';
 import type { Levels } from '../cluster/level-marks';
-import type { SphereColors } from '../visual-config';
+import type { SphereColors } from '../../views/model/visual-config';
 import { type FitItem, clampedHeight, fitLabels } from './label-fit';
 import { legible } from './contrast';
 import { pillTexture } from './pill-label';

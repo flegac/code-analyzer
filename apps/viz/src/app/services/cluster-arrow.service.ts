@@ -6,15 +6,15 @@ import { SUBSTANTIAL, type ClusterLink, clusterLinks, showsDetail, substantialLi
 import { holdEachOtherBy } from '../core/cluster/enclosure';
 import { linksOfCluster } from '../core/cluster/level-links';
 import { type ScopedLink, nestedClusterLinks } from '../core/cluster/nested-links';
-import { isUtilities } from '../core/pipeline/blocks/utilities';
+import { isUtilities } from '../views/operations/blocks/utilities';
 import type { ProjectBlock } from '../core/cluster/project-block';
 import { endpointId, type GraphLink } from '../graph/model/graph.model';
 import type { SolarCluster } from '../core/projects/solar-system';
 import type { Ball } from '../core/render/cluster-link-meshes';
 import { GraphService } from '../graph/services/graph.service';
-import { PipelineService } from './pipeline.service';
+import { PipelineService } from '../views/services/pipeline.service';
 import { PhysicsService } from './physics.service';
-import { VisualService } from './visual.service';
+import { VisualService } from '../views/services/visual.service';
 
 /** The arrows between the sub-clusters of a cluster appear once that cluster is this big on the screen (its radius, in pixels). */
 const NESTED_MIN_PX = 150;
