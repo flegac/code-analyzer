@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, effect, type ElementRef, inject, signal, viewChild } from '@angular/core';
 
 import { type ActionTarget } from '../../core/actions/action';
-import { CARD, type FlatCard, type FlatLink, flatViewOf, RELATIONS, type Relation } from '../../core/architecture/flat-view';
-import { sourceFilesOf } from '../../core/architecture/sources';
+import { CARD, type FlatCard, type FlatLink, flatViewOf, RELATIONS, type Relation } from '../operations/flat-view';
+import { sourceFilesOf } from '../operations/sources';
 import { shortName } from '../../layout/clusters/operations/cluster-bounds';
 import { ActionService } from '../../services/actions.service';
 import { ClusterShellService } from '../../layout/clusters/services/cluster-shell.service';

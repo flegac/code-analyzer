@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 
-import { isFollowed } from '../core/architecture/follow';
+import { isFollowed } from '../architecture/operations/follow';
 import type { CodeNode } from '../graph/model/code-graph';
 import type { Subject } from '../core/problems/report';
 import { subjectEnds } from '../core/problems/subject-label';

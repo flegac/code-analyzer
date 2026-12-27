@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, model, signal } from '@angular/core';
 
-import { rowsOf, type Row } from '../../core/architecture/explorer';
-import { type Element, elementsOf, type Followed, mostUsed } from '../../core/architecture/follow';
-import type { ModuleInterface } from '../../core/architecture/module-interface';
-import type { SourceFiles } from '../../core/architecture/sources';
-import { baseName } from '../../core/architecture/sources';
+import { rowsOf, type Row } from '../operations/explorer';
+import { type Element, elementsOf, type Followed, mostUsed } from '../operations/follow';
+import type { ModuleInterface } from '../operations/module-interface';
+import type { SourceFiles } from '../operations/sources';
+import { baseName } from '../operations/sources';
 import type { CodeGraph } from '../../graph/model/code-graph';
 import { CodeService } from '../../services/code.service';
 import { ViewsService } from '../../views/services/views.service';

@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
 
-import { type ArchArrow, type ArchBox, architectureOf, initiallyOpen, sourcesOf } from '../../core/architecture/architecture';
-import { markedInterface, markedUsages, marksOf } from '../../core/architecture/explorer';
-import { follow } from '../../core/architecture/follow';
-import { interfaceOf } from '../../core/architecture/module-interface';
-import { isWithin, sourceFilesOf } from '../../core/architecture/sources';
+import { type ArchArrow, type ArchBox, architectureOf, initiallyOpen, sourcesOf } from '../operations/architecture';
+import { markedInterface, markedUsages, marksOf } from '../operations/explorer';
+import { follow } from '../operations/follow';
+import { interfaceOf } from '../operations/module-interface';
+import { isWithin, sourceFilesOf } from '../operations/sources';
 import { CodeService } from '../../services/code.service';
 import { PipelineService } from '../../views/services/pipeline.service';
 import { ViewsService } from '../../views/services/views.service';

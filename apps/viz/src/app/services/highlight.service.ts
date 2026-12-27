@@ -1,6 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
-import { sourceFilesOf } from '../core/architecture/sources';
+import { sourceFilesOf } from '../architecture/operations/sources';
 import { type Divergence, type Member, divergenceOf } from '../core/highlights/divergence';
 import { type Highlight, highlightById, highlightFits } from '../core/highlights/highlight';
 import { type MeasuredNodes, measureGraph } from '../core/highlights/measures';
