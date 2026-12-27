@@ -1,14 +1,14 @@
 import { Injectable, inject } from '@angular/core';
 
-import { isFollowed } from '../architecture/operations/follow';
-import type { CodeNode } from '../graph/model/code-graph';
-import type { Subject } from '../core/problems/report';
-import { subjectEnds } from '../core/problems/subject-label';
-import { CameraService } from '../scene/services/camera.service';
-import { CodeService } from './code.service';
-import { GraphService } from '../graph/services/graph.service';
-import { PhysicsService } from '../layout/placement/services/physics.service';
-import { ViewsService } from '../views/services/views.service';
+import { isFollowed } from '../../architecture/operations/follow';
+import type { CodeNode } from '../../graph/model/code-graph';
+import type { Subject } from '../operations/report';
+import { subjectEnds } from '../operations/subject-label';
+import { CameraService } from '../../scene/services/camera.service';
+import { CodeService } from '../../services/code.service';
+import { GraphService } from '../../graph/services/graph.service';
+import { PhysicsService } from '../../layout/placement/services/physics.service';
+import { ViewsService } from '../../views/services/views.service';
 
 /** Brings what a design problem is about into view: its node, or the two ends of its link. */
 @Injectable({ providedIn: 'root' })

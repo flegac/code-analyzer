@@ -4,7 +4,7 @@ import { type TabId, isDocumentTab } from '../../core/dock/dock-model';
 import { ClustersPanel } from '../../layout/clusters/ui/clusters-panel';
 import { ConfigPanel } from '../../views/ui/config-panel';
 import { DocumentPanel } from '../document/document-panel';
-import { ProblemsPanel } from '../problems/problems-panel';
+import { ProblemsPanel } from '../../analysis/ui/problems-panel';
 
 /** The content of a tab, wherever it is shown: in a zone of the dock, or alone on a mobile layout. */
 @Component({

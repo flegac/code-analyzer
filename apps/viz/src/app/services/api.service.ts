@@ -6,8 +6,8 @@ import type { CatalogEntry } from '../core/catalog/catalog';
 import type { ProjectConfig } from '../graph/model/project';
 import type { StyleProfile } from '../views/model/style-profile';
 import type { FilterDocument } from '../views/model/filter-document';
-import type { ProblemReport } from '../core/problems/report';
-import type { Digest } from '../core/report/digest';
+import type { ProblemReport } from '../analysis/operations/report';
+import type { Digest } from '../analysis/operations/digest';
 import type { LayoutDocument } from '../views/model/layout-document';
 import type { CatalogSummary } from '../shared/util/catalog-entry';
 

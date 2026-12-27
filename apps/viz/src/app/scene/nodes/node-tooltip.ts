@@ -1,5 +1,5 @@
-import type { NodeVerdict } from '../../core/problems/report';
-import { problemColor } from '../../core/problems/problem-color';
+import type { NodeVerdict } from '../../analysis/operations/report';
+import { problemColor } from '../../analysis/operations/problem-color';
 
 export interface TooltipInput {
   id: string;

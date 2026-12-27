@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, output } from '@angular/core';
 
-import { LENS_IDS, LENS_LABELS, type LensId, type ShownFinding } from '../../core/problems/report';
-import { PROBLEM_GRADIENT, problemColor } from '../../core/problems/problem-color';
-import { ProblemFocusService } from '../../services/problem-focus.service';
+import { LENS_IDS, LENS_LABELS, type LensId, type ShownFinding } from '../operations/report';
+import { PROBLEM_GRADIENT, problemColor } from '../operations/problem-color';
+import { ProblemFocusService } from '../services/problem-focus.service';
 import { DockService } from '../../services/dock.service';
-import { ProblemService } from '../../services/problem.service';
+import { ProblemService } from '../services/problem.service';
 import { Dialog } from '../../shared/ui/dialog';
 import { InfoIcon } from '../../shared/ui/info-icon';
 

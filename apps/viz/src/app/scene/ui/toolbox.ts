@@ -6,7 +6,7 @@ import { ClusterShellService } from '../../layout/clusters/services/cluster-shel
 import { AnalysisService } from '../../services/analysis.service';
 import { LayoutService } from '../../services/layout.service';
 import { TabsService } from '../../services/tabs.service';
-import { ReportService } from '../../services/report.service';
+import { ReportService } from '../../analysis/services/report.service';
 import { Icon } from '../../shared/ui/icon';
 
 interface Tool {

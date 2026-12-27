@@ -20,10 +20,10 @@ import { PhysicsService } from '../../layout/placement/services/physics.service'
 import { VisualService } from '../../views/services/visual.service';
 import { IsolationService } from '../../layout/clusters/services/isolation.service';
 import { LinkDirectionService } from './link-direction.service';
-import { HighlightService } from '../../services/highlight.service';
+import { HighlightService } from '../../analysis/services/highlight.service';
 import { PipelineService } from '../../views/services/pipeline.service';
-import { ProblemService } from '../../services/problem.service';
-import { problemColor } from '../../core/problems/problem-color';
+import { ProblemService } from '../../analysis/services/problem.service';
+import { problemColor } from '../../analysis/operations/problem-color';
 import { DATABASE } from '../../graph/model/domain';
 import { ProjectService } from '../../services/project.service';
 import { LayoutCatalogService } from '../../views/services/layout-catalog.service';

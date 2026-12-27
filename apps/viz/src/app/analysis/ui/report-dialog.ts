@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, output, signal } from '@angular/core';
 
-import { LEVELS, type Level } from '../../core/report/digest';
+import { LEVELS, type Level } from '../operations/digest';
 import { textStats } from '../../shared/util/text-stats';
-import { ReportService } from '../../services/report.service';
+import { ReportService } from '../services/report.service';
 import { Dialog } from '../../shared/ui/dialog';
 import { MarkdownView } from '../../shared/ui/markdown-view';
 import { TextView } from '../../shared/ui/text-view';

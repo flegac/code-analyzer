@@ -1,25 +1,25 @@
-import { paintedWeight } from '../../core/highlights/highlight';
+import { paintedWeight } from '../../analysis/operations/highlight';
 import { Injectable, inject } from '@angular/core';
 import chroma from 'chroma-js';
 
 import { endpointId, type GraphLink, type GraphModel } from '../model/graph.model';
 import type { GraphNode } from '../model/graph-node';
 import type { NodeKind } from '../model/code-graph';
-import { problemColor } from '../../core/problems/problem-color';
+import { problemColor } from '../../analysis/operations/problem-color';
 import { groupFlowColors } from '../../layout/clusters/operations/group-colors';
 import { VAULT_COLORS, colorsByValue, satelliteColor } from '../../scene/nodes/attribute-colors';
 import { VAULT_ANCHOR_ATTRIBUTE, VAULT_ATTRIBUTE } from '../model/vault';
 import { labelPriority, labelled } from '../../scene/labels/label-priority';
 import { renderTier } from '../../scene/operations/render-tier';
 import { shadeOf, styleKey, styleOf } from '../../scene/nodes/node-style';
-import { ClosenessCentrality } from '../../core/metrics/closeness-centrality';
-import { CycleCounter } from '../../core/metrics/cycle-counter';
-import type { NodeMetrics } from '../../core/metrics/node-metrics';
+import { ClosenessCentrality } from '../../analysis/operations/closeness-centrality';
+import { CycleCounter } from '../../analysis/operations/cycle-counter';
+import type { NodeMetrics } from '../../analysis/operations/node-metrics';
 import { ClusterService } from '../../layout/clusters/services/cluster.service';
 import { FilterService } from '../../views/services/filter.service';
 import { GraphService } from './graph.service';
 import { PhysicsService } from '../../layout/placement/services/physics.service';
-import { ProblemService } from '../../services/problem.service';
+import { ProblemService } from '../../analysis/services/problem.service';
 import { VisualService } from '../../views/services/visual.service';
 
 const FALLBACK_COLOR = '#cccccc';

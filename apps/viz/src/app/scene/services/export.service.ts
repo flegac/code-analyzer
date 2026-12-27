@@ -5,11 +5,11 @@ import { shortName } from '../../layout/clusters/operations/cluster-bounds';
 import { type Figure, type FigureLink, type FigureNode, toHtml, toSvg } from '../operations/figure';
 import { endpointId } from '../../graph/model/graph.model';
 import type { GraphNode } from '../../graph/model/graph-node';
-import { problemColor } from '../../core/problems/problem-color';
+import { problemColor } from '../../analysis/operations/problem-color';
 import { ClusterShellService } from '../../layout/clusters/services/cluster-shell.service';
 import { GraphService } from '../../graph/services/graph.service';
 import { PhysicsService } from '../../layout/placement/services/physics.service';
-import { ProblemService } from '../../services/problem.service';
+import { ProblemService } from '../../analysis/services/problem.service';
 import { TabsService } from '../../services/tabs.service';
 import { VisualService } from '../../views/services/visual.service';
 

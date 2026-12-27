@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
 import { baseName } from '../../architecture/operations/sources';
 import { ActionService } from '../../services/actions.service';
-import { HighlightService } from '../../services/highlight.service';
+import { HighlightService } from '../services/highlight.service';
 import { SelectionService } from '../../scene/services/selection.service';
 
 /** The usage groups that are not stored together: where most of each is, and what is elsewhere. */

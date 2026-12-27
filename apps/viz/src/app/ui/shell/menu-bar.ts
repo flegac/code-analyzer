@@ -11,7 +11,7 @@ import { StyleProfileService } from '../../views/services/style-profile.service'
 import { ACTIVITY_GROUPS, LayoutService } from '../../services/layout.service';
 import { FilterCatalogService } from '../../views/services/filter-catalog.service';
 import { LayoutCatalogService } from '../../views/services/layout-catalog.service';
-import { ReportService } from '../../services/report.service';
+import { ReportService } from '../../analysis/services/report.service';
 import { SceneService } from '../../scene/services/scene.service';
 import { TabsService } from '../../services/tabs.service';
 import { LayoutModeService } from '../../services/layout-mode.service';

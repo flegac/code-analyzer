@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 
-import { GROUP_BYS, type GroupBy, PAGE, type ProblemRow, problemRows } from '../../core/problems/problem-rows';
-import { LEVELS, type Level, type ShownFinding } from '../../core/problems/report';
-import { problemColor } from '../../core/problems/problem-color';
-import { subjectEnds, subjectLabel } from '../../core/problems/subject-label';
-import { ProblemFocusService } from '../../services/problem-focus.service';
-import { ProblemService } from '../../services/problem.service';
+import { GROUP_BYS, type GroupBy, PAGE, type ProblemRow, problemRows } from '../operations/problem-rows';
+import { LEVELS, type Level, type ShownFinding } from '../operations/report';
+import { problemColor } from '../operations/problem-color';
+import { subjectEnds, subjectLabel } from '../operations/subject-label';
+import { ProblemFocusService } from '../services/problem-focus.service';
+import { ProblemService } from '../services/problem.service';
 import { InfoIcon } from '../../shared/ui/info-icon';
 import { PROBLEM_STYLES } from './problem-styles';
 

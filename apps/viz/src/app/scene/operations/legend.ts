@@ -2,7 +2,7 @@ import type { NodeKind } from '../../graph/model/code-graph';
 import type { VisualConfig } from '../../views/model/visual-config';
 import { FLOW_COLORS, FLOW_STOPS } from '../../layout/clusters/operations/group-colors';
 import { FLOW, HEAT, VAULT_COLORS, satelliteColor } from '../nodes/attribute-colors';
-import { PROBLEM_GRADIENT } from '../../core/problems/problem-color';
+import { PROBLEM_GRADIENT } from '../../analysis/operations/problem-color';
 import { REFERENCE_COLORS, edgeColor } from '../links/edge-colors';
 import { type NodeShape, STYLE_LABELS, styleKey } from '../nodes/node-style';
 

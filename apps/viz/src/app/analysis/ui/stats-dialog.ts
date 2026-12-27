@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, output } from '@angular/core';
 
 import { PerformanceService } from '../../scene/services/performance.service';
-import { StatsService } from '../../services/stats.service';
+import { StatsService } from '../services/stats.service';
 import { Dialog } from '../../shared/ui/dialog';
 
 /** The figures about the view, in full: what it holds, the design problems, and how smoothly it is drawn. */

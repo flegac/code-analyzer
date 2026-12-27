@@ -4,7 +4,7 @@ import type { Point } from '../../layout/clusters/operations/cluster-bounds';
 import type { ClusterLink } from '../../layout/clusters/operations/cluster-links';
 import { pairKey } from '../../layout/clusters/operations/cluster-links';
 import { pairWeights } from '../../layout/clusters/operations/link-direction';
-import { problemColor } from '../../core/problems/problem-color';
+import { problemColor } from '../../analysis/operations/problem-color';
 
 import { alongSide } from '../nodes/card-border';
 import { logPosition } from '../labels/label-size';

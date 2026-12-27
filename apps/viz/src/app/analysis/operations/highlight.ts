@@ -1,5 +1,5 @@
 import { DATABASE } from '../../graph/model/domain';
-import type { LensId } from '../problems/report';
+import type { LensId } from './report';
 
 export type MetricId = 'lines' | 'dependencies' | 'dependents' | 'test-reach';
 

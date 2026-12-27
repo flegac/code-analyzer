@@ -17,7 +17,7 @@ import { SliderField } from '../../shared/ui/slider-field';
 import { InfoIcon } from '../../shared/ui/info-icon';
 import { PANEL_STYLES } from './panel-styles';
 import { LegendPanel } from './legend-panel';
-import { HighlightPicker } from '../../ui/highlight/highlight-picker';
+import { HighlightPicker } from '../../analysis/ui/highlight-picker';
 import { ViewSettings } from './view-settings';
 import { DataModelSettings } from './data-model-settings';
 import { LinkShapeSettings } from './link-shape-settings';

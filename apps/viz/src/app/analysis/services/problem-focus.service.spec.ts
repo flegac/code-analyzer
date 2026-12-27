@@ -1,13 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 
-import { GraphNode } from '../graph/model/graph-node';
-import { CameraService } from '../scene/services/camera.service';
-import { CodeService } from './code.service';
-import { GraphService } from '../graph/services/graph.service';
-import { PhysicsService } from '../layout/placement/services/physics.service';
+import { GraphNode } from '../../graph/model/graph-node';
+import { CameraService } from '../../scene/services/camera.service';
+import { CodeService } from '../../services/code.service';
+import { GraphService } from '../../graph/services/graph.service';
+import { PhysicsService } from '../../layout/placement/services/physics.service';
 import { ProblemFocusService } from './problem-focus.service';
-import { ViewsService } from '../views/services/views.service';
+import { ViewsService } from '../../views/services/views.service';
 
 describe('a finding clicked on a drawing', () => {
   it('opens the code of its node, and shows the usages of what has some', () => {

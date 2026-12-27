@@ -11,7 +11,7 @@ import { KEY_TARGETS, decodeKeys, keyTowards } from '../../graph/model/table-key
 import { isReached } from '../../scene/nodes/node-appearance';
 import { styleOf } from '../../scene/nodes/node-style';
 import { nodeTooltipHtml } from '../../scene/nodes/node-tooltip';
-import type { NodeVerdict } from '../../core/problems/report';
+import type { NodeVerdict } from '../../analysis/operations/report';
 import type { NodeKind } from '../../graph/model/code-graph';
 import { DEFAULT_VISUAL_CONFIG, type VisualConfig } from '../model/visual-config';
 import { type DeepPartial, deepMerge } from '../../shared/util/deep-merge';

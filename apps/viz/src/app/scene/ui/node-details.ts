@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input } from '@angular/core';
 
-import { problemColor } from '../../core/problems/problem-color';
-import type { ShownFinding } from '../../core/problems/report';
+import { problemColor } from '../../analysis/operations/problem-color';
+import type { ShownFinding } from '../../analysis/operations/report';
 import { nodeFacts, shortName } from '../nodes/node-tooltip';
 import { GraphService } from '../../graph/services/graph.service';
-import { ProblemFocusService } from '../../services/problem-focus.service';
-import { ProblemService } from '../../services/problem.service';
+import { ProblemFocusService } from '../../analysis/services/problem-focus.service';
+import { ProblemService } from '../../analysis/services/problem.service';
 
 const short = (id: string): string => shortName(id);
 

@@ -1,11 +1,11 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
-import type { Digest } from '../core/report/digest';
-import { toMarkdown } from '../core/report/markdown';
-import { toPrompt } from '../core/report/prompt';
-import { DEFAULT_REPORT_FILTER, type ReportFilter, buildReport } from '../core/report/report-model';
-import { ApiService } from './api.service';
-import { ProjectService } from './project.service';
+import type { Digest } from '../operations/digest';
+import { toMarkdown } from '../operations/markdown';
+import { toPrompt } from '../operations/prompt';
+import { DEFAULT_REPORT_FILTER, type ReportFilter, buildReport } from '../operations/report-model';
+import { ApiService } from '../../services/api.service';
+import { ProjectService } from '../../services/project.service';
 
 export type ReportStatus = 'idle' | 'loading' | 'ready' | 'error';
 

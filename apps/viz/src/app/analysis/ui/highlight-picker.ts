@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
-import { HIGHLIGHTS, type HighlightGroup, highlightFits } from '../../core/highlights/highlight';
+import { HIGHLIGHTS, type HighlightGroup, highlightFits } from '../operations/highlight';
 import { ProjectService } from '../../services/project.service';
-import { HighlightService, NO_HIGHLIGHT } from '../../services/highlight.service';
+import { HighlightService, NO_HIGHLIGHT } from '../services/highlight.service';
 import { DivergenceList } from './divergence-list';
 import { InfoIcon } from '../../shared/ui/info-icon';
 import { PANEL_STYLES } from '../../views/ui/panel-styles';
-import { ProblemsDialog } from '../placement/problems-dialog';
+import { ProblemsDialog } from './problems-dialog';
 
 const GROUPS: readonly HighlightGroup[] = ['Compare', 'Problems', 'Metrics'];
 
