@@ -1,5 +1,5 @@
 import type { PhysicsConfig, VisualConfig } from '../../views/model/visual-config';
-import type { TypesConfig } from '../nodes/node-style';
+import type { TypesConfig } from '../../views/model/node-style';
 
 /** What has to be redone on screen after a configuration change, from the cheapest to the dearest. */
 export type RenderStep = 'links' | 'metrics' | 'colors' | 'sizes' | 'meshes' | 'physics';

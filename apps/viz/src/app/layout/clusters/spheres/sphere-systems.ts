@@ -21,9 +21,6 @@ export const outerRadius = (system: SphereSystem): number => (system.radii[syste
 /** The sub-project a node belongs to (the `project` attribute of the parser), null for none. */
 export const projectOf = (node: GraphNode): string | null => node.read<string>('project');
 
-/** What gets spheres of its own. */
-export type SystemsBy = 'auto' | 'whole' | 'hierarchy' | 'project' | 'cluster';
-
 /** What really got spheres of its own, `auto` having chosen. */
 export type SystemsKind = 'whole' | 'hierarchy' | 'project' | 'cluster';
 

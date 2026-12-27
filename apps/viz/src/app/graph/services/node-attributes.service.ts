@@ -11,7 +11,7 @@ import { VAULT_COLORS, colorsByValue, satelliteColor } from '../../scene/nodes/a
 import { VAULT_ANCHOR_ATTRIBUTE, VAULT_ATTRIBUTE } from '../model/vault';
 import { labelPriority, labelled } from '../../scene/labels/label-priority';
 import { renderTier } from '../../scene/operations/render-tier';
-import { shadeOf, styleKey, styleOf } from '../../scene/nodes/node-style';
+import { shadeOf, styleKey, styleOf } from '../../views/model/node-style';
 import { ClosenessCentrality } from '../../analysis/operations/closeness-centrality';
 import { CycleCounter } from '../../analysis/operations/cycle-counter';
 import type { NodeMetrics } from '../../analysis/operations/node-metrics';

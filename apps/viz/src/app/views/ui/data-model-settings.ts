@@ -4,7 +4,7 @@ import { DATABASE } from '../../graph/model/domain';
 import { booleanParam, listParam, numberParam } from '../operations/block';
 import { foldableVaultClusters } from '../operations/datamodel/vault-fold';
 import { REFERENCE_COLORS } from '../../scene/links/edge-colors';
-import { styleOf } from '../../scene/nodes/node-style';
+import { styleOf } from '../model/node-style';
 import { PhysicsService } from '../../layout/placement/services/physics.service';
 import { PipelineService } from '../services/pipeline.service';
 import { ProjectService } from '../../workspace/services/project.service';

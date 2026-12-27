@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_VISUAL_CONFIG } from './visual-config';
+import { DEFAULT_VISUAL_CONFIG } from '../model/visual-config';
 import { applyProfile, captureProfile } from './style-profile';
 
 describe('display profiles', () => {

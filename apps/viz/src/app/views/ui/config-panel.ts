@@ -4,7 +4,7 @@ import { HELP, type HelpTopic } from '../../shared/help/help-topics';
 import { NODE_KINDS, type NodeKind } from '../../graph/model/code-graph';
 import { EDGE_COLORS } from '../../scene/links/edge-colors';
 import { EDGE_LABELS, type LegendSwatch } from '../../scene/operations/legend';
-import { styleOf } from '../../scene/nodes/node-style';
+import { styleOf } from '../model/node-style';
 import { FilterCatalogService } from '../services/filter-catalog.service';
 import { LayoutCatalogService } from '../services/layout-catalog.service';
 import { PhysicsService } from '../../layout/placement/services/physics.service';

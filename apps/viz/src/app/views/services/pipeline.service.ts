@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
 import type { CodeGraph } from '../../graph/model/code-graph';
-import type { Project } from '../../graph/model/project';
+import type { Project } from '../model/project';
 import { isTestNode } from '../../graph/model/test-nodes';
 import type { Block, Params, PipelineResult } from '../operations/block';
 import { keptKinds, withKinds } from '../operations/filter-presets';

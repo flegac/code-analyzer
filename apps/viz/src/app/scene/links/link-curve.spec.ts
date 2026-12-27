@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { KEY_TARGETS, encodeKeys } from '../../graph/model/table-keys';
-import { BatchedLinks, CURVE_SEGMENTS } from '../../scene/links/batched-links';
-import { DEFAULT_CURVE, facingSides, headingOf, linkCurve, oneWay } from '../../scene/links/link-span';
+import { BatchedLinks, CURVE_SEGMENTS } from './batched-links';
+import { DEFAULT_CURVE, facingSides, headingOf, linkCurve, oneWay } from './link-span';
 import { drawn as at } from '../../../testing/fixtures';
 
 const axes = { right: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0) };

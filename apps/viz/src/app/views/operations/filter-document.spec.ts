@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { keptKinds } from '../operations/filter-presets';
-import { createBlock } from '../operations/registry';
+import { keptKinds } from './filter-presets';
+import { createBlock } from './registry';
 import { applyFilter, captureFilter } from './filter-document';
 
 const kinds = { nodes: ['function', 'method', 'class'], edges: ['calls', 'reads'] };

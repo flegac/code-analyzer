@@ -3,11 +3,11 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
-import { definitionOf } from '../operations/registry';
-import { DEFAULT_CLUSTER_STATE } from '../../layout/clusters/operations/cluster-state';
+import { definitionOf } from './registry';
+import { DEFAULT_CLUSTER_STATE } from '../model/cluster-state';
 import { NODE_KINDS } from '../../graph/model/code-graph';
 import { unknownPaths } from '../../shared/util/paths';
-import { DEFAULT_PHYSICS_CONFIG } from './visual-config';
+import { DEFAULT_PHYSICS_CONFIG } from '../model/visual-config';
 import { applyLayout, type LayoutDocument } from './layout-document';
 
 const dir = join(process.cwd(), '../code-parser/layouts');

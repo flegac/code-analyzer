@@ -1,7 +1,7 @@
 import { withoutFilterSettings } from './filter-document';
 import { type DeepPartial, deepMerge } from '../../shared/util/deep-merge';
 import { diffFrom } from '../../shared/util/diff';
-import { DEFAULT_VISUAL_CONFIG, type VisualConfig } from './visual-config';
+import { DEFAULT_VISUAL_CONFIG, type VisualConfig } from '../model/visual-config';
 
 /**
  * A look of the graph, as stored in a yaml file by the server: the visual settings (colours, shapes,

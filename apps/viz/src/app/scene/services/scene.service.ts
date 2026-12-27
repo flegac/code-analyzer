@@ -5,8 +5,8 @@ import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 
 import { GraphNode } from '../../graph/model/graph-node';
 import { type GraphModel, type GraphLink, endpointId, linkId } from '../../graph/model/graph.model';
-import { DEFAULT_CLUSTER_STATE } from '../../layout/clusters/operations/cluster-state';
-import type { AppliedViews, StoredView } from '../../views/model/stored-view';
+import { DEFAULT_CLUSTER_STATE } from '../../views/model/cluster-state';
+import type { AppliedViews, StoredView } from '../../views/operations/stored-view';
 import { towardsReaders } from '../../graph/model/read-direction';
 import { deepMerge } from '../../shared/util/deep-merge';
 import { DEFAULT_LIBRARIES } from '../../views/operations/libraries';

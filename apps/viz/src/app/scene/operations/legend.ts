@@ -4,7 +4,7 @@ import { FLOW_COLORS, FLOW_STOPS } from '../../layout/clusters/operations/group-
 import { FLOW, HEAT, VAULT_COLORS, satelliteColor } from '../nodes/attribute-colors';
 import { PROBLEM_GRADIENT } from '../../analysis/operations/problem-color';
 import { REFERENCE_COLORS, edgeColor } from '../links/edge-colors';
-import { type NodeShape, STYLE_LABELS, styleKey } from '../nodes/node-style';
+import { type NodeShape, STYLE_LABELS, styleKey } from '../../views/model/node-style';
 
 export interface LegendSwatch {
   label: string;

@@ -25,70 +25,64 @@ function dependencies(): Map<string, string[]> {
   return found;
 }
 
-/** `core/graph/x.ts` is in `core/graph`, `core/x.ts` in `core`, `services/x.ts` in `services`. */
-const layerOf = (file: string): string => {
+/** The domain of a file: the first folder, `views` being two (its model is below the layout, its operations above). */
+const domainOf = (file: string): string => {
   const parts = file.split('/');
-  return parts[0] === 'core' && parts.length > 2 ? `core/${parts[1]}` : parts[0];
+  return parts[0] === 'views' && parts.length > 2 ? `views/${parts[1]}` : parts[0];
 };
 
-const crossings = (from: (layer: string) => boolean, to: (layer: string) => boolean): string[] =>
-  [...dependencies()].flatMap(([file, imports]) => imports.filter((target) => from(layerOf(file)) && to(layerOf(target)) && layerOf(file) !== layerOf(target)).map((target) => `${file} -> ${target}`));
+/** `ui` and `services` folders are the technical layers on top; everything else is pure code (model and operations). */
+const layerOf = (file: string): 'ui' | 'services' | 'pure' => {
+  const folders = file.split('/').slice(0, -1);
+  return folders.includes('ui') ? 'ui' : folders.includes('services') ? 'services' : 'pure';
+};
+
+const crossings = (from: (file: string) => boolean, to: (file: string) => boolean): string[] =>
+  [...dependencies()].flatMap(([file, imports]) => imports.filter((target) => from(file) && to(target)).map((target) => `${file} -> ${target}`));
+
+/** The files of `app/` itself only assemble the application: they are in no domain. */
+const inDomain = (file: string): boolean => file.includes('/');
 
 /**
- * What each part of `core` (the model: no framework, no scene, no service) may import. A new edge fails the test: it is
- * a decision to take on purpose (and to write here), not a side effect. Order, from the bottom: util, graph, then the
- * parts that work on a graph, then the parts that need the shared settings (`core`, the kernel of the view settings).
+ * What the pure code of each domain may import from the pure code of the others, from the bottom up. A new edge fails
+ * the test: it is a decision to take on purpose (and to write here), not a side effect. The `services` and `ui` of the
+ * domains read one another (the open project, the API, the panels) and are only bound by the layers.
  */
-const CORE_MAY_IMPORT: Record<string, readonly string[]> = {
-  core: ['core/graph', 'core/metrics', 'core/projects', 'core/render'],
-  'core/camera': [],
-  'core/catalog': [],
-  'core/actions': [],
-  'core/architecture': ['core/graph', 'core/projects'],
-  'core/cluster': ['core/graph'],
-  'core/dock': [],
-  'core/editor': [],
-  'core/export': [],
-  'core/files': [],
-  'core/filters': ['core', 'core/pipeline', 'core/util'],
-  'core/forces': ['core', 'core/cluster', 'core/graph', 'core/projects'],
-  'core/graph': ['core', 'core/util'],
-  'core/help': [],
-  'core/highlights': ['core/graph', 'core/problems'],
-  'core/layout': ['core/cluster', 'core/forces', 'core/graph', 'core/projects'],
-  'core/layouts': ['core', 'core/cluster', 'core/filters', 'core/pipeline', 'core/util'],
-  'core/metrics': ['core/graph'],
-  'core/pipeline': ['core/cluster', 'core/graph'],
-  'core/problems': ['core/graph'],
-  'core/report': [],
-  'core/projects': ['core/cluster', 'core/graph'],
-  'core/render': ['core', 'core/cluster', 'core/graph', 'core/problems', 'core/util'],
-  'core/style': ['core', 'core/filters', 'core/util'],
-  'core/table': [],
-  'core/util': [],
+const PURE_MAY_IMPORT: Record<string, readonly string[]> = {
+  shared: [],
+  graph: ['shared'],
+  analysis: ['graph'],
+  'views/model': ['shared', 'graph', 'analysis'],
+  layout: ['graph', 'views/model'],
+  'views/operations': ['shared', 'graph', 'views/model', 'layout'],
+  scene: ['shared', 'graph', 'analysis', 'views/model', 'layout'],
+  architecture: ['graph', 'layout'],
+  workspace: [],
+  shell: [],
 };
 
-describe('the layers of the front end', () => {
-  it('keeps the model (core) free of the services and of the interface', () => {
-    expect(crossings((layer) => layer.startsWith('core'), (layer) => layer === 'services' || layer === 'ui')).toEqual([]);
+describe('the structure of the front end', () => {
+  it('keeps the pure code free of the services and of the interface', () => {
+    expect(crossings((file) => inDomain(file) && layerOf(file) === 'pure', (file) => layerOf(file) !== 'pure')).toEqual([]);
   });
 
   it('keeps the services free of the interface', () => {
-    expect(crossings((layer) => layer === 'services', (layer) => layer === 'ui')).toEqual([]);
+    expect(crossings((file) => layerOf(file) === 'services', (file) => layerOf(file) === 'ui')).toEqual([]);
   });
 
-  it('lets the parts of the model depend only on the parts the table below allows', () => {
+  it('lets the pure code of a domain depend only on the domains the table above allows', () => {
     const unexpected = [...dependencies()].flatMap(([file, imports]) => {
-      const from = layerOf(file);
-      if (!from.startsWith('core')) return [];
-      const allowed = CORE_MAY_IMPORT[from];
-      return imports.filter((target) => layerOf(target).startsWith('core') && layerOf(target) !== from && !(allowed ?? []).includes(layerOf(target))).map((target) => `${file} -> ${target}`);
+      if (!inDomain(file) || layerOf(file) !== 'pure') return [];
+      const from = domainOf(file);
+      return imports
+        .filter((target) => inDomain(target) && domainOf(target) !== from && !PURE_MAY_IMPORT[from]?.includes(domainOf(target)))
+        .map((target) => `${file} -> ${target}`);
     });
     expect(unexpected).toEqual([]);
   });
 
-  it('knows every part of the model', () => {
-    const parts = readdirSync(join(root, 'core'), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => `core/${entry.name}`);
-    expect(parts.filter((part) => !(part in CORE_MAY_IMPORT))).toEqual([]);
+  it('knows every domain', () => {
+    const domains = [...dependencies().keys()].filter((file) => inDomain(file) && layerOf(file) === 'pure').map(domainOf);
+    expect([...new Set(domains)].filter((domain) => !(domain in PURE_MAY_IMPORT))).toEqual([]);
   });
 });

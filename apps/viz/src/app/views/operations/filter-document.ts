@@ -1,7 +1,7 @@
-import type { Block, BlockSpec } from '../operations/block';
-import { keptKinds, withKinds } from '../operations/filter-presets';
-import { createBlock, stageOfBlock } from '../operations/registry';
-import { DEFAULT_PHYSICS_CONFIG, DEFAULT_VISUAL_CONFIG, type PhysicsConfig, type VisualConfig } from './visual-config';
+import type { Block, BlockSpec } from './block';
+import { keptKinds, withKinds } from './filter-presets';
+import { createBlock, stageOfBlock } from './registry';
+import { DEFAULT_PHYSICS_CONFIG, DEFAULT_VISUAL_CONFIG, type PhysicsConfig, type VisualConfig } from '../model/visual-config';
 
 /**
  * What the view shows, as stored in a yaml file by the server: which kinds of node and of link, whether the links of

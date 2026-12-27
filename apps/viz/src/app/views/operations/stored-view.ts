@@ -1,7 +1,7 @@
-import type { Block } from '../operations/block';
-import type { LibraryOptions } from '../operations/libraries';
-import type { ClusterState } from '../../layout/clusters/operations/cluster-state';
-import type { PhysicsConfig, VisualConfig } from './visual-config';
+import type { Block } from './block';
+import type { LibraryOptions } from './libraries';
+import type { ClusterState } from '../model/cluster-state';
+import type { PhysicsConfig, VisualConfig } from '../model/visual-config';
 
 /** The entries of the catalogues the view was last set to: what the pickers say. */
 export interface AppliedViews {

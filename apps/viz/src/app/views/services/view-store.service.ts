@@ -1,6 +1,6 @@
 import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 
-import type { StoredView } from '../model/stored-view';
+import type { StoredView } from '../operations/stored-view';
 import { AuthService } from '../../workspace/services/auth.service';
 import { ApiService } from '../../workspace/services/api.service';
 import { ClusterService } from '../../layout/clusters/services/cluster.service';

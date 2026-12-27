@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 
-import { type StyleProfile, applyProfile, captureProfile } from '../model/style-profile';
+import { type StyleProfile, applyProfile, captureProfile } from '../operations/style-profile';
 import { ApiService } from '../../workspace/services/api.service';
 import { VisualService } from './visual.service';
 import { YamlCatalog } from './yaml-catalog';

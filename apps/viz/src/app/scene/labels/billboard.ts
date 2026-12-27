@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 import type { GraphNode } from '../../graph/model/graph-node';
-import { NODE_SHAPES, type NodeShape } from '../nodes/node-style';
+import { NODE_SHAPES, type NodeShape } from '../../views/model/node-style';
 
 const VERTEX_SHADER = /* glsl */ `
 attribute vec3 color;

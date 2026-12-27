@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
 import { NODE_KINDS } from '../../graph/model/code-graph';
-import { definitionOf } from '../operations/registry';
+import { definitionOf } from './registry';
 import { type FilterDocument, applyFilter } from './filter-document';
 
 const root = join(process.cwd(), '../code-parser');

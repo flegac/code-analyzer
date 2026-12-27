@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 
-import { type FilterDocument, applyFilter, captureFilter } from '../model/filter-document';
+import { type FilterDocument, applyFilter, captureFilter } from '../operations/filter-document';
 import { ApiService } from '../../workspace/services/api.service';
 import { PhysicsService } from '../../layout/placement/services/physics.service';
 import { PipelineService } from './pipeline.service';

@@ -9,7 +9,7 @@ import { VAULT_ATTRIBUTE, VAULT_LAYER_ATTRIBUTE } from '../../graph/model/vault'
 import { arrowLayer } from '../../graph/model/vault-direction';
 import { KEY_TARGETS, decodeKeys, keyTowards } from '../../graph/model/table-keys';
 import { isReached } from '../../scene/nodes/node-appearance';
-import { styleOf } from '../../scene/nodes/node-style';
+import { styleOf } from '../model/node-style';
 import { nodeTooltipHtml } from '../../scene/nodes/node-tooltip';
 import type { NodeVerdict } from '../../analysis/operations/report';
 import type { NodeKind } from '../../graph/model/code-graph';

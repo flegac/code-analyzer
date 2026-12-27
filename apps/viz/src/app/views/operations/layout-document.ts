@@ -1,10 +1,10 @@
-import { type ClusterState, DEFAULT_CLUSTER_STATE } from '../../layout/clusters/operations/cluster-state';
-import type { Block, BlockSpec } from '../operations/block';
+import { type ClusterState, DEFAULT_CLUSTER_STATE } from '../model/cluster-state';
+import type { Block, BlockSpec } from './block';
 import { isFilterBlock, withoutFilterPhysics } from './filter-document';
-import { createBlock } from '../operations/registry';
+import { createBlock } from './registry';
 import { type DeepPartial, deepMerge } from '../../shared/util/deep-merge';
 import { diffFrom } from '../../shared/util/diff';
-import { DEFAULT_PHYSICS_CONFIG, type PhysicsConfig } from './visual-config';
+import { DEFAULT_PHYSICS_CONFIG, type PhysicsConfig } from '../model/visual-config';
 
 export type LayoutBlock = BlockSpec;
 

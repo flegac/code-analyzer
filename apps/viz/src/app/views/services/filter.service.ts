@@ -4,7 +4,7 @@ import { defaultSelection } from '../../graph/model/code-graph';
 import { GraphFilter } from '../../graph/operations/graph-filter';
 import { DATABASE } from '../../graph/model/domain';
 import { GraphModel } from '../../graph/model/graph.model';
-import type { Project } from '../../graph/model/project';
+import type { Project } from '../model/project';
 import { PipelineService } from './pipeline.service';
 import { ProjectService } from '../../workspace/services/project.service';
 

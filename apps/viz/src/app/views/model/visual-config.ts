@@ -1,7 +1,9 @@
 import type { MetricName } from '../../analysis/operations/node-metrics';
 import { NODE_KINDS } from '../../graph/model/code-graph';
-import type { SystemsBy } from '../../layout/clusters/spheres/sphere-systems';
-import { DEFAULT_TYPES, type TypesConfig } from '../../scene/nodes/node-style';
+import { DEFAULT_TYPES, type TypesConfig } from './node-style';
+
+/** What gets spheres of its own. */
+export type SystemsBy = 'auto' | 'whole' | 'hierarchy' | 'project' | 'cluster';
 
 export type SphereColors = 'clusters' | 'white' | 'levels';
 

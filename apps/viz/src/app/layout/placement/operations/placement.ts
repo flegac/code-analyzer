@@ -1,8 +1,9 @@
+import type { SystemsBy } from '../../../views/model/visual-config';
 import type { Point } from '../../clusters/operations/cluster-bounds';
 import { type FlatOverrides } from '../../clusters/operations/flat-clusters';
 import type { LanguageBox, ProjectBlock } from '../../clusters/operations/project-block';
 import { type SolarCluster } from '../../clusters/spheres/solar-system';
-import { type SphereSystem, type SystemsBy, type SystemsKind } from '../../clusters/spheres/sphere-systems';
+import { type SphereSystem, type SystemsKind } from '../../clusters/spheres/sphere-systems';
 
 export interface PlacementOptions {
   systems: SystemsBy;

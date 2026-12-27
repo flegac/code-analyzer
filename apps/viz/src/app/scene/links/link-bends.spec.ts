@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
 import { GraphNode } from '../../graph/model/graph-node';
-import { ClusterEnd } from '../../scene/clusters/cluster-ends';
-import { LinkRouter } from '../../scene/links/link-router';
-import { type Route, routeBends } from '../../scene/links/link-routing';
-import { DEFAULT_CURVE, linkCurve } from '../../scene/links/link-span';
+import { ClusterEnd } from '../clusters/cluster-ends';
+import { LinkRouter } from './link-router';
+import { type Route, routeBends } from './link-routing';
+import { DEFAULT_CURVE, linkCurve } from './link-span';
 
 const axes = { right: new THREE.Vector3(1, 0, 0), up: new THREE.Vector3(0, 1, 0) };
 

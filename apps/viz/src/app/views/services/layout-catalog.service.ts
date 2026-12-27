@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 
-import { applyLayout, captureLayout, type LayoutDocument } from '../model/layout-document';
+import { applyLayout, captureLayout, type LayoutDocument } from '../operations/layout-document';
 import { ApiService } from '../../workspace/services/api.service';
 import { ClusterService } from '../../layout/clusters/services/cluster.service';
 import { PhysicsService } from '../../layout/placement/services/physics.service';

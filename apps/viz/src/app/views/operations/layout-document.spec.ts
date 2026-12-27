@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_CLUSTER_STATE } from '../../layout/clusters/operations/cluster-state';
-import { createBlock } from '../operations/registry';
-import { DEFAULT_PHYSICS_CONFIG } from './visual-config';
+import { DEFAULT_CLUSTER_STATE } from '../model/cluster-state';
+import { createBlock } from './registry';
+import { DEFAULT_PHYSICS_CONFIG } from '../model/visual-config';
 import { applyLayout, captureLayout } from './layout-document';
 
 describe('applyLayout', () => {
