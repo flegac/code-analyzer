@@ -7,10 +7,11 @@ import { ActionService } from '../../../shell/services/actions.service';
 import { ContextMenuService } from '../../../shell/services/context-menu.service';
 import { SelectionService } from '../../../scene/services/selection.service';
 import { ClusterFocusService } from '../services/cluster-focus.service';
-import { ClusterShellService } from '../services/cluster-shell.service';
+import { ClusterStoreService } from '../services/cluster-store.service';
 import { ClusterService } from '../services/cluster.service';
 import { PhysicsService } from '../../placement/services/physics.service';
 import { PipelineService } from '../../../views/services/pipeline.service';
+import { ClusterNavigationService } from '../services/cluster-navigation.service';
 
 interface ClusterRow {
   id: string;
@@ -162,13 +163,13 @@ interface ClusterRow {
           class="primary"
           [disabled]="!canOpen()"
           title="Keep only what is inside the picked clusters and show the clusters inside them"
-          (click)="shells.openChecked()"
+          (click)="navigation.openChecked()"
         >
-          Open {{ shells.checked().size > 0 ? '(' + shells.checked().size + ')' : '' }}
+          Open {{ store.checked().size > 0 ? '(' + store.checked().size + ')' : '' }}
         </button>
-        <button type="button" [title]="shells.checked().size > 0 ? 'Bring the picked clusters into view' : 'Bring everything shown into view'" (click)="shells.fit()">⤢ Fit</button>
-        <button type="button" title="Pick every cluster" (click)="shells.checkAll()">Pick all</button>
-        <button type="button" [disabled]="shells.checked().size === 0" title="Pick none" (click)="shells.uncheckAll()">None</button>
+        <button type="button" [title]="store.checked().size > 0 ? 'Bring the picked clusters into view' : 'Bring everything shown into view'" (click)="navigation.fit()">⤢ Fit</button>
+        <button type="button" title="Pick every cluster" (click)="store.checkAll()">Pick all</button>
+        <button type="button" [disabled]="store.checked().size === 0" title="Pick none" (click)="store.uncheckAll()">None</button>
       </div>
 
       @if (!hierarchical()) {
@@ -201,15 +202,15 @@ interface ClusterRow {
       <div class="list">
         @if (hierarchical()) {
           @for (row of rows(); track row.id) {
-            <div class="row" [class.selected]="selections.isCluster(row.id)" [class.within]="selections.isInside(row.id)" [class.picked]="shells.checked().has(row.id)" [style.padding-left.px]="6 + row.depth * 14" (contextmenu)="menus.open($event, clusterTarget(row.id))">
+            <div class="row" [class.selected]="selections.isCluster(row.id)" [class.within]="selections.isInside(row.id)" [class.picked]="store.checked().has(row.id)" [style.padding-left.px]="6 + row.depth * 14" (contextmenu)="menus.open($event, clusterTarget(row.id))">
               <button type="button" class="fold" [disabled]="!row.hasChildren" [title]="row.expanded ? 'Fold' : 'Show the clusters inside'" (click)="toggle(row.id)">
                 {{ row.hasChildren ? (row.expanded ? '▾' : '▸') : '' }}
               </button>
-              <input type="checkbox" [checked]="shells.checked().has(row.id)" title="Pick this cluster" (change)="actions.run('cluster.pick', clusterTarget(row.id))" />
+              <input type="checkbox" [checked]="store.checked().has(row.id)" title="Pick this cluster" (change)="actions.run('cluster.pick', clusterTarget(row.id))" />
               <label class="flat" title="Lay out the clusters inside this one in a plane (2D)">
                 <input type="checkbox" [checked]="actions.checked('cluster.flat', clusterTarget(row.id))" (change)="actions.run('cluster.flat', clusterTarget(row.id), $any($event.target).checked)" />2D
               </label>
-              <span class="dot" [style.background]="shells.colorFor(row.id)"></span>
+              <span class="dot" [style.background]="store.colorFor(row.id)"></span>
               <button type="button" class="name" [title]="row.id + ' – click to bring it into view, double-click to go into it'" (click)="actions.run('cluster.focus', clusterTarget(row.id))" (dblclick)="actions.run('cluster.enter', clusterTarget(row.id))">
                 <span>{{ row.label }}</span>
                 <span class="muted">{{ row.size }}</span>
@@ -221,11 +222,11 @@ interface ClusterRow {
             <p class="muted hint row">{{ empty() }}</p>
           }
         } @else {
-          @for (cluster of shells.clusters(); track cluster.key) {
-            <div class="row" [class.selected]="selections.isCluster(cluster.key)" [class.picked]="shells.checked().has(cluster.key)" (contextmenu)="menus.open($event, clusterTarget(cluster.key))">
-              <input type="checkbox" [checked]="shells.checked().has(cluster.key)" title="Pick this cluster" (change)="actions.run('cluster.pick', clusterTarget(cluster.key))" />
+          @for (cluster of store.clusters(); track cluster.key) {
+            <div class="row" [class.selected]="selections.isCluster(cluster.key)" [class.picked]="store.checked().has(cluster.key)" (contextmenu)="menus.open($event, clusterTarget(cluster.key))">
+              <input type="checkbox" [checked]="store.checked().has(cluster.key)" title="Pick this cluster" (change)="actions.run('cluster.pick', clusterTarget(cluster.key))" />
               <span class="dot" [style.background]="cluster.color"></span>
-              <button type="button" class="name" [title]="cluster.label" (click)="shells.select(cluster.key)">
+              <button type="button" class="name" [title]="cluster.label" (click)="navigation.select(cluster.key)">
                 <span>{{ cluster.label }}</span>
                 <span class="muted">{{ cluster.size }}</span>
               </button>
@@ -242,7 +243,8 @@ interface ClusterRow {
 export class ClustersPanel {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  protected readonly shells = inject(ClusterShellService);
+  protected readonly navigation = inject(ClusterNavigationService);
+  protected readonly store = inject(ClusterStoreService);
   protected readonly focus = inject(ClusterFocusService);
   protected readonly clusters = inject(ClusterService);
   private readonly pipeline = inject(PipelineService);
@@ -273,7 +275,7 @@ export class ClustersPanel {
   protected readonly hierarchical = computed(() => this.clusters.state().groupBy === 'hierarchy');
 
   protected readonly path = computed(() => this.focus.path().map((id) => ({ id, label: shortName(id, 1) })));
-  protected readonly canOpen = computed(() => this.hierarchical() && (this.shells.checked().size > 0 || this.shells.selected() !== null));
+  protected readonly canOpen = computed(() => this.hierarchical() && (this.store.checked().size > 0 || this.store.selected() !== null));
   protected readonly empty = computed(() => {
     if (this.pipeline.output() === null) return 'Open a graph first.';
     const { showClusters, showClusterNames } = this.physics.config();

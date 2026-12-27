@@ -5,7 +5,9 @@ import { CARD, type FlatCard, type FlatLink, flatViewOf, RELATIONS, type Relatio
 import { sourceFilesOf } from '../operations/sources';
 import { shortName } from '../../layout/clusters/operations/cluster-bounds';
 import { ActionService } from '../../shell/services/actions.service';
-import { ClusterShellService } from '../../layout/clusters/services/cluster-shell.service';
+import { ClusterStoreService } from '../../layout/clusters/services/cluster-store.service';
+import { ClusterLevelsService } from '../../layout/clusters/services/cluster-levels.service';
+import { ClusterNavigationService } from '../../layout/clusters/services/cluster-navigation.service';
 import { CodeService } from '../../workspace/services/code.service';
 import { LayoutService } from '../../shell/services/layout.service';
 import { PhysicsService } from '../../layout/placement/services/physics.service';
@@ -97,7 +99,9 @@ export class FlatViewPanel {
   protected readonly actions = inject(ActionService);
   protected readonly selections = inject(SelectionService);
   protected readonly layout = inject(LayoutService);
-  private readonly shells = inject(ClusterShellService);
+  private readonly levels = inject(ClusterLevelsService);
+  private readonly navigation = inject(ClusterNavigationService);
+  private readonly store = inject(ClusterStoreService);
   private readonly physics = inject(PhysicsService);
   private readonly pipeline = inject(PipelineService);
   private readonly code = inject(CodeService);
@@ -121,9 +125,9 @@ export class FlatViewPanel {
   /** The cluster laid out, and the element picked in it. */
   private readonly looked = computed(() => {
     const target = this.selections.current();
-    if (target?.kind === 'cluster') return { holder: target.id, element: null, paths: this.shells.treePaths() };
+    if (target?.kind === 'cluster') return { holder: target.id, element: null, paths: this.levels.treePaths() };
     if (target?.kind !== 'node') return null;
-    const paths = this.shells.treePaths();
+    const paths = this.levels.treePaths();
     const holder = paths.find((path) => path.at(-1)!.id === target.id)?.at(-2)?.id;
     return holder === undefined ? null : { holder, element: target.id, paths };
   });
@@ -182,7 +186,7 @@ export class FlatViewPanel {
     const holder = this.looked()!.holder;
     const target: ActionTarget = { kind: card.kind, id: card.id };
     this.selections.choose(target);
-    if (card.kind === 'node') this.shells.enter(card.id, holder);
+    if (card.kind === 'node') this.navigation.enter(card.id, holder);
   }
 
   /** Zooms on the point under the pointer, never further out than the whole drawing. */
@@ -214,7 +218,7 @@ export class FlatViewPanel {
   }
 
   private nameOf(id: string): string {
-    const cluster = this.shells.clusters().find((entry) => entry.key === id);
+    const cluster = this.store.clusters().find((entry) => entry.key === id);
     return cluster?.label ?? this.physics.solarClusters().find((sphere) => sphere.id === id)?.name ?? shortName(id);
   }
 }

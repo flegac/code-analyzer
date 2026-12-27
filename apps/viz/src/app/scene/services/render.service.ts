@@ -13,7 +13,10 @@ import { CameraService } from './camera.service';
 import { ClusterService } from '../../layout/clusters/services/cluster.service';
 import { GraphService } from '../../graph/services/graph.service';
 import { renderTier } from '../operations/render-tier';
-import { ClusterShellService } from '../../layout/clusters/services/cluster-shell.service';
+import { ClusterStoreService } from '../../layout/clusters/services/cluster-store.service';
+import { ClusterDetailService } from '../../layout/clusters/services/cluster-detail.service';
+import { ClusterFramesService } from '../../layout/clusters/services/cluster-frames.service';
+import { ClusterRelationsService } from '../../layout/clusters/services/cluster-relations.service';
 import { LabelService } from './label.service';
 import { NodeAttributesService } from '../../graph/services/node-attributes.service';
 import { PhysicsService } from '../../layout/placement/services/physics.service';
@@ -74,7 +77,10 @@ export class RenderService {
   private readonly batchedLinks = inject(BatchedLinkService);
   private readonly pipeline = inject(PipelineService);
   private readonly labels = inject(LabelService);
-  private readonly clusterShells = inject(ClusterShellService);
+  private readonly details = inject(ClusterDetailService);
+  private readonly framing = inject(ClusterFramesService);
+  private readonly relations = inject(ClusterRelationsService);
+  private readonly store = inject(ClusterStoreService);
   private readonly problems = inject(ProblemService);
   private readonly highlight = inject(HighlightService);
   private readonly directions = inject(LinkDirectionService);
@@ -97,7 +103,7 @@ export class RenderService {
       untracked(() => this.onChange(next));
     });
     effect(() => {
-      this.clusterShells.linkRevision();
+      this.store.linkRevision();
       this.isolation.view();
       this.layouts.applied();
       // the boxes of a Data Vault's layers say where their links to the annex gather
@@ -293,10 +299,10 @@ export class RenderService {
       links[link.label].isVisible &&
       !hidden.has(link.kind ?? '') &&
       !this.visual.hidesAcrossProjects(link) &&
-      !this.clusterShells.hidesLink(link) &&
+      !this.relations.hidesLink(link) &&
       !this.isolation.hidesLink(link) &&
-      !this.clusterShells.closes(endpointId(link.source)) &&
-      !this.clusterShells.closes(endpointId(link.target));
+      !this.details.closes(endpointId(link.source)) &&
+      !this.details.closes(endpointId(link.target));
     const inError = batched ? this.linksInError(this.graphs.links().filter(isShown)) : new Set<string>();
     const isInError = (link: GraphLink) => inError.has(linkKey(endpointId(link.source), endpointId(link.target)));
     // a vault relation is read from the table that knows to the one known, which is not always the way its key is drawn
@@ -308,7 +314,7 @@ export class RenderService {
     // a data model is not simulated: a link drawn alone would stay where it was first put, so those in error stay batched, thicker
     const drawnAlone = (link: GraphLink) => !batched || (!dataModel && isInError(link));
     // a node left out is not built; once built it is only hidden, building it again being slow
-    const isOut = (node: GraphNode) => this.isolation.hides(node) || this.clusterShells.closes(node.id);
+    const isOut = (node: GraphNode) => this.isolation.hides(node) || this.details.closes(node.id);
     drawOnly(this.graphs.nodes(), isOut);
     this.graphs.graph
       .nodeLabel((node) => this.visual.nodeTooltip(asNode(node), this.problems.nodeVerdict(asNode(node).id)))
@@ -322,10 +328,10 @@ export class RenderService {
       .linkOpacity(links.opacity);
     // in a flat view a link to another cluster stops at its border, not at the card inside it
     const clustered = this.physics.config().showClusters && (vault || this.physics.config().layout === 'tables');
-    this.batchedLinks.endsAt(clustered ? (source, target) => this.clusterShells.endsOf(source, target) : null);
+    this.batchedLinks.endsAt(clustered ? (source, target) => this.framing.endsOf(source, target) : null);
     // the clusters are in the way of the links that go from one to another: every drawn cluster, sphere or frame, is
     // an area the routed links go round, like a card as big as all the cards it holds
-    this.batchedLinks.routeAround(this.clusterShells.obstacles());
+    this.batchedLinks.routeAround(this.framing.obstacles());
     this.batchedLinks.gatherUnder(vault ? gatherLines(this.physics.blocks()) : null);
     // a link from a box to another (a layer of a Data Vault, a schema of a data model) leaves its box across its border;
     // never across the top of a Data Vault's layers, under their titles

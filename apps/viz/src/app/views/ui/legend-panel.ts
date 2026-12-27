@@ -6,7 +6,7 @@ import { type LegendGradient, type LegendSection, buildLegend } from '../../scen
 import { DATABASE } from '../../graph/model/domain';
 import { VAULT_ATTRIBUTE } from '../../graph/model/vault';
 import { ProjectService } from '../../workspace/services/project.service';
-import { ClusterShellService } from '../../layout/clusters/services/cluster-shell.service';
+import { ClusterRelationsService } from '../../layout/clusters/services/cluster-relations.service';
 import { GraphService } from '../../graph/services/graph.service';
 import { PhysicsService } from '../../layout/placement/services/physics.service';
 import { HighlightService } from '../../analysis/services/highlight.service';
@@ -89,7 +89,7 @@ export class LegendPanel {
   private readonly graphs = inject(GraphService);
   private readonly visual = inject(VisualService);
   protected readonly physics = inject(PhysicsService);
-  private readonly shells = inject(ClusterShellService);
+  private readonly relations = inject(ClusterRelationsService);
   private readonly highlight = inject(HighlightService);
   private readonly problems = inject(ProblemService);
   private readonly projects = inject(ProjectService);
@@ -130,7 +130,7 @@ export class LegendPanel {
   });
 
   protected readonly betweenClustersShown = computed(() => this.visual.config().links.betweenClusters);
-  protected readonly arrows = this.shells.arrowRange;
+  protected readonly arrows = this.relations.arrowRange;
   protected readonly sections = computed((): LegendSection[] => [this.legend().nodes, this.legend().links]);
 
   /** The bar of a gradient: every step the clusters can take, when it has more than the two ends. */

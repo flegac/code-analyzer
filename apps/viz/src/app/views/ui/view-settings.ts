@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import type { SphereColors } from '../model/visual-config';
-import { ClusterShellService } from '../../layout/clusters/services/cluster-shell.service';
+import { ClusterStoreService } from '../../layout/clusters/services/cluster-store.service';
+import { ClusterRelationsService } from '../../layout/clusters/services/cluster-relations.service';
 import { LayoutService } from '../../shell/services/layout.service';
 import { PhysicsService } from '../../layout/placement/services/physics.service';
 import { PipelineService } from '../services/pipeline.service';
@@ -9,6 +10,7 @@ import { CheckField } from '../../shared/ui/check-field';
 import { SliderField } from '../../shared/ui/slider-field';
 import { InfoIcon } from '../../shared/ui/info-icon';
 import { PANEL_STYLES } from './panel-styles';
+import { ClusterDetailService } from '../../layout/clusters/services/cluster-detail.service';
 
 /** The few settings that shape the whole view, in the Configuration panel: the room between clusters, how many nodes, flat arrangement. */
 @Component({
@@ -34,7 +36,7 @@ import { PANEL_STYLES } from './panel-styles';
         @if (hasExchanges()) {
           <button type="button" class="matrix" title="The uses between clusters as a table: who depends on whom, and the cycles" (click)="layout.matrixOpen.set(!layout.matrixOpen())">Dependency matrix</button>
         }
-        <cv-check label="Close distant clusters" help="closeDistant" [checked]="shells.detail()" (checkedChange)="shells.detail.set($event)" />
+        <cv-check label="Close distant clusters" help="closeDistant" [checked]="details.detail()" (checkedChange)="details.detail.set($event)" />
       }
       }
       @if (advanced()) {
@@ -92,16 +94,18 @@ export class ViewSettings {
   /** The settings seldom touched, instead of those of every day. */
   readonly advanced = input(false);
 
+  protected readonly details = inject(ClusterDetailService);
   protected readonly layout = inject(LayoutService);
   protected readonly physics = inject(PhysicsService);
   protected readonly pipeline = inject(PipelineService);
-  protected readonly shells = inject(ClusterShellService);
+  private readonly relations = inject(ClusterRelationsService);
+  private readonly store = inject(ClusterStoreService);
 
   /** Whether any cluster uses another: not so when the clusters are the sub-projects. */
   protected readonly hasExchanges = computed(() => {
-    this.shells.clusters();
-    this.shells.linkRevision();
-    return this.shells.exchanges().length > 0;
+    this.store.clusters();
+    this.store.linkRevision();
+    return this.relations.exchanges().length > 0;
   });
   protected readonly constraints = computed(() => this.physics.config().constraints);
   protected readonly sphereOptions: readonly { value: SphereColors; label: string }[] = [

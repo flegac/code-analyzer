@@ -1,7 +1,7 @@
 import { Injectable, effect, inject, untracked } from '@angular/core';
 import { ActionService } from '../../shell/services/actions.service';
 import { CameraService } from './camera.service';
-import { ClusterShellService } from '../../layout/clusters/services/cluster-shell.service';
+import { ClusterLevelsService } from '../../layout/clusters/services/cluster-levels.service';
 import { ProjectFrames, inBoxColors, inLayerColors } from '../clusters/project-frames';
 import { IsolationService } from '../../layout/clusters/services/isolation.service';
 import { GraphService } from '../../graph/services/graph.service';
@@ -14,7 +14,7 @@ export class ProjectFrameService {
   private readonly physics = inject(PhysicsService);
   private readonly actions = inject(ActionService);
   private readonly isolation = inject(IsolationService);
-  private readonly shells = inject(ClusterShellService);
+  private readonly levels = inject(ClusterLevelsService);
   private readonly camera = inject(CameraService);
   private frames: ProjectFrames | null = null;
 
@@ -24,7 +24,7 @@ export class ProjectFrameService {
       this.physics.languageBoxes();
       this.physics.config().layout;
       this.isolation.view();
-      this.shells.framedProject();
+      this.levels.framedProject();
       untracked(() => this.draw());
     });
   }
@@ -69,7 +69,7 @@ export class ProjectFrameService {
 
   private draw(): void {
     // with a cluster looked at, only what holds it is drawn: its sub-project at the outermost level, else no frame
-    const framed = this.shells.framedProject();
+    const framed = this.levels.framedProject();
     const alone = framed !== undefined ? (framed ?? '') : this.isolation.project;
     const blocks = alone === null ? this.physics.blocks() : this.physics.blocks().filter((block) => block.id === alone);
     // the boxes of a Data Vault are its layers, those of a data model its schemas: each wears the colour of the arrows

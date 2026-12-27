@@ -1,6 +1,6 @@
 import { Injectable, computed, inject } from '@angular/core';
 
-import { ClusterShellService } from '../../layout/clusters/services/cluster-shell.service';
+import { ClusterStoreService } from '../../layout/clusters/services/cluster-store.service';
 import { GraphService } from '../../graph/services/graph.service';
 import { ProblemService } from './problem.service';
 import { ProjectService } from '../../workspace/services/project.service';
@@ -11,7 +11,7 @@ const BEST_KINDS = 6;
 @Injectable({ providedIn: 'root' })
 export class StatsService {
   private readonly graphs = inject(GraphService);
-  private readonly clusterList = inject(ClusterShellService);
+  private readonly store = inject(ClusterStoreService);
   private readonly projects = inject(ProjectService);
   private readonly audit = inject(ProblemService);
 
@@ -21,7 +21,7 @@ export class StatsService {
   private readonly relationLinks = computed(() => this.graphs.links().filter((link) => link.label === 'relation'));
   readonly links = computed(() => this.relationLinks().length);
   readonly totalLinks = computed(() => this.projects.project()?.graph.edges.length ?? this.links());
-  readonly clusters = computed(() => this.clusterList.clusters().length);
+  readonly clusters = computed(() => this.store.clusters().length);
   readonly nodeKinds = computed(() => top(count(this.graphs.nodes().map((node) => node.read<string>('kind') ?? 'node'))));
   readonly linkKinds = computed(() => top(count(this.relationLinks().map((link) => link.kind ?? 'link'))));
   readonly problems = computed(() => {

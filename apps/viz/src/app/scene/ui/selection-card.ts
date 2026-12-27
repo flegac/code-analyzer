@@ -4,7 +4,7 @@ import { type ActionTarget } from '../../shell/model/action';
 import { shortName } from '../../layout/clusters/operations/cluster-bounds';
 import { LEVEL_RINGS } from '../clusters/cluster-shells';
 import { ActionService } from '../../shell/services/actions.service';
-import { ClusterShellService } from '../../layout/clusters/services/cluster-shell.service';
+import { ClusterStoreService } from '../../layout/clusters/services/cluster-store.service';
 import { PhysicsService } from '../../layout/placement/services/physics.service';
 import { SelectionService } from '../services/selection.service';
 import { GraphService } from '../../graph/services/graph.service';
@@ -148,7 +148,7 @@ import { GraphService } from '../../graph/services/graph.service';
 })
 export class SelectionCard {
   protected readonly actions = inject(ActionService);
-  private readonly shells = inject(ClusterShellService);
+  private readonly store = inject(ClusterStoreService);
   protected readonly selections = inject(SelectionService);
   private readonly physics = inject(PhysicsService);
   private readonly graphs = inject(GraphService);
@@ -179,10 +179,10 @@ export class SelectionCard {
         };
       }
       case 'cluster': {
-        const cluster = this.shells.clusters().find((entry) => entry.key === target.id);
+        const cluster = this.store.clusters().find((entry) => entry.key === target.id);
         // a sub-cluster of a community is named by the layout, its id saying nothing
         const sphere = cluster ? undefined : this.physics.solarClusters().find((solar) => solar.id === target.id);
-        return { title: cluster?.label ?? sphere?.name ?? shortName(target.id), subtitle: cluster ? `cluster · ${cluster.size} nodes` : 'cluster', color: this.shells.colorFor(target.id) };
+        return { title: cluster?.label ?? sphere?.name ?? shortName(target.id), subtitle: cluster ? `cluster · ${cluster.size} nodes` : 'cluster', color: this.store.colorFor(target.id) };
       }
       case 'project': {
         const block = this.physics.blocks().find((candidate) => candidate.id === target.id);

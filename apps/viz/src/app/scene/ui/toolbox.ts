@@ -2,12 +2,12 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 
 import type { IconName } from '../../shared/util/icon-paths';
 import { type NavigationTool, NavigationService } from '../services/navigation.service';
-import { ClusterShellService } from '../../layout/clusters/services/cluster-shell.service';
 import { AnalysisService } from '../../workspace/services/analysis.service';
 import { LayoutService } from '../../shell/services/layout.service';
 import { TabsService } from '../../workspace/services/tabs.service';
 import { ReportService } from '../../analysis/services/report.service';
 import { Icon } from '../../shared/ui/icon';
+import { ClusterNavigationService } from '../../layout/clusters/services/cluster-navigation.service';
 
 interface Tool {
   id: NavigationTool;
@@ -89,14 +89,14 @@ const TOOLS: readonly Tool[] = [
         <cv-icon name="eye" />
       </button>
     }
-    <button type="button" title="Reset the view and fit the whole graph (Space)" (click)="shells.showAll()">
+    <button type="button" title="Reset the view and fit the whole graph (Space)" (click)="clusterNavigation.showAll()">
       <cv-icon name="fit" />
     </button>
   `,
 })
 export class Toolbox {
+  protected readonly clusterNavigation = inject(ClusterNavigationService);
   protected readonly navigation = inject(NavigationService);
-  protected readonly shells = inject(ClusterShellService);
   protected readonly layout = inject(LayoutService);
   private readonly analysis = inject(AnalysisService);
   private readonly tabs = inject(TabsService);

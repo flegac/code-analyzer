@@ -2,7 +2,7 @@ import { Injectable, effect, inject, untracked } from '@angular/core';
 import * as THREE from 'three';
 
 import { systemLabel } from '../../layout/clusters/spheres/sphere-systems';
-import { ClusterShellService } from '../../layout/clusters/services/cluster-shell.service';
+import { ClusterMeasureService } from '../../layout/clusters/services/cluster-measure.service';
 import { SphereGuides } from '../clusters/sphere-guides';
 import { GraphService } from '../../graph/services/graph.service';
 import { PhysicsService } from '../../layout/placement/services/physics.service';
@@ -12,7 +12,7 @@ import { PhysicsService } from '../../layout/placement/services/physics.service'
 export class SphereGuideService {
   private readonly graphs = inject(GraphService);
   private readonly physics = inject(PhysicsService);
-  private readonly shells = inject(ClusterShellService);
+  private readonly measure = inject(ClusterMeasureService);
   private guides: SphereGuides | null = null;
 
   constructor() {
@@ -21,7 +21,7 @@ export class SphereGuideService {
       this.physics.solarClusters();
       this.physics.blocks();
       this.physics.config();
-      this.shells.clusterNames();
+      this.measure.clusterNames();
       untracked(() => this.draw());
     });
   }
@@ -45,7 +45,7 @@ export class SphereGuideService {
     const camera = this.graphs.ready() ? (this.graphs.graph.camera() as THREE.PerspectiveCamera) : null;
     if (camera) this.guides?.scaleNames(2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
     const systems = this.physics.sphereSystems();
-    const names = this.shells.clusterNames();
+    const names = this.measure.clusterNames();
     // the clusters carry their own names when they are written over them
     const kind = this.physics.systemsKind();
     // the frames of the blocks already name the sub-projects

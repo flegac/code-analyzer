@@ -3,7 +3,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { dependencyMatrix } from '../operations/dependency-matrix';
 import { type Area, areasOf, betweenItems } from '../../../views/operations/areas';
 import { isUtilities } from '../../../views/operations/blocks/utilities';
-import { ClusterShellService } from '../services/cluster-shell.service';
+import { ClusterStoreService } from '../services/cluster-store.service';
+import { ClusterNavigationService } from '../services/cluster-navigation.service';
+import { ClusterRelationsService } from '../services/cluster-relations.service';
 import { LayoutService } from '../../../shell/services/layout.service';
 
 /** Side of a cell and room for the names, in pixels. */
@@ -144,7 +146,9 @@ interface Cell {
 })
 export class ClusterMatrix {
   protected readonly layout = inject(LayoutService);
-  private readonly shells = inject(ClusterShellService);
+  private readonly navigation = inject(ClusterNavigationService);
+  private readonly relations = inject(ClusterRelationsService);
+  private readonly store = inject(ClusterStoreService);
 
   protected readonly cell = CELL;
   protected readonly names = NAMES;
@@ -154,11 +158,11 @@ export class ClusterMatrix {
   protected readonly grouped = signal(true);
   protected readonly opened = signal<string | null>(null);
 
-  private readonly entries = computed(() => new Map(this.shells.clusters().map((entry) => [entry.key, entry])));
+  private readonly entries = computed(() => new Map(this.store.clusters().map((entry) => [entry.key, entry])));
   private readonly exchanges = computed(() => {
     this.entries();
-    this.shells.linkRevision();
-    return this.shells.exchanges();
+    this.store.linkRevision();
+    return this.relations.exchanges();
   });
   protected readonly areas = computed(() => areasOf(this.exchanges(), (key) => this.entries().get(key)?.size ?? 0));
   /** The closed groups, by their id. */
@@ -196,7 +200,7 @@ export class ClusterMatrix {
         .sort((a, b) => count(b) - count(a))
         .slice(0, 8)
         .map((other) => `${this.labelOf(other)} (${count(other)})`);
-    return { label: entry.label, size: entry.size, main: this.shells.mainMembers(key, 6), uses: ranked((other) => uses(key, other)), usedBy: ranked((other) => uses(other, key)) };
+    return { label: entry.label, size: entry.size, main: this.store.mainMembers(key, 6), uses: ranked((other) => uses(key, other)), usedBy: ranked((other) => uses(other, key)) };
   });
 
   protected labelOf(key: string): string {
@@ -213,15 +217,15 @@ export class ClusterMatrix {
       return;
     }
     this.picked.set(key);
-    this.shells.checked.set(new Set());
-    this.shells.select(key);
+    this.store.checked.set(new Set());
+    this.navigation.select(key);
   }
 
   /** Shows both ends of a cell in the 3D view, with the links between them. */
   protected pickPair({ row, column }: Cell): void {
     const clustersOf = (key: string): readonly string[] => this.closedAreas().get(key)?.members ?? [key];
     this.picked.set(this.closedAreas().has(row) ? null : row);
-    this.shells.checked.set(new Set([...clustersOf(row), ...clustersOf(column)]));
-    this.shells.fitChecked();
+    this.store.checked.set(new Set([...clustersOf(row), ...clustersOf(column)]));
+    this.navigation.fitChecked();
   }
 }

@@ -5,7 +5,9 @@ import { projectFlatKey } from '../../layout/clusters/operations/flat-clusters';
 import { type Walk, walkTree } from '../../layout/clusters/operations/tree-walk';
 import { CameraService } from '../../scene/services/camera.service';
 import { ClusterFocusService } from '../../layout/clusters/services/cluster-focus.service';
-import { ClusterShellService } from '../../layout/clusters/services/cluster-shell.service';
+import { ClusterStoreService } from '../../layout/clusters/services/cluster-store.service';
+import { ClusterLevelsService } from '../../layout/clusters/services/cluster-levels.service';
+import { ClusterNavigationService } from '../../layout/clusters/services/cluster-navigation.service';
 import { CodeService } from '../../workspace/services/code.service';
 import { DocumentsService } from '../../workspace/services/documents.service';
 import { GraphService } from '../../graph/services/graph.service';
@@ -35,7 +37,9 @@ export interface ActionView {
 @Injectable({ providedIn: 'root' })
 export class ActionService {
   private readonly camera = inject(CameraService);
-  private readonly shells = inject(ClusterShellService);
+  private readonly levels = inject(ClusterLevelsService);
+  private readonly navigation = inject(ClusterNavigationService);
+  private readonly store = inject(ClusterStoreService);
   private readonly focus = inject(ClusterFocusService);
   private readonly physics = inject(PhysicsService);
   private readonly graphs = inject(GraphService);
@@ -96,17 +100,17 @@ export class ActionService {
 
     defineAction<'cluster'>({
       id: 'cluster.focus', kind: 'cluster', label: 'Focus', glyph: '⤢', hint: 'Bring it into view', compact: true,
-      run: ({ id }) => this.shells.fitCluster(id),
+      run: ({ id }) => this.navigation.fitCluster(id),
     }),
     defineAction<'cluster'>({
       id: 'cluster.rotate', kind: 'cluster', label: 'Rotate', glyph: '◎', hint: 'Rotate around its middle', compact: true,
       available: () => !this.physics.flatView(),
-      run: ({ id }) => this.shells.pivotOnCluster(id),
+      run: ({ id }) => this.navigation.pivotOnCluster(id),
     }),
     defineAction<'cluster'>({
       id: 'cluster.flat', kind: 'cluster', label: '2D', glyph: '', hint: 'Lay out the clusters inside it in a plane (2D) or in space (3D)', compact: true,
-      checked: ({ id }) => this.physics.isFlat(this.shells.flatKey(id)),
-      run: ({ id }, value) => this.physics.setFlat(this.shells.flatKey(id), value ?? !this.physics.isFlat(this.shells.flatKey(id))),
+      checked: ({ id }) => this.physics.isFlat(this.store.flatKey(id)),
+      run: ({ id }, value) => this.physics.setFlat(this.store.flatKey(id), value ?? !this.physics.isFlat(this.store.flatKey(id))),
     }),
     defineAction<'cluster'>({
       id: 'cluster.flat-view', kind: 'cluster', label: 'Flat view', glyph: '▦', hint: 'Lay what the cluster holds flat, with the relations between them', compact: true,
@@ -115,7 +119,7 @@ export class ActionService {
     defineAction<'cluster'>({
       id: 'cluster.enter', kind: 'cluster', label: 'Enter', glyph: '⏎', hint: 'Go into it: keep only what is inside and show the clusters inside', compact: true,
       available: ({ id }) => this.focus.childrenOf(id).length > 0,
-      run: ({ id }) => this.shells.openIds([id]),
+      run: ({ id }) => this.navigation.openIds([id]),
     }),
     defineAction<'cluster'>({
       id: 'cluster.parent', kind: 'cluster', label: 'Parent', glyph: '↑', hint: 'Go to what holds it', compact: true,
@@ -139,28 +143,28 @@ export class ActionService {
     }),
     defineAction<'cluster'>({
       id: 'cluster.pick', kind: 'cluster', label: 'Pick', glyph: '', hint: 'Pick this cluster', compact: false,
-      checked: ({ id }) => this.shells.checked().has(id),
-      run: ({ id }) => this.shells.toggleChecked(id),
+      checked: ({ id }) => this.store.checked().has(id),
+      run: ({ id }) => this.store.toggleChecked(id),
     }),
     defineAction<'cluster'>({
       id: 'cluster.unselect', kind: 'cluster', label: 'Unselect', glyph: '×', hint: 'Unselect it', compact: false,
       run: ({ id }) => {
-        this.shells.clear();
-        if (this.shells.checked().has(id)) this.shells.toggleChecked(id);
+        this.store.clear();
+        if (this.store.checked().has(id)) this.store.toggleChecked(id);
       },
     }),
 
     defineAction<'clusters'>({
       id: 'clusters.focus', kind: 'clusters', label: 'Focus', glyph: '⤢', hint: 'Bring them into view', compact: true,
-      run: () => this.shells.fit(),
+      run: () => this.navigation.fit(),
     }),
     defineAction<'clusters'>({
       id: 'clusters.enter', kind: 'clusters', label: 'Enter', glyph: '⏎', hint: 'Go into them: keep only what is inside', compact: true,
-      run: () => this.shells.openChecked(),
+      run: () => this.navigation.openChecked(),
     }),
     defineAction<'clusters'>({
       id: 'clusters.unselect', kind: 'clusters', label: 'Unselect', glyph: '×', hint: 'Unpick them', compact: false,
-      run: () => this.shells.uncheckAll(),
+      run: () => this.store.uncheckAll(),
     }),
 
     defineAction<'project'>({
@@ -185,7 +189,7 @@ export class ActionService {
       id: 'project.parent', kind: 'project', label: 'Parent', glyph: '↑', hint: 'Back to the whole graph', compact: true,
       run: () => {
         this.selection.clearProject();
-        this.shells.showAll();
+        this.navigation.showAll();
       },
     }),
     defineAction<'project'>({
@@ -214,23 +218,23 @@ export class ActionService {
   /** Moves the selection, and the view with it, one key press away in the tree of the clusters. */
   walk(walk: Walk, current: ActionTarget | null = this.selection.current()): void {
     const here = current?.kind === 'node' || current?.kind === 'cluster' ? { kind: current.kind, id: current.id } : null;
-    const paths = this.shells.treePaths();
+    const paths = this.levels.treePaths();
     const next = walkTree(paths, here, walk);
     const holder = next?.kind === 'node' ? paths.find((path) => path.at(-1)!.id === next.id)?.at(-2)?.id : undefined;
     // an element is picked where it stands, its cluster staying in view: coming onto it would lose what is beside it
     if (next && holder !== undefined) {
       this.selection.choose(next);
-      this.shells.enter(next.id, holder);
+      this.navigation.enter(next.id, holder);
     } else if (next) this.go(next);
     else if (here) {
       this.graphs.select(null);
-      this.shells.showAll();
+      this.navigation.showAll();
     }
   }
 
   /** The buttons go round in the order of the keys and of the drawing; outside the tree of the clusters, as listed. */
   private beside(target: ActionTarget, walk: 'previous' | 'next'): void {
-    const known = 'id' in target && this.shells.treePaths().some((path) => path.some((step) => step.id === target.id && step.kind === target.kind));
+    const known = 'id' in target && this.levels.treePaths().some((path) => path.some((step) => step.id === target.id && step.kind === target.kind));
     if (known) this.walk(walk, target);
     else this.go(this.selection.sibling(target, walk === 'next' ? 1 : -1));
   }

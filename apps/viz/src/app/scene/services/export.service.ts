@@ -6,7 +6,7 @@ import { type Figure, type FigureLink, type FigureNode, toHtml, toSvg } from '..
 import { endpointId } from '../../graph/model/graph.model';
 import type { GraphNode } from '../../graph/model/graph-node';
 import { problemColor } from '../../analysis/operations/problem-color';
-import { ClusterShellService } from '../../layout/clusters/services/cluster-shell.service';
+import { ClusterRelationsService } from '../../layout/clusters/services/cluster-relations.service';
 import { GraphService } from '../../graph/services/graph.service';
 import { PhysicsService } from '../../layout/placement/services/physics.service';
 import { ProblemService } from '../../analysis/services/problem.service';
@@ -26,7 +26,7 @@ export class ExportService {
   private readonly physics = inject(PhysicsService);
   private readonly visual = inject(VisualService);
   private readonly problems = inject(ProblemService);
-  private readonly shells = inject(ClusterShellService);
+  private readonly relations = inject(ClusterRelationsService);
   private readonly tabs = inject(TabsService);
 
   hasView(): boolean {
@@ -98,7 +98,7 @@ export class ExportService {
     if (links.width <= 0) return [];
     const shapes: FigureLink[] = [];
     for (const link of this.graphs.links()) {
-      if (!links[link.label].isVisible || this.visual.hidesAcrossProjects(link) || this.shells.hidesLink(link)) continue;
+      if (!links[link.label].isVisible || this.visual.hidesAcrossProjects(link) || this.relations.hidesLink(link)) continue;
       const source = this.graphs.findNode(endpointId(link.source));
       const target = this.graphs.findNode(endpointId(link.target));
       if (!source || !target) continue;

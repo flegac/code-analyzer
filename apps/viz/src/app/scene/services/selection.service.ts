@@ -3,7 +3,7 @@ import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import type { ActionTarget } from '../../shell/model/action';
 import { ancestorIds } from '../../graph/operations/detail-cut';
 import { projectOf } from '../../layout/clusters/spheres/sphere-systems';
-import { ClusterShellService } from '../../layout/clusters/services/cluster-shell.service';
+import { ClusterStoreService } from '../../layout/clusters/services/cluster-store.service';
 import { ClusterFocusService } from '../../layout/clusters/services/cluster-focus.service';
 import { GraphService } from '../../graph/services/graph.service';
 import { PhysicsService } from '../../layout/placement/services/physics.service';
@@ -18,7 +18,7 @@ const LEVELS_UP = 3;
 @Injectable({ providedIn: 'root' })
 export class SelectionService {
   private readonly graphs = inject(GraphService);
-  private readonly shells = inject(ClusterShellService);
+  private readonly store = inject(ClusterStoreService);
   private readonly physics = inject(PhysicsService);
   private readonly focus = inject(ClusterFocusService);
 
@@ -28,11 +28,11 @@ export class SelectionService {
   readonly current = computed<ActionTarget | null>(() => {
     const node = this.graphs.selected();
     if (node) return { kind: 'node', id: node.id };
-    const region = this.shells.region() ?? this.shells.selected();
+    const region = this.store.region() ?? this.store.selected();
     if (region !== null) return { kind: 'cluster', id: region };
     const project = this.project();
     if (project !== null) return { kind: 'project', id: project };
-    const checked = this.shells.checked();
+    const checked = this.store.checked();
     if (checked.size === 1) return { kind: 'cluster', id: [...checked][0] };
     return checked.size > 1 ? { kind: 'clusters', ids: [...checked] } : null;
   });
@@ -48,7 +48,7 @@ export class SelectionService {
 
   constructor() {
     effect(() => {
-      if (this.graphs.selected() || this.shells.region() !== null) this.project.set(null);
+      if (this.graphs.selected() || this.store.region() !== null) this.project.set(null);
     });
   }
 
@@ -69,12 +69,12 @@ export class SelectionService {
       // those of another sub-project are not beside it
       // its id says nothing of where it is: one of its members does
       const home = (key: string): string | null => {
-        const member = this.shells.membersOf(key)?.values().next().value;
+        const member = this.store.membersOf(key)?.values().next().value;
         const node = member === undefined ? undefined : this.graphs.findNode(member);
         return node ? projectOf(node) : null;
       };
       const own = home(target.id);
-      return this.shells.clusters().filter((cluster) => home(cluster.key) === own).map((cluster) => ({ kind: 'cluster' as const, id: cluster.key }));
+      return this.store.clusters().filter((cluster) => home(cluster.key) === own).map((cluster) => ({ kind: 'cluster' as const, id: cluster.key }));
     }
     const [above] = ancestorIds(target.id);
     const ids = (above === undefined ? this.focus.topLevel() : this.focus.childrenOf(above)).map((child) => child.id);
@@ -95,13 +95,13 @@ export class SelectionService {
     if (target.kind === 'node') {
       const node = this.graphs.findNode(target.id);
       if (!node) return;
-      this.shells.clear();
+      this.store.clear();
       this.graphs.select(node);
     } else if (target.kind === 'cluster') {
-      this.shells.mark(target.id);
+      this.store.mark(target.id);
     } else if (target.kind === 'project') {
       this.graphs.select(null);
-      this.shells.clear();
+      this.store.clear();
       this.project.set(target.id);
     }
   }

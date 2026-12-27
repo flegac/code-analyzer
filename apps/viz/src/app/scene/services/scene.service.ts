@@ -27,6 +27,9 @@ import { LayoutCatalogService } from '../../views/services/layout-catalog.servic
 import { StyleProfileService } from '../../views/services/style-profile.service';
 import { ClusterFisheyeService } from '../../layout/clusters/services/cluster-fisheye.service';
 import { ClusterShellService } from '../../layout/clusters/services/cluster-shell.service';
+import { ClusterStoreService } from '../../layout/clusters/services/cluster-store.service';
+import { ClusterFramesService } from '../../layout/clusters/services/cluster-frames.service';
+import { ClusterNavigationService } from '../../layout/clusters/services/cluster-navigation.service';
 import { ContextMenuService } from '../../shell/services/context-menu.service';
 import { NavigationService } from './navigation.service';
 import { PivotMarkerService } from './pivot-marker.service';
@@ -90,6 +93,9 @@ export class SceneService {
   private readonly projectFrames = inject(ProjectFrameService);
   private readonly batchedLinks = inject(BatchedLinkService);
   private readonly clusterShells = inject(ClusterShellService);
+  private readonly framing = inject(ClusterFramesService);
+  private readonly clusterNavigation = inject(ClusterNavigationService);
+  private readonly clusterStore = inject(ClusterStoreService);
   private readonly fisheye = inject(ClusterFisheyeService);
   private readonly focus = inject(ClusterFocusService);
   private readonly camera = inject(CameraService);
@@ -171,7 +177,7 @@ export class SceneService {
 
   /** Folds or opens the cluster whose button is under the pointer; true when one was hit. */
   private pickToggle(pointer: { x: number; y: number }): boolean {
-    const cluster = this.clusterShells.toggleAt(pointer);
+    const cluster = this.framing.toggleAt(pointer);
     if (cluster === null) return false;
     this.folds.toggle(cluster);
     this.graphs.select(null);
@@ -198,11 +204,11 @@ export class SceneService {
     const canvas = graph.renderer().domElement;
     const onPointerMove = (event: MouseEvent) => {
       const pointer = pointerOf(event);
-      canvas.style.cursor = this.clusterShells.toggleAt(pointer) !== null || this.clusterShells.overName(pointer) ? 'pointer' : '';
+      canvas.style.cursor = this.framing.toggleAt(pointer) !== null || this.clusterNavigation.overName(pointer) ? 'pointer' : '';
       // turning or moving the view is not pointing at something
-      if (event.buttons === 0) this.clusterShells.hover(pointerOf(event));
+      if (event.buttons === 0) this.clusterNavigation.hover(pointerOf(event));
     };
-    const onPointerLeave = () => this.clusterShells.hover(null);
+    const onPointerLeave = () => this.clusterNavigation.hover(null);
     canvas.addEventListener('pointermove', onPointerMove);
     canvas.addEventListener('pointerleave', onPointerLeave);
     graph.onNodeClick((node, event) => {
@@ -210,8 +216,8 @@ export class SceneService {
       // the +/− buttons are over the cards: a click on one folds or opens the cluster
       if (this.pickToggle(pointer)) return;
       // the names of the clusters are over the nodes: a click on one is meant for it
-      if (this.clusterShells.pickName(pointer)) return;
-      this.clusterShells.clear();
+      if (this.clusterNavigation.pickName(pointer)) return;
+      this.clusterStore.clear();
       this.graphs.selectedLink.set(null);
       const clicked = asNode(node);
       this.camera.focusOn(clicked);
@@ -226,7 +232,7 @@ export class SceneService {
     });
     graph.onNodeRightClick((node, event) => this.menus.open(event, { kind: 'node', id: asNode(node).id }));
     graph.onBackgroundRightClick((event) => {
-      const cluster = this.clusterShells.clusterAt(pointerOf(event));
+      const cluster = this.clusterNavigation.clusterAt(pointerOf(event));
       const project = this.projectFrames.captionAt(pointerOf(event));
       const target =
         project !== null ? ({ kind: 'project', id: project } as const) : cluster !== null ? ({ kind: 'cluster', id: cluster } as const) : this.selections.current();
@@ -236,7 +242,7 @@ export class SceneService {
     graph.onBackgroundClick((event) => {
       const pointer = pointerOf(event);
       if (this.pickToggle(pointer)) return;
-      if (this.clusterShells.pickName(pointer)) return;
+      if (this.clusterNavigation.pickName(pointer)) return;
       if (this.projectFrames.pickCaption(pointer)) return;
       // a line of the batched links: the link nearest the pointer is the one selected, a click elsewhere lets it go
       const link = this.batchedLinks.pickAt(pointer);
@@ -246,7 +252,7 @@ export class SceneService {
         this.graphs.selectedLink.set(link);
         return;
       }
-      if (!this.clusterShells.pick(pointer, event.ctrlKey || event.metaKey)) this.clusterShells.clear();
+      if (!this.clusterNavigation.pick(pointer, event.ctrlKey || event.metaKey)) this.clusterStore.clear();
     });
 
     const stopOrientation = startBillboardOrientation(
@@ -559,7 +565,7 @@ export class SceneService {
       this.fitTimer = null;
       if (!this.fitWhenSettled || this.graphs.revealing()) return;
       this.fitWhenSettled = false;
-      this.clusterShells.fitScene(400);
+      this.clusterNavigation.fitScene(400);
     }, FIT_QUIET_MS);
   }
 
@@ -572,7 +578,7 @@ export class SceneService {
   private pivotOnSelection(): void {
     const node = this.graphs.selected();
     if (node && Number.isFinite(node.x)) this.camera.pivotOn(node);
-    else if (this.clusterShells.selected() !== null) this.clusterShells.pivotOnCluster(this.clusterShells.selected()!);
+    else if (this.clusterStore.selected() !== null) this.clusterNavigation.pivotOnCluster(this.clusterStore.selected()!);
   }
 
   private bindKeys(): void {
@@ -594,14 +600,14 @@ export class SceneService {
         w: spatial(() => this.camera.alignFrontToAxis('x')),
         x: spatial(() => this.camera.alignFrontToAxis('y')),
         c: spatial(() => this.camera.alignFrontToAxis('z')),
-        ' ': () => this.clusterShells.showAll(),
+        ' ': () => this.clusterNavigation.showAll(),
         arrowup: () => this.actions.walk('up'),
         arrowdown: () => this.actions.walk('down'),
         arrowleft: () => this.actions.walk('previous'),
         arrowright: () => this.actions.walk('next'),
         backspace: () => this.focus.up(),
         p: spatial(() => this.pivotOnSelection()),
-        escape: () => this.clusterShells.clear(),
+        escape: () => this.clusterStore.clear(),
         ...Object.fromEntries(ACTIVITIES.filter((activity) => activity.key).map((activity) => [activity.key, () => this.dock.toggle(activity.id)])),
         pagedown: () => this.cycleTab(1),
         pageup: () => this.cycleTab(-1),

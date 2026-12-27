@@ -6,7 +6,7 @@ import { AuthService } from '../../workspace/services/auth.service';
 import { ExportService } from '../../scene/services/export.service';
 import { ServerService } from '../../workspace/services/server.service';
 import { RecentProjectsService } from '../../workspace/services/recent-projects.service';
-import { ClusterShellService } from '../../layout/clusters/services/cluster-shell.service';
+import { ClusterNavigationService } from '../../layout/clusters/services/cluster-navigation.service';
 import { StyleProfileService } from '../../views/services/style-profile.service';
 import { ACTIVITY_GROUPS, LayoutService } from '../services/layout.service';
 import { FilterCatalogService } from '../../views/services/filter-catalog.service';
@@ -63,7 +63,7 @@ export class MenuBar {
   private readonly dock = inject(DockService);
   private readonly scene = inject(SceneService);
   private readonly tabs = inject(TabsService);
-  private readonly shells = inject(ClusterShellService);
+  private readonly navigation = inject(ClusterNavigationService);
   private readonly report = inject(ReportService);
   private readonly layouts = inject(LayoutCatalogService);
   private readonly filters = inject(FilterCatalogService);
@@ -202,7 +202,7 @@ export class MenuBar {
         SEPARATOR,
         ...this.layoutItems(),
         { label: 'Reset the layout of the panels', run: () => this.dock.reset() },
-        { label: 'Reset the view', hint: 'Space', run: () => this.shells.showAll() },
+        { label: 'Reset the view', hint: 'Space', run: () => this.navigation.showAll() },
         { label: 'Reset the render', run: () => this.scene.resetRender() },
       ],
     };

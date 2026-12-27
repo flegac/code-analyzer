@@ -4,7 +4,7 @@ import { ancestorIds } from '../../../graph/operations/detail-cut';
 import type { GraphNode } from '../../../graph/model/graph-node';
 import { type GraphLink, endpointId } from '../../../graph/model/graph.model';
 import { projectOf } from '../spheres/sphere-systems';
-import { ClusterShellService } from './cluster-shell.service';
+import { ClusterStoreService } from './cluster-store.service';
 import { GraphService } from '../../../graph/services/graph.service';
 import { SelectionService } from '../../../scene/services/selection.service';
 
@@ -29,7 +29,7 @@ interface Isolated {
 export class IsolationService {
   private readonly graphs = inject(GraphService);
   private readonly selection = inject(SelectionService);
-  private readonly shells = inject(ClusterShellService);
+  private readonly store = inject(ClusterStoreService);
 
   /** Whether selecting a cluster or a project hides the rest. */
   readonly enabled = signal(true);
@@ -97,7 +97,7 @@ export class IsolationService {
 
   private membership(kind: 'cluster' | 'project', id: string): (node: GraphNode) => boolean {
     if (kind === 'project') return (node) => projectOf(node) === id;
-    const members = this.shells.membersOf(id);
+    const members = this.store.membersOf(id);
     if (members) return (node) => members.has(node.id);
     return (node) => node.id === id || node.id.startsWith(`${id}.`) || node.id.startsWith(`${id}::`);
   }
