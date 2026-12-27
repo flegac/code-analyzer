@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
-import { documentKey, isDocumentTab, panelTitle } from '../../core/dock/dock-model';
-import { DockService } from '../../services/dock.service';
+import { documentKey, isDocumentTab, panelTitle } from '../model/dock-model';
+import { DockService } from '../services/dock.service';
 import { DocumentsService } from '../../workspace/services/documents.service';
 import { PanelView, isBare } from './panel-view';
 

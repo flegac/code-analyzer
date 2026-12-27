@@ -4,7 +4,7 @@ import { dependencyMatrix } from '../operations/dependency-matrix';
 import { type Area, areasOf, betweenItems } from '../../../views/operations/areas';
 import { isUtilities } from '../../../views/operations/blocks/utilities';
 import { ClusterShellService } from '../services/cluster-shell.service';
-import { LayoutService } from '../../../services/layout.service';
+import { LayoutService } from '../../../shell/services/layout.service';
 
 /** Side of a cell and room for the names, in pixels. */
 const CELL = 16;

@@ -5,7 +5,7 @@ import { AuthService } from '../services/auth.service';
 import { AnalysisService } from '../services/analysis.service';
 import { CatalogService } from '../services/catalog.service';
 import { splitDatabaseAddress } from '../services/database-address';
-import { LayoutService } from '../../services/layout.service';
+import { LayoutService } from '../../shell/services/layout.service';
 import { CheckField } from '../../shared/ui/check-field';
 import { CatalogPanel } from './catalog-panel';
 

@@ -2,9 +2,9 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, injec
 
 import { ancestorIds } from '../../../graph/operations/detail-cut';
 import { shortName } from '../operations/cluster-bounds';
-import { type ActionTarget } from '../../../core/actions/action';
-import { ActionService } from '../../../services/actions.service';
-import { ContextMenuService } from '../../../services/context-menu.service';
+import { type ActionTarget } from '../../../shell/model/action';
+import { ActionService } from '../../../shell/services/actions.service';
+import { ContextMenuService } from '../../../shell/services/context-menu.service';
 import { SelectionService } from '../../../scene/services/selection.service';
 import { ClusterFocusService } from '../services/cluster-focus.service';
 import { ClusterShellService } from '../services/cluster-shell.service';

@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
-import type { PanelId, ZoneId } from '../../core/dock/dock-model';
-import { DockService } from '../../services/dock.service';
-import { ACTIVITIES, type Activity } from '../../services/layout.service';
+import type { PanelId, ZoneId } from '../model/dock-model';
+import { DockService } from '../services/dock.service';
+import { ACTIVITIES, type Activity } from '../services/layout.service';
 import { Icon } from '../../shared/ui/icon';
 
 interface Section {

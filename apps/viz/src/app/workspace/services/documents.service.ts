@@ -1,10 +1,10 @@
 import { Injectable, effect, inject, signal, untracked } from '@angular/core';
 
-import { documentTab } from '../../core/dock/dock-model';
+import { documentTab } from '../../shell/model/dock-model';
 import { type LineRange, forgetFile } from '../editor/code-editor';
 import { shortName } from '../../scene/nodes/node-tooltip';
 import { ApiService } from './api.service';
-import { DockService } from '../../services/dock.service';
+import { DockService } from '../../shell/services/dock.service';
 import { GraphService } from '../../graph/services/graph.service';
 import { TabsService } from './tabs.service';
 

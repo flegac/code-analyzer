@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 
 import type { SphereColors } from '../model/visual-config';
 import { ClusterShellService } from '../../layout/clusters/services/cluster-shell.service';
-import { LayoutService } from '../../services/layout.service';
+import { LayoutService } from '../../shell/services/layout.service';
 import { PhysicsService } from '../../layout/placement/services/physics.service';
 import { PipelineService } from '../services/pipeline.service';
 import { CheckField } from '../../shared/ui/check-field';

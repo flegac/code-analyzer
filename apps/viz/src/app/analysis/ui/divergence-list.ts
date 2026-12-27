@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 
 import { baseName } from '../../architecture/operations/sources';
-import { ActionService } from '../../services/actions.service';
+import { ActionService } from '../../shell/services/actions.service';
 import { HighlightService } from '../services/highlight.service';
 import { SelectionService } from '../../scene/services/selection.service';
 

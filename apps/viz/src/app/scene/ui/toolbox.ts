@@ -4,7 +4,7 @@ import type { IconName } from '../../shared/util/icon-paths';
 import { type NavigationTool, NavigationService } from '../services/navigation.service';
 import { ClusterShellService } from '../../layout/clusters/services/cluster-shell.service';
 import { AnalysisService } from '../../workspace/services/analysis.service';
-import { LayoutService } from '../../services/layout.service';
+import { LayoutService } from '../../shell/services/layout.service';
 import { TabsService } from '../../workspace/services/tabs.service';
 import { ReportService } from '../../analysis/services/report.service';
 import { Icon } from '../../shared/ui/icon';

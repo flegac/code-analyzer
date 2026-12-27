@@ -1,6 +1,6 @@
 import { Injectable, computed, effect, signal } from '@angular/core';
 
-import { MOBILE_QUERY, type LayoutMode, type ModePreference, resolveMode, restorePreference } from '../core/dock/layout-mode';
+import { MOBILE_QUERY, type LayoutMode, type ModePreference, resolveMode, restorePreference } from '../model/layout-mode';
 
 const STORAGE_KEY = 'code-analyzer.layout-mode';
 

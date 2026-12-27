@@ -1,5 +1,5 @@
 import { Injectable, effect, inject, untracked } from '@angular/core';
-import { ActionService } from '../../services/actions.service';
+import { ActionService } from '../../shell/services/actions.service';
 import { CameraService } from './camera.service';
 import { ClusterShellService } from '../../layout/clusters/services/cluster-shell.service';
 import { ProjectFrames, inBoxColors, inLayerColors } from '../clusters/project-frames';

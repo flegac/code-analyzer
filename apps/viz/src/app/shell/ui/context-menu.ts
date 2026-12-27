@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject } from '@angular/core';
 
-import { ActionService } from '../../services/actions.service';
-import { ContextMenuService } from '../../services/context-menu.service';
+import { ActionService } from '../services/actions.service';
+import { ContextMenuService } from '../services/context-menu.service';
 
 /** The actions of what was right-clicked, wherever it was: the same ones as in the card over the view. */
 @Component({

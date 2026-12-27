@@ -1,8 +1,8 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 
-import * as model from '../core/dock/dock-model';
-import type { DockState, TabId, ZoneId } from '../core/dock/dock-model';
-import { isDocumentTab } from '../core/dock/dock-model';
+import * as model from '../model/dock-model';
+import type { DockState, TabId, ZoneId } from '../model/dock-model';
+import { isDocumentTab } from '../model/dock-model';
 import { LayoutModeService } from './layout-mode.service';
 
 // bumped when the default zones change, so a saved layout does not keep the old homes

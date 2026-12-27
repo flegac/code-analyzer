@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
-import { DockService } from '../../services/dock.service';
-import { LayoutService } from '../../services/layout.service';
+import { DockService } from '../../shell/services/dock.service';
+import { LayoutService } from '../../shell/services/layout.service';
 import { LiveService } from '../../workspace/services/live.service';
 import { PerformanceService } from '../services/performance.service';
 import { ServerService } from '../../workspace/services/server.service';

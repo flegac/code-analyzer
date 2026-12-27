@@ -1,6 +1,6 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 
-import type { ActionTarget } from '../../core/actions/action';
+import type { ActionTarget } from '../../shell/model/action';
 import { ancestorIds } from '../../graph/operations/detail-cut';
 import { projectOf } from '../../layout/clusters/spheres/sphere-systems';
 import { ClusterShellService } from '../../layout/clusters/services/cluster-shell.service';

@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 
 import { AuthService } from '../services/auth.service';
 import { CatalogService } from '../services/catalog.service';
-import { LayoutService } from '../../services/layout.service';
+import { LayoutService } from '../../shell/services/layout.service';
 import { SceneService } from '../../scene/services/scene.service';
 import { TabsService } from '../services/tabs.service';
 
