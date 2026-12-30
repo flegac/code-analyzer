@@ -75,6 +75,12 @@ export class NodeMeshModel implements NodeMeshes {
     return this.card?.rowOffset(member) ?? null;
   }
 
+  /** Opens or closes the card when the ray is on its button. */
+  toggle(raycaster: THREE.Raycaster): boolean {
+    const hit = this.card ? raycaster.intersectObject(this.card.mesh)[0] : undefined;
+    return hit?.uv ? this.card!.toggleAt(hit.uv.x, hit.uv.y) : false;
+  }
+
   /** The member of the card under the ray, when the node is a card. */
   pick(raycaster: THREE.Raycaster): string | null {
     if (!this.card) return null;

@@ -44,6 +44,10 @@ describe('linkEnds', () => {
     expect(linkEnds(sphere(0, 2), sphere(10, 3))).toEqual({ from: { x: 0, y: 0, z: 2 }, to: { x: 0, y: 0, z: 7 } });
   });
 
+  it('stays on the borders of two balls that are close but apart', () => {
+    expect(linkEnds(sphere(0, 4), sphere(10, 5))).toEqual({ from: { x: 0, y: 0, z: 4 }, to: { x: 0, y: 0, z: 5 } });
+  });
+
   it('keeps the ends apart and in order when the balls reach into each other', () => {
     const { from, to } = linkEnds(sphere(0, 8), sphere(10, 8));
     expect(from.z).toBeCloseTo(3);

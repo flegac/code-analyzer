@@ -12,6 +12,7 @@ blocks:
   - type: settle-loose-nodes
   - type: line-cards
   - type: query-cards
+  - type: name-cards
 # one cluster per sub-project: the folders are drawn by their spheres, and a folder may hold two languages placed apart
 cluster:
   groupBy: attribute

@@ -18,6 +18,8 @@ export interface NodeMeshes {
   isFrame?: boolean;
   /** How far above the middle of the card the row listing `member` stands, in the scene; null when no row lists it. */
   rowOffset?(member: string): number | null;
+  /** Opens or closes a card shown by its name, when the ray is on its button. */
+  toggle?(raycaster: Raycaster): boolean;
   /** The id of the member (field, operation) listed in the card under the ray, if the node is a card. */
   pick?(raycaster: Raycaster): string | null;
 }

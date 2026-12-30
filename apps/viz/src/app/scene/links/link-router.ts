@@ -57,6 +57,8 @@ function wayOf(points: THREE.Vector3[], id: string): GatheredWay {
  */
 export const MOST_AVOIDING_IN_SPACE = 300;
 
+const placed = (node: GraphNode): boolean => Number.isFinite(node.x + node.y + node.z);
+
 /** Scratch for the way of a link, from its source to its target. */
 export const way = new THREE.Vector3();
 
@@ -119,7 +121,8 @@ export class LinkRouter {
 
   update(axes: ScreenAxes, now: number): void {
     const { links } = this;
-    if (links.length === 0) return;
+    // on a first opening the links come before the layout has placed their ends: a way worked out then holds no point
+    if (links.length === 0 || !links.every(({ source, target }) => placed(source) && placed(target))) return;
     const signature = layoutSignature(this.obstacles);
     // right-angled links keep the way they were routed while the view turns: recomputing them on every rotation makes
     // the whole drawing jump, and is the main cost of orbiting a data model laid out in space

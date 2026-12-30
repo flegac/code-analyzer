@@ -36,6 +36,25 @@ export function cardSizeInRadii(widestChars: number, sections: readonly number[]
   return { width: width * radii, height: height * radii };
 }
 
+/** A card reduced to the name of what it shows is drawn this much bigger than the text of a full card. */
+export const NAME_CARD_SCALE = 1.6;
+
+/** Width of the button that opens a card, and of the one that closes it, in pixels. */
+export const CARD_TOGGLE_PX = 24;
+
+/** Size in pixels of a card showing a name alone, with its button when there is more to show. */
+export const nameCardPixels = (titleChars: number, expandable: boolean): { width: number; height: number } => ({
+  width: Math.ceil(titleChars * CARD_PX.titleChar + 2 * CARD_PX.pad + (expandable ? CARD_TOGGLE_PX : 0)),
+  height: CARD_PX.titleLine + 8,
+});
+
+/** The same in node radii, as the layout needs it. */
+export function nameCardSizeInRadii(titleChars: number, expandable: boolean): { width: number; height: number } {
+  const { width, height } = nameCardPixels(titleChars, expandable);
+  const radii = (CARD_LINE_IN_RADII / CARD_PX.line) * NAME_CARD_SCALE;
+  return { width: width * radii, height: height * radii };
+}
+
 /** How far a card reaches from its middle, half its diagonal, in node radii; `null` for a node drawn as a point. */
 export function cardReach(node: { read<T>(key: string): T | null }): number | null {
   const width = node.read<number>('cardWidth');

@@ -70,6 +70,16 @@ export class DrawnSpheres {
   }
 }
 
+/** The sphere seen for each cluster: its own, or that of the one it is drawn as one with. */
+export function seenBalls(regions: readonly DrawnRegion[]): ReadonlyMap<string, DrawnRegion> {
+  const byId = new Map(regions.map((region) => [region.id, region]));
+  return new Map(regions.map((region) => {
+    let seen = region;
+    while (!seen.shown && seen.parent !== null && byId.has(seen.parent)) seen = byId.get(seen.parent)!;
+    return [region.id, seen] as const;
+  }));
+}
+
 /** A cluster and the system of its own nodes share an id, unique within a project, and a middle. */
 const keyOf = (id: string, { x, y, z }: Point): string => `${id}@${x.toFixed(2)},${y.toFixed(2)},${z.toFixed(2)}`;
 

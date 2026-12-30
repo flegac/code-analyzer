@@ -7,7 +7,7 @@ import { type Scope } from '../operations/level-marks';
 import { endpointId, type GraphLink } from '../../../graph/model/graph.model';
 import { holdEachOther } from '../operations/enclosure';
 import { type Ball, ClusterLinkMeshes } from '../../../scene/clusters/cluster-link-meshes';
-import { ClusterFisheyeService } from './cluster-fisheye.service';
+import { type DrawnRegion, seenBalls } from '../spheres/drawn-spheres';
 import { ClusterArrowService, plainWhenHolding } from './cluster-arrow.service';
 import { type Neighbourhood, neighbourhood } from '../operations/focus';
 import type { ClusterLink } from '../operations/cluster-links';
@@ -44,7 +44,6 @@ export class ClusterRelationsService {
   private readonly visual = inject(VisualService);
   private readonly problems = inject(ProblemService);
   private readonly arrows = inject(ClusterArrowService);
-  private readonly fisheye = inject(ClusterFisheyeService);
   private readonly store = inject(ClusterStoreService);
   private readonly levels = inject(ClusterLevelsService);
 
@@ -55,11 +54,15 @@ export class ClusterRelationsService {
   /** The fewest and the most uses of the arrows between clusters now drawn: what their thickness goes from and to. */
   readonly arrowRange = this.arrows.range;
 
-  /** The spheres the arrows between sub-clusters join: where they are drawn, when some have been moved. */
+  /** The spheres the arrows between sub-clusters join: those drawn, tighter than the room the layout gave. */
   private nestedBalls(): ReadonlyMap<string, Ball> {
-    if (!this.fisheye.active) return this.arrows.nested().balls;
-    return new Map(this.store.drawn.regions().map((sphere) => [sphere.id, sphere] as const));
+    const regions = this.store.drawn.regions();
+    if (regions.length === 0) return this.arrows.nested().balls;
+    if (this.seen?.regions !== regions) this.seen = { regions, balls: seenBalls(regions) };
+    return this.seen.balls;
   }
+
+  private seen: { regions: readonly DrawnRegion[]; balls: ReadonlyMap<string, Ball> } | null = null;
 
   /**
    * True for a link between nodes of two different clusters that are not both checked: the link between the

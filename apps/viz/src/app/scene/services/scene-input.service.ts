@@ -66,12 +66,14 @@ export class SceneInputService {
       if (this.pickToggle(pointer)) return;
       // the names of the clusters are over the nodes: a click on one is meant for it
       if (this.clusterNavigation.pickName(pointer)) return;
-      this.clusterStore.clear();
-      this.graphs.selectedLink.set(null);
       const clicked = asNode(node);
-      this.camera.focusOn(clicked);
       const ray = new THREE.Raycaster();
       ray.setFromCamera(new THREE.Vector2(pointer.x, pointer.y), graph.camera());
+      // the button of a card opens it where it stands: nothing is selected and the view stays
+      if (clicked.meshes?.toggle?.(ray)) return;
+      this.clusterStore.clear();
+      this.graphs.selectedLink.set(null);
+      this.camera.focusOn(clicked);
       this.graphs.select(clicked, clicked.meshes?.pick?.(ray) ?? null);
     });
     // links drawn one by one (a small graph) are picked by the graph itself

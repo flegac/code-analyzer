@@ -437,6 +437,21 @@ describe('the settling of the trees, straight and clear', () => {
 });
 
 describe('LinkRouter, with links meeting in trees', () => {
+  // on a first opening, the links are there before the layout has placed their ends: trees worked out then held no point
+  it('gives no link its way before both its ends are placed', () => {
+    const [table, ...others] = [card('table', 0, -100), card('a', -40, 0), card('b', 40, 0)];
+    const links = others.map((source) => ({ source, target: table, relation: 'ref', bundle: true, route: { bend: 0, target: 0 } as Route }));
+    const router = new LinkRouter();
+    router.set(links, [table, ...others], 1, DEFAULT_CURVE);
+    const x = table.x;
+    table.x = NaN;
+    router.update(axes, 0);
+    expect(links.map((link) => link.route.gathered)).toEqual([undefined, undefined]);
+    table.x = x;
+    router.update(axes, 200);
+    expect(links.every((link) => link.route.gathered?.points.every((point) => Number.isFinite(point.x + point.y + point.z)))).toBe(true);
+  });
+
   it('settles the trees a step each frame after routing, until they are cold, then leaves them be', () => {
     const table = card('table', 0, -80);
     const sources = [card('a', -60, 0), card('b', -45, 5), card('c', -10, 0), card('d', 30, 10)];

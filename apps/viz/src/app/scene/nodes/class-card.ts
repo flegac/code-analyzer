@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 import { inkOn } from '../labels/ink';
-import { CARD_LINES, CARD_LINE_IN_RADII, CARD_PX, NAME_SEPARATOR, cardPixels } from '../../graph/model/data-class';
+import { CARD_LINES, CARD_LINE_IN_RADII, CARD_PX, CARD_TOGGLE_PX, NAME_CARD_SCALE, NAME_SEPARATOR, cardPixels, nameCardPixels } from '../../graph/model/data-class';
 import type { GraphNode, NodeMeshes } from '../../graph/model/graph-node';
 import { CARD_ROLES, roleColor } from './card-roles';
 import type { NodeAppearance } from './node-appearance';
@@ -52,6 +52,11 @@ export class ClassCard implements NodeMeshes {
   private lines = 1;
   private bands: Band[] = [];
   private pixelHeight = 1;
+  private pixelWidth = 1;
+  /** A card reduced to its name, until it is opened; its text is drawn bigger, open or closed. */
+  private open = false;
+  private scale = 1;
+  private color = DEFAULT_COLOR;
   /** What the card was last drawn from: drawing it again from the same is not done. */
   private drawnFrom = '';
 
@@ -77,6 +82,24 @@ export class ClassCard implements NodeMeshes {
     this.draw(color);
   }
 
+  /** Opens or closes a card shown by its name when `u`, `v` (from the bottom left) is on its button; false elsewhere. */
+  toggleAt(u: number, v: number): boolean {
+    if (!this.reducible()) return false;
+    const fromRight = (1 - u) * this.pixelWidth;
+    const fromTop = (1 - v) * this.pixelHeight;
+    if (fromRight > CARD_TOGGLE_PX + CARD_PX.pad / 2 || fromTop > CARD_PX.titleLine + CARD_PX.stereotype + 8) return false;
+    this.open = !this.open;
+    // an open card covers its neighbours and the names written over the drawing
+    this.mesh.renderOrder = LABEL_RENDER_ORDER + (this.open ? 1 : -1);
+    this.draw(this.color);
+    return true;
+  }
+
+  /** True for a card shown by its name that lists something to open it for. */
+  private reducible(): boolean {
+    return this.node.read('compact') !== null && (this.node.read('dataNames') !== null || this.node.read('operationNames') !== null);
+  }
+
   /** Size of the card in the scene. */
   extent(): { width: number; height: number } {
     return { width: this.mesh.scale.x, height: this.mesh.scale.y };
@@ -96,18 +119,21 @@ export class ClassCard implements NodeMeshes {
   }
 
   resize(): void {
-    const height = this.lines * CARD_LINE_IN_RADII * this.appearance.expectedRadius();
+    const height = this.lines * CARD_LINE_IN_RADII * this.scale * this.appearance.expectedRadius();
     this.mesh.scale.set(height * this.aspect, height, 1);
   }
 
   private draw(color: string): void {
+    this.color = color;
+    const closed = this.node.read('compact') !== null && !this.open;
+    const reducible = this.reducible();
     const title = this.node.read<string>('title') ?? this.node.id;
     const kind = this.node.read<string>('stereotype');
-    const stereotype = kind ? `«${kind}»` : null;
-    const sections = [rowsOf(this.node, 'data', 'members'), rowsOf(this.node, 'operation', 'operations')].filter((rows) => rows.length > 0);
+    const stereotype = kind && !closed ? `«${kind}»` : null;
+    const sections = closed ? [] : [rowsOf(this.node, 'data', 'members'), rowsOf(this.node, 'operation', 'operations')].filter((rows) => rows.length > 0);
     // while a highlight colours the view, a card takes the colour of its verdict, not that of its role (a hub, a service…)
     const toned = this.node.read<boolean>('problemColored') === true || this.node.read<boolean>('highlighted') === true;
-    const from = JSON.stringify([color, title, kind, toned, sections]);
+    const from = JSON.stringify([color, title, kind, toned, sections, closed]);
     if (from === this.drawnFrom) return;
     this.drawnFrom = from;
 
@@ -119,12 +145,14 @@ export class ClassCard implements NodeMeshes {
     const small = `italic ${FONT_PX - 3}px ${MONO}`;
     const measure = (font: string, text: string) => ((context.font = font), context.measureText(text).width);
     const widest = Math.max(stereotype ? measure(small, stereotype) : 0, ...sections.flat().map((row) => measure(plain, row.text)));
-    const measured = cardPixels(widest / CARD_PX.char, sections.map((rows) => rows.length), stereotype !== null, measure(bold, title) / CARD_PX.titleChar);
+    const titleChars = measure(bold, title) / CARD_PX.titleChar;
+    const button = reducible ? CARD_TOGGLE_PX : 0;
+    const measured = closed ? nameCardPixels(titleChars, reducible) : cardPixels(widest / CARD_PX.char, sections.map((rows) => rows.length), stereotype !== null, titleChars + button / CARD_PX.titleChar);
     // as wide as the layout made room for (a table keeps its size, its column types shown or not), wider if its text needs it
-    const planned = this.node.read<number>('cardWidth');
+    const planned = this.node.read('compact') === null ? this.node.read<number>('cardWidth') : null;
     const height = measured.height;
     const width = planned !== null ? Math.max(measured.width, Math.round((planned * CARD_PX.line) / CARD_LINE_IN_RADII)) : measured.width;
-    const header = CARD_PX.titleLine + 4 + (stereotype ? CARD_PX.stereotype : 0);
+    const header = closed ? height - 2 : CARD_PX.titleLine + 4 + (stereotype ? CARD_PX.stereotype : 0);
 
     canvas.width = width * PIXEL_RATIO;
     canvas.height = height * PIXEL_RATIO;
@@ -161,6 +189,7 @@ export class ClassCard implements NodeMeshes {
     }
     context.font = bold;
     context.fillText(title, CARD_PX.pad, y + CARD_PX.titleLine / 2);
+    if (reducible) context.fillText(closed ? '▸' : '▾', width - CARD_TOGGLE_PX, y + CARD_PX.titleLine / 2);
 
     y = header;
     context.font = plain;
@@ -185,6 +214,8 @@ export class ClassCard implements NodeMeshes {
     this.material.map = new THREE.CanvasTexture(canvas);
     this.material.needsUpdate = true;
     this.pixelHeight = height;
+    this.pixelWidth = width;
+    this.scale = this.node.read('compact') === null ? 1 : NAME_CARD_SCALE;
     this.aspect = width / height;
     this.lines = height / CARD_PX.line;
     this.resize();

@@ -6,6 +6,7 @@ import { INTERFACE_BLOCKS } from './blocks/interfaces';
 import { DETAIL_BLOCKS } from './blocks/detail';
 import { DEFAULT_DETAIL, DENSE_LINKS, DENSE_LINKS_PER_NODE } from './detail';
 import { LINE_CARD_BLOCKS } from './blocks/line-cards';
+import { NAME_CARD_BLOCKS } from './blocks/name-cards';
 import { SETTLE_BLOCKS } from './blocks/settle';
 import { OBJECT_BLOCKS } from './blocks/objects';
 import { DATA_CLASS_BLOCKS } from './blocks/data-classes';
@@ -21,7 +22,7 @@ import { TABLE_GROUP_BLOCKS } from './datamodel/table-groups';
 import { DATA_VAULT_BLOCKS } from './datamodel/data-vault';
 import { type Block, type BlockDefinition, type BlockStage, type Params, stageOfGroup } from './block';
 
-export const BLOCK_DEFINITIONS: readonly BlockDefinition[] = [...FILTER_BLOCKS, ...OBJECT_BLOCKS, ...PACKAGE_BLOCKS, ...DETAIL_BLOCKS, ...USAGE_BLOCKS, ...DATA_FLOW_BLOCKS, ...DATA_CLASS_BLOCKS, ...TYPE_CARD_BLOCKS, ...LINE_CARD_BLOCKS, ...QUERY_CARD_BLOCKS, ...CLUSTER_BLOCKS, ...COMPONENT_BLOCKS, ...UTILITY_BLOCKS, ...SETTLE_BLOCKS, ...INTERFACE_BLOCKS, ...STRUCTURE_USAGE_BLOCKS, ...TABLE_CARD_BLOCKS, ...TABLE_GROUP_BLOCKS, ...DATA_VAULT_BLOCKS];
+export const BLOCK_DEFINITIONS: readonly BlockDefinition[] = [...FILTER_BLOCKS, ...OBJECT_BLOCKS, ...PACKAGE_BLOCKS, ...DETAIL_BLOCKS, ...USAGE_BLOCKS, ...DATA_FLOW_BLOCKS, ...DATA_CLASS_BLOCKS, ...TYPE_CARD_BLOCKS, ...LINE_CARD_BLOCKS, ...QUERY_CARD_BLOCKS, ...NAME_CARD_BLOCKS, ...CLUSTER_BLOCKS, ...COMPONENT_BLOCKS, ...UTILITY_BLOCKS, ...SETTLE_BLOCKS, ...INTERFACE_BLOCKS, ...STRUCTURE_USAGE_BLOCKS, ...TABLE_CARD_BLOCKS, ...TABLE_GROUP_BLOCKS, ...DATA_VAULT_BLOCKS];
 
 const definitions = new Map(BLOCK_DEFINITIONS.map((definition) => [definition.type, definition] as const));
 

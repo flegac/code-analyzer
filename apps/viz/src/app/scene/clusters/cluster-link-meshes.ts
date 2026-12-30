@@ -43,7 +43,8 @@ export function borderPoint(ball: Ball, x: number, y: number, into: { x: number;
 
 /**
  * Where the line between two balls starts and stops: on their borders, so that a head stands at each end of it. Balls
- * that reach into each other give up part of their radius, for the ends to stay apart and in order.
+ * that nearly touch give up a little of their radius, those that reach into each other much of it, for the ends to stay
+ * apart and in order.
  */
 export function linkEnds(from: Ball, to: Ball): { from: Point; to: Point } {
   const [dx, dy, dz] = [to.center.x - from.center.x, to.center.y - from.center.y, to.center.z - from.center.z];
@@ -56,15 +57,19 @@ export function linkEnds(from: Ball, to: Ball): { from: Point; to: Point } {
     return { x: ball.center.x + edge.x * share, y: ball.center.y + edge.y * share, z: ball.center.z + (ball.half ? 0 : way * z * ball.radius * share) };
   };
   const taken = reach(from, x, y) + reach(to, x, y);
-  const share = Math.min(1, (length * MAX_INSIDE_SHARE) / Math.max(taken, 1e-9));
+  const share = Math.min(1, (length * (taken < length ? MAX_TAKEN_APART : MAX_TAKEN_MET)) / Math.max(taken, 1e-9));
   return { from: end(from, 1, share), to: end(to, -1, share) };
 }
 
 /** A link that belongs to a cluster of its own: its thickness is told from the others of that cluster. */
 type Scoped = ClusterLink & { scope?: string };
 
-/** The most of the way between two middles that lies inside their balls, and the most of a line one head takes. */
-const MAX_INSIDE_SHARE = 0.6;
+/**
+ * The most of the way between two middles that lies inside their balls, apart from each other (the rest leaves the arrow
+ * something to be drawn in) or reaching into each other; and the most of a line one head takes.
+ */
+const MAX_TAKEN_APART = 0.92;
+const MAX_TAKEN_MET = 0.6;
 const MAX_HEAD_SHARE = 0.35;
 const MIN_RADIUS = 0.02;
 const MAX_RADIUS = 0.07;
